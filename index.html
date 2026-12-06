@@ -25,7 +25,7 @@
   window.addEventListener('error',event=>{if(!window.__breachModuleBooted)paint('Client failed to start. Reload to try again.');});
   window.addEventListener('unhandledrejection',()=>{if(!window.__breachModuleBooted)paint('Client failed to start. Reload to try again.');});
   for(const type of ['contextmenu','selectstart','dragstart'])document.addEventListener(type,event=>{event.preventDefault();},{capture:true,passive:false});
-  import('./client.js?v=2.22.1').catch(error=>{console.error(error);paint('Client failed to start. Reload to try again.');});
+  import('./client.js?v=2.22.1-cf2').catch(error=>{console.error(error);paint('Client failed to start. Reload to try again.');});
 })();
 </script>
 </body>
