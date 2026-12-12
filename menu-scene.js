@@ -1,12 +1,11 @@
-import {attachmentOptionsForWeapon,ATTACHMENT_SLOTS} from './game-config.js?v=2.22.2';
-import { infectionModel } from './infection-models.js?v=2.22.2';
+import { infectionModel } from './infection-models.js?v=2.25.0';
 // One renderer; cached thumbnails have their own pose and camera framing.
 // Weapon meshes borrow neutral armory templates, independent of live action.
-import { equipmentModel, streakModel } from './menu-equipment.js?v=2.22.2';
+import { equipmentModel, streakModel } from './menu-equipment.js?v=2.25.0';
 export function createMenuScene({ready,weaponModel,partModel}) {
   let G,renderer,scene,camera,pivot,pending=false,failed=false,current=null,key='';
   let yaw=-Math.PI/2+.12,pitch=-.10,zoom=1;
-  const cache=new Map(),frames=new Map();
+  const cache=new Map();let frame=null;
   function init(){
     if(renderer||pending||failed)return;pending=true;
     Promise.resolve(ready()).then(engine=>{
@@ -31,14 +30,6 @@ export function createMenuScene({ready,weaponModel,partModel}) {
     return model;
   }
   function disposeOwned(model){for(const m of model?.userData.previewMaterials||[])m.dispose();if(!model?.userData.menuOwned)return;model.traverse(n=>{n.geometry?.dispose();for(const m of Array.isArray(n.material)?n.material:[n.material])if(m){m.map?.dispose();m.dispose();}});}
-  function weaponFrame(id){
-    if(frames.has(id))return frames.get(id);
-    const bounds=new G.Box3(),configs=[{}],extended={};
-    for(const slot of ATTACHMENT_SLOTS){const options=attachmentOptionsForWeapon(id,slot);for(const option of options)configs.push({[slot]:option.id});extended[slot]=options.find(v=>['heavyBarrel','shotgunLongBarrel','extendedMag','suppressor','fullStock','thermalScope6x'].includes(v.id))?.id||'';}
-    configs.push(extended);
-    for(const config of configs){const model=weaponModel(id,config);model.updateMatrixWorld(true);bounds.union(new G.Box3().setFromObject(model));}
-    frames.set(id,bounds);return bounds;
-  }
   function hero(kind,id,attachments={},w=600,h=290){
     init();if(!renderer)return {pending:!failed};const next=JSON.stringify([kind,id,attachments]);
     if(key!==next){
@@ -47,12 +38,12 @@ export function createMenuScene({ready,weaponModel,partModel}) {
         const box=new G.Box3().setFromObject(current),size=box.getSize(new G.Vector3());current.position.sub(box.getCenter(new G.Vector3()));
         const wrapper=new G.Group();wrapper.add(current);wrapper.scale.setScalar(1.55/Math.max(size.x,size.y,size.z,.1));current=wrapper;current.userData.menuOwned=true;
       }
+      // Cache the current selection's local bounds, independent of rotation.
+      frame=kind==='weapon'?new G.Box3().setFromObject(current):null;
       pivot.add(current);if(previous[0]!==kind||previous[1]!==id)reset(kind);key=next;
     }
-    renderer.setSize(w,h,false);camera.aspect=w/h;pivot.rotation.set(pitch,yaw,0);scene.updateMatrixWorld(true);
-    // One envelope per weapon includes every attachment. Both axes and depth
-    // are fitted after rotation, so pistols fit and comparisons never rescale.
-    const local=kind==='weapon'?weaponFrame(id):new G.Box3().setFromObject(current),bounds=new G.Box3();
+    if(renderer.domElement.width!==w||renderer.domElement.height!==h)renderer.setSize(w,h,false);camera.aspect=w/h;pivot.rotation.set(pitch,yaw,0);scene.updateMatrixWorld(true);
+    const local=kind==='weapon'?frame:new G.Box3().setFromObject(current),bounds=new G.Box3();
     if(kind==='weapon')for(const x of [local.min.x,local.max.x])for(const y of [local.min.y,local.max.y])for(const z of [local.min.z,local.max.z])bounds.expandByPoint(new G.Vector3(x,y,z).applyMatrix4(pivot.matrixWorld));
     else bounds.copy(local);
     const size=bounds.getSize(new G.Vector3()),center=bounds.getCenter(new G.Vector3()),tan=Math.tan(14*Math.PI/180),distance=Math.max(size.y/(2*tan),size.x/(2*tan*camera.aspect))*1.12+size.z/2;

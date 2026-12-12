@@ -8,8 +8,8 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=2.22.2';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=2.22.2';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=2.25.0';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=2.25.0';
 
 const C = Object.freeze({
   bg:THEME.bg, surface:THEME.panel, raised:THEME.panelRaised, line:THEME.border,
@@ -98,7 +98,7 @@ export function createNativeRenderer({canvas,ui,onAfterAction=()=>{},inputOwner=
     for(const c of children(n))if(!interactive(c)&&kind(c)!=='canvas')mark(c,r);
   }
   function withClip(r,fn){const previous=clip;clip=intersect(previous||viewRect(),r);if(!clip){clip=previous;return;}ctx.save();ctx.beginPath();ctx.rect(clip.left,clip.top,clip.width,clip.height);ctx.clip();fn();ctx.restore();clip=previous;}
-  function simpleText(n,r,{size=14,color=C.muted,weight=500,maxLines=4}={}){if(!n||!shown(n))return;mark(n,r);txt(text(n),r.left,r.top,r.width,size,color,weight,{maxLines});}
+  function simpleText(n,r,{size=14,color=C.muted,weight=500,maxLines=4,align='left'}={}){if(!n||!shown(n))return;mark(n,r);txt(text(n),r.left,r.top,r.width,size,color,weight,{maxLines,align});}
   function art(name,r,{cover=false,alpha=1}={}){
     let img=artwork.get(name);if(!img&&typeof Image!=='undefined'){img=new Image();artwork.set(name,img);img.onload=()=>{dirty=true;};img.src=new URL('./menu-assets/'+name+new URL(import.meta.url).search,import.meta.url).href;}
     if(!img?.complete||!img.naturalWidth)return false;
@@ -109,8 +109,8 @@ export function createNativeRenderer({canvas,ui,onAfterAction=()=>{},inputOwner=
   function selectedMap(){return q('.lobby-map-choice.active')?.dataset?.lobbyMapChoice||'highlands';}
   function sceneArt(r,map=selectedMap(),alpha=1){if(['highlands','depot','yard','rig','moon'].includes(map))return art('world-'+map+'.jpg',r,{cover:true,alpha});const cv=get('lobbyMapPreview')?.source;if(cv){ctx.save();ctx.globalAlpha*=alpha;ctx.drawImage(cv,r.left,r.top,r.width,r.height);ctx.restore();return true;}return false;}
   function background(){
-    ctx.fillStyle='#0a0e11';ctx.fillRect(0,0,vp.width,vp.height);sceneArt(viewRect(),selectedMap(),.22);
-    fade(viewRect(),'rgba(5,9,12,.4)','#090d10');
+    ctx.fillStyle='#0a0e11';ctx.fillRect(0,0,vp.width,vp.height);art('cover.png',viewRect(),{cover:true,alpha:.72});
+    fade(viewRect(),'#05090c26','#090d10dc');
   }
 
   function pageRange(owner,r,total,capacity){
@@ -120,7 +120,19 @@ export function createNativeRenderer({canvas,ui,onAfterAction=()=>{},inputOwner=
     return{start:state.page*capacity,end:Math.min(total,(state.page+1)*capacity),count};
   }
   function confirmScreen(n){ctx.fillStyle='rgba(2,4,5,.78)';ctx.fillRect(0,0,vp.width,vp.height);const w=Math.min(480,vp.content.width),pad=24,title=q('h2',n),copy=q('p',n),buttons=qa('button',n).filter(shown),copyH=copy?Math.max(44,splitLines(text(copy),w-pad*2,14,500).length*19+8):0,h=148+copyH,r=rect((vp.width-w)/2,(vp.height-h)/2,w,h);panel(r,C.raised,C.line);mark(n,r);txt(text(title)||'Confirm',r.left+pad,r.top+24,w-pad*2,24,C.text,750);if(copy)simpleText(copy,rect(r.left+pad,r.top+66,w-pad*2,copyH),{color:C.muted,maxLines:5});const bw=(w-pad*2-8*(buttons.length-1))/Math.max(1,buttons.length);buttons.forEach((a,i)=>button(a,rect(r.left+pad+i*(bw+8),r.bottom-68,bw,48),{center:true}));}
-  function entryScreen(n){background();mark(n,viewRect());const w=Math.min(400,vp.content.width),x=(vp.width-w)/2,y=Math.max(vp.safe.top+8,(vp.height-vp.safe.bottom-300)/2);panel(rect((vp.width-56)/2,y,56,56),C.lime,null,4);txt('B',(vp.width-56)/2+10,y-1,40,46,'#111605',850);txt('BREACH',x,y+88,w,44,C.text,850,{align:'center'});const version=q('[data-app-version]',n);if(version)simpleText(version,rect(x,y+145,w,22),{color:C.muted,maxLines:1});button(get('enterFullscreenBtn'),rect(x,y+194,w,52),{primary:true,label:'Enter Breach',center:true});const status=get('entryStatus');if(text(status))simpleText(status,rect(x,y+268,w,80),{color:cls(status,'error')?C.red:C.muted,maxLines:4});}
+  function entryScreen(n){
+    background();mark(n,viewRect());
+    const w=Math.min(420,vp.content.width-16),x=vp.safe.left+(vp.width-vp.safe.left-vp.safe.right-w)/2;
+    const h=vp.height-vp.safe.top-vp.safe.bottom,short=h<350,y=vp.safe.top+Math.max(4,(h-(short?222:292))/2);
+    const titleY=y+(short?16:66);
+    panel(rect(x+w/2-24,titleY-12,48,4),C.lime,null,0);
+    txt('BREACH',x,titleY,w,42,C.text,800,{align:'center'});
+    const version=q('[data-app-version]',n);
+    if(version)simpleText(version,rect(x,titleY+57,w,22),{color:C.muted,maxLines:1,align:'center'});
+    button(get('enterFullscreenBtn'),rect(x,titleY+89,w,56),{primary:true,label:'Enter Breach',center:true});
+    const status=get('entryStatus');
+    if(text(status))simpleText(status,rect(x,titleY+157,w,54),{color:cls(status,'error')?C.red:C.muted,maxLines:3});
+  }
   function connectionScreen(n){ctx.fillStyle='rgba(3,6,8,.88)';ctx.fillRect(0,0,vp.width,vp.height);const w=Math.min(420,vp.content.width),r=rect((vp.width-w)/2,(vp.height-188)/2,w,188);panel(r,C.raised,C.line);mark(n,r);ctx.beginPath();ctx.arc(r.left+30,r.top+37,9,performanceNow()/650,performanceNow()/650+Math.PI*1.45);ctx.strokeStyle=C.lime;ctx.lineWidth=3;ctx.stroke();simpleText(get('connectionText'),rect(r.left+54,r.top+27,w-78,72),{size:18,color:C.text,weight:650,maxLines:3});button(get('connectionCancelBtn'),rect(r.left+24,r.bottom-72,w-48,48),{center:true});}
   function keyboardScreen(n){
     ctx.fillStyle='#101713';ctx.fillRect(0,0,vp.width,vp.height);mark(n,viewRect());
@@ -140,7 +152,7 @@ export function createNativeRenderer({canvas,ui,onAfterAction=()=>{},inputOwner=
     let draft=text(value);ctx.font='550 15px '+THEME.font;while(draft.length&&ctx.measureText(draft).width>display.width-24)draft=draft.slice(1);
     txt(draft||text(placeholder),display.left+12,display.top+13,display.width-24,15,text(value)?C.text:C.dim,550,{maxLines:1});mark(value,display);mark(placeholder,display);
     button(done,rect(x+w-76,display.top,76,44),{label:editor?(n.dataset.submitLabel||'DONE'):'SEND',primary:true,center:true,fontSize:12});
-    const ky=display.bottom+12,gap=5,keyH=(bottom-ky-gap*3)/4,unit=(w-gap*9)/10,symbols=kb.dataset.symbols==='true';
+    const ky=display.bottom+6,gap=vp.height-vp.safe.top-vp.safe.bottom<340?3:4,keyH=(bottom-ky-gap*3)/4,unit=(w-gap*9)/10,symbols=kb.dataset.symbols==='true';
     mark(kb,rect(x,ky,w,bottom-ky));
     const row=(chars,y,offset=0)=>[...chars].forEach((char,i)=>button(keyOf(char),rect(x+offset+i*(unit+gap),y,unit,keyH),{center:true,fontSize:18,maxLines:1}));
     row(symbols?'1234567890':'qwertyuiop',ky);
@@ -183,8 +195,8 @@ export function createNativeRenderer({canvas,ui,onAfterAction=()=>{},inputOwner=
     // Only the frontmost screen can receive input. Earlier screens can remain
     // visible beneath overlays, but their hit targets never leak through.
     const signature=ordered.map(n=>n.id).join('|');if(signature!==lastScreen){cancelPointer('screen-change');inputOwner?.sync?.('native-screen-change');lastScreen=signature;}
-    ordered.forEach(n=>{activeScreen=n;hits=[];scrolls=[];if(menuScene?.draw({context:ctx,viewport:vp,screen:n,mark,hit}))return;switch(n.id){case'entryScreen':entryScreen(n);break;case'rotateGate':rotateScreen(n);break;case'lobbyQuitConfirm':case'mapDeleteConfirm':confirmScreen(n);break;case'connectionOverlay':connectionScreen(n);break;case'gameTextEditor':case'chatComposer':keyboardScreen(n);break;default:throw new Error('Native menu scene is unavailable for '+n.id);}});
-    activeScreen=ordered.at(-1)||null;if(noticeText){vp=fullViewport;clip=viewRect();const w=Math.min(620,vp.content.width),r=rect((vp.width-w)/2,vp.height-vp.safe.bottom-44,w,44);panel(r,C.raised,C.line);txt(noticeText,r.left+14,r.top+8,r.width-28,13,C.text,650,{maxLines:2,lineHeight:15,align:'center'});}mark(ui.root,viewRect());ui.root.layoutStyle={overflow:'hidden',display:'block'};canvas.style.pointerEvents=ordered.length?'auto':'none';return {viewport:vp,screens:ordered.map(n=>n.id),hits:[...hits],scrolls:[...scrolls],painted:[...new Set(painted)]};
+    ordered.forEach(n=>{activeScreen=n;hits=[];scrolls=[];if(menuScene?.draw({context:ctx,viewport:vp,screen:n,mark,hit,registerScroll:s=>scrolls.push(s)}))return;switch(n.id){case'entryScreen':entryScreen(n);break;case'rotateGate':rotateScreen(n);break;case'lobbyQuitConfirm':case'mapDeleteConfirm':confirmScreen(n);break;case'connectionOverlay':connectionScreen(n);break;case'gameTextEditor':case'chatComposer':keyboardScreen(n);break;default:throw new Error('Native menu scene is unavailable for '+n.id);}});
+    activeScreen=ordered.at(-1)||null;if(noticeText){vp=fullViewport;clip=viewRect();const w=Math.min(620,vp.content.width),r=rect((vp.width-w)/2,vp.height-vp.safe.bottom-(main.length?108:44),w,44);panel(r,C.raised,C.line);txt(noticeText,r.left+14,r.top+8,r.width-28,13,C.text,650,{maxLines:2,lineHeight:15,align:'center'});}mark(ui.root,viewRect());ui.root.layoutStyle={overflow:'hidden',display:'block'};canvas.style.pointerEvents=ordered.length?'auto':'none';return {viewport:vp,screens:ordered.map(n=>n.id),hits:[...hits],scrolls:[...scrolls],painted:[...new Set(painted)]};
   }
   function hitTest(x,y){for(let i=hits.length-1;i>=0;i--)if(inside(hits[i].rect,x,y)&&enabled(hits[i].node))return hits[i];return null;}
   function scrollAt(x,y){for(let i=scrolls.length-1;i>=0;i--)if(inside(scrolls[i].rect,x,y)&&(scrolls[i].max>0||scrolls[i].maxX>0))return scrolls[i];return null;}
@@ -200,7 +212,13 @@ export function createNativeRenderer({canvas,ui,onAfterAction=()=>{},inputOwner=
   }
   function cancelPointer(reason='cancel'){for(const id of [...previewPointers.keys()])cancelPreviewPointer(id,reason);if(!pointer)return;const p=pointer;pointer=null;dispatch(p.hit?.node,'pointercancel',{...p.start,pointerId:p.id,pointerType:p.type});inputOwner?.cancel?.(p.id,reason);try{canvas.releasePointerCapture?.(p.id);}catch{}dirty=true;}
   function down(e){if(e.button!==undefined&&e.button!==0)return;if(dirty||lastRevision!==ui.revision)render();const h=hitTest(e.clientX,e.clientY),s=scrollAt(e.clientX,e.clientY);if(e.pointerType==='touch'&&h?.node?.dataset?.menuPreview){beginPreviewPointer(e,h);return;}if(pointer&&e.pointerType==='touch'&&(e.pointerId??1)!==pointer.id){e.preventDefault();cancelPointer('multi-touch');return;}if(!h&&!s)return;e.preventDefault();e.stopPropagation();cancelPointer('new-pointer');inputOwner?.sync?.('pointerdown');const owner=inputOwner?.begin?.(e,{target:h?.node||s?.node});if(inputOwner&&!owner)return;const v=h?dispatch(h.node,'pointerdown',e):null;inputOwner?.sync?.('after-pointerdown');if(inputOwner&&!inputOwner.valid?.(owner)){inputOwner.cancel?.(e.pointerId,'down-transition');return;}pointer={id:e.pointerId??1,type:e.pointerType||'mouse',hit:h,scroll:s,start:eventFields(e),lastX:e.clientX,lastY:e.clientY,startX:e.clientX,startY:e.clientY,claimed:!!v?.defaultPrevented,moved:false,context:h?.node?.dataset?.actionContext,owner};ui.focus?.(h?.node||s?.node);try{canvas.setPointerCapture?.(pointer.id);}catch{}dirty=true;}
-  function move(e){const multi=previewPointers.get(e.pointerId);if(multi){if(inputOwner&&!inputOwner.valid?.(multi.owner)){cancelPreviewPointer(e.pointerId,'scope-change');return;}e.preventDefault();dispatch(multi.hit.node,'pointermove',e);dirty=true;return;}if(!pointer){const h=hitTest(e.clientX,e.clientY);if(hover!==h?.node){if(hover)dispatch(hover,'pointerleave',e);hover=h?.node;if(hover)dispatch(hover,'pointerenter',e);canvas.style.cursor=h?'pointer':'default';dirty=true;}return;}if((e.pointerId??1)!==pointer.id)return;if(inputOwner&&!inputOwner.valid?.(pointer.owner||pointer.id)){cancelPointer('scope-change');return;}e.preventDefault();const p=pointer,dx=e.clientX-p.lastX,dy=e.clientY-p.lastY,distance=Math.hypot(e.clientX-p.startX,e.clientY-p.startY);if(distance>7)p.moved=true;if(p.claimed&&p.hit)dispatch(p.hit.node,'pointermove',e);else if(p.scroll&&p.moved){if(p.scroll.maxX>0)p.scroll.node.scrollLeft=clamp(num(p.scroll.node.scrollLeft)-dx,0,p.scroll.maxX);p.scroll.node.scrollTop=clamp(num(p.scroll.node.scrollTop)-dy,0,p.scroll.max);dirty=true;}else if(p.hit)dispatch(p.hit.node,'pointermove',e);p.lastX=e.clientX;p.lastY=e.clientY;}
+  function move(e){const multi=previewPointers.get(e.pointerId);if(multi){if(inputOwner&&!inputOwner.valid?.(multi.owner)){cancelPreviewPointer(e.pointerId,'scope-change');return;}e.preventDefault();dispatch(multi.hit.node,'pointermove',e);dirty=true;return;}if(!pointer){const h=hitTest(e.clientX,e.clientY);if(hover!==h?.node){if(hover)dispatch(hover,'pointerleave',e);hover=h?.node;if(hover)dispatch(hover,'pointerenter',e);canvas.style.cursor=h?'pointer':'default';dirty=true;}return;}if((e.pointerId??1)!==pointer.id)return;if(inputOwner&&!inputOwner.valid?.(pointer.owner||pointer.id)){cancelPointer('scope-change');return;}e.preventDefault();const p=pointer,dx=e.clientX-p.lastX,dy=e.clientY-p.lastY,distance=Math.hypot(e.clientX-p.startX,e.clientY-p.startY);if(distance>7)p.moved=true;if(p.moved&&!p.axis)p.axis=Math.abs(e.clientX-p.startX)>Math.abs(e.clientY-p.startY)?'x':'y';
+    if(p.scroll&&p.claimed&&p.hit?.node?.dataset?.gameControl==='slider'&&p.type==='touch'){
+      if(!p.axis)return;
+      if(p.axis==='y'){dispatch(p.hit.node,'pointercancel',e);p.claimed=false;}
+    }
+    if(p.scroll&&p.axis==='x'&&p.hit?.node?.dataset?.menuRail){dispatch(p.hit.node,'pointermove',e);dirty=true;}
+    else if(p.claimed&&p.hit)dispatch(p.hit.node,'pointermove',e);else if(p.scroll&&p.moved){if(p.scroll.maxX>0)p.scroll.node.scrollLeft=clamp(num(p.scroll.node.scrollLeft)-dx,0,p.scroll.maxX);if("offset" in p.scroll)p.scroll.offset-=dy;else p.scroll.node.scrollTop=clamp(num(p.scroll.node.scrollTop)-dy,0,p.scroll.max);dirty=true;}else if(p.hit)dispatch(p.hit.node,'pointermove',e);p.lastX=e.clientX;p.lastY=e.clientY;}
   function up(e){
     const multi=previewPointers.get(e.pointerId);if(multi){previewPointers.delete(e.pointerId);e.preventDefault();e.stopPropagation();const ended=inputOwner?.end?.(e);dispatch(multi.hit.node,ended?.valid===false?'pointercancel':'pointerup',e);try{canvas.releasePointerCapture?.(e.pointerId);}catch{}dirty=true;return;}
     if(dirty||lastRevision!==ui.revision)render();
@@ -218,13 +236,13 @@ export function createNativeRenderer({canvas,ui,onAfterAction=()=>{},inputOwner=
       }
     }finally{try{canvas.releasePointerCapture?.(p.id);}catch{}dirty=true;}
   }
-  function wheel(e){const h=hitTest(e.clientX,e.clientY);if(h?.node?.dataset?.menuPreview||h?.node?.dataset?.menuRail){e.preventDefault();ui.dispatch?.(h.node,'wheel',{...eventFields(e),deltaX:e.deltaX,deltaY:e.deltaY});dirty=true;return;}const s=scrollAt(e.clientX,e.clientY);if(!s)return;e.preventDefault();if(s.maxX>0&&(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.shiftKey))s.node.scrollLeft=clamp(num(s.node.scrollLeft)+num(e.deltaX||e.deltaY),0,s.maxX);else s.node.scrollTop=clamp(num(s.node.scrollTop)+num(e.deltaY),0,s.max);dirty=true;}
+  function wheel(e){const h=hitTest(e.clientX,e.clientY);if((h?.node?.dataset?.menuPreview||h?.node?.dataset?.menuRail)&&(!scrollAt(e.clientX,e.clientY)||e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))){e.preventDefault();ui.dispatch?.(h.node,'wheel',{...eventFields(e),deltaX:e.deltaX,deltaY:e.deltaY});dirty=true;return;}const s=scrollAt(e.clientX,e.clientY);if(!s)return;e.preventDefault();if(s.maxX>0&&(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.shiftKey))s.node.scrollLeft=clamp(num(s.node.scrollLeft)+num(e.deltaX||e.deltaY),0,s.maxX);else if("offset" in s)s.offset+=num(e.deltaY);else s.node.scrollTop=clamp(num(s.node.scrollTop)+num(e.deltaY),0,s.max);dirty=true;}
   function listen(target,type,fn,options){target?.addEventListener?.(type,fn,options);removers.push(()=>target?.removeEventListener?.(type,fn,options));}
   listen(canvas,'pointerleave',e=>{if(hover)dispatch(hover,'pointerleave',e);hover=null;dirty=true;});listen(canvas,'pointerdown',down,{passive:false});listen(canvas,'pointermove',move,{passive:false});listen(canvas,'pointerup',up,{passive:false});listen(canvas,'pointercancel',e=>{if(!cancelPreviewPointer(e.pointerId,'pointercancel'))cancelPointer('pointercancel');});listen(canvas,'lostpointercapture',e=>{if(previewPointers.has(e.pointerId))cancelPreviewPointer(e.pointerId,'capture-lost');else if(pointer?.id===e.pointerId)cancelPointer('capture-lost');});listen(canvas,'wheel',wheel,{passive:false});listen(canvas,'contextmenu',e=>{e.preventDefault();cancelPointer('contextmenu');});listen(globalThis,'blur',()=>cancelPointer('blur'));listen(globalThis,'resize',()=>resize());
   const unsubscribe=ui.subscribe?.(()=>{dirty=true;});if(unsubscribe)removers.push(unsubscribe);const unsubOwner=inputOwner?.subscribe?.(()=>{if(pointer&&inputOwner.valid?.(pointer.owner||pointer.id)===false)cancelPointer('owner-change');for(const [id,p]of previewPointers)if(!inputOwner.valid?.(p.owner))cancelPreviewPointer(id,'owner-change');});if(unsubOwner)removers.push(unsubOwner);
   function resize(width,height,pixelRatio){if(disposed)return;if(typeof width==='object'){const opt=width;width=opt.width;height=opt.height;pixelRatio=opt.dpr;safeArea=opt.safeArea||safeArea;}vp=computeNativeViewport(width||globalThis.innerWidth||canvas.width,height||globalThis.innerHeight||canvas.height,safeArea);dpr=clamp(num(pixelRatio,globalThis.devicePixelRatio||1),1,3);const pw=Math.round(vp.width*dpr),ph=Math.round(vp.height*dpr);if(canvas.width!==pw)canvas.width=pw;if(canvas.height!==ph)canvas.height=ph;canvas.style.width=`${vp.width}px`;canvas.style.height=`${vp.height}px`;cancelPointer('resize');dirty=true;return vp;}
   function tick(){if(disposed)return;if(menuScene&&['menu','lobbyScreen','pause','loadoutPanel','settingsPanel','adminPanel'].includes(activeScreen?.id)){const now=performance.now();if(now-lastMenuFrame<32)return;lastMenuFrame=now;}const notice=activeScreen?getNotice():null,noticeKey=notice?.text?`${notice.text}|${notice.until||''}`:'';if(noticeKey!==lastNoticeKey)dirty=true;if(menuScene&&['menu','lobbyScreen','pause','loadoutPanel','settingsPanel','adminPanel'].includes(activeScreen?.id)||dirty||lastRevision!==ui.revision||activeScreen?.id==='connectionOverlay'||qa('canvas[data-loadout-preview]').some(n=>shown(n)&&n._rect?.width))return render();}
-  function ensureVisible(n){for(const s of scrolls){if(!s.node.contains?.(n))continue;const r=n._rect;if(!r?.height)continue;if(r.top<s.rect.top)s.node.scrollTop=Math.max(0,num(s.node.scrollTop)-(s.rect.top-r.top)-8);else if(r.bottom>s.rect.bottom)s.node.scrollTop=Math.min(s.max,num(s.node.scrollTop)+r.bottom-s.rect.bottom+8);dirty=true;}}
+  function ensureVisible(n){for(const s of scrolls){if("offset" in s||!s.node.contains?.(n))continue;const r=n._rect;if(!r?.height)continue;if(r.top<s.rect.top)s.node.scrollTop=Math.max(0,num(s.node.scrollTop)-(s.rect.top-r.top)-8);else if(r.bottom>s.rect.bottom)s.node.scrollTop=Math.min(s.max,num(s.node.scrollTop)+r.bottom-s.rect.bottom+8);dirty=true;}}
   resize();
   return {render,tick,resize,hitTest,ensureVisible,cancel:cancelPointer,get viewport(){return vp;},get hits(){return hits;},get scrollRegions(){return scrolls;},get visibleScreens(){return lastScreen?lastScreen.split('|'):[];},invalidate(){dirty=true;},destroy(){disposed=true;cancelPointer('destroy');removers.forEach(fn=>fn());ctx.clearRect(0,0,canvas.width,canvas.height);}};
 }

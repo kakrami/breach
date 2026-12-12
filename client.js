@@ -1,22 +1,22 @@
-import {normalizePlayerName} from './player-name.js?v=2.22.2';
-import {createSessionNetworkOwner} from './session-network.js?v=2.22.2';
-import {createRoomBrowser} from './room-discovery.js?v=2.22.2';
-import {resolveDamageSource, damageSourceYaw, addDamageIndicator, drawDamageIndicatorLayer} from './damage-indicators.js?v=2.22.2';
-import {battleRifleCycle} from './battle-rifle.js?v=2.22.2';
-import {createWeaponModel, selectWeaponComponents, poseWeaponModel} from './weapon-models.js?v=2.22.2';
-import {compileInfectionWorld} from './infection-world.js?v=2.22.2';
-import {createInfectionFieldPresentation} from './infection-presentation.js?v=2.22.2';
-import {resolveWeaponRules} from './game-config.js?v=2.22.2';
-import {armoryStatRows,weaponPerformance} from './armory-stats.js?v=2.22.2';
-import {createInfectionVisuals} from './infection-models.js?v=2.22.2';
-import { drawMatchScoreboard, drawMatchShop, drawMatchDeath, drawMatchTarget, drawMatchNotice, drawMatchReplay, createMatchMenuController } from './match-menu-ui.js?v=2.22.2';
-import { matchScoreboardPresentation, matchSurvivalText, mergeRoomResult } from './match-results.js?v=2.22.2';
-import { createNativeUi, nativeStyle, isWidget } from './native-ui.js?v=2.22.2';
-import { createNativeScreenTree } from './native-screen-tree.js?v=2.22.2';
-import { createGameMenu } from './game-menu.js?v=2.22.2';
-import { createMenuScene } from './menu-scene.js?v=2.22.2';
-import { createNativeRenderer } from './native-layout.js?v=2.22.2';
-import { createCanvasInputOwner, installCanvasInteractionGuards } from './canvas-input.js?v=2.22.2';
+import {normalizePlayerName} from './player-name.js?v=2.25.0';
+import {createSessionNetworkOwner} from './session-network.js?v=2.25.0';
+import {createRoomBrowser} from './room-discovery.js?v=2.25.0';
+import {resolveDamageSource, damageSourceYaw, addDamageIndicator, drawDamageIndicatorLayer} from './damage-indicators.js?v=2.25.0';
+import {battleRifleCycle} from './battle-rifle.js?v=2.25.0';
+import {createWeaponModel, selectWeaponComponents, poseWeaponModel} from './weapon-models.js?v=2.25.0';
+import {compileInfectionWorld} from './infection-world.js?v=2.25.0';
+import {createInfectionFieldPresentation} from './infection-presentation.js?v=2.25.0';
+import {resolveWeaponRules} from './game-config.js?v=2.25.0';
+import {armoryStatRows,weaponPerformance} from './armory-stats.js?v=2.25.0';
+import {createInfectionVisuals} from './infection-models.js?v=2.25.0';
+import { drawMatchScoreboard, drawMatchShop, drawMatchDeath, drawMatchTarget, drawMatchNotice, drawMatchReplay, createMatchMenuController } from './match-menu-ui.js?v=2.25.0';
+import { matchScoreboardPresentation, matchSurvivalText, mergeRoomResult } from './match-results.js?v=2.25.0';
+import { createNativeUi, nativeStyle, isWidget } from './native-ui.js?v=2.25.0';
+import { createNativeScreenTree } from './native-screen-tree.js?v=2.25.0';
+import { createGameMenu } from './game-menu.js?v=2.25.0';
+import { createMenuScene } from './menu-scene.js?v=2.25.0';
+import { createNativeRenderer } from './native-layout.js?v=2.25.0';
+import { createCanvasInputOwner, installCanvasInteractionGuards } from './canvas-input.js?v=2.25.0';
 // Replay presentation is optional during initial loadout normalization.
 let replayPlayback=null;
 const browserDocument = globalThis.document;
@@ -26,47 +26,47 @@ const getComputedStyle = el => isWidget(el) ? nativeStyle(el) : globalThis.getCo
 // Native scene-graph construction. Text is never interpreted as markup or browser UI.
 function uiNode(type,text='',classes='',attrs={},children=[]){const node=document.createElement(type);if(classes)node.className=classes;for(const [key,value] of Object.entries(attrs)){if(value!==false&&value!==null&&value!==undefined)node.setAttribute(key,value===true?'':String(value));}if(text!==null&&text!=='')node.textContent=String(text);node.append(...children.filter(Boolean));return node;}
 const uiCopy=(title,detail='')=>[uiNode('strong',title),...(detail?[uiNode('small',detail)]:[])];
-import { createBossPresentation, updateBossPresentation, createMoonSupplyPresentation } from './mode-presentation.js?v=2.22.2';
-import { actorScale, actorDimensions, roleMovement } from './actor-rules.js?v=2.22.2';
-import {INFECTION,INFECTION_ROUND_INTENTS,INFECTION_CLASSES,infectionBuildSite,infectionAbilityActive,isInfectionPrimaryWeapon,infectionClass,infectionPrice,INFECTION_SHOP as INFECTION_CATALOG,infectionPurchaseAvailability,infectionShopItems,infectionPublicState} from './infection-rules.js?v=2.22.2';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from './road-path.js?v=2.22.2';
+import { createBossPresentation, updateBossPresentation, createMoonSupplyPresentation } from './mode-presentation.js?v=2.25.0';
+import { actorScale, actorDimensions, roleMovement } from './actor-rules.js?v=2.25.0';
+import {INFECTION,INFECTION_ROUND_INTENTS,INFECTION_CLASSES,infectionBuildSite,infectionAbilityActive,isInfectionPrimaryWeapon,infectionClass,infectionPrice,INFECTION_SHOP as INFECTION_CATALOG,infectionPurchaseAvailability,infectionShopItems,infectionPublicState} from './infection-rules.js?v=2.25.0';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from './road-path.js?v=2.25.0';
 let EditorScene;
-import { BUILDING_MATERIALS } from './object-catalog.js?v=2.22.2';
-import { authoredYaw, collisionDebugShapes } from './geometry-contract.js?v=2.22.2';
-import { createMoonSky } from './mod-environment.js?v=2.22.2';
-import * as HighlandsGeometry from './world-geometry.js?v=2.22.2';
-import * as DepotGeometry from './world-geometry-depot.js?v=2.22.2';
-import * as YardGeometry from './world-geometry-yard.js?v=2.22.2';
-import * as MoonGeometry from './world-geometry-moon.js?v=2.22.2';
-import * as MoonWorldCollision from './world-collision-moon.js?v=2.22.2';
-import * as RigGeometry from './world-geometry-rig.js?v=2.22.2';
-import * as HighlandsWorldCollision from './world-collision.js?v=2.22.2';
-import * as DepotWorldCollision from './world-collision-depot.js?v=2.22.2';
-import * as YardWorldCollision from './world-collision-yard.js?v=2.22.2';
-import * as RigWorldCollision from './world-collision-rig.js?v=2.22.2';
+import { BUILDING_MATERIALS } from './object-catalog.js?v=2.25.0';
+import { authoredYaw, collisionDebugShapes } from './geometry-contract.js?v=2.25.0';
+import { createMoonSky } from './mod-environment.js?v=2.25.0';
+import * as HighlandsGeometry from './world-geometry.js?v=2.25.0';
+import * as DepotGeometry from './world-geometry-depot.js?v=2.25.0';
+import * as YardGeometry from './world-geometry-yard.js?v=2.25.0';
+import * as MoonGeometry from './world-geometry-moon.js?v=2.25.0';
+import * as MoonWorldCollision from './world-collision-moon.js?v=2.25.0';
+import * as RigGeometry from './world-geometry-rig.js?v=2.25.0';
+import * as HighlandsWorldCollision from './world-collision.js?v=2.25.0';
+import * as DepotWorldCollision from './world-collision-depot.js?v=2.25.0';
+import * as YardWorldCollision from './world-collision-yard.js?v=2.25.0';
+import * as RigWorldCollision from './world-collision-rig.js?v=2.25.0';
 import {
   APP_VERSION, BUILD_ID, PROTOCOL_VERSION, ROOM_CODE_LENGTH, MAX_PLAYERS, MAX_BOTS_PER_TEAM, MAX_MATCH_BOTS, REPLAY_PRE_MS, REPLAY_POST_MS, REPLAY_FINAL_SLOW_PRE_MS, REPLAY_FINAL_SLOW_POST_MS, REPLAY_FINAL_SLOW_RATE, WEAPON_ORDER, PRIMARY_WEAPONS, SECONDARY_WEAPONS, WEAPON_SPECS, ATTACHMENT_SLOTS, ATTACHMENTS, normalizeWeaponAttachments, attachmentOptionsForWeapon, attachmentModsForWeapon, attachmentAccuracyModsForWeapon, attachmentAdsMoveAddForWeapon, resolveWeaponSpec, resolveWeaponAccuracy, attachmentSoundScale, weaponHasAttachment, weaponSpreadRadians, weaponHeatAfterDelay, weaponHeatAfterShot, CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER, EQUIPMENT_CAPS, EQUIPMENT_SPECS, TACTICAL_EQUIPMENT, LETHAL_EQUIPMENT, normalizeTactical, normalizeLethal, equipmentForLoadout, LOADOUT_CLASS_COUNT, LOADOUT_CLASS_IDS, normalizeLoadoutClassId, normalizeLoadoutClassName, normalizeLoadoutDefinition, defaultLoadoutClasses, normalizeLoadoutClasses, loadoutClassById,
   DEFAULT_WORLD_SETTINGS, DEFAULT_MATCH_RULES, GAME_MODES, DEFAULT_GAME_MODE, normalizeGameMode, gameModeSpec, normalizeWorldSettings, normalizeGameMod, gameModSpec, GAME_MOD_ORDER, modMovement, modGravity, MOVEMENT_FEEL, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS, EQUIPMENT_WEAPON_RECOVER_MS, TACTICAL_THROW_SPEED, TACTICAL_THROW_LOFT, TACTICAL_GRAVITY, equipmentCollisionRadius, SMOKE_DURATION_MS, SMOKE_LOS_RADIUS_SCALE, SMOKE_GROW_MS, SMOKE_START_SCALE, GROUND_FOLLOW_DROP,
   DEFAULT_MAP_ID, normalizeMapId, mapSpec, KILLSTREAK_ORDER, KILLSTREAK_SPECS, KILLSTREAK_SELECTION_COUNT, DEFAULT_KILLSTREAK_SELECTION, normalizeKillstreak, normalizeKillstreakSelection
-} from './game-config.js?v=2.22.2';
-import { RELATIONSHIP, RELATIONSHIP_COLORS, normalizeTeam, otherTeam, teamLabel, teamKey, factionColor, factionUniform, relationshipFor, relationshipColor } from './team-model.js?v=2.22.2';
-import { createProjectileCollisionGrid } from './collision-grid.js?v=2.22.2';
-import { createAudioEngine } from './audio-engine.js?v=2.22.2';
-import { normalizeMatchState as normalizeSharedMatchState } from './match-model.js?v=2.22.2';
-import { MATCH_STATUS, matchAllowsLobbyEdits, matchAllowsMovement, matchAllowsCombat, matchPhaseChanged } from './gameplay-phase.js?v=2.22.2';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, advanceVerticalMotion, advanceKnockback, sweepHorizontalMovement, createTraversalPlan, traversalPose, tacticalThrowVelocity, LADDER_CLIMB_SPEED, ladderById, ladderFrame, ladderClimbPoint, ladderBottomExitPoint, ladderTopExitPoint, findLadderEntry, ladderClimbStep } from './movement-model.js?v=2.22.2';
-import { SHELL_PANEL, createSessionShell, detectInputPlatform } from './app-lifecycle.js?v=2.22.2';
-import { GAMEPAD_BUTTON, createGamepadInput } from './gamepad-input.js?v=2.22.2';
-import { createControllerRecording } from './controller-recording.js?v=2.22.2';
-import { createPointerSessions } from './pointer-sessions.js?v=2.22.2';
-import { createSafeStorage } from './browser-storage.js?v=2.22.2';
-import { createIntegratedMapBuilder } from './map-builder.js?v=2.22.2';
-import { createUiFocusScope } from './ui-focus.js?v=2.22.2';
-import { createUiGestures } from './ui-gestures.js?v=2.22.2';
-import { CUSTOM_MAP_DEFINITION } from './authored-map-custom.js?v=2.22.2';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy, AUTHORED_ROAD_MARKING_POLICY } from './authored-world-geometry.js?v=2.22.2';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=2.22.2';
-import { sanitizeUploadedMapDefinition, customMapSummary, customMapFingerprint } from './uploaded-map.js?v=2.22.2';
+} from './game-config.js?v=2.25.0';
+import { RELATIONSHIP, RELATIONSHIP_COLORS, normalizeTeam, otherTeam, teamLabel, teamKey, factionColor, factionUniform, relationshipFor, relationshipColor } from './team-model.js?v=2.25.0';
+import { createProjectileCollisionGrid } from './collision-grid.js?v=2.25.0';
+import { createAudioEngine } from './audio-engine.js?v=2.25.0';
+import { normalizeMatchState as normalizeSharedMatchState } from './match-model.js?v=2.25.0';
+import { MATCH_STATUS, matchAllowsLobbyEdits, matchAllowsMovement, matchAllowsCombat, matchPhaseChanged } from './gameplay-phase.js?v=2.25.0';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, advanceVerticalMotion, advanceKnockback, sweepHorizontalMovement, createTraversalPlan, traversalPose, tacticalThrowVelocity, LADDER_CLIMB_SPEED, ladderById, ladderFrame, ladderClimbPoint, ladderBottomExitPoint, ladderTopExitPoint, findLadderEntry, ladderClimbStep } from './movement-model.js?v=2.25.0';
+import { SHELL_PANEL, createSessionShell, detectInputPlatform } from './app-lifecycle.js?v=2.25.0';
+import { GAMEPAD_BUTTON, createGamepadInput } from './gamepad-input.js?v=2.25.0';
+import { createControllerRecording } from './controller-recording.js?v=2.25.0';
+import { createPointerSessions } from './pointer-sessions.js?v=2.25.0';
+import { createSafeStorage } from './browser-storage.js?v=2.25.0';
+import { createIntegratedMapBuilder } from './map-builder.js?v=2.25.0';
+import { createUiFocusScope } from './ui-focus.js?v=2.25.0';
+import { createUiGestures } from './ui-gestures.js?v=2.25.0';
+import { CUSTOM_MAP_DEFINITION } from './authored-map-custom.js?v=2.25.0';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy, AUTHORED_ROAD_MARKING_POLICY } from './authored-world-geometry.js?v=2.25.0';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=2.25.0';
+import { sanitizeUploadedMapDefinition, customMapSummary, customMapFingerprint } from './uploaded-map.js?v=2.25.0';
 
 const preferences=createSafeStorage('localStorage');
 const FALLBACK_CUSTOM_MAP_DEFINITION=sanitizeUploadedMapDefinition(CUSTOM_MAP_DEFINITION);
@@ -1040,10 +1040,10 @@ function handleViewportChange(metrics){
   applyViewportSize(metrics);
 }
 
-let matchCanvasLayout=null,matchCanvasLayoutKey='',matchCanvasShopScroll=0,matchCanvasShopReleasedPointer=false;
+let matchListOffset=0,matchCanvasLayout=null,matchCanvasLayoutKey='',matchCanvasShopScroll=0,matchCanvasShopReleasedPointer=false;
 const matchCanvasPointers=new Set();
 const matchCanvasMenus=createMatchMenuController({
-  onScroll(value,layout){if(layout.kind==='shop')matchCanvasShopScroll=value;hudLastDraw=0;},
+  onScroll(value,layout){if(layout.kind==='shop')matchCanvasShopScroll=value;else matchListOffset=value;hudLastDraw=0;},
   onPage(value){scoreboardPage=value;hudLastDraw=0;},
   onTab(direction,layout){if(layout?.kind==='shop'){const tabs=infectionTabs();setInfectionTab(tabs[(tabs.findIndex(t=>t.id===infectionShopTab)+direction+tabs.length)%tabs.length].id);}},
   onFocus(id,layout){if(layout?.kind==='shop'){const row=layout.focusTargets.find(row=>row.id===id);if(Number.isInteger(row?.index))infectionShopIndex=row.index;}hudLastDraw=0;},
@@ -1089,7 +1089,7 @@ startVersionWatcher();
 syncMusicUI();
 syncPlayerSettingsUI();
 
-const ENGINE_MODULE_URL = './vendor/three.module.min.js?v=2.22.2';
+const ENGINE_MODULE_URL = './vendor/three.module.min.js?v=2.25.0';
 let engineReady=false, engineLoadPromise=null, engineInitialized=false;
 
 async function ensureThreeEngine(){
@@ -1097,7 +1097,7 @@ async function ensureThreeEngine(){
   if(engineLoadPromise)return engineLoadPromise;
   engineLoadPromise=(async()=>{
     try{
-      const mod=await import(ENGINE_MODULE_URL);EditorScene||=(await import('./editor-scene.js?v=2.22.2')).EditorScene;
+      const mod=await import(ENGINE_MODULE_URL);EditorScene||=(await import('./editor-scene.js?v=2.25.0')).EditorScene;
       if(!mod?.WebGLRenderer||!mod?.Scene||!mod?.Vector3)throw new Error('Bundled 3D engine is invalid');
       THREE=mod;
       position=new THREE.Vector3(0,0,0);
@@ -1154,7 +1154,8 @@ function createIntegratedMenuAdapter(){
   ].map(([id,label,unit,decimals])=>({id,label,unit,decimals})):[['Damage','Damage','',0],['Speed','Projectile speed',' m/s',0],['Reload','Reload time',' s',2],['Cooldown','Fire rate',' RPM',0],['Recoil','Recoil','%',0]].map(([suffix,label,unit,decimals])=>({id:'set'+weapon[0].toUpperCase()+weapon.slice(1)+suffix,label,unit,decimals}));
   return {
     snapshot(){const surface=shell.inLobby?'lobby':'match',classes=loadoutClassesForSurface(surface),id=loadoutEditClass[surface]||activeClassId,item=loadoutClassById(classes,id,selectedLoadout()),rules=lobbyMatchDraft||committedLobbyMatchDraft(),map=lobbyMapDraft||currentMapId;return {fullscreenSupported:!!shell.snapshot().fullscreenSupported,
-      lastResult:roomLastResult,selfId:clientId,inputMode:activeInputMode,name:myName||nameInput.value||'Operator',code:codeInput.value,status:menuStatus.textContent,room:currentRoom,host:isMatchAdmin,inLobby:shell.inLobby,inMatch:shell.inMatch,godMode,mode:lobbyDisplayMode(),rules,map,mapName:displayMapSpec(map).name,team:myTeam,roster:adminPlayerSnapshot().map(p=>({...p,owner:p.id===matchOwnerId})),rolesAssigned:!shell.inLobby,spawnProblem:infectionStartProblem,canStart:isMatchAdmin&&!$('lobbyStartBtn').disabled,
+      clock:shell.inMatch&&shell.paused?matchClockText():'',score:shell.inMatch&&shell.paused&&currentModeSpec().scoreType==='team'?teamScores():null,
+      touchDevice:isTouch,lastResult:roomLastResult,selfId:clientId,inputMode:activeInputMode,name:myName||nameInput.value||'Operator',code:codeInput.value,status:menuStatus.textContent,room:currentRoom,host:isMatchAdmin,inLobby:shell.inLobby,inMatch:shell.inMatch,godMode,mode:lobbyDisplayMode(),rules,map,mapName:displayMapSpec(map).name,team:myTeam,roster:adminPlayerSnapshot().map(p=>({...p,owner:p.id===matchOwnerId})),rolesAssigned:!shell.inLobby,spawnProblem:infectionStartProblem,canStart:isMatchAdmin&&!$('lobbyStartBtn').disabled,
       classes,classId:id,className:item.name,currentClass:activeClassId,currentClassName:loadoutClassById(loadoutClasses,activeClassId,selectedLoadout()).name,queuedClassName:(pendingClassId||pendingLoadout)?loadoutClassById(loadoutClasses,pendingClassId||activeClassId,selectedLoadout()).name:'',startingClass:currentLobbyStartingClassId(),playClass:pendingClassId||activeClassId,pendingClass:!!pendingClassId,loadout:loadoutDraftForSurface(surface),streaks:shell.inLobby?stableKillstreakDraft():[...killstreakSelection],streakLocked:shell.inMatch||lobbyKillstreakSyncPending,
       fullscreen:shell.fullscreen,settings:{...playerSettings,...Object.fromEntries(settingPreview),mute:masterMuted},recording:diagnosticsRecordingEnabled(),diagnosticsStatus:$('diagnosticsStatus')?.textContent,
       rosterOnly:adminRosterOnly,canSwitchTeam:currentModeSpec().teamBased&&!currentModeSpec().cooperative&&currentGameMode()!=='infection',teamSwitchLabel:pendingTeam?'Queued for '+teamLabel(pendingTeam):teamLabel(myTeam)+' → '+teamLabel(otherTeam(myTeam)),adminTab:activeAdminTab,maps:mapLibraryMine,mapsLoading:mapLibraryLoading,selectedMap:selectedLibraryMap?.id,custom:matchCustom};},
@@ -1163,7 +1164,7 @@ function createIntegratedMenuAdapter(){
     liveBots:adjustAdminBotCount,bots:adjustLobbyBotDraft,team(team){if(socket?.readyState===WebSocket.OPEN)send({t:'team',team});},mode:setLobbyModeDraft,map:setLobbyMapDraft,
     rule(key,value){if(!isMatchAdmin||!matchAllowsLobbyEdits(matchState))return;const controls={difficulty:lobbyBotDifficulty,scoreLimit:lobbyScoreLimit,timeLimit:lobbyTimeLimit,minimap:lobbyMinimapMode};if(controls[key]){setGameControlValue(controls[key],value);updateLobbyMatchDraftFromControls();}},
     refreshMaps(){mapGalleryTab='mine';void refreshMapLibrary({quiet:true});},savedMap:selectLibraryMap,
-    liveRooms(){return [...matchList.querySelectorAll('.match')].map(row=>({label:[row.querySelector('.match-code')?.textContent,row.querySelector('.match-meta')?.textContent].join(' · '),action:()=>row.querySelector('button')?.click()}));},
+    liveRooms(){return [...matchList.querySelectorAll('.match')].map(row=>({capacity:[...row.querySelectorAll('.match-meta')].at(-1)?.textContent,label:[row.querySelector('.match-code')?.textContent,row.querySelector('.match-meta')?.textContent].join(' · '),action:()=>row.querySelector('button')?.click()}));},
     roomBrowser:()=>roomBrowser.snapshot(),nextRooms:()=>roomBrowser.next(),previousRooms:()=>roomBrowser.previous(),
     openSettings:openPlayerSettings,openLoadout:openMatchLoadout,closeLoadout:closeMatchLoadout,
     closeAdmin:closeAdminPanel,
@@ -5560,6 +5561,7 @@ function matchCanvasCurrentKey(){
 function matchCanvasReady(){return !!matchCanvasLayout&&matchCanvasLayoutKey===matchCanvasCurrentKey();}
 function setMatchCanvasLayout(layout){
   const key=matchCanvasCurrentKey();if(!key)return layout;
+  if(key!==matchCanvasLayoutKey)matchListOffset=0;
   if(key!==matchCanvasLayoutKey&&layout.kind==='shop'){
     keys.clear();resetTouchInput();clearFireInput();cancelEquipmentAction();clearControllerGameplayInput();stopSlide();cancelSprint();joy.x=joy.y=0;jumpBufferedUntil=0;traversalIntentUntil=0;traversalConsumedIntentSeq=traversalIntentSeq;matchCanvasShopScroll=0;layout.scroll=0;
     if(activeInputMode===INPUT_MODE.KEYBOARD_MOUSE&&playerPointerLocked()){matchCanvasShopReleasedPointer=true;(browserDocument.exitPointerLock||browserDocument.webkitExitPointerLock)?.call(browserDocument);}
@@ -5567,7 +5569,7 @@ function setMatchCanvasLayout(layout){
   matchCanvasLayout=layout;matchCanvasLayoutKey=key;matchCanvasMenus.setLayout(key,layout);return layout;
 }
 function setMatchCustomization(value){const next=!!value;if(next!==matchCustom){matchCustom=next;hudLayout=null;hudLastDraw=0;}}
-function matchCanvasOptions({final=false,roundEnd=false}={}){return{...matchScoreboardPresentation(matchState,{final,roundEnd,selfId:clientId,selfTeam:myTeam,custom:matchCustom,rounds:INFECTION.rounds,rows:final?allCombatStats():undefined}),w:viewW,h:viewH,safe:(hudLayout||computeHudLayout()).safe,controller:controllerInputActive(),focusId:matchCanvasMenus.getFocus()};}
+function matchCanvasOptions({final=false,roundEnd=false}={}){return{scroll:matchCanvasReady()?matchListOffset:0,...matchScoreboardPresentation(matchState,{final,roundEnd,selfId:clientId,selfTeam:myTeam,custom:matchCustom,rounds:INFECTION.rounds,rows:final?allCombatStats():undefined}),w:viewW,h:viewH,safe:(hudLayout||computeHudLayout()).safe,controller:controllerInputActive(),focusId:matchCanvasMenus.getFocus()};}
 function matchCanvasRows(){const spec=currentModeSpec(),final=matchState.status==='ended';return allCombatStats().map(p=>{const infection=samePlayerId(p.id,clientId)?localInfection:infectionActorStates.get(p.id);return{...p,infectionStats:infection?.[final?'infectionTotals':'infectionStats'],survivalMs:infection?.[final?'survivalTotalMs':'survivalMs'],color:relationshipColor(relationshipFor({self:samePlayerId(p.id,clientId),bot:p.bot,viewerTeam:myTeam,actorTeam:p.team,teamBased:spec.teamBased})),teamLabel:spec.teamBased?teamLabel(p.team):''};});}
 function matchCanvasSubtitle(){return matchScoreboardPresentation(matchState,{custom:matchCustom,rounds:INFECTION.rounds}).subtitle;}
 function matchCanvasPointerDown(e){
@@ -5709,7 +5711,7 @@ function drawInfectionShop(c,w,h){
   const reserved=Math.max(0,Number(localInfection.infectionReservedCash)||0),available=Math.max(0,localCash-reserved);
   const items=infectionItems().map(([id,label,price],index)=>{const spec=INFECTION_CATALOG[id],status=infectionShopStatus(id);return{id,label:spec.classId?`${label} · ${infectionClass(spec.classId).ability}`:label,price,index,detail:spec.detail,unavailable:!status.accepted,status:status.cancel?'RESERVED · CANCEL':status.accepted?(spec.classId?`${infectionClass(spec.classId).hp} HP · FREE`:price?`${price} CREDITS · RESERVE`:'FREE · EQUIP'):status.reason==='insufficient_packs'?`NEED ${Math.max(0,price-available)} MORE`:status.reason.replaceAll('_',' ').toUpperCase()};});
   const seconds=Math.max(0,Math.ceil(((hp<=0?wastedUntil:matchState.infectionPhaseEndsAt)-serverNow())/1000)),phaseLabel=matchState.infectionPhase==='buy'?`${seconds}s SAFE PREP · CLOSE TO MOVE`:`RESPAWN ${seconds}s · CHOICE NEVER DELAYS SPAWN`;
-  const layout=setMatchCanvasLayout(drawMatchShop(c,{...matchCanvasOptions(),items,tabs:infectionTabs(),activeTab:infectionShopTab,currency:'CREDITS',balanceLabel:localInfected?'FREE CLASS · CHANGES ON NEXT SPAWN':`${localCash} CR · ${reserved} RESERVED · ${available} AVAILABLE`,feedback:performance.now()<infectionShopFeedbackUntil?infectionShopFeedback:'',cash:localCash,title:localInfected?'NEXT SPAWN CLASS':`ROUND ${matchState.infectionRound}/5 PREP`,phaseLabel,closeLabel:'CLOSE',selectedIndex:infectionShopIndex,art:item=>{const spec=INFECTION_CATALOG[item.id];return integratedMenuScene.thumb(spec.weapon?'weapon':'infection',spec.weapon||spec.art);}}));infectionShopRects=layout.hits.filter(hit=>hit.action==='buy');
+  const layout=setMatchCanvasLayout(drawMatchShop(c,{...matchCanvasOptions(),scroll:matchCanvasReady()?matchCanvasShopScroll:0,items,tabs:infectionTabs(),activeTab:infectionShopTab,currency:'CREDITS',balanceLabel:localInfected?'FREE CLASS · CHANGES ON NEXT SPAWN':`${localCash} CR · ${reserved} RESERVED · ${available} AVAILABLE`,feedback:performance.now()<infectionShopFeedbackUntil?infectionShopFeedback:'',cash:localCash,title:localInfected?'NEXT SPAWN CLASS':`ROUND ${matchState.infectionRound}/5 PREP`,phaseLabel,closeLabel:'CLOSE',selectedIndex:infectionShopIndex,art:item=>{const spec=INFECTION_CATALOG[item.id];return integratedMenuScene.thumb(spec.weapon?'weapon':'infection',spec.weapon||spec.art);}}));infectionShopRects=layout.hits.filter(hit=>hit.action==='buy');
 
 }
 

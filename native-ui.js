@@ -7,8 +7,8 @@
  * native-layout.js owns all rectangles, clipping, drawing, and hit testing.
  */
 export const THEME = Object.freeze({
-  bg:'#101713', panel:'#18221c', panelRaised:'#1d2721', border:'#354234',
-  text:'#edf0e8', muted:'#a2aea0', accent:'#d8eda0', accentText:'#101909',
+  bg:'#0a1015', panel:'#10191f', panelRaised:'#19252e', border:'#31424e',
+  text:'#edf0e8', muted:'#a1b4c0', accent:'#d0ff43', accentText:'#101909',
   danger:'#ef8078', focus:'#edf0e8', radius:2, controlHeight:46,
   font:'system-ui, -apple-system, sans-serif', spacing:8,
 });

@@ -1,5 +1,5 @@
-import { createPointerSessions } from './pointer-sessions.js?v=2.22.2';
-import { createCanvasInputOwner } from './canvas-input.js?v=2.22.2';
+import { createPointerSessions } from './pointer-sessions.js?v=2.25.0';
+import { createCanvasInputOwner } from './canvas-input.js?v=2.25.0';
 
 // Holds/drags use the same context barrier as canvas hits and keyboard focus.
 export function createUiGestures({
