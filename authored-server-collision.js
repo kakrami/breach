@@ -1,7 +1,7 @@
-import { BOSS_WEAKPOINT } from './moon-boss-rules.js?v=2.25.0';
-import { actorScale } from './actor-rules.js?v=2.25.0';
-import { CROUCH_HEIGHT } from './game-config.js?v=2.25.0';
-import { segmentAabbFirstT, segmentCylinderFirstT, segmentPyramidFirstT, segmentEllipsoidFirstT } from './collision-primitives.js?v=2.25.0';
+import { BOSS_WEAKPOINT } from './moon-boss-rules.js?v=2.27.0';
+import { actorScale } from './actor-rules.js?v=2.27.0';
+import { CROUCH_HEIGHT } from './game-config.js?v=2.27.0';
+import { segmentAabbFirstT, segmentCylinderFirstT, segmentPyramidFirstT, segmentEllipsoidFirstT } from './collision-primitives.js?v=2.27.0';
 
 export function createAuthoredServerCollision(world){
   const {PLAYER_HEIGHT,ARENA_LIMIT,STATIC_BOXES,STATIC_PROJECTILE_COLLIDERS,BUILDING_PARTS,PYRAMIDS,NATURAL_OBSTACLES,terrainHeight,naturalGroundBase}=world;
@@ -188,7 +188,9 @@ export function createAuthoredServerCollision(world){
     const fx = finite(from?.x), fz = finite(from?.z), tx = finite(to?.x), tz = finite(to?.z);
     const fy = finite(from?.y, terrainHeight(fx, fz)) + 1.28;
     const ty = finite(to?.y, terrainHeight(tx, tz)) + 1.08;
-    return segmentFirstWorldOcclusionT(fx, fy, fz, tx, ty, tz) == null;
+    // Visibility only needs a boolean. A solid obstruction ends the query.
+    return segmentFirstObstacleT(fx,fy,fz,tx,ty,tz)==null &&
+      segmentTerrainFirstT(fx,fy,fz,tx,ty,tz,.35)==null;
   }
   return {projectileSegmentHitZone,segmentFirstObstacleT,segmentFirstWorldHitT,segmentFirstWorldOcclusionT,blastHasLineOfSight,segmentHitsObstacle,actorHasLineOfSight};
 }
