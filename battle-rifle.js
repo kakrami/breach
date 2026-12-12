@@ -54,24 +54,6 @@ export function createBattleRifle(T) {
   const stem=mesh('bolt-handle',new T.CylinderGeometry(.010,.012,.125,10),steel,bolt);stem.rotation.z=-Math.PI/2;stem.position.set(.080,-.014,.057);
   const knob=mesh('red-bolt-knob',new T.SphereGeometry(.025,12,8),red,bolt);knob.scale.set(1,.83,1.13);knob.position.set(.151,-.014,.057);
   const flash=mesh('muzzle-flash',new T.SphereGeometry(.07,8,6),new T.MeshBasicMaterial({color:0xffe6a6,transparent:true,opacity:0}));flash.position.set(0,.042,-1.355);flash.userData.previewSkip=true;
-  // Batch fixed shell details by material. Bolts, magazines and attachment
-  // anchors remain independent; remote rifles do not spend a draw per groove.
-  const moving=new Set([bolt,mag,flash,stock,barrel,trigger]),batches=new Map();
-  for(const part of [...group.children]){
-    if(moving.has(part)||!part.isMesh)continue;
-    part.updateMatrix();const geometry=part.geometry.index?part.geometry.toNonIndexed():part.geometry.clone();geometry.applyMatrix4(part.matrix);
-    const batch=batches.get(part.material)||[];batch.push(geometry);batches.set(part.material,batch);
-    group.remove(part);part.geometry.dispose();
-  }
-  for(const [mat,parts]of batches){
-    const geometry=new T.BufferGeometry();
-    for(const name of ['position','normal','uv']){
-      const arrays=parts.map(g=>g.getAttribute(name)),merged=new Float32Array(arrays.reduce((n,a)=>n+a.array.length,0));let offset=0;
-      for(const a of arrays){merged.set(a.array,offset);offset+=a.array.length;}
-      geometry.setAttribute(name,new T.BufferAttribute(merged,arrays[0].itemSize));
-    }
-    geometry.computeBoundingSphere();mesh('shell-'+mat.color.getHexString(),geometry,mat);for(const g of parts)g.dispose();
-  }
   return {group,bolt,mag,magSet,barrel,stock,trigger,flash,sightMaterial:dark};
 }
 

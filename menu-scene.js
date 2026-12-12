@@ -1,7 +1,7 @@
-import { infectionModel } from './infection-models.js?v=2.27.0';
+import { infectionModel } from './infection-models.js?v=2.29.0';
 // One renderer; cached thumbnails have their own pose and camera framing.
 // Weapon meshes borrow neutral armory templates, independent of live action.
-import { equipmentModel, streakModel } from './menu-equipment.js?v=2.27.0';
+import { equipmentModel, streakModel } from './menu-equipment.js?v=2.29.0';
 export function createMenuScene({ready,weaponModel,partModel}) {
   let G,renderer,scene,camera,pivot,pending=false,failed=false,current=null,key='';
   let yaw=-Math.PI/2+.12,pitch=-.10,zoom=1;
@@ -24,7 +24,7 @@ export function createMenuScene({ready,weaponModel,partModel}) {
   function make(kind,id,attachments,slot){
     const model=kind==='infection'?infectionModel(G,id):kind==='weapon'?weaponModel(id,attachments):kind==='part'?partModel(id,attachments,slot):kind==='streak'?streakModel(G,id):equipmentModel(G,id);
     if(kind==='weapon'||kind==='part'){
-      const materials=new Map();const copy=source=>{if(!materials.has(source)){const m=source.clone();if(m.isMeshStandardMaterial){m.metalness=Math.min(.55,m.metalness);m.roughness=Math.max(.32,m.roughness);if(!m.userData.preservePreviewTone&&!m.transparent&&m.color.getHSL({}).l<.14)m.color.lerp(new G.Color(0x899b9c),.22);}materials.set(source,m);}return materials.get(source);};
+      const materials=new Map();const copy=source=>{if(source.userData.surfaceArt)return source;if(!materials.has(source)){const m=source.clone();if(m.isMeshStandardMaterial){m.metalness=Math.min(.55,m.metalness);m.roughness=Math.max(.32,m.roughness);if(!m.userData.preservePreviewTone&&!m.transparent&&m.color.getHSL({}).l<.14)m.color.lerp(new G.Color(0x899b9c),.22);}materials.set(source,m);}return materials.get(source);};
       model.traverse(n=>{if(n.material)n.material=Array.isArray(n.material)?n.material.map(copy):copy(n.material);});model.userData.previewMaterials=[...materials.values()];
     }
     return model;
@@ -55,7 +55,7 @@ export function createMenuScene({ready,weaponModel,partModel}) {
     init();if(!renderer)return null;const k=JSON.stringify([kind,id,attachments,slot]);if(cache.has(k))return cache.get(k);
     const model=make(kind,id,attachments,slot);if(!model?.children.length)return null;
     const oldChildren=[...pivot.children],rotation=pivot.rotation.clone();pivot.clear();pivot.rotation.set(0,0,0);
-    const pose=new G.Group();pose.add(model);pose.rotation.set(-.16,kind==='infection'?(Math.PI+.45):kind==='equipment'||kind==='streak'?.5:-Math.PI/2-.58,0);pivot.add(pose);
+    const pose=new G.Group();pose.add(model);pose.rotation.set(-.16,kind==='infection'?(Math.PI+.45):kind==='equipment'||kind==='streak'?.5:kind==='part'&&attachments.optic?.startsWith('thermal')?Math.PI/2+.58:-Math.PI/2-.58,0);pivot.add(pose);
     scene.updateMatrixWorld(true);const bounds=new G.Box3().setFromObject(pose),size=bounds.getSize(new G.Vector3()),center=bounds.getCenter(new G.Vector3());pose.position.sub(center);
     const halfH=Math.max(size.y/2,size.x/4,.01)*1.16,thumbCamera=new G.OrthographicCamera(-halfH*2,halfH*2,halfH,-halfH,.01,40);
     thumbCamera.position.set(0,0,8);thumbCamera.lookAt(0,0,0);renderer.setSize(320,160,false);scene.updateMatrixWorld(true);renderer.render(scene,thumbCamera);

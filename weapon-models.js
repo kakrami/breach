@@ -1,8 +1,8 @@
 // Shared physical models. Coordinates, component replacements and action poses
 // are identical in the armory, first person, remote players and replay.
-import {installWeaponIronSights} from './iron-sights.js?v=2.27.0';
-import {WEAPON_SPECS} from './game-config.js?v=2.27.0';
-import {createBattleRifle, battleRifleCycle, poseBattleRifle} from './battle-rifle.js?v=2.27.0';
+import {installWeaponIronSights} from './iron-sights.js?v=2.29.0';
+import {WEAPON_SPECS} from './game-config.js?v=2.29.0';
+import {createBattleRifle, battleRifleCycle, poseBattleRifle} from './battle-rifle.js?v=2.29.0';
 
 const smooth=(p,a,b)=>{const t=Math.max(0,Math.min(1,(p-a)/(b-a)));return t*t*(3-2*t);};
 const pulse=(p,a,b,c,d)=>smooth(p,a,b)*(1-smooth(p,c,d));
@@ -129,15 +129,8 @@ export function createWeaponModel(T,id){
   v.flash=mesh('muzzle-flash',new T.SphereGeometry(id==='rpg'?.10:.07,8,6),new T.MeshBasicMaterial({color:0xffda98,transparent:true,opacity:0}));v.flash.position.set(...v.muzzle);v.flash.userData.previewSkip=true;
   if(v.mag&&!v.hands.reloadLeft)v.hands.reloadLeft={parent:v.mag,position:[-.036,-.015,.01],rotation:[-.14,.06,.15]};
   if(v.bolt){group.userData.cyclePart=v.bolt;group.userData.cycleBaseZ=v.actionBase.z;group.userData.cycleTravel=v.actionTravel;}
-  // Reduce fixed details to one mesh per material, while preserving mechanical
-  // groups and replacement assemblies as independent objects.
-  batchStaticMeshes(T,group);if(id==='sniper'){v.sight.eyeZ=-.85;v.scope.visible=false;}installWeaponIronSights(T,v);return v;
-}
-
-export function batchStaticMeshes(T,root){
-  for(const child of [...root.children])if(child.isGroup)batchStaticMeshes(T,child);
-  const batches=new Map();for(const child of [...root.children]){if(!child.isMesh||child.userData.previewSkip||child.material.transparent)continue;child.updateMatrix();const geo=child.geometry.index?child.geometry.toNonIndexed():child.geometry.clone();geo.applyMatrix4(child.matrix);const list=batches.get(child.material)||[];list.push(geo);batches.set(child.material,list);root.remove(child);child.geometry.dispose();}
-  for(const [mat,list]of batches){const g=new T.BufferGeometry();for(const key of ['position','normal','uv']){const attrs=list.map(g=>g.getAttribute(key));if(attrs.some(a=>!a))continue;const data=new Float32Array(attrs.reduce((n,a)=>n+a.array.length,0));let offset=0;for(const a of attrs){data.set(a.array,offset);offset+=a.array.length;}g.setAttribute(key,new T.BufferAttribute(data,attrs[0].itemSize));}g.computeBoundingSphere();const o=new T.Mesh(g,mat);o.name='surface-'+mat.color.getHexString();root.add(o);list.forEach(g=>g.dispose());}
+  // The shared art pass batches surfaces after all optional parts exist.
+  if(id==='sniper'){v.sight.eyeZ=-.85;v.scope.visible=false;}installWeaponIronSights(T,v);return v;
 }
 
 export function selectWeaponComponents(view,attachments={}){
