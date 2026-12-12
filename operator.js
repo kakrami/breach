@@ -1,4 +1,4 @@
-import {surfaceMaterial,TILE,uvTile} from './finishes.js?v=2.29.0';
+import {surfaceMaterial,TILE,uvTile} from './finishes.js?v=2.30.0';
 // One indexed skin per operator. Rigid weights keep panel edges crisp. All
 // operators using the same uniform and detail tier share immutable buffers.
 const cache=new Map();
@@ -161,6 +161,18 @@ function skin(T,uniform,infected,far){
   const g=finishMesh();cache.set(key,g);return g;
 }
 
+// Compact color-coded game token. Rings and inlays share the glove atlas.
+export function createEquipmentToken(T){
+  const body=tailor(T,[new T.Vector3()],{base:0xffffff,dark:0x424a50,light:0xced4cc},false,false);
+  body.loft(0,0,0,'steel',[[-.057,.056,.056],[-.047,.086,.086],[-.034,.092,.092],
+    [.030,.092,.092],[.044,.08,.08],[.053,.052,.052]],.78);
+  body.loft(0,0,0,'seal',[[-.017,.097,.097],[.014,.097,.097]],.77);
+  body.loft(0,0,0,'band',[[.015,.096,.096],[.025,.096,.096]],.77);
+  body.loft(0,0,0,'shell',[[.044,.083,.083],[.057,.068,.068]],.77);
+  body.loft(0,0,0,'trim',[[.056,.038,.038],[.059,.038,.038]]);
+  for(let i=-1;i<=1;i++)body.panel(0,i*.014,-.002,.048,.007,.014,.005,'trim');
+  return new T.Mesh(body.finishMesh(false),surfaceMaterial(T));
+}
 export function createHands(T,side){
   const unit={base:0xffffff,dark:0x2c3638,light:0x94a28d,pattern:'urban'};
   const tool=()=>tailor(T,[new T.Vector3()],unit,false,false);
@@ -174,13 +186,22 @@ export function createHands(T,side){
   sleeve.panel(0,0,.033,-.052,.082,.345,.026,'guard');
   sleeve.panel(0,0,.042,-.066,.062,.204,.008,'strap');
   hand.loft(0,0,-.011,'rubber',[[-.033,.06,.075],[-.018,.087,.115],[.014,.091,.111],[.032,.069,.088]],.69);
-  hand.panel(0,0,.025,-.007,.072,.021,.071,'strap');
+  // Keep the wrist seam, glove pads and curved fingers in the same draw.
+  hand.loft(0,0,.014,'strap',[[.012,.086,.060],[.026,.081,.058],[.033,.065,.046]],.45);
+  hand.panel(0,0,.034,.015,.052,.004,.029,'web');
+  hand.panel(0,side*.016,.037,.015,.005,.002,.024,'band');
+  hand.panel(0,side*.006,.037,.015,.005,.002,.024,'band');
   for(let i=0;i<4;i++){
-    const x=side*(i-1.5)*.021,z=-.053+(i===3?.011:0);
-    hand.loft(0,x,z,'boot',[[-.035,.016,.028,.008],[-.018,.021,.037],[.018,.022,.039],[.031,.019,.032]],.71);
-    hand.panel(0,x,.029,z,.018,.011,.023,'shell');
+    const x=side*(i-1.5)*.021,z=-.054+[.001,-.004,0,.009][i];
+    const tip=[-.031,-.038,-.035,-.027][i];
+    hand.loft(0,x,z,'boot',[[tip,.014,.021,.014],[tip+.008,.018,.023,.007],
+      [-.01,.020,.024,-.006],[.008,.021,.028,-.008],[.025,.021,.038],[.032,.017,.028,.006]],.69);
+    hand.loft(0,x,z,'shell',[[.024,.020,.034],[.034,.017,.03],[.037,.012,.019]],.52);
+    hand.panel(0,x,.002,z-.022,.016,.004,.004,'web');
   }
-  hand.loft(0,-side*.04,-.011,'boot',[[-.022,.027,.044],[.003,.034,.058,-.011],[.02,.023,.042,-.034]],.75);
+  hand.loft(0,-side*.04,-.011,'boot',[[-.029,.018,.031,-.039,-side*.003],
+    [-.016,.025,.037,-.036,-side*.008],[.004,.033,.053,-.021,-side*.008],[.02,.029,.043,-.007]],.75);
+  hand.panel(0,-side*.046,.016,-.032,.018,.009,.022,'strap');
   const glove=new T.Mesh(hand.finishMesh(false),material),arm=new T.Mesh(sleeve.finishMesh(false),surfaceMaterial(T));
   glove.userData.side=side;
   return {glove,arm};

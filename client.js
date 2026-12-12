@@ -1,26 +1,27 @@
-import {dressProp} from './prop-art.js?v=2.29.0';
-import {createOperator,poseOperator,createHands} from './operator.js?v=2.29.0';
-import {createSky,createGroundLight,createContacts} from './atmosphere.js?v=2.29.0';
-import {groundStep,touchStick,touchSprint,gaitStep,crossedStep,followHeight,jumpOffset,landingStrength,landingPulse,confirmEvent,markerShape} from './game-feel.js?v=2.29.0';
-import {normalizePlayerName} from './player-name.js?v=2.29.0';
-import {createSessionNetworkOwner} from './session-network.js?v=2.29.0';
-import {createRoomBrowser} from './room-discovery.js?v=2.29.0';
-import {resolveDamageSource, damageSourceYaw, addDamageIndicator, drawDamageIndicatorLayer} from './damage-indicators.js?v=2.29.0';
-import {battleRifleCycle} from './battle-rifle.js?v=2.29.0';
-import {createWeaponModel, selectWeaponComponents, poseWeaponModel} from './weapon-models.js?v=2.29.0';
-import {compileInfectionWorld} from './infection-world.js?v=2.29.0';
-import {createInfectionFieldPresentation} from './infection-presentation.js?v=2.29.0';
-import {resolveWeaponRules} from './game-config.js?v=2.29.0';
-import {armoryStatRows,weaponPerformance} from './armory-stats.js?v=2.29.0';
-import {createInfectionVisuals} from './infection-models.js?v=2.29.0';
-import { drawMatchScoreboard, drawMatchShop, drawMatchDeath, drawMatchTarget, drawMatchNotice, drawMatchReplay, createMatchMenuController } from './match-menu-ui.js?v=2.29.0';
-import { matchScoreboardPresentation, matchSurvivalText, mergeRoomResult } from './match-results.js?v=2.29.0';
-import { createNativeUi, nativeStyle, isWidget } from './native-ui.js?v=2.29.0';
-import { createNativeScreenTree } from './native-screen-tree.js?v=2.29.0';
-import { createGameMenu } from './game-menu.js?v=2.29.0';
-import { createMenuScene } from './menu-scene.js?v=2.29.0';
-import { createNativeRenderer } from './native-layout.js?v=2.29.0';
-import { createCanvasInputOwner, installCanvasInteractionGuards } from './canvas-input.js?v=2.29.0';
+import {createMotion,stepMotion,exchangePose,equipmentPose} from './view-motion.js?v=2.30.0';
+import {dressProp} from './prop-art.js?v=2.30.0';
+import {createOperator,poseOperator,createHands,createEquipmentToken} from './operator.js?v=2.30.0';
+import {createSky,createGroundLight,createContacts} from './atmosphere.js?v=2.30.0';
+import {groundStep,touchStick,touchSprint,gaitStep,crossedStep,followHeight,jumpOffset,landingStrength,landingPulse,confirmEvent,markerShape} from './game-feel.js?v=2.30.0';
+import {normalizePlayerName} from './player-name.js?v=2.30.0';
+import {createSessionNetworkOwner} from './session-network.js?v=2.30.0';
+import {createRoomBrowser} from './room-discovery.js?v=2.30.0';
+import {resolveDamageSource, damageSourceYaw, addDamageIndicator, drawDamageIndicatorLayer} from './damage-indicators.js?v=2.30.0';
+import {battleRifleCycle} from './battle-rifle.js?v=2.30.0';
+import {createWeaponModel, selectWeaponComponents, poseWeaponModel} from './weapon-models.js?v=2.30.0';
+import {compileInfectionWorld} from './infection-world.js?v=2.30.0';
+import {createInfectionFieldPresentation} from './infection-presentation.js?v=2.30.0';
+import {resolveWeaponRules} from './game-config.js?v=2.30.0';
+import {armoryStatRows,weaponPerformance} from './armory-stats.js?v=2.30.0';
+import {createInfectionVisuals} from './infection-models.js?v=2.30.0';
+import { drawMatchScoreboard, drawMatchShop, drawMatchDeath, drawMatchTarget, drawMatchNotice, drawMatchReplay, createMatchMenuController } from './match-menu-ui.js?v=2.30.0';
+import { matchScoreboardPresentation, matchSurvivalText, mergeRoomResult } from './match-results.js?v=2.30.0';
+import { createNativeUi, nativeStyle, isWidget } from './native-ui.js?v=2.30.0';
+import { createNativeScreenTree } from './native-screen-tree.js?v=2.30.0';
+import { createGameMenu } from './game-menu.js?v=2.30.0';
+import { createMenuScene } from './menu-scene.js?v=2.30.0';
+import { createNativeRenderer } from './native-layout.js?v=2.30.0';
+import { createCanvasInputOwner, installCanvasInteractionGuards } from './canvas-input.js?v=2.30.0';
 // Replay presentation is optional during initial loadout normalization.
 let replayPlayback=null;
 const browserDocument = globalThis.document;
@@ -30,47 +31,47 @@ const getComputedStyle = el => isWidget(el) ? nativeStyle(el) : globalThis.getCo
 // Native scene-graph construction. Text is never interpreted as markup or browser UI.
 function uiNode(type,text='',classes='',attrs={},children=[]){const node=document.createElement(type);if(classes)node.className=classes;for(const [key,value] of Object.entries(attrs)){if(value!==false&&value!==null&&value!==undefined)node.setAttribute(key,value===true?'':String(value));}if(text!==null&&text!=='')node.textContent=String(text);node.append(...children.filter(Boolean));return node;}
 const uiCopy=(title,detail='')=>[uiNode('strong',title),...(detail?[uiNode('small',detail)]:[])];
-import { createBossPresentation, updateBossPresentation, createMoonSupplyPresentation } from './mode-presentation.js?v=2.29.0';
-import { actorScale, actorDimensions, roleMovement } from './actor-rules.js?v=2.29.0';
-import {INFECTION,INFECTION_ROUND_INTENTS,INFECTION_CLASSES,infectionBuildSite,infectionAbilityActive,isInfectionPrimaryWeapon,infectionClass,infectionPrice,INFECTION_SHOP as INFECTION_CATALOG,infectionPurchaseAvailability,infectionShopItems,infectionPublicState} from './infection-rules.js?v=2.29.0';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from './road-path.js?v=2.29.0';
+import { createBossPresentation, updateBossPresentation, createMoonSupplyPresentation } from './mode-presentation.js?v=2.30.0';
+import { actorScale, actorDimensions, roleMovement } from './actor-rules.js?v=2.30.0';
+import {INFECTION,INFECTION_ROUND_INTENTS,INFECTION_CLASSES,infectionBuildSite,infectionAbilityActive,isInfectionPrimaryWeapon,infectionClass,infectionPrice,INFECTION_SHOP as INFECTION_CATALOG,infectionPurchaseAvailability,infectionShopItems,infectionPublicState} from './infection-rules.js?v=2.30.0';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from './road-path.js?v=2.30.0';
 let EditorScene;
-import { BUILDING_MATERIALS } from './object-catalog.js?v=2.29.0';
-import { authoredYaw, collisionDebugShapes } from './geometry-contract.js?v=2.29.0';
-import { createMoonSky } from './mod-environment.js?v=2.29.0';
-import * as HighlandsGeometry from './world-geometry.js?v=2.29.0';
-import * as DepotGeometry from './world-geometry-depot.js?v=2.29.0';
-import * as YardGeometry from './world-geometry-yard.js?v=2.29.0';
-import * as MoonGeometry from './world-geometry-moon.js?v=2.29.0';
-import * as MoonWorldCollision from './world-collision-moon.js?v=2.29.0';
-import * as RigGeometry from './world-geometry-rig.js?v=2.29.0';
-import * as HighlandsWorldCollision from './world-collision.js?v=2.29.0';
-import * as DepotWorldCollision from './world-collision-depot.js?v=2.29.0';
-import * as YardWorldCollision from './world-collision-yard.js?v=2.29.0';
-import * as RigWorldCollision from './world-collision-rig.js?v=2.29.0';
+import { BUILDING_MATERIALS } from './object-catalog.js?v=2.30.0';
+import { authoredYaw, collisionDebugShapes } from './geometry-contract.js?v=2.30.0';
+import { createMoonSky } from './mod-environment.js?v=2.30.0';
+import * as HighlandsGeometry from './world-geometry.js?v=2.30.0';
+import * as DepotGeometry from './world-geometry-depot.js?v=2.30.0';
+import * as YardGeometry from './world-geometry-yard.js?v=2.30.0';
+import * as MoonGeometry from './world-geometry-moon.js?v=2.30.0';
+import * as MoonWorldCollision from './world-collision-moon.js?v=2.30.0';
+import * as RigGeometry from './world-geometry-rig.js?v=2.30.0';
+import * as HighlandsWorldCollision from './world-collision.js?v=2.30.0';
+import * as DepotWorldCollision from './world-collision-depot.js?v=2.30.0';
+import * as YardWorldCollision from './world-collision-yard.js?v=2.30.0';
+import * as RigWorldCollision from './world-collision-rig.js?v=2.30.0';
 import {
   APP_VERSION, BUILD_ID, PROTOCOL_VERSION, ROOM_CODE_LENGTH, MAX_PLAYERS, MAX_BOTS_PER_TEAM, MAX_MATCH_BOTS, REPLAY_PRE_MS, REPLAY_POST_MS, REPLAY_FINAL_SLOW_PRE_MS, REPLAY_FINAL_SLOW_POST_MS, REPLAY_FINAL_SLOW_RATE, WEAPON_ORDER, PRIMARY_WEAPONS, SECONDARY_WEAPONS, WEAPON_SPECS, ATTACHMENT_SLOTS, ATTACHMENTS, normalizeWeaponAttachments, attachmentOptionsForWeapon, attachmentModsForWeapon, attachmentAccuracyModsForWeapon, attachmentAdsMoveAddForWeapon, resolveWeaponSpec, resolveWeaponAccuracy, attachmentSoundScale, weaponHasAttachment, weaponSpreadRadians, weaponHeatAfterDelay, weaponHeatAfterShot, CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER, EQUIPMENT_CAPS, EQUIPMENT_SPECS, TACTICAL_EQUIPMENT, LETHAL_EQUIPMENT, normalizeTactical, normalizeLethal, equipmentForLoadout, LOADOUT_CLASS_COUNT, LOADOUT_CLASS_IDS, normalizeLoadoutClassId, normalizeLoadoutClassName, normalizeLoadoutDefinition, defaultLoadoutClasses, normalizeLoadoutClasses, loadoutClassById,
   DEFAULT_WORLD_SETTINGS, DEFAULT_MATCH_RULES, GAME_MODES, DEFAULT_GAME_MODE, normalizeGameMode, gameModeSpec, normalizeWorldSettings, normalizeGameMod, gameModSpec, GAME_MOD_ORDER, modMovement, modGravity, MOVEMENT_FEEL, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS, EQUIPMENT_WEAPON_RECOVER_MS, TACTICAL_THROW_SPEED, TACTICAL_THROW_LOFT, TACTICAL_GRAVITY, equipmentCollisionRadius, SMOKE_DURATION_MS, SMOKE_LOS_RADIUS_SCALE, SMOKE_GROW_MS, SMOKE_START_SCALE, GROUND_FOLLOW_DROP,
   DEFAULT_MAP_ID, normalizeMapId, mapSpec, KILLSTREAK_ORDER, KILLSTREAK_SPECS, KILLSTREAK_SELECTION_COUNT, DEFAULT_KILLSTREAK_SELECTION, normalizeKillstreak, normalizeKillstreakSelection
-} from './game-config.js?v=2.29.0';
-import { RELATIONSHIP, RELATIONSHIP_COLORS, normalizeTeam, otherTeam, teamLabel, teamKey, factionColor, factionUniform, relationshipFor, relationshipColor } from './team-model.js?v=2.29.0';
-import { createProjectileCollisionGrid } from './collision-grid.js?v=2.29.0';
-import { createAudioEngine } from './audio-engine.js?v=2.29.0';
-import { normalizeMatchState as normalizeSharedMatchState } from './match-model.js?v=2.29.0';
-import { MATCH_STATUS, matchAllowsLobbyEdits, matchAllowsMovement, matchAllowsCombat, matchPhaseChanged } from './gameplay-phase.js?v=2.29.0';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, advanceVerticalMotion, advanceKnockback, sweepHorizontalMovement, createTraversalPlan, traversalPose, tacticalThrowVelocity, LADDER_CLIMB_SPEED, ladderById, ladderFrame, ladderClimbPoint, ladderBottomExitPoint, ladderTopExitPoint, findLadderEntry, ladderClimbStep } from './movement-model.js?v=2.29.0';
-import { SHELL_PANEL, createSessionShell, detectInputPlatform } from './app-lifecycle.js?v=2.29.0';
-import { GAMEPAD_BUTTON, createGamepadInput } from './gamepad-input.js?v=2.29.0';
-import { createControllerRecording } from './controller-recording.js?v=2.29.0';
-import { createPointerSessions } from './pointer-sessions.js?v=2.29.0';
-import { createSafeStorage } from './browser-storage.js?v=2.29.0';
-import { createIntegratedMapBuilder } from './map-builder.js?v=2.29.0';
-import { createUiFocusScope } from './ui-focus.js?v=2.29.0';
-import { createUiGestures } from './ui-gestures.js?v=2.29.0';
-import { CUSTOM_MAP_DEFINITION } from './authored-map-custom.js?v=2.29.0';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy, AUTHORED_ROAD_MARKING_POLICY } from './authored-world-geometry.js?v=2.29.0';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=2.29.0';
-import { sanitizeUploadedMapDefinition, customMapSummary, customMapFingerprint } from './uploaded-map.js?v=2.29.0';
+} from './game-config.js?v=2.30.0';
+import { RELATIONSHIP, RELATIONSHIP_COLORS, normalizeTeam, otherTeam, teamLabel, teamKey, factionColor, factionUniform, relationshipFor, relationshipColor } from './team-model.js?v=2.30.0';
+import { createProjectileCollisionGrid } from './collision-grid.js?v=2.30.0';
+import { createAudioEngine } from './audio-engine.js?v=2.30.0';
+import { normalizeMatchState as normalizeSharedMatchState } from './match-model.js?v=2.30.0';
+import { MATCH_STATUS, matchAllowsLobbyEdits, matchAllowsMovement, matchAllowsCombat, matchPhaseChanged } from './gameplay-phase.js?v=2.30.0';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, advanceVerticalMotion, advanceKnockback, sweepHorizontalMovement, createTraversalPlan, traversalPose, tacticalThrowVelocity, LADDER_CLIMB_SPEED, ladderById, ladderFrame, ladderClimbPoint, ladderBottomExitPoint, ladderTopExitPoint, findLadderEntry, ladderClimbStep } from './movement-model.js?v=2.30.0';
+import { SHELL_PANEL, createSessionShell, detectInputPlatform } from './app-lifecycle.js?v=2.30.0';
+import { GAMEPAD_BUTTON, createGamepadInput } from './gamepad-input.js?v=2.30.0';
+import { createControllerRecording } from './controller-recording.js?v=2.30.0';
+import { createPointerSessions } from './pointer-sessions.js?v=2.30.0';
+import { createSafeStorage } from './browser-storage.js?v=2.30.0';
+import { createIntegratedMapBuilder } from './map-builder.js?v=2.30.0';
+import { createUiFocusScope } from './ui-focus.js?v=2.30.0';
+import { createUiGestures } from './ui-gestures.js?v=2.30.0';
+import { CUSTOM_MAP_DEFINITION } from './authored-map-custom.js?v=2.30.0';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy, AUTHORED_ROAD_MARKING_POLICY } from './authored-world-geometry.js?v=2.30.0';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=2.30.0';
+import { sanitizeUploadedMapDefinition, customMapSummary, customMapFingerprint } from './uploaded-map.js?v=2.30.0';
 
 const preferences=createSafeStorage('localStorage');
 const FALLBACK_CUSTOM_MAP_DEFINITION=sanitizeUploadedMapDefinition(CUSTOM_MAP_DEFINITION);
@@ -910,13 +911,6 @@ let combatAction={phase:COMBAT_ACTION.READY,kind:'',startedAt:0,commitAt:0,recov
 function equipmentAimKind(){return combatAction.phase===COMBAT_ACTION.EQUIPMENT_AIM?combatAction.kind:'';}
 function combatWeaponAvailable(now=performance.now()){return combatAction.phase===COMBAT_ACTION.READY||(combatAction.phase===COMBAT_ACTION.WEAPON_RECOVER&&now>=combatAction.recoverUntil);}
 function combatActionActive(){return combatAction.phase!==COMBAT_ACTION.READY;}
-function equipmentWeaponLower(now=performance.now()){
-  if(combatAction.phase===COMBAT_ACTION.READY)return 0;
-  if(combatAction.phase===COMBAT_ACTION.EQUIPMENT_AIM)return smoothstep01((now-combatAction.startedAt)/105);
-  if(combatAction.phase===COMBAT_ACTION.EQUIPMENT_THROW)return 1;
-  if(combatAction.phase===COMBAT_ACTION.WEAPON_RECOVER){const span=Math.max(1,combatAction.recoverUntil-combatAction.recoverStartedAt);return 1-smoothstep01((now-combatAction.recoverStartedAt)/span);}
-  return 0;
-}
 let trajectoryRibbon=null,trajectoryCenters=null,trajectoryVertices=null,trajectoryMarker=null,trajectoryLandingRing=null,trajectoryLandingDot=null,trajectoryScratch=null,trajectoryLastUpdate=0;
 let trajectoryLastX=NaN,trajectoryLastY=NaN,trajectoryLastZ=NaN,trajectoryLastYaw=NaN,trajectoryLastPitch=NaN,trajectoryLastHeight=NaN;
 const TRAJECTORY_MAX_POINTS=56;
@@ -1091,7 +1085,7 @@ startVersionWatcher();
 syncMusicUI();
 syncPlayerSettingsUI();
 
-const ENGINE_MODULE_URL = './vendor/three.module.min.js?v=2.29.0';
+const ENGINE_MODULE_URL = './vendor/three.module.min.js?v=2.30.0';
 let engineReady=false, engineLoadPromise=null, engineInitialized=false;
 
 async function ensureThreeEngine(){
@@ -1099,7 +1093,7 @@ async function ensureThreeEngine(){
   if(engineLoadPromise)return engineLoadPromise;
   engineLoadPromise=(async()=>{
     try{
-      const mod=await import(ENGINE_MODULE_URL);EditorScene||=(await import('./editor-scene.js?v=2.29.0')).EditorScene;
+      const mod=await import(ENGINE_MODULE_URL);EditorScene||=(await import('./editor-scene.js?v=2.30.0')).EditorScene;
       if(!mod?.WebGLRenderer||!mod?.Scene||!mod?.Vector3)throw new Error('Bundled 3D engine is invalid');
       THREE=mod;
       position=new THREE.Vector3(0,0,0);
@@ -2107,9 +2101,9 @@ function initFirstPersonHandRig(){
   const left=createHands(THREE,-1),right=createHands(THREE,1);
   fpLeftHand=left.glove;fpRightHand=right.glove;
   fpLeftForearm=left.arm;fpRightForearm=right.arm;
-  fpEquipmentProp=new THREE.Mesh(new THREE.SphereGeometry(.048,9,7),new THREE.MeshStandardMaterial({color:0x4d5659,roughness:.68,metalness:.18}));fpEquipmentProp.position.set(-.004,.035,-.060);fpEquipmentProp.visible=false;fpLeftHand.add(fpEquipmentProp);
+  fpEquipmentProp=createEquipmentToken(THREE);fpEquipmentProp.position.set(-.012,.060,-.066);fpEquipmentProp.visible=false;fpLeftHand.add(fpEquipmentProp);
   firstPersonHands.add(fpLeftForearm,fpRightForearm,fpLeftHand,fpRightHand);camera.add(firstPersonHands);
-  fpRigScratch={p0:new THREE.Vector3(),p1:new THREE.Vector3(),p2:new THREE.Vector3(),p3:new THREE.Vector3(),dir:new THREE.Vector3(),q0:new THREE.Quaternion(),q1:new THREE.Quaternion(),q2:new THREE.Quaternion(),camQ:new THREE.Quaternion(),camInvQ:new THREE.Quaternion(),camInvMatrix:new THREE.Matrix4(),unitY:new THREE.Vector3(0,1,0)};
+  fpRigScratch={angles:new THREE.Euler(),p0:new THREE.Vector3(),p1:new THREE.Vector3(),p2:new THREE.Vector3(),p3:new THREE.Vector3(),dir:new THREE.Vector3(),q0:new THREE.Quaternion(),q1:new THREE.Quaternion(),q2:new THREE.Quaternion(),camQ:new THREE.Quaternion(),camInvQ:new THREE.Quaternion(),camInvMatrix:new THREE.Matrix4(),unitY:new THREE.Vector3(0,1,0)};
 }
 function anchorPoseInCamera(anchor,outPos,outQuat){
   if(!anchor||!camera||!fpRigScratch)return false;anchor.updateWorldMatrix(true,false);outPos.setFromMatrixPosition(anchor.matrixWorld).applyMatrix4(fpRigScratch.camInvMatrix);anchor.getWorldQuaternion(outQuat);outQuat.premultiply(fpRigScratch.camInvQ);return true;
@@ -2120,35 +2114,31 @@ function reloadHandWeight(p,start=.10,end=.82,edge=.14){
 function updateForearmMesh(mesh,side,wrist){
   if(!mesh||!wrist||!fpRigScratch)return;const elbow=fpRigScratch.p3.set(side*.33,-.43,-.20),dir=fpRigScratch.dir.copy(wrist).sub(elbow),length=Math.max(.08,dir.length());dir.normalize();mesh.position.copy(elbow).add(wrist).multiplyScalar(.5);mesh.scale.set(1,length,1);mesh.quaternion.setFromUnitVectors(fpRigScratch.unitY,dir);
 }
-function equipmentHandTarget(now,outPos,outQuat){
-  let t=0,posA=[-.17,-.17,-.54],posB=[-.205,-.185,-.68],rotA=[-.50,.18,-.28],rotB=[-.82,.14,-.34];
-  if(combatAction.phase===COMBAT_ACTION.EQUIPMENT_AIM)t=smoothstep01((now-combatAction.startedAt)/120);
-  else if(combatAction.phase===COMBAT_ACTION.EQUIPMENT_THROW){const start=combatAction.commitAt-EQUIPMENT_THROW_COMMIT_MS;t=smoothstep01((now-start)/Math.max(1,EQUIPMENT_THROW_COMMIT_MS));}
-  else t=0;
-  outPos.set(THREE.MathUtils.lerp(posA[0],posB[0],t),THREE.MathUtils.lerp(posA[1],posB[1],t),THREE.MathUtils.lerp(posA[2],posB[2],t));
-  fpRigScratch.q2.setFromEuler(new THREE.Euler(THREE.MathUtils.lerp(rotA[0],rotB[0],t),THREE.MathUtils.lerp(rotA[1],rotB[1],t),THREE.MathUtils.lerp(rotA[2],rotB[2],t),'XYZ'));outQuat.copy(fpRigScratch.q2);
-}
-function updateFirstPersonHandRig(now,reloading,reloadP,traversalViewActive){
+function updateFirstPersonHandRig(now,reloading,reloadP,traversalViewActive,shown,equipment){
   if(!firstPersonHands||!fpRigScratch)return;
   const uniform=remoteUniformMeta(replayPlayback?.actor?.team||myTeam);
   if(firstPersonHands.userData.pattern!==uniform.pattern){
     firstPersonHands.userData.pattern=uniform.pattern;
     fpLeftForearm.material.color.set(uniform.light);fpRightForearm.material.color.set(uniform.light);
   }
-  const scopedHidden=sniperWeaponHiddenForScope(),alive=!!shell.inMatch&&(replayPlayback?Number(replayPlayback.actor?.hp)>0&&!replayPlayback.actor?.zombie:hp>0&&!localInfected)&&!traversalViewActive&&!scopedHidden;firstPersonHands.visible=alive;if(!alive){if(fpEquipmentProp)fpEquipmentProp.visible=false;return;}
+  const scopedHidden=weaponHiddenForScope(shown),alive=!!shell.inMatch&&(replayPlayback?Number(replayPlayback.actor?.hp)>0&&!replayPlayback.actor?.zombie:hp>0&&!localInfected)&&!traversalViewActive&&!scopedHidden;firstPersonHands.visible=alive;if(!alive){if(fpEquipmentProp)fpEquipmentProp.visible=false;return;}
   let leftAnchor=null,rightAnchor=null,reloadLeft=null,reloadRight=null;
-  if(currentWeapon==='akimbo1887'){leftAnchor=akimboLeftGroup?.userData.fpLeftGrip||null;rightAnchor=akimboRightGroup?.userData.fpRightGrip||null;reloadLeft=akimboLeftGroup?.userData.fpReloadLeft||null;reloadRight=akimboRightGroup?.userData.fpReloadRight||null;}
-  else{const group=activeFirstPersonWeaponGroup(currentWeapon);leftAnchor=group?.userData.fpLeftGrip||null;rightAnchor=group?.userData.fpRightGrip||null;reloadLeft=group?.userData.fpReloadLeft||null;reloadRight=group?.userData.fpReloadRight||null;}
+  if(shown==='akimbo1887'){leftAnchor=akimboLeftGroup?.userData.fpLeftGrip||null;rightAnchor=akimboRightGroup?.userData.fpRightGrip||null;reloadLeft=akimboLeftGroup?.userData.fpReloadLeft||null;reloadRight=akimboRightGroup?.userData.fpReloadRight||null;}
+  else{const group=activeFirstPersonWeaponGroup(shown);leftAnchor=group?.userData.fpLeftGrip||null;rightAnchor=group?.userData.fpRightGrip||null;reloadLeft=group?.userData.fpReloadLeft||null;reloadRight=group?.userData.fpReloadRight||null;}
   if(!leftAnchor||!rightAnchor){firstPersonHands.visible=false;return;}
   camera.updateMatrixWorld(true);camera.getWorldQuaternion(fpRigScratch.camQ);fpRigScratch.camInvQ.copy(fpRigScratch.camQ).invert();fpRigScratch.camInvMatrix.copy(camera.matrixWorld).invert();
   const lp=fpRigScratch.p0,lq=fpRigScratch.q0,rp=fpRigScratch.p1,rq=fpRigScratch.q1,targetP=fpRigScratch.p2,targetQ=fpRigScratch.q2;
   anchorPoseInCamera(leftAnchor,lp,lq);anchorPoseInCamera(rightAnchor,rp,rq);
-  if(reloading&&reloadLeft){let w=currentWeapon==='battleRifle'?reloadHandWeight(reloadP,.02,.61,.09):reloadHandWeight(reloadP,.02,.94,.10);if(w>0&&anchorPoseInCamera(reloadLeft,targetP,targetQ)){lp.lerp(targetP,w);lq.slerp(targetQ,w);}}
-  if(reloading&&reloadRight&&currentWeapon!=='battleRifle'){const w=currentWeapon==='akimbo1887'?reloadHandWeight(reloadP,.02,.94,.10):(ammo[currentWeapon]||0)===0?reloadHandWeight(reloadP,.66,.99,.06):0;if(w>0&&anchorPoseInCamera(reloadRight,targetP,targetQ)){rp.lerp(targetP,w);rq.slerp(targetQ,w);}}
-  if(currentWeapon==='battleRifle'&&reloadRight){const cycle=battleRifleView.cycle||{hand:0};if(cycle.hand>0&&anchorPoseInCamera(reloadRight,targetP,targetQ)){rp.lerp(targetP,cycle.hand);rq.slerp(targetQ,cycle.hand);}}
-  const equipmentWeight=equipmentWeaponLower(now);if(equipmentWeight>0){equipmentHandTarget(now,targetP,targetQ);lp.lerp(targetP,equipmentWeight);lq.slerp(targetQ,equipmentWeight);}
+  if(reloading&&reloadLeft){let w=shown==='battleRifle'?reloadHandWeight(reloadP,.02,.61,.09):reloadHandWeight(reloadP,.02,.94,.10);if(w>0&&anchorPoseInCamera(reloadLeft,targetP,targetQ)){lp.lerp(targetP,w);lp.x-=.044*4*w*(1-w);lp.y-=.028*4*w*(1-w);lq.slerp(targetQ,w);}}
+  if(reloading&&reloadRight&&shown!=='battleRifle'){const w=shown==='akimbo1887'?reloadHandWeight(reloadP,.02,.94,.10):(ammo[shown]||0)===0?reloadHandWeight(reloadP,.66,.99,.06):0;if(w>0&&anchorPoseInCamera(reloadRight,targetP,targetQ)){rp.lerp(targetP,w);rp.x+=.034*4*w*(1-w);rq.slerp(targetQ,w);}}
+  if(shown==='battleRifle'&&reloadRight){const cycle=battleRifleView.cycle||{hand:0};if(cycle.hand>0&&anchorPoseInCamera(reloadRight,targetP,targetQ)){rp.lerp(targetP,cycle.hand);rq.slerp(targetQ,cycle.hand);}}
+  if(equipment){
+    const {weight:w,x,y,z,rx,ry,rz}=equipment,arc=4*w*(1-w);
+    lp.lerp(targetP.set(x,y,z),w);lp.x-=.085*arc;lp.y-=.068*arc;
+    lq.slerp(targetQ.setFromEuler(fpRigScratch.angles.set(rx,ry,rz)),w);
+  }
   fpLeftHand.position.copy(lp);fpLeftHand.quaternion.copy(lq);fpRightHand.position.copy(rp);fpRightHand.quaternion.copy(rq);updateForearmMesh(fpLeftForearm,-1,lp);updateForearmMesh(fpRightForearm,1,rp);
-  if(fpEquipmentProp){const show=combatAction.phase===COMBAT_ACTION.EQUIPMENT_AIM||combatAction.phase===COMBAT_ACTION.EQUIPMENT_THROW;fpEquipmentProp.visible=show;const kind=combatAction.kind||'';fpEquipmentProp.material.color.set(kind==='frag'?0x4e5745:kind==='sticky'?0x70757a:kind==='smoke'?0x59636b:0x72787b);const baseScale=kind==='flash'?.64:kind==='sticky'?.68:kind==='smoke'?.84:.80;fpEquipmentProp.scale.set(baseScale,baseScale*(kind==='flash'?1.28:kind==='sticky'?1.10:1),baseScale);}
+  if(fpEquipmentProp){const show=!!equipment&&equipment.weight>.15&&combatAction.phase!==COMBAT_ACTION.WEAPON_RECOVER;fpEquipmentProp.visible=show;const kind=combatAction.kind||'';fpEquipmentProp.material.color.set(kind==='frag'?0xaac591:kind==='sticky'?0xedb396:kind==='smoke'?0x9ac3d9:0xffeac0);const baseScale=kind==='flash'?.64:kind==='sticky'?.68:kind==='smoke'?.84:.80;const size=baseScale*smoothstep01(((equipment?.weight||0)-.15)/.55);fpEquipmentProp.scale.set(size,size*(kind==='flash'?1.28:kind==='sticky'?1.10:1),size);}
 }
 
 function init3D(){
@@ -3502,7 +3492,7 @@ function replayEnvironmentSnapshot(){
   return{exposure:Number(renderer?.toneMappingExposure)||1.05,sunIntensity:Number(worldSunLight?.intensity)||2.15,hemiIntensity:Number(worldHemiLight?.intensity)||2.2};
 }
 function replayActorSnapshotLocal(){
-  if(!position)return null;return{id:String(clientId),name:String(myName||'You'),team:normalizeTeam(myTeam),bot:false,zombie:localInfected,phase:moveBobPhase,gait:localMoveAmount,airborne:!onGround,x:Number(position.x)||0,y:Number(position.y)||0,z:Number(position.z)||0,yaw:Number(yaw)||0,pitch:Number(pitch)||0,hp:Number(hp)||0,weapon:WEAPON_SPECS[currentWeapon]?currentWeapon:'pistol',ads:!!adsWanted,crouched:!!crouched,sprinting:!!sprinting,sliding:!!sliding,...selectedLoadout(),ammoCount:ammo[currentWeapon]||0,reloadAt:reloadUntil,reloadStartedAt,reloadWeapon};
+  if(!position)return null;return{id:String(clientId),name:String(myName||'You'),team:normalizeTeam(myTeam),bot:false,zombie:localInfected,phase:moveBobPhase,gait:localMoveAmount,airborne:!onGround,crouchBlend,slideBlend:slideViewBlend,sprintBlend:sprintViewBlend,x:Number(position.x)||0,y:Number(position.y)||0,z:Number(position.z)||0,yaw:Number(yaw)||0,pitch:Number(pitch)||0,hp:Number(hp)||0,weapon:WEAPON_SPECS[currentWeapon]?currentWeapon:'pistol',ads:!!adsWanted,crouched:!!crouched,sprinting:!!sprinting,sliding:!!sliding,...selectedLoadout(),ammoCount:ammo[currentWeapon]||0,reloadAt:reloadUntil,reloadStartedAt,reloadWeapon};
 }
 function replayActorSnapshotRemote(r){
   if(!r)return null;return{id:String(r.id||''),name:String(r.name||'Player'),team:normalizeTeam(r.team),bot:!!r.bot,zombie:!!r.zombie,phase:r.animPhase,gait:r.gaitBlend||0,airborne:r.airborne,crouchBlend:r.crouchBlend,slideBlend:r.slideBlend,sprintBlend:r.sprintBlend,poseLower:r.poseLower||0,x:Number(r.group?.position?.x)||0,y:Number(r.group?.position?.y)||0,z:Number(r.group?.position?.z)||0,yaw:Number(r.group?.rotation?.y)||Number(r.targetYaw)||0,pitch:Number.isFinite(Number(r.renderPitch))?Number(r.renderPitch):(Number(r.targetPitch)||0),hp:Number(r.hp)||0,weapon:WEAPON_SPECS[r.weapon]?r.weapon:'pistol',ads:!!r.ads,crouched:!!r.crouched,sprinting:!!r.sprinting,sliding:!!r.sliding,primaryWeapon:r.primaryWeapon,secondaryWeapon:r.secondaryWeapon,primaryAttachments:{...r.primaryAttachments},secondaryAttachments:{...r.secondaryAttachments},ammoCount:Number.isFinite(r.ammo?.[r.weapon])?r.ammo[r.weapon]:null,reloadAt:r.reloadUntil,reloadStartedAt:r.reloadStartedAt,reloadWeapon:r.reloadWeapon};
@@ -3606,7 +3596,7 @@ function updateReplayPlayback(dt,now=performance.now()){
   const liveDt=Math.min(.10,Math.max(0,Number(dt)||0));updateRocketTrailPuffs(liveDt);updateBulletImpactFx(liveDt);updateTacticalFx(liveDt);updateReplayTransientFx(liveDt*rate);const actors=replayActorsAt(playAt),killer=actors.get(replay.killerId);if(!killer){stopReplayPlayback({reason:'killer-missing',sendSkip:replay.kind==='killcam'});return false;}for(const r of remotes.values()){const key=String(r.id),actor=actors.get(key);if(!actor){r.group.visible=false;continue;}restoreRemoteThermalSignature(r,false);replaySetActorPose(r,actor,{cameraActor:samePlayerId(r.id,replay.killerId)});}if(replayLocalActor){const localActor=actors.get(String(clientId));replayLocalActor.group.visible=!!localActor&&!samePlayerId(clientId,replay.killerId);if(localActor)replaySetActorPose(replayLocalActor,localActor,{cameraActor:samePlayerId(clientId,replay.killerId)});}
   replay.actor=killer;for(const hand of ['left','right']){const event=replay.shots[replay.killerId+':'+hand];if(!event||event.actionPlayed)continue;const age=playAt-event.at,cue=event.weapon==='battleRifle'?'battleRifleBolt':event.weapon==='shotgun'?'shotgunPump':event.weapon==='akimbo1887'?'action1887':'';const delay=event.weapon==='battleRifle'?resolveWeaponRules(worldSettings,event.weapon,killer.primaryAttachments).cooldownMs*.32:event.weapon==='shotgun'?350:270;if(cue&&age>=delay){event.actionPlayed=true;playSoundCue(cue,.8,{playbackRate:Math.max(.7,rate),pan:event.weapon==='akimbo1887'?(hand==='left'?-.42:.42):0});}}
   const signature=JSON.stringify([killer.weapon,killer.primaryAttachments,killer.secondaryAttachments]);if(signature!==replay.weaponSignature){currentWeapon=killer.weapon;syncLocalWeaponModel();replay.weaponSignature=signature;}adsWanted=!!killer.ads;adsBlend=expFollow(adsBlend,adsWanted?1:0,14,liveDt);camera.fov=THREE.MathUtils.lerp(baseFov,effectiveWeaponSpec(currentWeapon).adsFov,smoothstep01(adsBlend));camera.updateProjectionMatrix();
-  applyReplayEnvironment(replayEnvironmentAt(playAt));const eyeHeight=killer.crouched?CROUCH_HEIGHT:PLAYER_HEIGHT;camera.position.set(Number(killer.x)||0,(Number(killer.y)||0)+eyeHeight,Number(killer.z)||0);camera.rotation.y=Number(killer.yaw)||0;let replayPitch=Number(killer.pitch)||0;if(killer.bot&&Math.abs(replayPitch)<.001){const victim=actors.get(String(replay.victim.id||''));if(victim){const dx=(Number(victim.x)||0)-(Number(killer.x)||0),dz=(Number(victim.z)||0)-(Number(killer.z)||0),dy=(Number(victim.y)||0)+1.1-camera.position.y;replayPitch=Math.atan2(dy,Math.max(.01,Math.hypot(dx,dz)));}}camera.rotation.x=THREE.MathUtils.clamp(replayPitch,-1.40,1.40);camera.rotation.z=0;updateWeaponView(Math.min(.05,liveDt*rate));return true;
+  applyReplayEnvironment(replayEnvironmentAt(playAt));const eyeHeight=THREE.MathUtils.lerp(PLAYER_HEIGHT,CROUCH_HEIGHT,smoothstep01(killer.crouchBlend??+!!killer.crouched))-.13*(killer.slideBlend??+!!killer.sliding);camera.position.set(Number(killer.x)||0,(Number(killer.y)||0)+eyeHeight,Number(killer.z)||0);camera.rotation.y=Number(killer.yaw)||0;let replayPitch=Number(killer.pitch)||0;if(killer.bot&&Math.abs(replayPitch)<.001){const victim=actors.get(String(replay.victim.id||''));if(victim){const dx=(Number(victim.x)||0)-(Number(killer.x)||0),dz=(Number(victim.z)||0)-(Number(killer.z)||0),dy=(Number(victim.y)||0)+1.1-camera.position.y;replayPitch=Math.atan2(dy,Math.max(.01,Math.hypot(dx,dz)));}}camera.rotation.x=THREE.MathUtils.clamp(replayPitch,-1.40,1.40);camera.rotation.z=0;updateWeaponView(Math.min(.05,liveDt*rate));return true;
 }
 function stopReplayPlayback({reason='stop',sendSkip=false}={}){
   const replay=replayPlayback;if(!replay)return false;damageIndicators.length=0;if(sendSkip&&replay.kind==='killcam'&&socket?.readyState===WebSocket.OPEN)send({t:'replaySkip'});for(const r of remotes.values())restoreRemoteAfterReplay(r);if(replayLocalActor){try{scene?.remove(replayLocalActor.group);}catch{}disposeObject3D(replayLocalActor.group);replayLocalActor=null;}for(const [marker,visible] of replay.saved.markerVisibility||[])if(marker?.sprite)marker.sprite.visible=visible;clearReplayTransientFx();restoreLiveTransientPresentation();applyReplayEnvironment(replay.saved.liveEnvironment);for(const fx of killstreakFx){if(fx?.type==='solarnuke'&&fx.deferredReplayBlast){fx.deferredReplayBlast=false;updateSolarBurnProgress(fx,1,performance.now(),true);}}currentWeapon=replay.saved.weapon;adsWanted=!!replay.saved.adsWanted;adsBlend=Number(replay.saved.adsBlend)||0;camera.position.copy(replay.saved.cameraPosition);camera.rotation.copy(replay.saved.cameraRotation);camera.fov=replay.saved.cameraFov;camera.updateProjectionMatrix();replayPlayback=null;syncLocalWeaponModel();updateTeammateDeathMarkers(performance.now());if(replay.kind==='killcam'&&replay.saved.returnPaused&&matchState.status!==MATCH_STATUS.ENDED)shell.pause('replay-return');hudLastDraw=0;diagnosticsVisualEvent('replay_stopped',{kind:replay.kind,reason:String(reason||'stop')});return true;
@@ -3733,6 +3723,7 @@ function expFollow(current,target,rate,dt){return current+(target-current)*(1-Ma
 function approachVector(x,z,targetX,targetZ,maxDelta){const dx=targetX-x,dz=targetZ-z,d=Math.hypot(dx,dz);if(d<=maxDelta||d<1e-7)return{x:targetX,z:targetZ};const scale=maxDelta/d;return{x:x+dx*scale,z:z+dz*scale};}
 function smoothstep01(value){const t=THREE.MathUtils.clamp(value,0,1);return t*t*(3-2*t);}
 function resetViewVertical(){
+  viewMotion=createMotion();viewExchange=null;slideViewBlend=sprintViewBlend=0;
   previousViewTarget=viewFeetY=position?position.y:NaN;
   moveBobPhase=Math.PI*.64;landingKick=0;airOffset=0;
 }
@@ -4268,6 +4259,7 @@ function switchWeapon(weapon){
   weapon=weapon===secondaryWeapon?secondaryWeapon:primaryWeapon;
   if(currentGameMode()==='infection'&&!localPrimaryOwned&&weapon===primaryWeapon)return;
   if(!shell.canPlay||hp<=0||traversal||ladderState||!combatWeaponAvailable()||weapon===currentWeapon)return;
+  beginViewExchange(weapon);
   setAim(false);resetRecoilBookkeeping();currentWeapon=weapon;pendingWeapon=weapon;reloadRequestPending=false;reloadUntil=0;reloadWeapon='';reloadStartedAt=0;weaponSwapStartedAt=performance.now();delayFire(WEAPON_SWITCH_MS,weapon);warmWeaponAudio(weapon);syncLocalWeaponModel();send({t:'weapon',weapon});
 }
 function setAim(active){
@@ -4869,7 +4861,7 @@ function animate(){
     const steps=Math.max(1,Math.min(CLIENT_MAX_SIM_STEPS,Math.ceil(frameDt/(CLIENT_FIXED_STEP_SEC*1.35))));
     const stepDt=Math.min(MAX_PLAYER_PHYSICS_STEP_SEC,frameDt/steps);
     for(let i=0;i<steps;i++)updateGameSimulation(stepDt);
-    updateGameFrame(Math.min(frameDt,MAX_PLAYER_PHYSICS_STEP_SEC));
+    updateGameFrame(Math.min(frameDt,MAX_PLAYER_PHYSICS_STEP_SEC),Math.min(frameDt,.1));
   }else updatePausedNetwork();
   const visualDt=Math.min(frameDt,.10);updateAim(visualDt);updateRemoteVisuals(visualDt);captureReplayFrame();maybeStartPendingReplay(performance.now());if(replayPlayback){updateReplayPlayback(0,performance.now());if(replayPlayback)renderReplayFrame(performance.now());return;}updateThermalOpticWorld();syncThermalOpticSignatures();updateWeaponView(visualDt);updateGameplayLaserBeams(performance.now());
   // Cosmetic systems are fault-contained from the gameplay/simulation path.
@@ -5264,7 +5256,8 @@ function updateGamepadInput(dt){
   if(released[GAMEPAD_BUTTON.RB]&&equipmentAimKind()===lethalEquipment)releaseEquipmentAim();
 }
 function updateGameSimulation(dt){const now=performance.now();updateCombatAction(now);if(hp>0){if(killstreakTargeting||serverNow()<killstreakControlUntil){moveVelocityX=moveVelocityZ=0;clearFireInput();cancelSprint();return;}applyEarthquakeAimPull(dt);updateCrouchState(dt);updateMovement(dt);updateFireControl(now);}}
-function updateGameFrame(dt){
+function updateGameFrame(dt,viewDt=dt){
+  slideViewBlend=expFollow(slideViewBlend,sliding?1:0,16,viewDt);
   const now=performance.now();updateInfectionPresentation();infectionVisuals.update({G:THREE,world:scene,view:camera,active:currentGameMode()==='infection'&&shell.inMatch,alive:hp>0&&!traversal,state:{...localInfection,infected:localInfected},remotes,actorStates:infectionActorStates,now:serverNow(),shotAt:clawStrikeAt});infectionVisuals.effects(infectionEffectData);updateMoonSupply();updateCorrectionView(dt);updateAimRecoil(dt);updateSniperBreathing(dt,now);
   const deathP=hp<=0?THREE.MathUtils.clamp((now-(deathAnimStartedAt||now))/700,0,1):0,deathEase=deathP*deathP*(3-2*deathP),viewY=updateViewVertical(dt),stanceEase=smoothstep01(crouchBlend),traversePose=traversal?traversalPose(traversal,now):null,traverseWave=traversePose?Math.sin(Math.PI*traversePose.progress):0;
   const stanceHeight=THREE.MathUtils.lerp(PLAYER_HEIGHT,CROUCH_HEIGHT,stanceEase);
@@ -5278,8 +5271,8 @@ function updateGameFrame(dt){
     cameraY-=duck*traverseWave;
     if(traversal?.viewMaxY!=null&&Number.isFinite(Number(traversal.viewMaxY)))cameraY=Math.min(cameraY,Number(traversal.viewMaxY));
   }
-  const cameraCorrectionX=(traversal||ladderState)?0:correctionViewX,cameraCorrectionZ=(traversal||ladderState)?0:correctionViewZ,quake=hp>0?activeEarthquakeVisual():null,quakeP=quake?THREE.MathUtils.clamp((serverNow()-quake.start)/Math.max(1,quake.end-quake.start),0,1):0,quakeFade=quake?Math.min(1,quakeP/.06,Math.max(0,(1-quakeP)/.12)):0,quakeSeed=Number(quake?.seed)||0,quakeX=quakeFade*(Math.sin(now*.047+quakeSeed*.01)*.115+Math.sin(now*.096)*.050),quakeY=quakeFade*(Math.sin(now*.064+1.4)*.082),quakeZ=quakeFade*(Math.cos(now*.043+quakeSeed*.013)*.115);
-  camera.position.set(position.x+cameraCorrectionX+quakeX,cameraY+quakeY,position.z+cameraCorrectionZ+quakeZ);const liveYaw=effectiveAimYaw(),deathYaw=Number.isFinite(deathViewTargetYaw)?deathViewStartYaw+normalizeAngle(deathViewTargetYaw-deathViewStartYaw)*deathEase:deathViewStartYaw;camera.rotation.y=hp<=0?deathYaw:liveYaw;const livePitch=effectiveAimPitch(),deathPitch=THREE.MathUtils.clamp(deathViewStartPitch+.10*deathEase,-1.40,1.40);camera.rotation.x=THREE.MathUtils.clamp((hp<=0?deathPitch:livePitch)-.045*traverseWave+quakeFade*Math.sin(now*.057)*.028,-1.40,1.40);camera.rotation.z=.72*deathEase+(hp>0?explosionVisualRoll(now):0)+quakeFade*Math.sin(now*.039+quakeSeed*.005)*.052;
+  const cameraCorrectionX=(traversal||ladderState)?0:correctionViewX,cameraCorrectionZ=(traversal||ladderState)?0:correctionViewZ,quake=hp>0?activeEarthquakeVisual():null,quakeP=quake?THREE.MathUtils.clamp((serverNow()-quake.start)/Math.max(1,quake.end-quake.start),0,1):0,quakeFade=quake?(reduceMotion?.matches ? .15 : 1)*Math.min(1,quakeP/.06,Math.max(0,(1-quakeP)/.12)):0,quakeSeed=Number(quake?.seed)||0,quakeX=quakeFade*(Math.sin(now*.047+quakeSeed*.01)*.115+Math.sin(now*.096)*.050),quakeY=quakeFade*(Math.sin(now*.064+1.4)*.082),quakeZ=quakeFade*(Math.cos(now*.043+quakeSeed*.013)*.115);
+  camera.position.set(position.x+cameraCorrectionX+quakeX,cameraY+quakeY,position.z+cameraCorrectionZ+quakeZ);const liveYaw=effectiveAimYaw(),deathYaw=Number.isFinite(deathViewTargetYaw)?deathViewStartYaw+normalizeAngle(deathViewTargetYaw-deathViewStartYaw)*deathEase:deathViewStartYaw;camera.rotation.y=hp<=0?deathYaw:liveYaw;const livePitch=effectiveAimPitch(),deathPitch=THREE.MathUtils.clamp(deathViewStartPitch+.10*deathEase,-1.40,1.40);camera.rotation.x=THREE.MathUtils.clamp((hp<=0?deathPitch:livePitch)-.045*traverseWave+quakeFade*Math.sin(now*.057)*.028,-1.40,1.40);camera.rotation.z=.72*deathEase+(hp>0?explosionVisualRoll(now)*(reduceMotion?.matches ? .15 : 1):0)+quakeFade*Math.sin(now*.039+quakeSeed*.005)*.052;
   maintainNetwork();
 }
 function updateMovement(dt){
@@ -5460,31 +5453,104 @@ function akimbo1887CycleState(startedAt,now,side){
   const kickP=THREE.MathUtils.clamp(p/.17,0,1),spinP=smoothstep01((p-.09)/.73),actionP=THREE.MathUtils.clamp((p-.06)/.55,0,1);
   return{active:true,p,kick:Math.sin(Math.PI*kickP),spin:Math.PI*2*spinP,lever:Math.sin(Math.PI*actionP)*1.02,lift:Math.sin(Math.PI*spinP)*.065};
 }
+const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+let viewMotion=createMotion(),motionSource=null,viewExchange=null;
+function beginViewExchange(to){
+  // Save the last rendered pose, even if the player reverses a switch mid-frame.
+  const from=viewExchange?.shown||currentWeapon;
+  const groups=from==='akimbo1887'?[akimboLeftGroup,akimboRightGroup]:[activeFirstPersonWeaponGroup(from)];
+  const poses=groups.filter(g=>g&&(g.visible||viewExchange?.shown===from))
+    .map(group=>({group,position:group.position.clone(),rotation:group.rotation.clone()}));
+  viewExchange={from,to,shown:from,poses};
+}
+function applyViewMotion(group,pose,drop,amount){
+  if(!group?.visible)return;
+  if(pose){
+    group.rotation.x+=pose.rx;group.rotation.y+=pose.ry;group.rotation.z+=pose.rz;
+  }
+  if(drop>0){
+    group.position.y-=.61*drop;group.position.x+=.07*drop*amount;
+    group.rotation.x-=.32*drop;group.rotation.z-=.33*drop*amount;
+  }
+}
+function presentExchange(now,pose,amount,blocked){
+  const v=viewExchange;
+  const p=v&&v.to===currentWeapon&&weaponSwapStartedAt&&!blocked?(now-weaponSwapStartedAt)/WEAPON_SWITCH_MS:1;
+  if(p>=1){viewExchange=null;weaponSwapStartedAt=0;}
+  let drop=0;
+  if(viewExchange){
+    // Reverse straight back to the current pose when the outgoing model
+    // is reselected before it has left the screen.
+    if(v.from===v.to&&v.poses.length){
+      const t=smoothstep01(p/.56);
+      for(const {group,position,rotation} of v.poses){
+        applyViewMotion(group,pose,0,amount);
+        group.position.lerp(position,1-t);
+        group.rotation.set(THREE.MathUtils.lerp(rotation.x,group.rotation.x,t),
+          THREE.MathUtils.lerp(rotation.y,group.rotation.y,t),THREE.MathUtils.lerp(rotation.z,group.rotation.z,t));
+      }
+      if(t>=1)viewExchange=null;
+      return currentWeapon;
+    }
+    const swap=exchangePose(p);drop=swap.drop;
+    v.shown=swap.outgoing?v.from:v.to;
+    if(swap.outgoing){
+      for(const key in weaponViews)weaponViews[key].group.visible=false;
+      for(const {group,position,rotation} of v.poses){
+        group.visible=true;group.position.copy(position);group.rotation.copy(rotation);
+        applyViewMotion(group,null,drop,amount);
+      }
+      return v.poses.length?v.from:null;
+    }
+  }
+  if(currentWeapon==='akimbo1887'){
+    applyViewMotion(akimboLeftGroup,pose,drop,amount);
+    applyViewMotion(akimboRightGroup,pose,drop,amount);
+  }else applyViewMotion(activeFirstPersonWeaponGroup(),pose,drop,amount);
+  return currentWeapon;
+}
 function updateWeaponView(dt){
   const now=performance.now();
   if(localReloadAudio&&(localReloadAudio.weapon!==currentWeapon||hp<=0||combatActionActive()||(!reloadUntil&&localReloadAudio.weapon!=='shotgun'))){localReloadAudio.handle?.stop();localReloadAudio=null;}
-  sprintViewBlend=expFollow(sprintViewBlend,sprinting?1:0,13,Math.max(.001,dt));slideViewBlend=expFollow(slideViewBlend,sliding?1:0,16,Math.max(.001,dt));
+  const actor=replayPlayback?.actor,source=replayPlayback||(shell.canPlay&&hp>0?'live':null);
+  if(source!==motionSource){motionSource=source;viewMotion=createMotion();viewExchange=null;airOffset=landingKick=0;}
+  if(!actor)sprintViewBlend=expFollow(sprintViewBlend,sprinting?1:0,13,dt);
+  const run=actor?(actor.sprintBlend??+!!actor.sprinting):sprintViewBlend;
+  const slide=actor?(actor.slideBlend??+!!actor.sliding):slideViewBlend;
   const kickAds=smoothstep01(adsBlend),sightLock=weaponUsesIronSights(currentWeapon)?kickAds:0;updateWeaponKick(dt);
   // Keep the fore/aft recoil the user can feel, but do not throw the iron sight
   // sideways or rotate it away from the authoritative camera/bullet ray.
   const kickProfile=weaponVisualKickProfile(currentWeapon),kickZ=weaponKickZ*kickProfile.rear*THREE.MathUtils.lerp(1,kickProfile.adsRear,kickAds),kickLift=weaponKickZ*kickProfile.lift*THREE.MathUtils.lerp(1,0,sightLock),kickStep=Math.max(0,localRecoilStep[currentWeapon]??0),kickSeq=Math.max(0,localWeaponShotSequence[currentWeapon]||0),kickSide=Math.sin((kickStep+kickSeq*.73+1)*1.91+WEAPON_ORDER.indexOf(currentWeapon)*.73),kickPitch=weaponKickZ*kickProfile.pitch*THREE.MathUtils.lerp(1,0,sightLock),kickYaw=weaponKickZ*kickSide*kickProfile.yaw*THREE.MathUtils.lerp(1,0,sightLock),kickRoll=weaponKickZ*kickSide*kickProfile.roll*THREE.MathUtils.lerp(1,0,sightLock),actionPulse=weaponActionPulse(currentWeapon,now);
-  const moving=hp>0&&onGround&&!sliding?THREE.MathUtils.clamp(localMoveAmount,0,1):0;
-  landingKick=Math.max(0,landingKick-dt*4.2);const bobScale=moving*THREE.MathUtils.lerp(1,.015,sightLock),bobX=Math.sin(moveBobPhase)*.018*bobScale,bobY=Math.abs(Math.cos(moveBobPhase))*-.016*bobScale;
+  const moving=actor?(!actor.airborne&&!actor.sliding?actor.gait||0:0):source&&onGround&&!sliding?localMoveAmount:0;
+  const facing=camera.rotation.y,sin=Math.sin(facing),cos=Math.cos(facing);
+  const speed=Math.max(1,movementSettings.runSpeed),reduced=!!reduceMotion?.matches,amount=reduced ? .15 : 1;
+  const motion=stepMotion(viewMotion,source?dt:0,{
+    yaw:facing,pitch:camera.rotation.x,aim:kickAds,reduced,
+    side:actor||!source?0:(moveVelocityX*cos-moveVelocityZ*sin)/speed,
+    forward:actor||!source?0:-(moveVelocityX*sin+moveVelocityZ*cos)/speed,
+    phase:actor?actor.phase||0:moveBobPhase,gait:moving,sprint:run,crouch:actor?(actor.crouchBlend||0):crouchBlend
+  });
+  landingKick=Math.max(0,landingKick-dt*4.2);
   const jumpSpeed=Math.sqrt(2*movementSettings.gravity*movementSettings.jumpHeight);
   const freeAir=hp>0&&!onGround&&!ladderState&&!traversal&&!replayPlayback;
   airOffset=expFollow(airOffset,freeAir?jumpOffset(verticalVelocity,jumpSpeed):0,32,dt);
-  const sightMotion=1-sightLock*.94,jumpY=airOffset*sightMotion;
+  const sightMotion=actor?0:(1-kickAds)*amount,jumpY=airOffset*sightMotion;
   const landY=-landingPulse(landingKick)*.044*landScale*sightMotion;
   const recorded=replayPlayback?.actor?replayWeaponPose(replayPlayback.actor):null,reloadW=recorded?currentWeapon:reloadWeapon||currentWeapon,reloading=recorded?recorded.reload>0:!!reloadUntil&&reloadW===currentWeapon;let reloadP=0,reloadCurve=0;
   if(reloading){const total=weaponRules(reloadW).reloadMs;const start=reloadStartedAt||reloadUntil-total;reloadP=THREE.MathUtils.clamp((serverNow()-start)/Math.max(1,total),0,1);reloadCurve=Math.sin(Math.PI*reloadP);}if(recorded){reloadP=recorded.reload;reloadCurve=Math.sin(Math.PI*reloadP);}
-  const swapP=weaponSwapStartedAt?THREE.MathUtils.clamp((now-weaponSwapStartedAt)/Math.max(1,WEAPON_SWITCH_MS),0,1):1,swapCurve=swapP<1?Math.sin(Math.PI*swapP):0;if(swapP>=1)weaponSwapStartedAt=0;
   const deathP=!replayPlayback&&hp<=0?THREE.MathUtils.clamp((now-(deathAnimStartedAt||now))/650,0,1):0,deathEase=deathP*deathP*(3-2*deathP);
   const traversePoseNow=!replayPlayback&&traversal?traversalPose(traversal,now):null,traverseP=traversePoseNow?traversePoseNow.progress:0,traverseCurve=traversePoseNow?Math.sin(Math.PI*traverseP):0;
-  const equipmentLower=equipmentWeaponLower(now),mobilityLower=sprintViewBlend*(1-kickAds),slideLower=slideViewBlend*(1-kickAds*.35),idle=Math.sin(now*.0018)*.0035*THREE.MathUtils.lerp(1,.25,kickAds)*(1-sightLock*.94),commonX=bobX+mobilityLower*.10+slideLower*.035+equipmentLower*.035,commonY=bobY+jumpY+landY+idle+kickLift-reloadCurve*.19-swapCurve*.36-deathEase*.55-traverseCurve*.42-mobilityLower*.19-slideLower*.08-equipmentLower*.30,commonZ=reloadCurve*.08+swapCurve*.10+deathEase*.18+traverseCurve*.16+mobilityLower*.13+slideLower*.055+equipmentLower*.07;
-  const reloadRoll=reloadCurve*(currentWeapon==='sniper'?.22:.48),swapRoll=swapCurve*.42,deathRoll=deathEase*.58,mobilityRoll=mobilityLower*.46+slideLower*.16+equipmentLower*.10;
+  const equipment=actor?null:equipmentPose(combatAction,now,EQUIPMENT_THROW_COMMIT_MS);
+  const equipmentLower=equipment?.weight||0,mobilityLower=run*(1-kickAds),slideLower=slide*(1-kickAds);
+  const idle=Math.sin((replayPlayback?.playAt??now)*.0018)*.0035*(1-kickAds)*amount;
+  const commonX=motion.x-mobilityLower*.078+slideLower*.035+equipmentLower*.035;
+  const commonY=motion.y+jumpY+landY+idle+kickLift-reloadCurve*.19-deathEase*.55-traverseCurve*.42-mobilityLower*.082-slideLower*.068-equipmentLower*.30;
+  const commonZ=motion.z+reloadCurve*.08+deathEase*.18+traverseCurve*.16+mobilityLower*.038+slideLower*.045+equipmentLower*.07;
+  const reloadRoll=reloadCurve*(currentWeapon==='sniper'?.22:.48),deathRoll=deathEase*.58;
+  const mobilityRoll=(mobilityLower*.35+slideLower*.16)*amount+equipmentLower*.10;
   const a=kickAds,ironCommonX=commonX*(1-sightLock),ironCommonY=commonY*(1-sightLock);
   const sightPose=(group,weapon,fallback)=>{const mods=attachmentsForWeapon(weapon),opticId=String(mods?.optic||''),opticPose=opticId?group?.userData?.attachmentVisuals?.[opticId]?.userData?.adsPose:null;return opticPose?opticPose:(group.userData.adsPose||fallback);},pistolPose=sightPose(pistolGroup,'pistol',{x:0,y:-.14,z:-.54,rx:0,ry:0,rz:0}),assaultPose=sightPose(assaultGroup,'assault',{x:0,y:-.165,z:-.45,rx:0,ry:0,rz:0}),umpPose=sightPose(umpGroup,'ump',{x:0,y:-.155,z:-.46,rx:0,ry:0,rz:0}),machineGunPose=sightPose(machineGunGroup,'machineGun',{x:0,y:-.178,z:-.46,rx:0,ry:0,rz:0}),shotgunPose=sightPose(shotgunGroup,'shotgun',{x:0,y:-.116,z:-.44,rx:0,ry:0,rz:0}),semiShotgunPose=sightPose(semiShotgunGroup,'semiShotgun',{x:0,y:-.118,z:-.44,rx:0,ry:0,rz:0}),rpgPose=sightPose(rpgGroup,'rpg',{x:0,y:-.145,z:-.49,rx:0,ry:0,rz:0});
-  pistolGroup.position.set(THREE.MathUtils.lerp(.33,pistolPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.25,pistolPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.67,pistolPose.z,a)+kickZ+commonZ);pistolGroup.rotation.set(THREE.MathUtils.lerp(-.08,pistolPose.rx,a)+reloadCurve*.18+kickPitch,THREE.MathUtils.lerp(-.08,pistolPose.ry,a)-reloadCurve*.18+kickYaw,THREE.MathUtils.lerp(0,pistolPose.rz,a)-reloadRoll-swapRoll-deathRoll-mobilityRoll+kickRoll);
+  pistolGroup.position.set(THREE.MathUtils.lerp(.33,pistolPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.25,pistolPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.67,pistolPose.z,a)+kickZ+commonZ);pistolGroup.rotation.set(THREE.MathUtils.lerp(-.08,pistolPose.rx,a)+reloadCurve*.18+kickPitch,THREE.MathUtils.lerp(-.08,pistolPose.ry,a)-reloadCurve*.18+kickYaw,THREE.MathUtils.lerp(0,pistolPose.rz,a)-reloadRoll-deathRoll-mobilityRoll+kickRoll);
   if(akimboLeftGroup&&akimboRightGroup){
     const left=akimbo1887CycleState(replayPlayback?replayPlayback.shots[replayPlayback.killerId+':left']?.at||0:akimboLeftCycleStartedAt,replayPlayback?.playAt||now,'left'),right=akimbo1887CycleState(replayPlayback?replayPlayback.shots[replayPlayback.killerId+':right']?.at||0:akimboRightCycleStartedAt,replayPlayback?.playAt||now,'right'),akReload=reloading&&currentWeapon==='akimbo1887'?reloadCurve:0;
     if(!replayPlayback&&left.active&&left.p>=.28&&!akimboCycleSoundPlayed.left){akimboCycleSoundPlayed.left=true;playSoundCue('action1887',.90,{playbackRate:.99+Math.random()*.02,pan:-.42});}
@@ -5496,21 +5562,22 @@ function updateWeaponView(dt){
     if(akimboLeftLever)akimboLeftLever.rotation.x=-left.lever;
     if(akimboRightLever)akimboRightLever.rotation.x=-right.lever;
   }
-  assaultGroup.position.set(THREE.MathUtils.lerp(.30,assaultPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.27,assaultPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.52,assaultPose.z,a)+kickZ+commonZ);assaultGroup.rotation.set(THREE.MathUtils.lerp(-.06,assaultPose.rx,a)+reloadCurve*.16+kickPitch,THREE.MathUtils.lerp(-.055,assaultPose.ry,a)-reloadCurve*.14+kickYaw,THREE.MathUtils.lerp(0,assaultPose.rz,a)-reloadRoll-swapRoll-deathRoll-mobilityRoll+kickRoll);
-  umpGroup.position.set(THREE.MathUtils.lerp(.30,umpPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.27,umpPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.54,umpPose.z,a)+kickZ+commonZ);umpGroup.rotation.set(THREE.MathUtils.lerp(-.06,umpPose.rx,a)+reloadCurve*.16+kickPitch,THREE.MathUtils.lerp(-.05,umpPose.ry,a)-reloadCurve*.14+kickYaw,THREE.MathUtils.lerp(0,umpPose.rz,a)-reloadRoll-swapRoll-deathRoll-mobilityRoll+kickRoll);
-  machineGunGroup.position.set(THREE.MathUtils.lerp(.30,machineGunPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.29,machineGunPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.55,machineGunPose.z,a)+kickZ+commonZ);machineGunGroup.rotation.set(THREE.MathUtils.lerp(-.06,machineGunPose.rx,a)+reloadCurve*.18+kickPitch,THREE.MathUtils.lerp(-.05,machineGunPose.ry,a)-reloadCurve*.15+kickYaw,THREE.MathUtils.lerp(0,machineGunPose.rz,a)-reloadRoll-swapRoll-deathRoll-mobilityRoll+kickRoll);
-  shotgunGroup.position.set(THREE.MathUtils.lerp(.30,shotgunPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.28,shotgunPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.50,shotgunPose.z,a)+kickZ+commonZ);shotgunGroup.rotation.set(THREE.MathUtils.lerp(-.06,shotgunPose.rx,a)+reloadCurve*.14+kickPitch,THREE.MathUtils.lerp(-.05,shotgunPose.ry,a)-reloadCurve*.12+kickYaw,THREE.MathUtils.lerp(0,shotgunPose.rz,a)-reloadRoll*.8-swapRoll-deathRoll-mobilityRoll+kickRoll);
-  semiShotgunGroup.position.set(THREE.MathUtils.lerp(.30,semiShotgunPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.28,semiShotgunPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.50,semiShotgunPose.z,a)+kickZ+commonZ);semiShotgunGroup.rotation.set(THREE.MathUtils.lerp(-.06,semiShotgunPose.rx,a)+reloadCurve*.14+kickPitch,THREE.MathUtils.lerp(-.05,semiShotgunPose.ry,a)-reloadCurve*.12+kickYaw,THREE.MathUtils.lerp(0,semiShotgunPose.rz,a)-reloadRoll*.8-swapRoll-deathRoll-mobilityRoll+kickRoll);
-  const battlePose=sightPose(battleRifleGroup,'battleRifle',{x:0,y:-.232,z:-.28,rx:0,ry:0,rz:0});battleRifleGroup.position.set(THREE.MathUtils.lerp(.28,battlePose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.30,battlePose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.65,battlePose.z,a)+kickZ+commonZ);battleRifleGroup.rotation.set(THREE.MathUtils.lerp(-.045,0,a)+reloadCurve*.13+kickPitch,THREE.MathUtils.lerp(-.035,0,a)-reloadCurve*.12+kickYaw,-reloadRoll*.75-swapRoll-deathRoll-mobilityRoll+kickRoll);
-  const sniperPose=sniperAdsPose(),sniperCenter=sniperCenterAmount(),sniperEye=sniperEyeAmount();sniperGroup.position.set(THREE.MathUtils.lerp(.28,sniperPose.x,sniperCenter)+commonX*(1-sniperCenter),THREE.MathUtils.lerp(-.28,sniperPose.y,sniperCenter)+commonY*(1-sniperCenter),THREE.MathUtils.lerp(-.48,sniperPose.z,sniperEye)+kickZ+commonZ*(1-sniperCenter));sniperGroup.rotation.set(THREE.MathUtils.lerp(-.055,sniperPose.rx,sniperCenter)+reloadCurve*.10*(1-sniperCenter)+kickPitch,THREE.MathUtils.lerp(-.05,sniperPose.ry,sniperCenter)-reloadCurve*.12*(1-sniperCenter)+kickYaw,THREE.MathUtils.lerp(0,sniperPose.rz,sniperCenter)-reloadRoll*.65*(1-sniperCenter)-swapRoll*(1-sniperCenter)-deathRoll*(1-sniperCenter)-mobilityRoll*(1-sniperCenter)+kickRoll);
-  const launcherPose=sightPose(grenadeLauncherGroup,'grenadeLauncher',{x:0,y:-.20,z:-.42,rx:GRENADE_LAUNCH_PITCH,ry:0,rz:0});grenadeLauncherGroup.position.set(THREE.MathUtils.lerp(.30,launcherPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.28,launcherPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.48,launcherPose.z,a)+kickZ+commonZ);grenadeLauncherGroup.rotation.set(THREE.MathUtils.lerp(-.06+GRENADE_LAUNCH_PITCH,launcherPose.rx,a)+reloadCurve*.13+kickPitch,THREE.MathUtils.lerp(-.05,launcherPose.ry,a)-reloadCurve*.12+kickYaw,-reloadRoll*.75-swapRoll-deathRoll-mobilityRoll+kickRoll);
-  rpgGroup.position.set(THREE.MathUtils.lerp(.34,rpgPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.16,rpgPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.46,rpgPose.z,a)+kickZ+commonZ);rpgGroup.rotation.set(THREE.MathUtils.lerp(-.025,rpgPose.rx,a)+reloadCurve*.11+kickPitch,THREE.MathUtils.lerp(-.07,rpgPose.ry,a)-reloadCurve*.10+kickYaw,THREE.MathUtils.lerp(.015,rpgPose.rz,a)-reloadRoll*.6-swapRoll-deathRoll-mobilityRoll+kickRoll);
+  assaultGroup.position.set(THREE.MathUtils.lerp(.30,assaultPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.27,assaultPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.52,assaultPose.z,a)+kickZ+commonZ);assaultGroup.rotation.set(THREE.MathUtils.lerp(-.06,assaultPose.rx,a)+reloadCurve*.16+kickPitch,THREE.MathUtils.lerp(-.055,assaultPose.ry,a)-reloadCurve*.14+kickYaw,THREE.MathUtils.lerp(0,assaultPose.rz,a)-reloadRoll-deathRoll-mobilityRoll+kickRoll);
+  umpGroup.position.set(THREE.MathUtils.lerp(.30,umpPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.27,umpPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.54,umpPose.z,a)+kickZ+commonZ);umpGroup.rotation.set(THREE.MathUtils.lerp(-.06,umpPose.rx,a)+reloadCurve*.16+kickPitch,THREE.MathUtils.lerp(-.05,umpPose.ry,a)-reloadCurve*.14+kickYaw,THREE.MathUtils.lerp(0,umpPose.rz,a)-reloadRoll-deathRoll-mobilityRoll+kickRoll);
+  machineGunGroup.position.set(THREE.MathUtils.lerp(.30,machineGunPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.29,machineGunPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.55,machineGunPose.z,a)+kickZ+commonZ);machineGunGroup.rotation.set(THREE.MathUtils.lerp(-.06,machineGunPose.rx,a)+reloadCurve*.18+kickPitch,THREE.MathUtils.lerp(-.05,machineGunPose.ry,a)-reloadCurve*.15+kickYaw,THREE.MathUtils.lerp(0,machineGunPose.rz,a)-reloadRoll-deathRoll-mobilityRoll+kickRoll);
+  shotgunGroup.position.set(THREE.MathUtils.lerp(.30,shotgunPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.28,shotgunPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.50,shotgunPose.z,a)+kickZ+commonZ);shotgunGroup.rotation.set(THREE.MathUtils.lerp(-.06,shotgunPose.rx,a)+reloadCurve*.14+kickPitch,THREE.MathUtils.lerp(-.05,shotgunPose.ry,a)-reloadCurve*.12+kickYaw,THREE.MathUtils.lerp(0,shotgunPose.rz,a)-reloadRoll*.8-deathRoll-mobilityRoll+kickRoll);
+  semiShotgunGroup.position.set(THREE.MathUtils.lerp(.30,semiShotgunPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.28,semiShotgunPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.50,semiShotgunPose.z,a)+kickZ+commonZ);semiShotgunGroup.rotation.set(THREE.MathUtils.lerp(-.06,semiShotgunPose.rx,a)+reloadCurve*.14+kickPitch,THREE.MathUtils.lerp(-.05,semiShotgunPose.ry,a)-reloadCurve*.12+kickYaw,THREE.MathUtils.lerp(0,semiShotgunPose.rz,a)-reloadRoll*.8-deathRoll-mobilityRoll+kickRoll);
+  const battlePose=sightPose(battleRifleGroup,'battleRifle',{x:0,y:-.232,z:-.28,rx:0,ry:0,rz:0});battleRifleGroup.position.set(THREE.MathUtils.lerp(.28,battlePose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.30,battlePose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.65,battlePose.z,a)+kickZ+commonZ);battleRifleGroup.rotation.set(THREE.MathUtils.lerp(-.045,0,a)+reloadCurve*.13+kickPitch,THREE.MathUtils.lerp(-.035,0,a)-reloadCurve*.12+kickYaw,-reloadRoll*.75-deathRoll-mobilityRoll+kickRoll);
+  const sniperPose=sniperAdsPose(),sniperCenter=sniperCenterAmount(),sniperEye=sniperEyeAmount();sniperGroup.position.set(THREE.MathUtils.lerp(.28,sniperPose.x,sniperCenter)+commonX*(1-sniperCenter),THREE.MathUtils.lerp(-.28,sniperPose.y,sniperCenter)+commonY*(1-sniperCenter),THREE.MathUtils.lerp(-.48,sniperPose.z,sniperEye)+kickZ+commonZ*(1-sniperCenter));sniperGroup.rotation.set(THREE.MathUtils.lerp(-.055,sniperPose.rx,sniperCenter)+reloadCurve*.10*(1-sniperCenter)+kickPitch,THREE.MathUtils.lerp(-.05,sniperPose.ry,sniperCenter)-reloadCurve*.12*(1-sniperCenter)+kickYaw,THREE.MathUtils.lerp(0,sniperPose.rz,sniperCenter)-reloadRoll*.65*(1-sniperCenter)-deathRoll*(1-sniperCenter)-mobilityRoll*(1-sniperCenter)+kickRoll);
+  const launcherPose=sightPose(grenadeLauncherGroup,'grenadeLauncher',{x:0,y:-.20,z:-.42,rx:GRENADE_LAUNCH_PITCH,ry:0,rz:0});grenadeLauncherGroup.position.set(THREE.MathUtils.lerp(.30,launcherPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.28,launcherPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.48,launcherPose.z,a)+kickZ+commonZ);grenadeLauncherGroup.rotation.set(THREE.MathUtils.lerp(-.06+GRENADE_LAUNCH_PITCH,launcherPose.rx,a)+reloadCurve*.13+kickPitch,THREE.MathUtils.lerp(-.05,launcherPose.ry,a)-reloadCurve*.12+kickYaw,-reloadRoll*.75-deathRoll-mobilityRoll+kickRoll);
+  rpgGroup.position.set(THREE.MathUtils.lerp(.34,rpgPose.x,a)+ironCommonX,THREE.MathUtils.lerp(-.16,rpgPose.y,a)+ironCommonY,THREE.MathUtils.lerp(-.46,rpgPose.z,a)+kickZ+commonZ);rpgGroup.rotation.set(THREE.MathUtils.lerp(-.025,rpgPose.rx,a)+reloadCurve*.11+kickPitch,THREE.MathUtils.lerp(-.07,rpgPose.ry,a)-reloadCurve*.10+kickYaw,THREE.MathUtils.lerp(.015,rpgPose.rz,a)-reloadRoll*.6-deathRoll-mobilityRoll+kickRoll);
   const battleReload=reloading&&currentWeapon==='battleRifle',battleCycle=battleReload?battleRifleCycle(1,1+Math.max(0,(reloadP-.60)/.40)*1000,1000):battleRifleCycle(battleRifleCycleStartedAt,now,battleRifleCycleDuration);
   let pump=0;if(shotgunPumpStartedAt){const elapsed=now-shotgunPumpStartedAt,p=THREE.MathUtils.clamp((elapsed-150)/470,0,1);pump=p<.44?THREE.MathUtils.smoothstep(p,0,.44):1-THREE.MathUtils.smoothstep(p,.44,1);if(!replayPlayback&&elapsed>=150&&!shotgunPumpSoundPlayed&&p>=.42){shotgunPumpSoundPlayed=true;soundShotgunPump();}if(p>=1){shotgunPumpStartedAt=0;shotgunPumpSoundPlayed=false;}}
   for(const [key,view]of Object.entries(weaponViews)){const weapon=view.id,active=weapon===currentWeapon;poseWeaponModel(view,recorded&&active?recorded:{shot:active?(weapon==='shotgun'?pump:actionPulse):0,reload:active&&reloading?reloadP:0,empty:(ammo[weapon]||0)===0,loaded:(ammo[weapon]||0)>0,cycle:weapon==='battleRifle'?battleCycle:null});}
   if(!replayPlayback&&!battleReload&&currentWeapon==='battleRifle'&&battleCycle.active&&battleCycle.p>=.32&&!battleRifleBoltSoundPlayed){battleRifleBoltSoundPlayed=true;playSoundCue('battleRifleBolt',.80,{playbackRate:1.05});}
   const traversalViewActive=!!traversePoseNow;battleRifleGroup.visible=!traversalViewActive&&currentWeapon==='battleRifle';sniperGroup.visible=!traversalViewActive&&currentWeapon==='sniper'&&!sniperWeaponHiddenForScope();shotgunGroup.visible=!traversalViewActive&&currentWeapon==='shotgun'&&!weaponHiddenForScope('shotgun');semiShotgunGroup.visible=!traversalViewActive&&currentWeapon==='semiShotgun';assaultGroup.visible=!traversalViewActive&&currentWeapon==='assault'&&!weaponHiddenForScope('assault');umpGroup.visible=!traversalViewActive&&currentWeapon==='ump'&&!weaponHiddenForScope('ump');machineGunGroup.visible=!traversalViewActive&&currentWeapon==='machineGun'&&!weaponHiddenForScope('machineGun');grenadeLauncherGroup.visible=!traversalViewActive&&currentWeapon==='grenadeLauncher';rpgGroup.visible=!traversalViewActive&&currentWeapon==='rpg'&&!weaponHiddenForScope('rpg');pistolGroup.visible=!traversalViewActive&&currentWeapon==='pistol';if(akimboLeftGroup)akimboLeftGroup.visible=!traversalViewActive&&currentWeapon==='akimbo1887';if(akimboRightGroup)akimboRightGroup.visible=!traversalViewActive&&currentWeapon==='akimbo1887';
-  updateFirstPersonHandRig(now,reloading,reloadP,traversalViewActive);
+  const shown=presentExchange(now,motion,amount,replayPlayback||hp<=0||traversalViewActive||ladderState||localInfected||equipment);
+  updateFirstPersonHandRig(now,reloading&&shown===currentWeapon,reloadP,traversalViewActive||!shown,shown,equipment);
   if(replayPlayback?replayPlayback.actor?.zombie:localInfected){for(const gun of [pistolGroup,akimboLeftGroup,akimboRightGroup,assaultGroup,umpGroup,machineGunGroup,shotgunGroup,semiShotgunGroup,battleRifleGroup,sniperGroup,grenadeLauncherGroup,rpgGroup])if(gun)gun.visible=false;}
 
   if(mantleHands){
