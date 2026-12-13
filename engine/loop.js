@@ -1,7 +1,7 @@
-import { advanceDrive } from '../locomotion.js?v=3.0.1';
-import { CROUCH_HEIGHT } from '../game-config.js?v=3.0.1';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=3.0.1';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=3.0.1';
+import { advanceDrive } from '../locomotion.js?v=3.0.2';
+import { CROUCH_HEIGHT } from '../game-config.js?v=3.0.2';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=3.0.2';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=3.0.2';
 export function installLoopSystem({
   replaysSystem,
   widgetsSystem,
@@ -194,13 +194,19 @@ export function installLoopSystem({
             !matchAllowsMovement(matchSystem.matchState) ||
             !!rewardsSystem.killstreakTargeting));
     if (showMatchCanvas) overlaysSystem.drawHud(renderNow);
-    graphicsSystem.renderer.autoClear = true;
-    graphicsSystem.renderer.render(graphicsSystem.scene, graphicsSystem.camera);
-    if (showMatchCanvas) {
-      graphicsSystem.renderer.autoClear = false;
-      graphicsSystem.renderer.clearDepth();
-      graphicsSystem.renderer.render(hudSystem.hudScene, hudSystem.hudCamera);
+    const endTimer =
+      sampleAt === null ? null : benchmarkSystem.benchmark.beginRender(graphicsSystem.renderer, sampleAt);
+    try {
       graphicsSystem.renderer.autoClear = true;
+      graphicsSystem.renderer.render(graphicsSystem.scene, graphicsSystem.camera);
+      if (showMatchCanvas) {
+        graphicsSystem.renderer.autoClear = false;
+        graphicsSystem.renderer.clearDepth();
+        graphicsSystem.renderer.render(hudSystem.hudScene, hudSystem.hudCamera);
+        graphicsSystem.renderer.autoClear = true;
+      }
+    } finally {
+      endTimer?.();
     }
     if (sampleAt !== null && benchmarkSystem.benchmark.active) {
       if (
@@ -224,7 +230,13 @@ export function installLoopSystem({
             meta.height !== graphicsSystem.renderer.domElement.height)
         )
           benchmarkSystem.benchmark.finish('resolution changed');
-        else benchmarkSystem.benchmark.frame(sampleAt, benchmarkSystem.benchmarkMetadata);
+        else
+          benchmarkSystem.benchmark.frame(
+            sampleAt,
+            benchmarkSystem.benchmarkMetadata,
+            renderNow,
+            performance.now(),
+          );
       }
     }
   }

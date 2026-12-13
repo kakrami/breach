@@ -1,10 +1,10 @@
-import { resolveLadderAttachment } from './movement-model.js?v=3.0.1';
-import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=3.0.1';
-import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=3.0.1';
-import { boxesOverlap } from './editor-spatial.js?v=3.0.1';
-import { safeTerrainBrush } from './safe-terrain.js?v=3.0.1';
-import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=3.0.1';
-import { geometrySignature } from './geometry-contract.js?v=3.0.1';
+import { resolveLadderAttachment } from './movement-model.js?v=3.0.2';
+import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=3.0.2';
+import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=3.0.2';
+import { boxesOverlap } from './editor-spatial.js?v=3.0.2';
+import { safeTerrainBrush } from './safe-terrain.js?v=3.0.2';
+import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=3.0.2';
+import { geometrySignature } from './geometry-contract.js?v=3.0.2';
 import {
   BUILDING_MATERIALS,
   BUILDING_ASSETS,
@@ -12,11 +12,11 @@ import {
   ELEVATION_ASSETS,
   resolveAsset,
   assetResizeMode,
-} from './object-catalog.js?v=3.0.1';
-import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=3.0.1';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=3.0.1';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=3.0.1';
-import { GAMEPAD_BUTTON } from './gamepad-input.js?v=3.0.1';
+} from './object-catalog.js?v=3.0.2';
+import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=3.0.2';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=3.0.2';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=3.0.2';
+import { GAMEPAD_BUTTON } from './gamepad-input.js?v=3.0.2';
 const DEFAULT_SPAWN_POLICY = {
   allowTeamFlip: true,
   minActorSeparation: 2.2,
@@ -520,7 +520,7 @@ const releaseTemplates = () =>
       { ...d, ...templateMetadata[id], naturals: d.naturalObstacles, flowNodes: d.combatFlowNodes },
     ]),
   ));
-const VERSION = '3.0.1';
+const VERSION = '3.0.2';
 const QUALITY_BASELINE = Object.freeze({
   spawnSlopeWarn: 0.45,
   roadGradeWarn: 0.22,

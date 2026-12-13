@@ -1,3 +1,4 @@
+import { createTimings } from './timings.js?v=3.0.2';
 // Measure intervals between live game frames, independent of the physics clock.
 // The reference rate is a comparison point. It never caps the renderer.
 const KEY = 'breach.benchmark.v1',
@@ -85,6 +86,7 @@ function summarize(run, reason) {
     endFps: window ? round(last / window) : null,
     interruptions: run.breaks,
     connectionEvents: run.connectionEvents,
+    timings: run.timings.summary(),
     series,
   };
 }
@@ -101,6 +103,7 @@ export function createBenchmark(storage, onFinish = () => {}) {
       ms: 0,
       last: null,
       times: [],
+      timings: createTimings(),
       breaks: 0,
       liveFps: null,
       mark: 0,
@@ -112,6 +115,7 @@ export function createBenchmark(storage, onFinish = () => {}) {
   function suspend() {
     if (run && run.last !== null) {
       if (run.ms > 0) run.breaks++;
+      run.timings.reset();
       run.last = null;
       run.liveFps = null;
       run.mark = run.ms;
@@ -122,6 +126,7 @@ export function createBenchmark(storage, onFinish = () => {}) {
     if (!run) return;
     const previous = run;
     run = null;
+    previous.timings.reset();
     if (reason === 'cancelled' || previous.ms < 1000) {
       onFinish(null, reason);
       return;
@@ -133,10 +138,16 @@ export function createBenchmark(storage, onFinish = () => {}) {
     onFinish(result, reason);
     return result;
   }
-  function frame(now, metadata) {
+  function beginRender(renderer, now) {
+    if (!run || run.warm < WARMUP || run.last === null) return;
+    const ms = run.ms + now - run.last;
+    if (ms < run.duration * 1000 - 0.001) return run.timings.begin(renderer, ms);
+  }
+  function frame(now, metadata, render, end) {
     if (!run || !Number.isFinite(now)) return;
     if (!run.meta) run.meta = metadata();
     if (run.last === null) {
+      if (run.warm >= WARMUP) run.timings.capture(run.ms, 0, now, render, end);
       run.last = now;
       return;
     }
@@ -145,8 +156,10 @@ export function createBenchmark(storage, onFinish = () => {}) {
     run.last = now;
     if (run.warm < WARMUP) {
       run.warm += dt;
+      if (run.warm >= WARMUP) run.timings.capture(run.ms, 0, now, render, end);
       return;
     }
+    run.timings.capture(run.ms, dt, now, render, end);
     run.times.push(dt);
     run.ms += dt;
     if (run.ms - run.mark >= 500) {
@@ -174,7 +187,7 @@ export function createBenchmark(storage, onFinish = () => {}) {
       format: 'breach-benchmark-v1',
       exportedAt: new Date().toISOString(),
       method:
-        'Live game frame intervals after 3s warm-up. Excludes suspended time. Series shows FPS per second with any fractional tail included in the final bin. Hitches exceed 50ms. Estimated missed frames sum positive per-second shortfalls vs target. Display presentation is not measured.',
+        'Live game frame intervals after 3s warm-up. Excludes suspended time. Series shows FPS per second with any fractional tail included in the final bin. Hitches exceed 50ms. Estimated missed frames sum positive per-second shortfalls vs target. Display presentation is not measured. Timing windows group intervals by start time. Main callback wall time includes updates and HUD/WebGL submission. Gap is time until the next callback. GPU samples cover WebGL draws only and can overlap main work. Null means no valid samples.',
       runs: history,
     };
   }
@@ -183,6 +196,7 @@ export function createBenchmark(storage, onFinish = () => {}) {
     suspend,
     finish,
     frame,
+    beginRender,
     report,
     connection,
     preview,

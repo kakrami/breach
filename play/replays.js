@@ -9,15 +9,15 @@ import {
   WEAPON_SPECS,
   normalizeWeaponAttachments,
   CROUCH_HEIGHT,
-} from '../game-config.js?v=3.0.1';
-import { recordDrive, mixDrive } from '../locomotion.js?v=3.0.1';
-import { battleRifleCycle } from '../battle-rifle.js?v=3.0.1';
-import { poseWeaponModel } from '../weapon-models.js?v=3.0.1';
-import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=3.0.1';
-import { actorScale } from '../actor-rules.js?v=3.0.1';
-import { infectionPublicState } from '../infection-rules.js?v=3.0.1';
-import { normalizeTeam, teamLabel } from '../team-model.js?v=3.0.1';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=3.0.1';
+} from '../game-config.js?v=3.0.2';
+import { recordDrive, mixDrive } from '../locomotion.js?v=3.0.2';
+import { battleRifleCycle } from '../battle-rifle.js?v=3.0.2';
+import { poseWeaponModel } from '../weapon-models.js?v=3.0.2';
+import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=3.0.2';
+import { actorScale } from '../actor-rules.js?v=3.0.2';
+import { infectionPublicState } from '../infection-rules.js?v=3.0.2';
+import { normalizeTeam, teamLabel } from '../team-model.js?v=3.0.2';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=3.0.2';
 export function installReplaysSystem({
   replaysSystem,
   mapsSystem,

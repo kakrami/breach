@@ -1,4 +1,4 @@
-import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=3.0.1';
+import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=3.0.2';
 
 // Cache only vertex buffers. Animation roots, flash, lights and transparent
 // surfaces stay independent for every player and replay.

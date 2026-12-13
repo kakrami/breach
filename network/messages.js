@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=3.0.1';
+import { mergeRoomResult } from '../match-results.js?v=3.0.2';
 export function installMessagesSystem({
   infectionSystem,
   identitySystem,

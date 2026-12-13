@@ -1,4 +1,4 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.1';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.2';
 export function installPredictionSystem({
   builderSystem,
   mapsSystem,

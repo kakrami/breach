@@ -1,4 +1,4 @@
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=3.0.1';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=3.0.2';
 import {
   MAX_BOTS_PER_TEAM,
   WEAPON_ORDER,
@@ -9,16 +9,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=3.0.1';
-import { teamLabel } from '../team-model.js?v=3.0.1';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=3.0.1';
+} from '../game-config.js?v=3.0.2';
+import { teamLabel } from '../team-model.js?v=3.0.2';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=3.0.2';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=3.0.1';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.1';
+} from '../gameplay-phase.js?v=3.0.2';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.2';
 export function installMatchSystem({
   replaysSystem,
   widgetsSystem,

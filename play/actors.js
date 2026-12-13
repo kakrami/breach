@@ -1,15 +1,15 @@
-import { createOperator } from '../operator.js?v=3.0.1';
-import { dressLight } from '../lighting.js?v=3.0.1';
-import { createBossPresentation } from '../mode-presentation.js?v=3.0.1';
-import { actorScale } from '../actor-rules.js?v=3.0.1';
-import { WEAPON_ORDER, SECONDARY_WEAPONS, normalizeWeaponAttachments } from '../game-config.js?v=3.0.1';
+import { createOperator } from '../operator.js?v=3.0.2';
+import { dressLight } from '../lighting.js?v=3.0.2';
+import { createBossPresentation } from '../mode-presentation.js?v=3.0.2';
+import { actorScale } from '../actor-rules.js?v=3.0.2';
+import { WEAPON_ORDER, SECONDARY_WEAPONS, normalizeWeaponAttachments } from '../game-config.js?v=3.0.2';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=3.0.1';
+} from '../team-model.js?v=3.0.2';
 export function installActorsSystem({
   replaysSystem,
   widgetsSystem,

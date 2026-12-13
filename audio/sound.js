@@ -1,5 +1,5 @@
-import { WEAPON_ORDER, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=3.0.1';
-import { createAudioEngine } from '../audio-engine.js?v=3.0.1';
+import { WEAPON_ORDER, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=3.0.2';
+import { createAudioEngine } from '../audio-engine.js?v=3.0.2';
 export function installSoundSystem({
   widgetsSystem,
   preferencesSystem,

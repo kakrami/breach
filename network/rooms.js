@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=3.0.1';
+import { createRoomBrowser } from '../room-discovery.js?v=3.0.2';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -7,8 +7,8 @@ import {
   loadoutClassById,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=3.0.1';
-import { createBotDecoder } from './botDecoder.js?v=3.0.1';
+} from '../game-config.js?v=3.0.2';
+import { createBotDecoder } from './botDecoder.js?v=3.0.2';
 export function installRoomsSystem({
   widgetsSystem,
   preferencesSystem,

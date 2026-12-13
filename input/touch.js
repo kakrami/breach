@@ -1,6 +1,6 @@
-import { touchStick } from '../game-feel.js?v=3.0.1';
-import { normalizeKillstreakSelection } from '../game-config.js?v=3.0.1';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=3.0.1';
+import { touchStick } from '../game-feel.js?v=3.0.2';
+import { normalizeKillstreakSelection } from '../game-config.js?v=3.0.2';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=3.0.2';
 export function installTouchSystem({
   replaysSystem,
   widgetsSystem,

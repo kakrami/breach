@@ -1,7 +1,7 @@
 /* Match presentation consumes authoritative state. It does not decide winners or
  * infer scores from a roster, whose membership can change during a match. */
-import { gameModeSpec, GAME_MODES } from './game-config.js?v=3.0.1';
-import { normalizeMatchState } from './match-model.js?v=3.0.1';
+import { gameModeSpec, GAME_MODES } from './game-config.js?v=3.0.2';
+import { normalizeMatchState } from './match-model.js?v=3.0.2';
 
 const count = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0);
 const KDA = Object.freeze([
