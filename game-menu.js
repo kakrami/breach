@@ -1,12 +1,13 @@
+import {durations,targets} from './benchmark.js?v=2.36.0';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
  */
-import {APP_VERSION,WEAPON_SPECS,PRIMARY_WEAPONS,SECONDARY_WEAPONS,WEAPON_ORDER,attachmentOptionsForWeapon,EQUIPMENT_SPECS,TACTICAL_EQUIPMENT,LETHAL_EQUIPMENT,KILLSTREAK_ORDER,KILLSTREAK_SPECS,GAME_MODES,gameModeSpec} from './game-config.js?v=2.30.0';
-import {INFECTION} from './infection-rules.js?v=2.30.0';
-import {drawMatchScoreboard} from './match-menu-ui.js?v=2.30.0';
-import {retainedMatchPresentation} from './match-results.js?v=2.30.0';
-import {relationshipFor,relationshipColor} from './team-model.js?v=2.30.0';
+import {APP_VERSION,WEAPON_SPECS,PRIMARY_WEAPONS,SECONDARY_WEAPONS,WEAPON_ORDER,attachmentOptionsForWeapon,EQUIPMENT_SPECS,TACTICAL_EQUIPMENT,LETHAL_EQUIPMENT,KILLSTREAK_ORDER,KILLSTREAK_SPECS,GAME_MODES,gameModeSpec} from './game-config.js?v=2.36.0';
+import {INFECTION} from './infection-rules.js?v=2.36.0';
+import {drawMatchScoreboard} from './match-menu-ui.js?v=2.36.0';
+import {retainedMatchPresentation} from './match-results.js?v=2.36.0';
+import {relationshipFor,relationshipColor} from './team-model.js?v=2.36.0';
 const paths=new Map();
 const icons={
 back:'M20 12H4m7-7-7 7 7 7',arrow:'M3 12h18M13 4l8 8-8 8',next:'M8 4l8 8-8 8',prev:'M16 4l-8 8 8 8',down:'M5 9l7 7 7-7',close:'M5 5l14 14M19 5L5 19',settings:'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',room:'M3 4h18v16H3zM8 9h8M8 14h4',builder:'M12 2l10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',kit:'M3 7h18v13H3zM8 7V4h8v3M3 12h18M9 10v5h6v-5',user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',players:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M16 4q7 4 0 8m1 2q5 1 5 7',bot:'M3 7h18v13H3zM12 7V3M8 12v3m8-3v3',copy:'M8 8h13v13H8zM4 16H3V3h13v2',check:'M3 12l6 6L21 5',exit:'M10 3H3v18h7M8 12h13m-6-6 6 6-6 6',swap:'M3 7h17l-5-5m6 15H4l5 5',play:'M6 3l14 9-14 9z',invite:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M19 5v8m-4-4h8',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',gear:'M12 2l9 5v10l-9 5-9-5V7zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',wordmark:'M1 1H49L57 9V32L50 38L58 45V68L49 77H1ZM19 16V31H39V16ZM19 46V62H40V46ZM64 1H113L121 9V40L111 49L124 77H104L92 50H82V77H64ZM82 16V35H103V16ZM129 1H181V17H147V31H176L170 46H147V61H181V77H129ZM185 77L204 1H233L252 77H233L230 62H207L204 77ZM210 47H227L219 12ZM257 10L266 1H306L314 9V28H296V17H275V61H296V50H314V69L306 77H266L257 68ZM321 1H339V30H357V1H375V77H357V46H339V77H321Z'};
@@ -172,6 +173,24 @@ export function createGameMenu({ui,adapter,preview}) {
   // paged by complete records, so the primary action never obscures a row.
   
   const offsets=new Map();
+  const test={duration:30,target:60,index:0,clearUntil:0};
+  const timeLabel=s=>s>=60&&s%60===0?s/60+'m':s+'s';
+  function plotFps(row,x,y,w,h){
+    const samples=row.series,top=Math.max(row.target,...samples,1),base=y+h;
+    const level=v=>base-h*v/top;
+    box(x,y,w,h,'#0a141a');
+    ctx.save();ctx.setLineDash([4,4]);line(x,level(row.target),x+w,level(row.target),T.blue);ctx.restore();
+    const dx=w/Math.max(1,samples.length-1);
+    ctx.beginPath();ctx.moveTo(x,base);
+    samples.forEach((v,i)=>ctx.lineTo(x+i*dx,level(v)));
+    ctx.lineTo(x+w,level(samples.at(-1)));ctx.lineTo(x+w,base);
+    const fill=ctx.createLinearGradient(x,y,x,base);
+    fill.addColorStop(0,'rgba(208,255,67,.36)');fill.addColorStop(1,'rgba(208,255,67,.02)');
+    ctx.fillStyle=fill;ctx.fill();
+    ctx.beginPath();ctx.moveTo(x,level(samples[0]));
+    samples.forEach((v,i)=>ctx.lineTo(x+i*dx,level(v)));
+    ctx.lineTo(x+w,level(samples.at(-1)));ctx.strokeStyle=T.accent;ctx.lineWidth=2;ctx.stroke();
+  }
   function drawMenu(vp){
     const aw=vp.width-vp.safe.left-vp.safe.right,ah=vp.height-vp.safe.top-vp.safe.bottom;
     scale=Math.min(Math.max(1,Math.min(aw/940,ah/434)),aw/520,ah/284);
@@ -562,7 +581,7 @@ export function createGameMenu({ui,adapter,preview}) {
       if(hostOptions)b('reset','Reset',W-iw-50,0,iw,()=>{state.pending=()=>{adapter.hostReset();state.pending=null;};},{quiet:true});
       else b('invite',S.room+(small?' ↗':'  ·  INVITE'),W-iw-50,0,iw,()=>click('lobbyInviteBtn'),{quiet:true,ariaLabel:'Invite to '+S.room});
     }else if(settingsScreen||hostOptions){
-      const names=settingsScreen?['Controls','Audio','Display','Diagnostics']:['Gameplay','Weapons','Players'];
+      const names=settingsScreen?['Controls','Audio','Display','Benchmark','Diagnostics']:['Gameplay','Weapons','Players'];
       tabs(names.map(v=>[v,v]),settingsScreen?state.settings:state.cheats,52,0,W-(settingsScreen?56:104),v=>{if(settingsScreen)state.settings=v;else state.cheats=v;},'section-');
     }else{
       text('PLAYERS',58,13,20,T.text,170,'display',800);
@@ -575,7 +594,7 @@ export function createGameMenu({ui,adapter,preview}) {
       if(S.host)b('start','START  →',W-pad-actionW,fy,actionW,()=>click('lobbyStartBtn'),{primary:true,disabled:!S.canStart});
       else text('Waiting for host',W-pad-actionW,fy+17,12,accent,actionW);
     }else{
-      b('done',liveRoster?'Back':'Done',W-pad-actionW,fy,actionW,back,{primary:true});
+      if(!(settingsScreen&&state.settings==='Benchmark'))b('done',liveRoster?'Back':'Done',W-pad-actionW,fy,actionW,back,{primary:true});
     }
     if(page==='players'){
       const spec=gameModeSpec(S.mode),infection=S.mode==='infection',grouped=spec.teamBased&&!spec.cooperative&&(!infection||liveRoster);
@@ -658,6 +677,79 @@ export function createGameMenu({ui,adapter,preview}) {
       else if(settingsScreen&&tab==='Display'){
         ['low','medium','high'].forEach((q,i)=>cell('quality-'+q,cap(q),['Performance','Balanced','Visual detail'][i],pad+i*full/3,top,full/3-4,space-54,()=>adapter.setting('graphics',q),{active:q===S.settings.graphics}));
         b('fullscreen',S.fullscreen?'Exit fullscreen':S.fullscreenSupported?'Enter fullscreen':'Fullscreen unavailable',pad,end-48,full,()=>adapter.fullscreen(),{disabled:!S.fullscreen&&!S.fullscreenSupported});
+      }else if(settingsScreen&&tab==='Benchmark'){
+        const meter=adapter.benchmark,active=meter.active,history=meter.history;
+        const left=Math.max(210,Math.round(full*.39)),gap=small?10:20,x=pad+left+gap,w=full-left-gap;
+        const step=(fy-top)/3;
+        function choices(row,id,title,values,selected,set,format=String){
+          const y=top+row*step,d=(left+4)/values.length;
+          text(title,pad,y+Math.max(0,(step-66)*.68),small?10:11,muted,left);
+          values.forEach((value,i)=>b('bench-'+id+'-'+value,format(value),pad+i*d,y+step-48,d-4,
+            ()=>set(value),{active:selected===value,disabled:!!active,ariaLabel:title+' '+format(value),size:small?11:13,compactVisual:true},41));
+        }
+        choices(0,'quality','GRAPHICS',['low','medium','high'],S.settings.graphics,v=>adapter.setting('graphics',v),cap);
+        choices(1,'length','PLAY TIME',durations,test.duration,v=>test.duration=v,timeLabel);
+        choices(2,'target','REFERENCE FPS',targets,test.target,v=>test.target=v);
+        test.index=clamp(test.index,0,Math.max(0,history.length-1));
+        const row=active?meter.preview():history[test.index];
+        if(!row){
+          const inset=small?10:16,water=w-inset*2;
+          box(x,top+3,w,space-2,'#101b21');
+          box(x,top+3,3,space-2,accent);
+          text(active?(active.meta?'WARM UP':'RUN QUEUED'):'LIVE MATCH TEST',x+inset,top+14,small?17:21,T.text,water,'display',800);
+          const hints=[
+            S.inMatch?'Resume the match. Play normally.':'Start or join a match. Play normally.',
+            'Timing starts after a 3s warm-up.',
+            'Pauses and replays are skipped.',
+            'Return here to compare runs.'
+          ];
+          hints.forEach((hint,i)=>{
+            const cy=top+44+i*(space-52)/4;
+            text('0'+(i+1),x+inset,cy,11,accent,22);
+            text(hint,x+inset+26,cy-1,small?11:13,T.text,water-26,'sans',500);
+          });
+        }else{
+          const label=active?' · PAUSED':row.reason==='complete'?'':' · PARTIAL';
+          const title=cap(row.graphics)+'  /  '+timeLabel(row.seconds)+label;
+          text(title,x,top+3,small?13:16,T.text,w-(active?0:104));
+          text(row.width+'×'+row.height+'  ·  '+row.target+' FPS ref'+(active?'':'  ·  '+(test.index+1)+'/'+history.length),x,top+26,small?10:11,T.blue,w-100);
+          if(!active)for(const delta of [-1,1])b('bench-nav-'+delta,delta<0?'‹':'›',x+w-(delta<0?100:48),top,48,()=>test.index+=delta,
+            {size:23,disabled:!history[test.index+delta],ariaLabel:delta<0?'Newer run':'Older run'});
+          const stats=[['AVG FPS',row.fps],['P95 ms',row.p95Ms],['>50 ms',row.hitches],['EST. MISSED',row.estimatedMissed]];
+          const widths=[0,.25,.49,.71,1];
+          stats.forEach(([key,value],i)=>{
+            const xx=x+w*widths[i],limit=w*(widths[i+1]-widths[i]);
+            text(key,xx,top+56,small?10:11,muted,limit);
+            text(value,xx,top+71,small?19:23,i===0?accent:T.text,limit,'display',750);
+          });
+          plotFps(row,x,top+104,w,space-126);
+          const drift=row.windowSeconds?'First / last '+row.windowSeconds+'s    '+row.startFps+' → '+row.endFps+' FPS':'Short sample';
+          text(drift,x,end-16,small?11:12,T.text,w);
+        }
+        if(active){
+          const partial=active.ms>=1000;
+          b('bench-stop',partial?'Save partial':'Cancel run',pad,fy,122,()=>{meter.finish(partial?'stopped':'cancelled');test.index=0;});
+          text(active.meta?'Paused  ·  '+Math.floor(active.ms/1000)+' / '+active.duration+'s':'Waiting for gameplay',pad+134,fy+17,12,accent,free-134);
+          b('bench-done','Done',W-pad-actionW,fy,actionW,back,{primary:true});
+        }else{
+          if(row){
+            b('bench-export','Export JSON',pad,fy,122,adapter.exportBenchmark);
+            const armed=performance.now()<test.clearUntil;
+            b('bench-clear',armed?'Confirm clear':'Clear runs',pad+126,fy,116,()=>{
+              if(performance.now()<test.clearUntil){meter.clear();test.index=0;test.clearUntil=0;}
+              else test.clearUntil=performance.now()+3000;
+            },{quiet:!armed});
+            const previous=history.slice(test.index+1).find(p=>p.reason==='complete'&&p.plannedSeconds===row.plannedSeconds&&
+              p.mode===row.mode&&p.map===row.map&&p.playersAtStart===row.playersAtStart&&p.target===row.target);
+            const delta=previous?Number((row.fps-previous.fps).toFixed(1)):0;
+            const comparison=previous&&free>450?(delta>0?'+':'')+delta+' FPS vs prior '+cap(previous.graphics):cap(row.map)+'  /  '+String(row.mode).toUpperCase();
+            text(row.reason==='complete'?comparison:cap(row.reason),pad+254,fy+17,12,muted,free-254);
+          }else text('Reference FPS estimates misses. It never limits play.',pad,fy+17,small?11:12,muted,free);
+          b('bench-start','Start run',W-pad-actionW,fy,actionW,()=>{
+            test.index=0;test.clearUntil=0;
+            if(meter.start(test.duration,test.target))back();
+          },{primary:true});
+        }
       }else if(settingsScreen&&tab==='Diagnostics'){
         text('SESSION DIAGNOSTICS',pad,top+12,19,T.text,full,'display');
         wrap(S.diagnosticsStatus||'Record your session to help reproduce a problem.',pad,top+48,full,14,muted,4);
@@ -709,7 +801,7 @@ export function createGameMenu({ui,adapter,preview}) {
           slider(key,x+58,cy,cw-116,48,v,min,max,step,change,commit,10).setAttribute('aria-label',label);
         });
       }
-      if(!lobby&&(settingsScreen||S.host))b('reset','Restore defaults',pad,fy,160,()=>{state.pending=()=>{if(settingsScreen)adapter.settingsReset();else adapter.hostReset();state.pending=null;};},{quiet:true});
+      if(!lobby&&(settingsScreen||S.host)&&tab!=='Benchmark')b('reset','Restore defaults',pad,fy,160,()=>{state.pending=()=>{if(settingsScreen)adapter.settingsReset();else adapter.hostReset();state.pending=null;};},{quiet:true});
     }
     if(state.pending){
       for(const n of controls.values())if(!n.dataset.integratedControl.startsWith('confirm-'))n.disabled=true;
@@ -731,7 +823,7 @@ export function createGameMenu({ui,adapter,preview}) {
     return drawMenu(viewport);
   }
   function visible(){return !!screen&&!screen.hidden&&!screen.classList.contains('hide')&&!['gameTextEditor','chatComposer','lobbyQuitConfirm','mapDeleteConfirm','connectionOverlay','entryScreen','rotateGate'].some(id=>{const n=ui.getElementById(id);return n&&!n.hidden&&!n.classList.contains('hide');});}
-  function cycle(direction){if(!visible())return false;if(state.resultsOpen){state.resultsPage=clamp(state.resultsPage+direction,0,state.resultsPages-1);revision++;return true;}if(screen.id==='loadoutPanel'){if(['classes','streaks'].includes(state.edit))return false;const tabs=['primary','secondary','tactical','lethal'];editSection(tabs[(tabs.indexOf(state.edit)+direction+tabs.length)%tabs.length]);return true;}if(screen.id==='lobbyScreen'){const tabs=['players','match','map','loadout',...(S.host?['cheats']:[])];go(tabs[(tabs.indexOf(state.page)+direction+tabs.length)%tabs.length]);return true;}if(screen.id==='settingsPanel'){const tabs=['Controls','Audio','Display','Diagnostics'];state.settings=tabs[(tabs.indexOf(state.settings)+direction+tabs.length)%tabs.length];return true;}return false;}
+  function cycle(direction){if(!visible())return false;if(state.resultsOpen){state.resultsPage=clamp(state.resultsPage+direction,0,state.resultsPages-1);revision++;return true;}if(screen.id==='loadoutPanel'){if(['classes','streaks'].includes(state.edit))return false;const tabs=['primary','secondary','tactical','lethal'];editSection(tabs[(tabs.indexOf(state.edit)+direction+tabs.length)%tabs.length]);return true;}if(screen.id==='lobbyScreen'){const tabs=['players','match','map','loadout',...(S.host?['cheats']:[])];go(tabs[(tabs.indexOf(state.page)+direction+tabs.length)%tabs.length]);return true;}if(screen.id==='settingsPanel'){const tabs=['Controls','Audio','Display','Benchmark','Diagnostics'];state.settings=tabs[(tabs.indexOf(state.settings)+direction+tabs.length)%tabs.length];return true;}return false;}
   function controllerPreview(frame,dt){if(state.resultsOpen||!state.inspect)return false;if(!visible()||!['primary','secondary','tactical','lethal'].includes(state.edit)||!(screen.id==='loadoutPanel'||screen.id==='lobbyScreen'&&state.page==='loadout'))return false;const seconds=clamp(Number(dt)||0,0,.1);preview.rotate((Number(frame.lookX)||0)*200*seconds,(Number(frame.lookY)||0)*140*seconds);preview.zoom(((Number(frame.buttons?.[7])||0)-(Number(frame.buttons?.[6])||0))*.65*seconds);return true;}
   return {draw,state,cycle,openResults,closeResults,controllerPreview,moveRailFocus,get revision(){return revision;},active:visible,back(){if(!visible())return false;if(screen?.id==='menu'&&!state.browse)return false;back();return true;}};
 }

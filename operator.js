@@ -1,5 +1,5 @@
-import {surfaceMaterial,TILE,uvTile} from './finishes.js?v=2.30.0';
-// One indexed skin per operator. Rigid weights keep panel edges crisp. All
+import {surfaceMaterial,TILE,uvTile} from './finishes.js?v=2.36.0';
+// One indexed skin per operator. Cloth blends across the joints. All
 // operators using the same uniform and detail tier share immutable buffers.
 const cache=new Map();
 const joints=[
@@ -7,21 +7,28 @@ const joints=[
   ['armL',1,-.261,.424,0],['elbowL',3,0,-.312,0],
   ['armR',1,.261,.424,0],['elbowR',5,0,-.312,0],
   ['legL',0,-.122,0,0],['kneeL',7,0,-.416,0],['footL',8,0,-.408,0],
-  ['legR',0,.122,0,0],['kneeR',10,0,-.416,0],['footR',11,0,-.408,0]
+  ['legR',0,.122,0,0],['kneeR',10,0,-.416,0],['footR',11,0,-.408,0],
+  // Mid-bend frames preserve the cross section of a sleeve in a deep bend.
+  ['cuffL',3,0,-.312,0],['cuffR',5,0,-.312,0],
+  ['capL',7,0,-.416,0],['capR',10,0,-.416,0]
 ];
 // A shared mesh builder for the operator and first person sleeves.
 // Each cross section is [height, width, depth, forward offset, side offset].
 function tailor(T,offsets,uniform,infected,far){
   const positions=[],indices=[],colors=[],weights=[],bones=[],uv=[],finish=[];
+  const character=offsets.length>1;
   const palette={
+    twill:[uniform.base,TILE.cloth,.91,.01],reinforced:[uniform.dark,TILE.cloth,.83,.03],
+    helmet:[uniform.dark,TILE.plain,.58,.22],
+    lens:[infected?0xff7130:0x579bb3,infected?TILE.plain:TILE.glass,.16,.34],
+    carbon:[0x232c32,TILE.pad,.72,.08],inset:[0x121a21,TILE.hide,.89,.03],
+    badge:[infected?0xff7d47:uniform.pattern==='woodland'?0xbcdb7a:0xf3b054,TILE.plain,.54,.12],
     fabric:[uniform.base,TILE.cloth,.88,.01],shade:[uniform.dark,TILE.web,.81,.02],
     strap:[0x465051,TILE.web,.74,.05],trim:[uniform.light,TILE.web,.72,.04],
     rubber:[0x212830,TILE.hide,.92,.02],steel:[0x73818a,TILE.alloy,.38,.59],
     shell:[infected?0x566441:0x394349,TILE.plain,.56,.23],seal:[0x121c23,TILE.plain,.85,.06],
     web:[0x3c474b,TILE.web,.81,.06],sleeve:[0x888883,TILE.cloth,.92,.01],
     guard:[uniform.dark,TILE.plain,.61,.28],boot:[0x282d30,TILE.hide,.87,.06],
-    visor:[infected?0xff6731:0x417593,infected?TILE.plain:TILE.glass,.22,.26],
-    glint:[infected?0xffbc61:0x94e6ff,TILE.plain,.29,.13],
     band:[infected?0xff6934:uniform.pattern==='woodland'?0xb0d774:0xe9ac57,TILE.plain,.53,.18],
     insignia:[0xb8bec1,TILE.patch,.83,.04]
   };
@@ -29,24 +36,46 @@ function tailor(T,offsets,uniform,infected,far){
   for(const entry of Object.values(palette)){
     const c=new T.Color(entry[0]);entry[0]=[c.r/base.r,c.g/base.g,c.b/base.b];
   }
-  function loft(j,x,z,paint,rings,roundness=1){
+  function loft(j,x,z,paint,rings,roundness=1,segments=0,bend=null){
     const [tone,tile,r,m]=palette[paint],origin=offsets[j],start=positions.length/3;
-    const n=far?6:roundness===1?12:8;
-    if(far&&rings.length>4)rings=[rings[0],rings[Math.floor(rings.length*.5)],rings.at(-1)];
+    const n=far?6:segments||(roundness===1?12:8);
+    if(far&&bend){
+      const mid=rings.findIndex(r=>r[0]===bend[2]);
+      rings=[rings[0],rings[mid-2],rings[mid],rings[mid+2],rings.at(-1)];
+    }
+    else if(far&&rings.length>4)rings=[rings[0],rings[Math.floor(rings.length*.5)],rings.at(-1)];
     const min=rings[0][0],span=rings.at(-1)[0]-min;
     const shape=q=>Math.sign(q)*Math.pow(Math.abs(q),roundness);
     for(let k=0;k<rings.length;k++){
-      const [y,w,d,dz=0,dx=0]=rings[k],v=(y-min)/span;
+      const [y,w,d,dz=0,dx=0,shade=1,crease=0]=rings[k],v=(y-min)/span;
+      // Bend is [child joint, middle frame, joint height, blend width].
+      // Only cloth rings near the pivot use two weights.
+      let from=j,to=0,mix=0;
+      if(bend){
+        const [child,middle,pivot,span]=bend;
+        const f=Math.max(-1,Math.min(1,(y-pivot)/span));
+        from=f<0?child:j;
+        to=middle;
+        mix=1-Math.abs(f);
+      }
       for(let i=0;i<n;i++){
         const angle=(i+.5)*Math.PI*2/n;
         const a=shape(-Math.sin(angle)),b=shape(-Math.cos(angle));
-        const fold=(paint==='fabric'||paint==='sleeve')&&!far&&k>0&&k<rings.length-1?.009*Math.sin(3*angle+k*2):0;
+        const soft=paint==='fabric'||paint==='sleeve';
+        let fold=soft&&!far&&k>0&&k<rings.length-1?(character?.003:.009)*Math.sin(3*angle+k*2):0;
+        if(character&&!far){
+          fold+=crease*(.64*a+.28*b+.28*Math.sin(angle*3+j));
+          if(paint==='lens')fold+=.013*a*a-.003*Math.abs(b);
+        }
         positions.push(origin.x+x+dx+a*w*.5,origin.y+y+fold,origin.z+z+dz+b*d*.5);
-        const occlusion=.76+.24*Math.sin(.38+v*2.2);
+        let occlusion=(.76+.24*Math.sin(.38+v*2.2))*shade;
+        if(character&&paint==='twill')occlusion*=.93+.07*Math.cos(3*angle+k*.5);
         colors.push(tone[0]*occlusion,tone[1]*occlusion,tone[2]*occlusion);
-        const u=paint==='sleeve'?.5+a*.23:.5+a*.49;
-        uvTile(uv,far?TILE.plain:tile,u,1-v);
-        finish.push(r,m);bones.push(j,0,0,0);weights.push(1,0,0,0);
+        const cloth=paint==='twill'||paint==='reinforced';
+        const u=cloth?Math.acos(Math.cos(angle-.58))/Math.PI:paint==='sleeve'?.5+a*.23:.5+a*.49;
+        const course=bend?Math.abs(y-bend[2])/Math.max(bend[2]-min,min+span-bend[2]):1-v;
+        uvTile(uv,far?TILE.plain:tile,paint==='insignia'&&z<0?1-u:u,course);
+        finish.push(r,m);bones.push(from,to,0,0);weights.push(1-mix,mix,0,0);
       }
     }
     const last=start+(rings.length-1)*n;
@@ -57,7 +86,9 @@ function tailor(T,offsets,uniform,infected,far){
     for(let i=1;i<n-1;i++)indices.push(start,start+i+1,start+i,last,last+i,last+i+1);
   }
   function panel(j,x,y,z,w,h,d,paint){
-    loft(j,x,z,paint,[[y-h/2,w,d],[y+h/2,w,d]],.21);
+    // Thin tabs need only four corners per face.
+    const flat=character&&!far&&paint!=='insignia';
+    loft(j,x,z,paint,[[y-h/2,w,d],[y+h/2,w,d]],flat?.015:.21,flat?4:8);
   }
   function finishMesh(skinned=true){
     const g=new T.BufferGeometry();g.setIndex(indices);
@@ -73,7 +104,7 @@ function tailor(T,offsets,uniform,infected,far){
   return {loft,panel,finishMesh};
 }
 function skin(T,uniform,infected,far){
-  const key=uniform.pattern+':'+far;
+  const key=uniform.pattern+':'+infected+':'+far;
   if(cache.has(key))return cache.get(key);
   const offsets=[];
   for(const [,parent,x,y,z] of joints){
@@ -82,80 +113,120 @@ function skin(T,uniform,infected,far){
     offsets.push(origin);
   }
   const {loft,panel,finishMesh}=tailor(T,offsets,uniform,infected,far);
-  loft(0,0,0,'fabric',[[-.116,.38,.23],[-.045,.447,.31],[.092,.388,.273]]);
-  loft(1,0,0,'fabric',[[-.04,.36,.26],[.15,.398,.28],[.34,.464,.322],[.445,.504,.261],[.52,.19,.17]]);
-  loft(1,0,0,'shade',[[.061,.388,.299],[.195,.416,.351],[.358,.462,.352],[.47,.327,.28]],.66);
-  loft(1,0,-.157,'shell',[[.115,.296,.106],[.294,.388,.14],[.398,.298,.092],[.436,.225,.05]],.38);
-  loft(1,0,.18,'shade',[[.076,.303,.125],[.16,.35,.186],[.374,.36,.16],[.446,.278,.092]],.42);
-  loft(0,0,0,'web',[[.011,.444,.332],[.091,.426,.322]],.53);
-  panel(0,0,.052,-.169,.098,.065,.029,'steel');
-  panel(1,0,.35,-.222,.165,.044,.013,far?'band':'insignia');
+  // The jacket pinches under the belt and widens across the upper back.
+  loft(0,0,.009,'twill',[[-.105,.275,.196,0,0,.6],[-.062,.378,.263],[.019,.393,.29],[.086,.347,.245]]);
+  loft(1,0,0,'twill',[[-.048,.34,.247],[.04,.371,.274,0,0,.62,.014],[.078,.348,.26,0,0,.82,-.014],
+    [.22,.386,.274],[.345,.467,.279],[.408,.501,.259],[.451,.421,.219],[.49,.224,.165]],.83,12);
+  loft(1,0,.004,'reinforced',[[.064,.345,.283],[.089,.382,.323],[.23,.424,.33],[.361,.45,.324],[.419,.361,.283],[.449,.227,.205]],.62,12);
+  loft(1,0,-.142,'shell',[[.113,.27,.077],[.212,.331,.108],[.33,.342,.108],[.4,.253,.075],[.421,.181,.049]],.39,10);
+  loft(1,0,.151,'reinforced',[[.077,.26,.116],[.12,.32,.173],[.348,.318,.166],[.404,.262,.134],[.441,.182,.075]],.46,10);
+  loft(0,0,0,'rubber',[[.006,.408,.316],[.075,.391,.292]],.65,12);
+  panel(0,0,.044,-.161,.09,.056,.022,'shell');
+  panel(1,0,.346,-.198,.143,.043,.013,far?'badge':'insignia');
   if(!far){
-    panel(1,0,.322,.268,.31,.147,.051,'fabric');
-    panel(1,0,.341,.296,.17,.055,.012,'insignia');
+    panel(0,0,.043,-.174,.048,.029,.008,'steel');
+    // Rear yoke, handle, bound pocket edges, stitched identity patch.
+    panel(1,0,.42,.204,.155,.032,.037,'web');
+    loft(1,0,.221,'twill',[[.208,.271,.058],[.238,.29,.082],[.348,.278,.077],[.374,.245,.056]],.32,10);
+    panel(1,0,.295,.265,.174,.053,.009,'insignia');
+    panel(1,0,.232,.266,.26,.012,.011,'seal');
+    panel(1,0,.102,.228,.246,.021,.017,'web');
     for(let i=0;i<3;i++){
-      panel(1,0,.118+i*.053,.27,.30,.027,.023,'web');
-      panel(1,0,.239+i*.032,-.224,.32,.02,.016,'web');
-      const u=(i-1)*.112;
-      loft(1,u,-.205,'fabric',[[.075,.088,.065],[.095,.106,.099],[.224,.106,.099],[.241,.09,.072]],.23);
-      panel(1,u,.204,-.251,.106,.053,.027,'shade');
-      panel(1,u,.152,-.256,.026,.071,.016,'strap');
+      panel(1,0,.129+i*.029,.238,.246,.019,.012,'strap');
+      panel(1,0,.248+i*.028,-.197,.294,.017,.014,'web');
+      const u=(i-1)*.1;
+      loft(1,u,-.188,'twill',[[.072,.074,.051],[.087,.092,.084],[.208,.092,.09],[.229,.079,.075]],.31);
+      panel(1,u,.201,-.231,.094,.047,.012,'shade');
+      panel(1,u,.151,-.235,.02,.072,.009,'strap');
     }
     for(const s of [-1,1]){
-      loft(1,s*.172,-.13,'fabric',[[.244,.047,.064,-.053],[.379,.054,.083,-.035],[.488,.068,.09,.039],[.506,.065,.105,.091]],.39);
-      panel(1,s*.173,.391,-.202,.058,.054,.024,'steel');
-      panel(1,s*.173,.391,-.217,.037,.024,.012,'seal');
-      panel(0,s*.213,.024,.012,.104,.15,.18,'shade');
-      panel(0,s*.215,.054,.012,.111,.057,.19,'strap');
+      loft(1,s*.15,-.122,'reinforced',[[.236,.047,.064,-.052],[.38,.061,.071,-.037],[.461,.079,.096,.031],[.487,.067,.101,.086]],.36);
+      panel(1,s*.152,.369,-.198,.055,.042,.023,'shell');
+      panel(1,s*.152,.37,-.212,.033,.018,.009,'steel');
+      panel(1,s*.098,.193,.246,.026,.177,.022,'rubber');
+      panel(1,s*.098,.188,.262,.041,.045,.019,'shell');
+      panel(1,s*.098,.187,.274,.021,.022,.006,'steel');
+      panel(1,s*.151,.26,.2,.027,.195,.037,'web');
+      loft(0,s*.193,.02,'reinforced',[[-.052,.056,.112],[-.026,.093,.142],[.058,.09,.145],[.076,.064,.115]],.45);
+      panel(0,s*.23,.036,.016,.028,.046,.143,'web');
     }
   }
-  // Neck gaiter, curved face shield, rim, earpieces and respirator.
-  loft(1,0,0,'rubber',[[.427,.224,.21],[.499,.304,.267],[.532,.271,.245],[.593,.202,.214]]);
-  loft(2,0,-.012,'seal',[[-.056,.134,.17],[.016,.198,.234],[.125,.269,.292],[.212,.226,.263]]);
-  loft(2,0,-.133,'seal',[[.041,.219,.153],[.08,.272,.178],[.147,.302,.149]],.65);
-  loft(2,0,-.156,'visor',[[.056,.222,.109],[.072,.251,.149],[.113,.282,.155],[.138,.282,.126]],.62);
-  loft(2,0,0,'fabric',[[.108,.319,.35],[.163,.322,.366],[.215,.297,.339],[.261,.221,.28],[.283,.128,.162],[.288,.046,.066]]);
-  loft(2,0,-.018,'guard',[[.121,.327,.395],[.145,.333,.41],[.159,.313,.374]],.78);
-  loft(2,0,-.132,'shell',[[-.052,.104,.086],[-.01,.172,.128],[.047,.158,.146],[.075,.065,.115]],.66);
+
+  // Cloth collar, balaclava and contoured visor below the brow.
+  loft(1,0,0,'inset',[[.441,.171,.166],[.49,.2,.18],[.542,.169,.159],[.60,.151,.153]]);
+  loft(1,0,0,'reinforced',[[.425,.256,.243],[.46,.278,.263],[.483,.255,.239],[.501,.25,.231],[.532,.206,.201]],.82);
+  loft(2,0,-.018,'inset',[[-.074,.112,.126,-.022],[-.032,.154,.181,-.019],[.027,.193,.213],[.093,.212,.225],[.165,.197,.215]],1,12);
+  loft(2,0,-.059,'seal',[[.023,.133,.154],[.039,.201,.183],[.09,.232,.183],[.118,.221,.169]],.77,12);
+  loft(2,0,-.086,'lens',[[.045,.145,.17],[.055,.212,.184],[.077,.231,.193],[.092,.231,.193],[.108,.218,.184]],.76,16);
+  loft(2,0,-.099,'rubber',[[-.061,.091,.086,-.005],[-.029,.146,.112,-.003],[.013,.167,.117],[.041,.116,.127],[.066,.041,.093,-.014]],.66,12);
+  // Rounded shell with a lowered nape and a projecting brow.
+  loft(2,0,.002,'helmet',[[.079,.186,.217,.017],[.106,.238,.275],[.131,.228,.269,-.005]],.89,12);
+  loft(2,0,0,'twill',[[.114,.251,.299,-.006],[.141,.26,.31,-.007],[.173,.249,.287],
+    [.204,.207,.25],[.231,.153,.185],[.246,.091,.117],[.251,.035,.049]],.94,16);
   if(!far){
-    panel(2,0,.194,-.184,.061,.076,.038,'shell');
-    panel(2,0,.197,-.206,.041,.041,.012,'seal');
-    panel(2,0,.219,-.208,.041,.008,.01,'steel');
-    for(let k=0;k<4;k++)panel(2,0,-.018+k*.015,-.203,.079,.007,.01,'seal');
-    
+    loft(2,0,-.016,'shell',[[.106,.244,.294],[.115,.26,.325],[.124,.256,.32]],.78,12);
+    loft(2,0,-.154,'shell',[[.116,.068,.037],[.141,.068,.038],[.186,.048,.027,.021]],.42);
+    panel(2,0,.143,-.173,.034,.033,.011,'seal');
+    panel(2,0,.149,-.18,.022,.004,.005,'steel');
+    panel(2,0,.137,.15,.115,.043,.021,'web');
+    panel(2,0,.137,.161,.044,.009,.006,'badge');
+    loft(2,0,-.148,'carbon',[[-.048,.051,.015],[-.026,.086,.027],[.011,.077,.032],[.03,.036,.023]],.55);
+    for(let k=0;k<3;k++)panel(2,0,-.026+k*.012,-.166,.053,.004,.005,'seal');
   }
   for(const s of [-1,1]){
-    loft(2,s*.141,0,'shell',[[.014,.046,.081],[.049,.068,.116],[.114,.073,.134],[.151,.046,.088]],.7);
+    const arm=s<0?3:5,leg=s<0?7:10,elbow=s<0?13:14,knee=s<0?15:16;
+    loft(2,s*.113,.001,'shell',[[.002,.026,.05],[.018,.05,.083],[.077,.054,.092],[.102,.035,.067]],.77,10);
     if(!far){
-      panel(2,s*.176,.086,0,.019,.075,.079,'guard');
-      panel(2,s*.157,.172,0,.029,.039,.168,'strap');
-      panel(2,s*.069,.003,-.19,.03,.038,.022,'steel');
+      panel(2,s*.138,.051,0,.012,.047,.06,'helmet');
+      panel(2,s*.125,.127,.002,.018,.034,.144,'shell');
+      panel(2,s*.135,.127,.01,.005,.009,.079,'strap');
+      panel(2,s*.145,.056,.003,.005,.01,.032,'badge');
+      panel(2,s*.085,.017,-.092,.021,.026,.043,'web');
+      panel(2,s*.112,.087,-.036,.012,.032,.109,'strap');
     }
-    const arm=s<0?3:5,leg=s<0?7:10;
-    loft(arm,0,0,'fabric',[[-.347,.122,.134],[-.305,.158,.157],[-.27,.139,.148],[-.216,.174,.176],[-.126,.167,.186],[-.024,.195,.199],[.044,.16,.167],[.076,.099,.107]]);
-    loft(arm,s*.021,0,'guard',[[-.125,.157,.176],[-.075,.189,.224],[-.002,.19,.205],[.047,.149,.168],[.064,.097,.115]],.74);
-    loft(arm,s*.009,0,'band',[[-.165,.177,.19],[-.142,.181,.194]]);
-    loft(arm+1,0,0,'fabric',[[-.291,.106,.101],[-.23,.121,.134],[-.21,.147,.158],[-.174,.13,.151],[-.118,.162,.181],[-.04,.159,.167],[.026,.139,.136]]);
-    loft(arm+1,0,0,'rubber',[[-.365,.088,.102],[-.329,.126,.135],[-.276,.119,.128],[-.245,.097,.106]],.72);
-    loft(arm+1,0,0,'web',[[-.262,.124,.136],[-.21,.14,.156]]);
-    loft(leg,0,0,'fabric',[[-.434,.144,.161],[-.36,.176,.183],[-.328,.197,.195],[-.29,.179,.2],[-.229,.209,.241],[-.139,.237,.265],[-.036,.253,.259],[.033,.21,.231]]);
-    loft(leg+1,0,0,'fabric',[[-.381,.124,.132],[-.281,.152,.156],[-.255,.182,.183],[-.211,.155,.168],[-.156,.186,.21],[-.076,.176,.192],[.046,.16,.174]]);
-    loft(leg+1,0,-.084,'guard',[[-.103,.116,.07],[-.038,.168,.115],[.035,.171,.101],[.078,.109,.057]],.58);
-    loft(leg+2,0,-.042,'boot',[[-.076,.159,.3],[-.036,.175,.32],[.02,.164,.27,.023],[.086,.15,.159,.043],[.131,.159,.166,.044]],.65);
+    // Seamless cuffs run from the wrist through the elbow to the shoulder.
+    loft(arm,0,0,'twill',[
+      [-.571,.094,.103],[-.544,.117,.126,0,0,.61,.009],[-.514,.12,.137,.003,0,.94,-.011],
+      [-.464,.137,.14,.008],[-.418,.151,.158,.01,0,1,.011],[-.387,.137,.128,.008,0,.64,-.014],
+      [-.363,.154,.151,.005,0,.96,.013],[-.344,.135,.134,0,0,.63,-.01],[-.312,.145,.145],
+      [-.279,.137,.135,0,0,.73,.007],[-.244,.156,.163,-.003,0,1,-.014],[-.222,.142,.155,0,0,.74,.01],
+      [-.181,.159,.17],[-.139,.152,.165],[-.073,.139,.152],[.026,.107,.121]
+    ],1,10,[arm+1,elbow,-.312,.096]);
+    loft(arm,s*.011,0,'reinforced',[[-.146,.181,.194],[-.119,.19,.203],[-.033,.188,.201],[.015,.181,.185],[.059,.143,.152],[.078,.084,.092]],.89,10);
+    loft(arm,0,0,'web',[[-.168,.167,.181],[-.14,.17,.188]],1,10);
+    loft(arm+1,0,0,'rubber',[[-.36,.062,.073],[-.342,.098,.101],[-.301,.105,.113],[-.273,.083,.096],[-.242,.088,.107]],.68,10);
+    loft(arm+1,0,0,'web',[[-.27,.103,.117],[-.223,.121,.143]],.83);
+    // Shaped calf and thigh. Dark crease roots and offset rings break up
+    // the straight cylinders while preserving one continuous skinned surface.
+    loft(leg,0,0,'twill',[
+      [-.746,.126,.134],[-.712,.144,.159,0,0,.64,.01],[-.685,.153,.174,.006,0,1,-.013],
+      [-.645,.138,.162,.009,0,.76,.016],[-.599,.165,.189,.02],[-.542,.173,.192,.022,0,1,.013],
+      [-.507,.154,.17,.016,0,.69,-.012],[-.484,.17,.172,.013,0,1,.009],[-.451,.144,.149,.004,0,.68],
+      [-.416,.153,.163],[-.381,.161,.165,-.006,0,.86,.008],[-.354,.176,.188,-.004,0,1,-.017],
+      [-.33,.16,.177,-.004,0,.66,.008],[-.298,.181,.198,-.007],[-.244,.184,.213,-.009],
+      [-.176,.205,.234,-.008,-s*.006,1,-.015],[-.111,.216,.245,0,-s*.009,1,.016],
+      [-.059,.219,.248,0,-s*.018,.78],[.027,.187,.207,0,-s*.016]
+    ],1,10,[leg+1,knee,-.416,.109]);
+    loft(knee,0,-.066,'rubber',[[-.094,.077,.049,.02],[-.055,.133,.09,.006],[.021,.143,.095],[.074,.101,.061,.013]],.69,8);
+    loft(leg+2,0,-.037,'boot',[[-.075,.137,.278],[-.047,.146,.293],[-.012,.144,.282],[.012,.134,.25,.012],[.046,.121,.161,.031],[.108,.138,.151,.04],[.136,.144,.149,.039]],.67,10);
     if(!far){
-      panel(arm+1,s*.012,-.102,.042,.135,.155,.104,'guard');
-      panel(arm+1,s*.062,-.234,0,.034,.053,.069,'steel');
-      panel(arm,s*.11,-.045,0,.017,.078,.119,'seal');
-      panel(arm,s*.119,-.046,0,.012,.022,.075,'band');
-      for(let k=0;k<4;k++)panel(arm+1,s*.043,-.349+k*.024,-.014,.045,.021,.108,'boot');
-      panel(arm+1,-s*.045,-.298,-.034,.049,.082,.055,'rubber');
-      loft(leg,0,0,'web',[[-.298,.202,.223],[-.256,.214,.232]]);
-      panel(leg,s*.11,-.177,.009,.067,.161,.17,'shade');
-      panel(leg,s*.123,-.13,.009,.068,.054,.171,'fabric');
-      panel(leg+1,0,-.012,-.138,.104,.087,.026,'shell');
-      for(let k=0;k<3;k++)panel(leg+1,0,-.036+k*.024,-.153,.084,.008,.01,'seal');
-      loft(leg+2,0,-.051,'seal',[[-.076,.17,.317],[-.049,.177,.324]],.46);
-      for(let k=0;k<3;k++)panel(leg+2,0,.023+k*.027,-.097+k*.02,.109,.014,.034,'strap');
+      panel(arm,s*.096,-.053,0,.017,.099,.117,'shell');
+      panel(arm,s*.106,-.054,0,.006,.078,.098,'rubber');
+      for(let k=-1;k<=1;k++)panel(arm,s*.11,-.054,k*.022,.006,.043,.012,'badge');
+      panel(arm+1,s*.059,-.245,0,.024,.037,.056,'steel');
+      loft(elbow,0,.048,'reinforced',[[-.072,.066,.058],[-.033,.111,.091],[.029,.107,.083],[.069,.081,.042]],.76,6);
+      for(let k=0;k<4;k++)panel(arm+1,s*.036,-.344+k*.021,-.007,.039,.019,.092,'boot');
+      panel(arm+1,-s*.04,-.302,-.034,.038,.065,.045,'rubber');
+      loft(leg,0,0,'web',[[-.299,.19,.211,-.006],[-.266,.196,.223,-.006]]);
+      loft(leg,s*.095,0,'reinforced',[[-.247,.043,.12],[-.22,.074,.151],[-.119,.076,.162],[-.092,.054,.149]],.4);
+      panel(leg,s*.129,-.138,.009,.026,.047,.155,'shade');
+      panel(leg,s*.142,-.149,.009,.012,.067,.029,'strap');
+      loft(knee,0,-.102,'helmet',[[-.067,.074,.028,.014],[-.041,.113,.049],[.031,.116,.05],[.06,.085,.033,.01]],.45);
+      for(let i=0;i<3;i++)panel(knee,0,-.033+i*.022,-.128,.067,.006,.006,'rubber');
+      loft(leg+1,0,.008,'web',[[-.148,.18,.202,.011],[-.12,.181,.2,.011]]);
+      loft(leg+2,0,-.047,'seal',[[-.076,.147,.3],[-.054,.155,.306]],.49,8);
+      loft(leg+2,0,.002,'rubber',[[.088,.146,.155],[.121,.151,.159]]);
+      for(let k=0;k<3;k++)panel(leg+2,0,.012+k*.022,-.107+k*.022,.093,.012,.032,'strap');
     }
   }
   const g=finishMesh();cache.set(key,g);return g;
@@ -233,17 +304,21 @@ export function createOperator(T,model,uniform,infected){
   return rig;
 }
 
-// Hip and knee angles for two rigid links. Foot height is set by the stance,
-// so the boots stay on the floor when changing between standing and crouching.
-function leg(hip,knee,foot,height,reach,lift,side,crouch){
-  const down=height-.076-lift;
-  const d=Math.min(.824,Math.max(.08,Math.hypot(down,reach)));
+// Solve the two rigid links in a plane tilted toward the boot. The ankle
+// cancels both leg rotations, then applies the toe roll in model space.
+function solveLeg(hip,knee,foot,dx,down,reach,toe,yaw){
+  const plane=Math.hypot(dx,down);
+  const d=Math.min(.8239,Math.max(.08,Math.hypot(plane,reach)));
   const bend=Math.acos(Math.min(1,(d*d+.416*.416-.408*.408)/(.832*d)));
-  const upper=Math.atan2(reach,down)+bend;
-  const lower=Math.asin(Math.min(1,.416*Math.sin(bend)/.408));
-  hip.rotation.set(upper,0,side*(.035+crouch*.1));
+  const upper=Math.atan2(reach,plane)+bend;
+  const lower=Math.acos(Math.min(1,(d*d+.408*.408-.416*.416)/(.816*d)));
+  hip.rotation.set(upper,0,Math.atan2(dx,down),'ZXY');
   knee.rotation.set(-bend-lower,0,0);
-  foot.rotation.set(lower+bend-upper,-side*.105,0);
+  foot.quaternion.copy(hip.quaternion).multiply(knee.quaternion).invert();
+  foot.rotateY(yaw);foot.rotateX(toe);
+}
+function reachHeight(f,offset,depth){
+  return .076+f.h+Math.sqrt(Math.max(.035,.822**2-(f.x-offset)**2-(depth-f.z)**2));
 }
 // Two-link reach in torso space. The first-person art already has hand
 // anchors. Reuse them for the remote skin, including moving child nodes.
@@ -276,34 +351,50 @@ function reachGrip(b,arm,elbow,anchor,model,side,held){
   goal.applyQuaternion(inverse.copy(arm.quaternion).invert());
   elbow.quaternion.setFromUnitVectors(down,goal);
 }
-export function poseOperator(r,now,{crouch,slide,run,speed,phase,action,air,special,pitch,zombie,dead,weapon,aim}){
+export function poseOperator(r,now,{crouch,slide,run,speed,phase,action,air,special,pitch,zombie,dead,weapon,aim,drive}){
   const b=r.rig;
   if(dead)speed=0;
   const climbL=special?b.legL.rotation.x:0,climbR=special?b.legR.rotation.x:0;
-  const stride=Math.sin(phase)*speed,walk=air||special||dead?0:1;
-  const squat=Math.max(crouch,slide),lift=Math.abs(Math.cos(phase))*speed*.029*walk;
-  const forward=stride*(.28+.095*run)*(1-.42*squat);
-  const span=forward+.105*squat;
-  const limit=.076+Math.sqrt(Math.max(0,.821*.821-span*span));
-  const height=Math.min(.884-.508*squat-.058*run+lift,limit);
-  b.hips.position.set(.024*stride*walk,height,.123*squat);
-  const breath=Math.sin(now*.0024+b.phaseOffset)*.012*(1-speed)*walk;
-  const lean=r.boss?0:-.087-.41*squat-.13*run+.045*Math.sin(phase*2)*speed+breath;
-  b.body.rotation.set(lean+(special?-.2:0),stride*.055*walk,0);
-  b.head.rotation.set(-lean*.7+Math.max(-.64,Math.min(.64,pitch))*.72,0,0);
-  const stagger=(1-speed)*.072*(1-squat);
-  const left=air?.19:span+stagger,right=air?-.10:-span-stagger;
-  const contact=speed*walk*(.115+.06*run);
-  leg(b.legL,b.kneeL,b.footL,height,left,air?.225:Math.max(0,Math.cos(phase))*contact,-1,squat);
-  leg(b.legR,b.kneeR,b.footR,height,right,air?.12:Math.max(0,-Math.cos(phase))*contact,1,squat);
+  const gait=dead||special?null:drive;
+  const squat=Math.max(crouch,slide);
+  const clock=gait?gait.cycle*Math.PI*2:phase;
+  const grounded=gait?1-gait.air:air?0:1;
+  const weight=gait?gait.weight*grounded:0,pace=gait?.pace||0;
+  const stride=Math.cos(clock)*weight,plant=Math.sin(clock)*weight;
+  const side=gait?.side||0,turn=gait?.turn||0,forward=gait?.forward||0;
+  const landing=(gait?.land||0)*(1-.6*squat);
+  const lift=(.5-.5*Math.sin(2*clock))*(.03+.045*pace)*weight;
+  // Static and special poses are also valid before the first network sample.
+  const l=gait?.left||{x:-.15,z:air?-.2:-.06,h:air ? .2:0,toe:0};
+  const rFoot=gait?.right||{x:.15,z:air ? .15:.06,h:air ? .13:0,toe:0};
+  const shift=-.033*plant+side*weight*.037;
+  const depth=.153*squat+.03*landing-.03*forward*weight;
+  const base=.876-.474*squat-(.057*weight+.049*pace+.111*landing)*(1-.88*squat)+lift;
+  const height=Math.min(base,reachHeight(l,shift-.122,depth),reachHeight(rFoot,shift+.122,depth));
+  b.hips.position.set(shift,height,depth);
+  const breath=Math.sin(now*.0024+b.phaseOffset)*.012*(1-speed)*grounded;
+  const lean=r.boss?0:-.078-.514*squat-.103*run-.083*forward*weight-.19*landing+breath;
+  const bank=-.11*side*weight+.059*turn-.025*plant;
+  const twist=.096*stride*forward+.135*side*weight-.153*turn;
+  b.body.rotation.set(lean+(special?-.2:0),twist,bank);
+  b.head.rotation.set(-lean*.73+Math.max(-.64,Math.min(.64,pitch))*.72,-twist*.8,-bank*.75);
+  const feetYaw=turn*.20-side*.18*weight;
+  solveLeg(b.legL,b.kneeL,b.footL,l.x+.122-shift,height-.076-l.h,depth-l.z,l.toe,feetYaw+.105);
+  solveLeg(b.legR,b.kneeR,b.footR,rFoot.x-.122-shift,height-.076-rFoot.h,depth-rFoot.z,rFoot.toe,feetYaw-.105);
   if(special){
     b.legL.rotation.x=.68+climbL;b.legR.rotation.x=.68+climbR;
     b.kneeL.rotation.x=-.90-climbL;b.kneeR.rotation.x=-.90-climbR;
+    b.footL.rotation.set(.22,.12,0);b.footR.rotation.set(.22,-.12,0);
   }
   if(slide>.01){
     b.legL.rotation.x+=(1.26-b.legL.rotation.x)*slide;
     b.kneeL.rotation.x+=(-.22-b.kneeL.rotation.x)*slide;
     b.footL.rotation.x+=(-.64-b.footL.rotation.x)*slide;
+  }
+  // The half rotations follow the shortest arc, even with a twisted sleeve.
+  if(b.capL){
+    b.capL.quaternion.identity().slerp(b.kneeL.quaternion,.5);
+    b.capR.quaternion.identity().slerp(b.kneeR.quaternion,.5);
   }
   const held=r[weapon],dual=weapon==='akimbo1887';
   if(zombie||special||dead){
@@ -331,5 +422,9 @@ export function poseOperator(r,now,{crouch,slide,run,speed,phase,action,air,spec
     const left=dual?r.akimboLeft:held,right=dual?r.akimboRight:held;
     reachGrip(b,b.armL,b.elbowL,left?.userData.fpLeftGrip,r.model,-1,left);
     reachGrip(b,b.armR,b.elbowR,right?.userData.fpRightGrip,r.model,1,right);
+  }
+  if(b.cuffL){
+    b.cuffL.quaternion.identity().slerp(b.elbowL.quaternion,.5);
+    b.cuffR.quaternion.identity().slerp(b.elbowR.quaternion,.5);
   }
 }
