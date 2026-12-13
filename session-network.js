@@ -51,7 +51,54 @@ export function createSessionNetworkOwner({ heartbeat, onTimeout, intervalMs = (
   function visible() { if (!visibilityTarget?.hidden) resumed(); }
   visibilityTarget?.addEventListener?.('visibilitychange', visible);
   pageTarget?.addEventListener?.('pageshow', resumed);
-  return { start, stop, acknowledge, resume: resumed,
+  // A timely, matched movement receipt also proves both directions work.
+  // Keep outstanding ping tokens for clock estimation and diagnostics.
+  function confirmed(owner) {
+    if(!owner || owner!==socket)return;
+    misses=0;since=now();
+  }
+  return { start, stop, acknowledge, confirmed, resume: resumed,
     dispose() { stop(); disposed = true; visibilityTarget?.removeEventListener?.('visibilitychange', visible); pageTarget?.removeEventListener?.('pageshow', resumed); },
   };
+}
+
+// Sample outgoing movement rather than opening another periodic timer.
+// Only a reply for this connection's own probe can release a hold.
+export function createMovementWatch(){
+  let enabled=false,serial=0,last=-Infinity,held=false,barrier=0;
+  const delays=[];
+  const pending=new Map();
+  function reset(supported=enabled){
+    enabled=supported;pending.clear();delays.length=0;last=-Infinity;held=false;
+  }
+  function probe(at,moving){
+    if(!enabled || (!moving&&!pending.size&&!held) || at-last<200)return;
+    last=at;
+    pending.set(++serial,at);
+    if(pending.size>24)pending.delete(pending.keys().next().value);
+    return serial;
+  }
+  function confirm(token,at){
+    const sent=pending.get(token);
+    if(sent===undefined)return false;
+    for(const id of pending.keys())if(id<=token)pending.delete(id);
+    // After a hold, require proof that a request sent during the hold
+    // made a full round trip. Do not unlock on a buffered pre-hold reply.
+    if(at<sent || (held && token<=barrier))return false;
+    // Use recent movement round trips. Loading screens and old lobby pings
+    // must not stretch the prediction window in the next match.
+    delays.push(at-sent);
+    if(delays.length>5)delays.shift();
+    held=false;
+    return true;
+  }
+  function check(at){
+    if(held||pending.size<3)return 0;
+    const age=at-pending.values().next().value;
+    const grace=delays.length<3 ? 550 : Math.min(3000,Math.max(550,Math.min(...delays)+250));
+    if(age<grace)return 0;
+    held=true;barrier=serial;
+    return Math.round(age);
+  }
+  return {reset,probe,confirm,check,get held(){return held;}};
 }

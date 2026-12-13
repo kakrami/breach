@@ -1,5 +1,5 @@
-import { PROTOCOL_VERSION } from "./version.js?v=2.37.3";
-import { isTeam } from "./team.js?v=2.37.3";
+import { PROTOCOL_VERSION } from "./version.js?v=2.37.4";
+import { isTeam } from "./team.js?v=2.37.4";
 function isObject(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }

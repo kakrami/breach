@@ -1,4 +1,4 @@
-import {surfaceMaterial,TILE,uvTile} from './finishes.js?v=2.37.3';
+import {surfaceMaterial,TILE,uvTile} from './finishes.js?v=2.37.4';
 // One indexed skin per operator. Cloth blends across the joints. All
 // operators using the same uniform and detail tier share immutable buffers.
 const cache=new Map();
