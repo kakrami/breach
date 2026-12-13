@@ -1,0 +1,196 @@
+import { createHands, createEquipmentToken } from '../operator.js?v=3.0.0';
+export function installHandsSystem({
+  replaysSystem,
+  graphicsSystem,
+  rulesSystem,
+  infectionSystem,
+  sessionSystem,
+  playerSystem,
+  opticsSystem,
+  combatSystem,
+  lifecycleSystem,
+  modelsSystem,
+  handsSystem,
+}) {
+  function initFirstPersonHandRig() {
+    graphicsSystem.firstPersonHands = new graphicsSystem.THREE.Group();
+    const left = createHands(graphicsSystem.THREE, -1),
+      right = createHands(graphicsSystem.THREE, 1);
+    graphicsSystem.fpLeftHand = left.glove;
+    graphicsSystem.fpRightHand = right.glove;
+    graphicsSystem.fpLeftForearm = left.arm;
+    graphicsSystem.fpRightForearm = right.arm;
+    graphicsSystem.fpEquipmentProp = createEquipmentToken(graphicsSystem.THREE);
+    graphicsSystem.fpEquipmentProp.position.set(-0.012, 0.06, -0.066);
+    graphicsSystem.fpEquipmentProp.visible = false;
+    graphicsSystem.fpLeftHand.add(graphicsSystem.fpEquipmentProp);
+    graphicsSystem.firstPersonHands.add(
+      graphicsSystem.fpLeftForearm,
+      graphicsSystem.fpRightForearm,
+      graphicsSystem.fpLeftHand,
+      graphicsSystem.fpRightHand,
+    );
+    graphicsSystem.camera.add(graphicsSystem.firstPersonHands);
+    graphicsSystem.fpRigScratch = {
+      angles: new graphicsSystem.THREE.Euler(),
+      p0: new graphicsSystem.THREE.Vector3(),
+      p1: new graphicsSystem.THREE.Vector3(),
+      p2: new graphicsSystem.THREE.Vector3(),
+      p3: new graphicsSystem.THREE.Vector3(),
+      dir: new graphicsSystem.THREE.Vector3(),
+      q0: new graphicsSystem.THREE.Quaternion(),
+      q1: new graphicsSystem.THREE.Quaternion(),
+      q2: new graphicsSystem.THREE.Quaternion(),
+      camQ: new graphicsSystem.THREE.Quaternion(),
+      camInvQ: new graphicsSystem.THREE.Quaternion(),
+      camInvMatrix: new graphicsSystem.THREE.Matrix4(),
+      unitY: new graphicsSystem.THREE.Vector3(0, 1, 0),
+    };
+  }
+  function anchorPoseInCamera(anchor, outPos, outQuat) {
+    if (!anchor || !graphicsSystem.camera || !graphicsSystem.fpRigScratch) return false;
+    anchor.updateWorldMatrix(true, false);
+    outPos.setFromMatrixPosition(anchor.matrixWorld).applyMatrix4(graphicsSystem.fpRigScratch.camInvMatrix);
+    anchor.getWorldQuaternion(outQuat);
+    outQuat.premultiply(graphicsSystem.fpRigScratch.camInvQ);
+    return true;
+  }
+  function reloadHandWeight(p, start = 0.1, end = 0.82, edge = 0.14) {
+    if (p <= start || p >= end) return 0;
+    const enter = playerSystem.smoothstep01((p - start) / Math.max(0.001, edge)),
+      exit = 1 - playerSystem.smoothstep01((p - (end - edge)) / Math.max(0.001, edge));
+    return Math.max(0, Math.min(1, enter * exit));
+  }
+  function updateForearmMesh(mesh, side, wrist) {
+    if (!mesh || !wrist || !graphicsSystem.fpRigScratch) return;
+    const elbow = graphicsSystem.fpRigScratch.p3.set(side * 0.33, -0.43, -0.2),
+      dir = graphicsSystem.fpRigScratch.dir.copy(wrist).sub(elbow),
+      length = Math.max(0.08, dir.length());
+    dir.normalize();
+    mesh.position.copy(elbow).add(wrist).multiplyScalar(0.5);
+    mesh.scale.set(1, length, 1);
+    mesh.quaternion.setFromUnitVectors(graphicsSystem.fpRigScratch.unitY, dir);
+  }
+  function updateFirstPersonHandRig(now, reloading, reloadP, traversalViewActive, shown, equipment) {
+    if (!graphicsSystem.firstPersonHands || !graphicsSystem.fpRigScratch) return;
+    const uniform = rulesSystem.remoteUniformMeta(
+      replaysSystem.replayPlayback?.actor?.team || sessionSystem.myTeam,
+    );
+    if (graphicsSystem.firstPersonHands.userData.pattern !== uniform.pattern) {
+      graphicsSystem.firstPersonHands.userData.pattern = uniform.pattern;
+      graphicsSystem.fpLeftForearm.material.color.set(uniform.light);
+      graphicsSystem.fpRightForearm.material.color.set(uniform.light);
+    }
+    const scopedHidden = opticsSystem.weaponHiddenForScope(shown),
+      alive =
+        !!lifecycleSystem.shell.inMatch &&
+        (replaysSystem.replayPlayback
+          ? Number(replaysSystem.replayPlayback.actor?.hp) > 0 && !replaysSystem.replayPlayback.actor?.zombie
+          : playerSystem.hp > 0 && !infectionSystem.localInfected) &&
+        !traversalViewActive &&
+        !scopedHidden;
+    graphicsSystem.firstPersonHands.visible = alive;
+    if (!alive) {
+      if (graphicsSystem.fpEquipmentProp) graphicsSystem.fpEquipmentProp.visible = false;
+      return;
+    }
+    let leftAnchor = null,
+      rightAnchor = null,
+      reloadLeft = null,
+      reloadRight = null;
+    if (shown === 'akimbo1887') {
+      leftAnchor = graphicsSystem.akimboLeftGroup?.userData.fpLeftGrip || null;
+      rightAnchor = graphicsSystem.akimboRightGroup?.userData.fpRightGrip || null;
+      reloadLeft = graphicsSystem.akimboLeftGroup?.userData.fpReloadLeft || null;
+      reloadRight = graphicsSystem.akimboRightGroup?.userData.fpReloadRight || null;
+    } else {
+      const group = modelsSystem.activeFirstPersonWeaponGroup(shown);
+      leftAnchor = group?.userData.fpLeftGrip || null;
+      rightAnchor = group?.userData.fpRightGrip || null;
+      reloadLeft = group?.userData.fpReloadLeft || null;
+      reloadRight = group?.userData.fpReloadRight || null;
+    }
+    if (!leftAnchor || !rightAnchor) {
+      graphicsSystem.firstPersonHands.visible = false;
+      return;
+    }
+    graphicsSystem.camera.getWorldQuaternion(graphicsSystem.fpRigScratch.camQ);
+    graphicsSystem.fpRigScratch.camInvQ.copy(graphicsSystem.fpRigScratch.camQ).invert();
+    graphicsSystem.fpRigScratch.camInvMatrix.copy(graphicsSystem.camera.matrixWorld).invert();
+    const lp = graphicsSystem.fpRigScratch.p0,
+      lq = graphicsSystem.fpRigScratch.q0,
+      rp = graphicsSystem.fpRigScratch.p1,
+      rq = graphicsSystem.fpRigScratch.q1,
+      targetP = graphicsSystem.fpRigScratch.p2,
+      targetQ = graphicsSystem.fpRigScratch.q2;
+    anchorPoseInCamera(leftAnchor, lp, lq);
+    anchorPoseInCamera(rightAnchor, rp, rq);
+    if (reloading && reloadLeft) {
+      let w =
+        shown === 'battleRifle'
+          ? reloadHandWeight(reloadP, 0.02, 0.61, 0.09)
+          : reloadHandWeight(reloadP, 0.02, 0.94, 0.1);
+      if (w > 0 && anchorPoseInCamera(reloadLeft, targetP, targetQ)) {
+        lp.lerp(targetP, w);
+        lp.x -= 0.044 * 4 * w * (1 - w);
+        lp.y -= 0.028 * 4 * w * (1 - w);
+        lq.slerp(targetQ, w);
+      }
+    }
+    if (reloading && reloadRight && shown !== 'battleRifle') {
+      const w =
+        shown === 'akimbo1887'
+          ? reloadHandWeight(reloadP, 0.02, 0.94, 0.1)
+          : (playerSystem.ammo[shown] || 0) === 0
+            ? reloadHandWeight(reloadP, 0.66, 0.99, 0.06)
+            : 0;
+      if (w > 0 && anchorPoseInCamera(reloadRight, targetP, targetQ)) {
+        rp.lerp(targetP, w);
+        rp.x += 0.034 * 4 * w * (1 - w);
+        rq.slerp(targetQ, w);
+      }
+    }
+    if (shown === 'battleRifle' && reloadRight) {
+      const cycle = graphicsSystem.battleRifleView.cycle || {
+        hand: 0,
+      };
+      if (cycle.hand > 0 && anchorPoseInCamera(reloadRight, targetP, targetQ)) {
+        rp.lerp(targetP, cycle.hand);
+        rq.slerp(targetQ, cycle.hand);
+      }
+    }
+    if (equipment) {
+      const { weight: w, x, y, z, rx, ry, rz } = equipment,
+        arc = 4 * w * (1 - w);
+      lp.lerp(targetP.set(x, y, z), w);
+      lp.x -= 0.085 * arc;
+      lp.y -= 0.068 * arc;
+      lq.slerp(targetQ.setFromEuler(graphicsSystem.fpRigScratch.angles.set(rx, ry, rz)), w);
+    }
+    graphicsSystem.fpLeftHand.position.copy(lp);
+    graphicsSystem.fpLeftHand.quaternion.copy(lq);
+    graphicsSystem.fpRightHand.position.copy(rp);
+    graphicsSystem.fpRightHand.quaternion.copy(rq);
+    updateForearmMesh(graphicsSystem.fpLeftForearm, -1, lp);
+    updateForearmMesh(graphicsSystem.fpRightForearm, 1, rp);
+    if (graphicsSystem.fpEquipmentProp) {
+      const show =
+        !!equipment &&
+        equipment.weight > 0.15 &&
+        combatSystem.combatAction.phase !== combatSystem.COMBAT_ACTION.WEAPON_RECOVER;
+      graphicsSystem.fpEquipmentProp.visible = show;
+      const kind = combatSystem.combatAction.kind || '';
+      graphicsSystem.fpEquipmentProp.material.color.set(
+        kind === 'frag' ? 0xaac591 : kind === 'sticky' ? 0xedb396 : kind === 'smoke' ? 0x9ac3d9 : 0xffeac0,
+      );
+      const baseScale = kind === 'flash' ? 0.64 : kind === 'sticky' ? 0.68 : kind === 'smoke' ? 0.84 : 0.8;
+      const size = baseScale * playerSystem.smoothstep01(((equipment?.weight || 0) - 0.15) / 0.55);
+      graphicsSystem.fpEquipmentProp.scale.set(
+        size,
+        size * (kind === 'flash' ? 1.28 : kind === 'sticky' ? 1.1 : 1),
+        size,
+      );
+    }
+  }
+  Object.assign(handsSystem, { initFirstPersonHandRig, updateFirstPersonHandRig });
+}

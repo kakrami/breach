@@ -1,0 +1,394 @@
+import {
+  WEAPON_ORDER,
+  normalizeLoadoutClassId,
+  normalizeLoadoutClasses,
+  loadoutClassById,
+  DEFAULT_WORLD_SETTINGS,
+  normalizeKillstreakSelection,
+} from '../game-config.js?v=3.0.0';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.0';
+export function installNavigationSystem({
+  replaysSystem,
+  widgetsSystem,
+  graphicsSystem,
+  librarySystem,
+  tuningSystem,
+  rulesSystem,
+  infectionSystem,
+  moonSystem,
+  controlsSystem,
+  identitySystem,
+  hudSystem,
+  connectionSystem,
+  sessionSystem,
+  gearSystem,
+  matchSystem,
+  playerSystem,
+  opticsSystem,
+  movementSystem,
+  predictionSystem,
+  scoresSystem,
+  feedbackSystem,
+  traversalSystem,
+  combatSystem,
+  soundSystem,
+  actorsSystem,
+  lobbySystem,
+  snapshotSystem,
+  effectsSystem,
+  devicesSystem,
+  controllerNavigationSystem,
+  chatSystem,
+  lifecycleSystem,
+  frameSystem,
+  roomsSystem,
+  modelsSystem,
+  touchSystem,
+  navigationSystem,
+  equipmentSystem,
+  reticleSystem,
+}) {
+  let lobbyQuitReturnFocusKey, leaveConfirmAction;
+  lobbyQuitReturnFocusKey = '';
+  leaveConfirmAction = 'leave';
+  async function enterGame(snapshot = snapshotSystem.pendingGameSnapshot, { resetRound = false } = {}) {
+    connectionSystem.finishInitialConnectionAttempt();
+    reticleSystem.stopIntroMusic();
+    lifecycleSystem.shell.beginConnection('Loading game…');
+    if (!(await graphicsSystem.prepareGameRuntime())) {
+      lifecycleSystem.shell.cancelConnection();
+      if (matchAllowsLobbyEdits(matchSystem.matchState)) lifecycleSystem.shell.enterLobby();
+      return;
+    }
+    if (snapshot)
+      snapshotSystem.applyGameSnapshot(snapshot, {
+        resetRound,
+      });
+    if (rulesSystem.currentGameMode() === 'moon') moonSystem.syncMoonSupply(moonSystem.moonSupplyData, true);
+    await lifecycleSystem.shell.enterMatch();
+    lobbySystem.syncPauseContext();
+    roomsSystem.disableMenu(false);
+    roomsSystem.setStatus('');
+    const url = new URL(location.href);
+    url.searchParams.set('room', sessionSystem.currentRoom);
+    history.replaceState(null, '', url);
+    hudSystem.onResize();
+  }
+  function returnToLobby() {
+    if (!lifecycleSystem.shell.inMatch) return;
+    if (connectionSystem.socket?.readyState !== WebSocket.OPEN || !sessionSystem.currentRoom) {
+      feedbackSystem.showToast('LOBBY CONNECTION UNAVAILABLE', {
+        priority: 3,
+        key: 'lobby-return-unavailable',
+      });
+      return;
+    }
+    const button = controlsSystem.$('leaveBtn');
+    if (button) {
+      button.disabled = true;
+      const label = button.querySelector('span');
+      if (label) label.textContent = 'Returning…';
+    }
+    connectionSystem.send({
+      t: 'returnLobby',
+    });
+  }
+  function lobbyQuitPromptOpen() {
+    return !!widgetsSystem.lobbyQuitConfirm && !widgetsSystem.lobbyQuitConfirm.classList.contains('hide');
+  }
+  function openLobbyQuitConfirm() {
+    if ((!lifecycleSystem.shell.inLobby && !lifecycleSystem.shell.inMatch) || !widgetsSystem.lobbyQuitConfirm)
+      return false;
+    leaveConfirmAction = lifecycleSystem.shell.inMatch && sessionSystem.isMatchAdmin ? 'return' : 'leave';
+    const title = widgetsSystem.lobbyQuitConfirm.querySelector('h2');
+    let copy = widgetsSystem.lobbyQuitConfirm.querySelector('p');
+    if (!copy) {
+      copy = widgetsSystem.uiNode('p');
+      widgetsSystem.lobbyQuitConfirm.append(copy);
+    }
+    if (title)
+      title.textContent =
+        leaveConfirmAction === 'return'
+          ? 'Return to lobby?'
+          : lifecycleSystem.shell.inMatch
+            ? 'Leave match?'
+            : 'Leave lobby?';
+    if (copy)
+      copy.textContent =
+        leaveConfirmAction === 'return'
+          ? 'This ends the current match and returns everyone to the lobby.'
+          : lifecycleSystem.shell.inMatch
+            ? 'You will disconnect from this match.'
+            : 'You will disconnect from this lobby.';
+    controlsSystem.$('lobbyQuitLeaveBtn').textContent =
+      leaveConfirmAction === 'return' ? 'RETURN TO LOBBY' : 'LEAVE';
+    lobbyQuitReturnFocusKey = controllerNavigationSystem.controllerFocusKey(
+      widgetsSystem.tree.activeElement || controllerNavigationSystem.controllerUiFocus,
+    );
+    controllerNavigationSystem.clearControllerUiEditing();
+    widgetsSystem.lobbyQuitConfirm.classList.remove('hide');
+    controllerNavigationSystem.clearControllerUiFocus();
+    if (devicesSystem.controllerInputActive())
+      requestAnimationFrame(() =>
+        controllerNavigationSystem.setControllerUiFocus(controlsSystem.$('lobbyQuitStayBtn')),
+      );
+    return true;
+  }
+  function closeLobbyQuitConfirm() {
+    if (!lobbyQuitPromptOpen()) return false;
+    const restore = lobbyQuitReturnFocusKey;
+    lobbyQuitReturnFocusKey = '';
+    widgetsSystem.lobbyQuitConfirm.classList.add('hide');
+    controllerNavigationSystem.clearControllerUiFocus();
+    if (devicesSystem.controllerInputActive())
+      requestAnimationFrame(() => {
+        const list = controllerNavigationSystem.controllerFocusableElements(),
+          target =
+            (restore && list.find((el) => controllerNavigationSystem.controllerFocusKey(el) === restore)) ||
+            (lifecycleSystem.shell.inMatch ? controlsSystem.$('leaveBtn') : controlsSystem.$('lobbyLeaveBtn'));
+        if (target) controllerNavigationSystem.setControllerUiFocus(target);
+      });
+    return true;
+  }
+  function confirmLobbyQuit() {
+    if (widgetsSystem.lobbyQuitConfirm) widgetsSystem.lobbyQuitConfirm.classList.add('hide');
+    lobbyQuitReturnFocusKey = '';
+    if (leaveConfirmAction === 'return' && lifecycleSystem.shell.inMatch && sessionSystem.isMatchAdmin)
+      returnToLobby();
+    else leaveMatch();
+  }
+  function leaveMatch() {
+    connectionSystem.movementWatch.reset(false);
+    connectionSystem.invalidateConnection();
+    connectionSystem.rejoin = null;
+    connectionSystem.reconnectAttempt = 0;
+    scoresSystem.roomLastResult = null;
+    frameSystem.integratedMenu.closeResults?.();
+    if (widgetsSystem.lobbyQuitConfirm) widgetsSystem.lobbyQuitConfirm.classList.add('hide');
+    if (widgetsSystem.mapDeleteConfirm) widgetsSystem.mapDeleteConfirm.classList.add('hide');
+    librarySystem.pendingMapDelete = null;
+    lobbyQuitReturnFocusKey = '';
+    connectionSystem.cancelInitialConnection('', {
+      silent: true,
+    });
+    if (chatSystem.chatOpen)
+      void chatSystem.dismissChat({
+        restorePointer: false,
+      });
+    chatSystem.chatMessages.length = 0;
+    connectionSystem.sessionNetwork.stop();
+    lifecycleSystem.shell.leaveToMenu();
+    roomsSystem.disableMenu(false);
+    connectionSystem.serverClockOffset = 0;
+    connectionSystem.lastPingLocalAt = 0;
+    predictionSystem.resetLocalPredictionHistory();
+    snapshotSystem.resetRemoteNetworkTiming();
+    clearTimeout(connectionSystem.reconnectTimer);
+    if (connectionSystem.socket) {
+      try {
+        connectionSystem.socket.close(1000, 'Left match');
+      } catch {}
+    }
+    connectionSystem.socket = null;
+    sessionSystem.currentRoom = '';
+    sessionSystem.isMatchAdmin = false;
+    sessionSystem.matchOwnerId = '';
+    lobbySystem.lobbyParticipants.clear();
+    snapshotSystem.pendingGameSnapshot = null;
+    lobbySystem.lobbyMatchDraft = null;
+    lobbySystem.lobbyMatchDirty = false;
+    lobbySystem.lobbyMapDraft = '';
+    lobbySystem.lobbyMapDirty = false;
+    lobbySystem.lobbyLoadoutDraft = null;
+    lobbySystem.lobbyClassDrafts = null;
+    lobbySystem.lobbyLoadoutDirty = false;
+    lobbySystem.lobbyLoadoutRevision = 0;
+    lobbySystem.lobbyLoadoutAckRevision = 0;
+    lobbySystem.syncLobbyHostControlPlacement();
+    rulesSystem.applyWorldSettings(DEFAULT_WORLD_SETTINGS);
+    infectionSystem.infectionVisuals.clear();
+    infectionSystem.infectionActorStates.clear();
+    infectionSystem.infectionEffectData = [];
+    infectionSystem.infectionShopOpen = false;
+    touchSystem.resetTouchInput();
+    replaysSystem.clearReplayState();
+    actorsSystem.clearRemotes();
+    actorsSystem.clearTeammateDeathMarkers();
+    effectsSystem.clearBullets();
+    effectsSystem.clearRocketTrailPuffs();
+    effectsSystem.clearThrowables();
+    effectsSystem.clearSceneEffects();
+    effectsSystem.clearSmokeClouds();
+    movementSystem.keys.clear();
+    moonSystem.clearMoonSupply();
+    playerSystem.hp = 100;
+    infectionSystem.localInfected = false;
+    infectionSystem.localCash = infectionSystem.localArmor = 0;
+    infectionSystem.localMaxHp = 100;
+    playerSystem.wastedUntil = 0;
+    sessionSystem.godMode = false;
+    sessionSystem.pendingTeam = '';
+    matchSystem.matchState = matchSystem.normalizeClientMatch(null);
+    matchSystem.matchCustom = false;
+    gearSystem.loadoutClasses = normalizeLoadoutClasses(identitySystem.preferredLoadoutClasses);
+    gearSystem.activeClassId = normalizeLoadoutClassId(identitySystem.preferredActiveClassId);
+    gearSystem.pendingClassId = '';
+    gearSystem.killstreakSelection = normalizeKillstreakSelection(identitySystem.preferredKillstreakSelection);
+    lobbySystem.lobbyKillstreakDraft = null;
+    lobbySystem.lobbyKillstreakRevision = 0;
+    lobbySystem.lobbyKillstreakAckRevision = 0;
+    lobbySystem.lobbyKillstreakSyncPending = false;
+    {
+      const c = loadoutClassById(gearSystem.loadoutClasses, gearSystem.activeClassId);
+      gearSystem.primaryWeapon = c.primaryWeapon;
+      gearSystem.secondaryWeapon = c.secondaryWeapon;
+      gearSystem.primaryAttachments = {
+        ...c.primaryAttachments,
+      };
+      gearSystem.secondaryAttachments = {
+        ...c.secondaryAttachments,
+      };
+      gearSystem.tacticalEquipment = c.tactical;
+      gearSystem.lethalEquipment = c.lethal;
+    }
+    gearSystem.pendingLoadout = null;
+    playerSystem.currentWeapon = gearSystem.primaryWeapon;
+    movementSystem.crouchWanted = false;
+    movementSystem.crouched = false;
+    movementSystem.crouchBlend = 0;
+    movementSystem.stopSlide();
+    movementSystem.cancelSprint();
+    movementSystem.viewFeetY = NaN;
+    playerSystem.verticalVelocity = playerSystem.moveVelocityX = playerSystem.moveVelocityZ = 0;
+    playerSystem.lastGroundedAt = 0;
+    playerSystem.jumpBufferedUntil = 0;
+    playerSystem.recoilDebtPitch =
+      playerSystem.recoilDebtYaw =
+      playerSystem.recoilPatternPitch =
+      playerSystem.recoilPatternYaw =
+        0;
+    playerSystem.recoilBurstActive = false;
+    playerSystem.recoilBurstWeapon = '';
+    playerSystem.recoilBurstReleaseAt = 0;
+    playerSystem.recoilBurstEndedAt = performance.now();
+    playerSystem.weaponKickZ = playerSystem.weaponKickVelocity = 0;
+    playerSystem.lastLocalShotAt = 0;
+    combatSystem.localShotHeat = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
+    combatSystem.localShotHeatAt = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
+    combatSystem.localRecoilStep = Object.fromEntries(WEAPON_ORDER.map((name) => [name, -1]));
+    combatSystem.localWeaponShotSequence = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
+    traversalSystem.traversal = null;
+    traversalSystem.ladderState = null;
+    traversalSystem.traversalIntentUntil = 0;
+    traversalSystem.traversalIntentSeq = 0;
+    traversalSystem.traversalConsumedIntentSeq = 0;
+    playerSystem.ammo = tuningSystem.freshClientAmmo();
+    playerSystem.equipment = tuningSystem.freshClientEquipment(
+      gearSystem.tacticalEquipment,
+      gearSystem.lethalEquipment,
+    );
+    playerSystem.reloadRequestPending = false;
+    connectionSystem.lastStateSent = 0;
+    predictionSystem.lastSentState = {
+      x: NaN,
+      y: NaN,
+      z: NaN,
+      yaw: NaN,
+      pitch: NaN,
+      ads: false,
+      adsAmount: 0,
+      crouched: false,
+      sprinting: false,
+      sliding: false,
+      grounded: true,
+      moveX: 0,
+      moveZ: 0,
+      ladderId: '',
+      ladderMove: 0,
+    };
+    playerSystem.pendingWeapon = '';
+    playerSystem.reloadUntil = 0;
+    playerSystem.reloadWeapon = '';
+    soundSystem.reloadStartedAt = 0;
+    soundSystem.weaponSwapStartedAt = 0;
+    soundSystem.deathAnimStartedAt = 0;
+    soundSystem.localMoveAmount = 0;
+    soundSystem.landingKick = 0;
+    soundSystem.nextFootstepAt = 0;
+    soundSystem.footstepSide = 0;
+    soundSystem.shotgunPumpStartedAt = 0;
+    soundSystem.shotgunPumpSoundPlayed = false;
+    playerSystem.fireReadyAt = gearSystem.freshClientFireReady();
+    combatSystem.battleRifleCycleStartedAt = 0;
+    devicesSystem.akimboReadyAt = {
+      left: 0,
+      right: 0,
+    };
+    devicesSystem.akimboLeftCycleStartedAt = devicesSystem.akimboRightCycleStartedAt = 0;
+    devicesSystem.akimboCycleSoundPlayed = {
+      left: false,
+      right: false,
+    };
+    combatSystem.clearFireInput();
+    opticsSystem.resetSniperBreath();
+    predictionSystem.localEquipmentCooldownUntil = 0;
+    connectionSystem.lastSimHeartbeat = 0;
+    equipmentSystem.cancelEquipmentAction();
+    feedbackSystem.killFeed.length = 0;
+    feedbackSystem.bloodSplats.length = 0;
+    feedbackSystem.damageIndicators.length = 0;
+    playerSystem.flashUntil = playerSystem.flashPeakUntil = 0;
+    feedbackSystem.hurtUntil = feedbackSystem.hitUntil = 0;
+    feedbackSystem.hitPulse = null;
+    feedbackSystem.blastFeedbackUntil =
+      feedbackSystem.blastFeedbackPower =
+      feedbackSystem.blastFeedbackSeed =
+        0;
+    playerSystem.lastShotVisualAt = 0;
+    scoresSystem.myStats = {
+      kills: 0,
+      deaths: 0,
+    };
+    scoresSystem.scoreboardOpen = false;
+    feedbackSystem.headshotUntil = 0;
+    feedbackSystem.announcerCurrent = null;
+    feedbackSystem.announcerQueue.length = 0;
+    feedbackSystem.clearToastNotifications();
+    equipmentSystem.setAim(false);
+    modelsSystem.syncLocalWeaponModel();
+    const url = new URL(location.href);
+    url.searchParams.delete('room');
+    history.replaceState(null, '', url);
+    roomsSystem.refreshMatches();
+  }
+  function openPause() {
+    if (
+      !lifecycleSystem.shell.inMatch ||
+      lifecycleSystem.shell.paused ||
+      matchSystem.matchState.status === MATCH_STATUS.ENDED
+    )
+      return;
+    lifecycleSystem.shell.pause('user-pause');
+  }
+  async function copyInvite() {
+    const url = new URL(location.href);
+    url.searchParams.set('room', sessionSystem.currentRoom);
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      feedbackSystem.showToast('Invite copied');
+    } catch {
+      feedbackSystem.showToast(`Match code: ${sessionSystem.currentRoom}`);
+    }
+  }
+  Object.assign(navigationSystem, {
+    enterGame,
+    returnToLobby,
+    lobbyQuitPromptOpen,
+    openLobbyQuitConfirm,
+    closeLobbyQuitConfirm,
+    confirmLobbyQuit,
+    leaveMatch,
+    openPause,
+    copyInvite,
+  });
+}

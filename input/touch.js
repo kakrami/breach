@@ -1,0 +1,633 @@
+import { touchStick } from '../game-feel.js?v=3.0.0';
+import { normalizeKillstreakSelection } from '../game-config.js?v=3.0.0';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=3.0.0';
+export function installTouchSystem({
+  replaysSystem,
+  widgetsSystem,
+  builderSystem,
+  graphicsSystem,
+  tuningSystem,
+  rulesSystem,
+  infectionSystem,
+  loadoutSystem,
+  settingsSystem,
+  hudSystem,
+  gearSystem,
+  matchSystem,
+  playerSystem,
+  opticsSystem,
+  movementSystem,
+  scoresSystem,
+  combatSystem,
+  soundSystem,
+  diagnosticsSystem,
+  rewardsSystem,
+  devicesSystem,
+  controllerNavigationSystem,
+  chatSystem,
+  lifecycleSystem,
+  overlaysSystem,
+  controllerSystem,
+  touchSystem,
+  navigationSystem,
+  equipmentSystem,
+}) {
+  function getViewSize() {
+    const v = lifecycleSystem.shell.viewport;
+    return {
+      w: v.w,
+      h: v.h,
+    };
+  }
+  async function resumeFromGesture() {
+    soundSystem.ensureAudio();
+    if (!lifecycleSystem.shell.inMatch) return;
+    if (!(await lifecycleSystem.shell.resumeFromGesture())) return;
+    resetTouchInput();
+    graphicsSystem.clock?.getDelta();
+  }
+  function phaseMenuVisible() {
+    return (
+      matchSystem.matchState.status !== MATCH_STATUS.ENDED &&
+      !(rulesSystem.currentGameMode() === 'infection' && matchSystem.matchState.infectionPhase === 'roundEnd')
+    );
+  }
+  function onCanvasPointerDown(e) {
+    if (overlaysSystem.matchCanvasPointerDown(e)) return;
+    if (replaysSystem.replayPlayback) {
+      if (replaysSystem.replayPlayback.kind === 'killcam') {
+        e.preventDefault();
+        replaysSystem.skipReplayPlayback();
+      }
+      return;
+    }
+    const directTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    if (!lifecycleSystem.playerMovementActive()) {
+      // Waiting screens expose just these two controls. Never pass a waiting
+      // gesture through to movement when the round starts under a held finger.
+      if (
+        !directTouch ||
+        !lifecycleSystem.shell.canPlay ||
+        !phaseMenuVisible() ||
+        scoresSystem.scoreboardOpen ||
+        chatSystem.chatOpen ||
+        replaysSystem.replayPending?.kind === 'final'
+      )
+        return;
+      const p = canvasPoint(e),
+        layout = hudSystem.hudLayout || hudSystem.computeHudLayout();
+      const target = pointInRect(p.x, p.y, layout.team)
+        ? layout.team
+        : pointInRect(p.x, p.y, layout.menu)
+          ? layout.menu
+          : null;
+      if (
+        target &&
+        devicesSystem.gameplayPointers.begin(e, {
+          capture: true,
+        })
+      ) {
+        e.preventDefault();
+        armCanvasAction(
+          e,
+          target,
+          target === layout.team ? scoresSystem.toggleScoreboard : navigationSystem.openPause,
+        );
+      }
+      return;
+    }
+    if (directTouch) {
+      devicesSystem.activateTouchInputMode();
+      devicesSystem.setActiveInputMode(devicesSystem.INPUT_MODE.TOUCH, {
+        quiet: true,
+      });
+    } else
+      devicesSystem.setActiveInputMode(devicesSystem.INPUT_MODE.KEYBOARD_MOUSE, {
+        quiet: true,
+      });
+    const p = canvasPoint(e);
+    if (infectionSystem.infectionSupplyRect && pointInRect(p.x, p.y, infectionSystem.infectionSupplyRect)) {
+      e.preventDefault();
+      infectionSystem.openInfectionSupply();
+      return;
+    }
+    if (infectionSystem.infectionPingRect && pointInRect(p.x, p.y, infectionSystem.infectionPingRect)) {
+      e.preventDefault();
+      infectionSystem.infectionAction('ping');
+      return;
+    }
+    if (infectionSystem.infectionBuildRect && pointInRect(p.x, p.y, infectionSystem.infectionBuildRect)) {
+      e.preventDefault();
+      infectionSystem.infectionAction('build');
+      return;
+    }
+    const gesture = devicesSystem.gameplayPointers.begin(e, {
+      capture:
+        directTouch ||
+        !!rewardsSystem.killstreakTargeting ||
+        chatSystem.chatOpen ||
+        scoresSystem.scoreboardOpen,
+    });
+    if (!gesture) return;
+    if (builderSystem.builderSession) {
+      if (!directTouch) {
+        if (!lifecycleSystem.playerPointerLocked()) {
+          const request = widgetsSystem.canvas.requestPointerLock?.();
+          request?.catch?.(() => {});
+        } else if (e.button === 0) builderSystem.builderSession.editor.primary();
+        return;
+      }
+      e.preventDefault();
+      const layout = hudSystem.hudLayout || hudSystem.computeHudLayout();
+      if (builderSystem.builderSession.editor.state.phase === 'test' && pointInCircle(p.x, p.y, layout.jump)) {
+        devicesSystem.touchRoles.set(e.pointerId, 'jump');
+        devicesSystem.touchVisual.jumpUntil = performance.now() + 150;
+        movementSystem.tryJump();
+        return;
+      }
+      if (
+        builderSystem.builderSession.editor.state.phase === 'test' &&
+        pointInCircle(p.x, p.y, layout.crouch)
+      ) {
+        devicesSystem.touchRoles.set(e.pointerId, 'crouch');
+        movementSystem.toggleCrouch();
+        return;
+      }
+      if (!devicesSystem.touchRoleActive('joy') && joystickSpawnAllowed(p, layout)) {
+        devicesSystem.joy.centerX = p.x;
+        devicesSystem.joy.centerY = p.y;
+        devicesSystem.touchRoles.set(e.pointerId, 'joy');
+        updateJoy(p.x, p.y, {
+          x: p.x,
+          y: p.y,
+          r: layout.joy.r,
+        });
+        return;
+      }
+      if (
+        p.x > hudSystem.viewW * tuningSystem.MOBILE_MOVE_ZONE_RATIO &&
+        !devicesSystem.touchRoleActive('look')
+      ) {
+        devicesSystem.touchRoles.set(e.pointerId, 'look');
+        devicesSystem.look.x = p.x;
+        devicesSystem.look.y = p.y;
+      }
+      return;
+    }
+    if (rewardsSystem.killstreakTargeting) {
+      e.preventDefault();
+      const recapture = !directTouch && e.pointerType === 'mouse';
+      if (pointInRect(p.x, p.y, rewardsSystem.killstreakTargetConfirmRect)) {
+        armCanvasAction(e, rewardsSystem.killstreakTargetConfirmRect, () =>
+          rewardsSystem.confirmKillstreakTarget({
+            recapture,
+          }),
+        );
+        return;
+      }
+      if (pointInRect(p.x, p.y, rewardsSystem.killstreakTargetCancelRect)) {
+        armCanvasAction(e, rewardsSystem.killstreakTargetCancelRect, () =>
+          rewardsSystem.closeKillstreakTargeting({
+            recapture,
+          }),
+        );
+        return;
+      }
+      armCanvasAction(e, rewardsSystem.killstreakTargetRect, (point) =>
+        rewardsSystem.killstreakTargetFromCanvas(point.x, point.y, {
+          choose: true,
+        }),
+      );
+      return;
+    }
+    if (chatSystem.chatOpen) {
+      const layout = hudSystem.hudLayout || hudSystem.computeHudLayout();
+      if (pointInRect(p.x, p.y, layout.chat)) {
+        e.preventDefault();
+        armCanvasAction(
+          e,
+          layout.chat,
+          () =>
+            void chatSystem.dismissChat({
+              restorePointer: false,
+            }),
+        );
+        return;
+      }
+      if (chatSystem.chatPanel?.maxScroll > 0 && pointInRect(p.x, p.y, layout.chatFeed)) {
+        e.preventDefault();
+        chatSystem.chatDrag = {
+          startY: p.y,
+          startScroll: chatSystem.chatScroll,
+          rowH: chatSystem.chatPanel.rowH,
+        };
+        devicesSystem.touchRoles.set(e.pointerId, 'chat-scroll');
+      }
+      return;
+    }
+    if (scoresSystem.scoreboardOpen) {
+      const panel = scoresSystem.scoreboardPanel;
+      if (panel?.close && pointInRect(p.x, p.y, panel.close)) {
+        armCanvasAction(e, panel.close, () => {
+          scoresSystem.scoreboardOpen = false;
+        });
+        return;
+      }
+      return;
+    }
+    soundSystem.ensureAudio();
+    if (
+      !directTouch &&
+      (widgetsSystem.tree.pointerLockElement || widgetsSystem.tree.webkitPointerLockElement) !==
+        widgetsSystem.canvas
+    ) {
+      void lifecycleSystem.shell.capturePointerFromGesture();
+      return;
+    }
+    if (directTouch) {
+      e.preventDefault();
+      const layout = hudSystem.hudLayout || hudSystem.computeHudLayout();
+      const activeRound = matchAllowsMovement(matchSystem.matchState),
+        liveHud = activeRound && playerSystem.hp > 0;
+      // Any canvas control that changes surfaces is armed on press and
+      // committed on pointerup. This keeps one physical gesture on one UI
+      // surface and prevents the release/click from falling through into a
+      // control that did not exist when the press began.
+      if (liveHud && pointInRect(p.x, p.y, layout.chat)) {
+        armCanvasAction(e, layout.chat, chatSystem.openChat);
+        return;
+      }
+      if (
+        activeRound &&
+        playerSystem.hp <= 0 &&
+        layout.deathLoadout &&
+        pointInRect(p.x, p.y, layout.deathLoadout)
+      ) {
+        armCanvasAction(e, layout.deathLoadout, loadoutSystem.openMatchLoadout);
+        return;
+      }
+      if (pointInRect(p.x, p.y, layout.team)) {
+        armCanvasAction(e, layout.team, scoresSystem.toggleScoreboard);
+        return;
+      }
+      if (matchSystem.matchState.status !== MATCH_STATUS.ENDED && pointInRect(p.x, p.y, layout.menu)) {
+        armCanvasAction(e, layout.menu, navigationSystem.openPause);
+        return;
+      }
+      if (!liveHud) return;
+      const streakSlot =
+        rulesSystem.currentGameMode() !== 'infection' && hudSystem.combatOverviewVisible()
+          ? layout.streak.slots.findIndex((slot) => pointInRect(p.x, p.y, slot))
+          : -1;
+      if (streakSlot >= 0) {
+        const kind = normalizeKillstreakSelection(gearSystem.killstreakSelection)[streakSlot];
+        armCanvasAction(e, layout.streak.slots[streakSlot], () => rewardsSystem.requestKillstreak(kind));
+        return;
+      }
+      if (rulesSystem.currentGameMode() === 'infection') {
+        if (pointInCircle(p.x, p.y, layout.flash)) {
+          infectionSystem.infectionAction(infectionSystem.localInfected ? 'ability' : 'frost');
+          return;
+        }
+      }
+      if (
+        !infectionSystem.localInfected &&
+        playerSystem.currentWeapon !== 'akimbo1887' &&
+        pointInCircle(p.x, p.y, layout.aim)
+      ) {
+        devicesSystem.touchRoles.set(e.pointerId, 'aimtoggle');
+        equipmentSystem.toggleAim();
+        return;
+      }
+      if (
+        !infectionSystem.localInfected &&
+        playerSystem.currentWeapon === 'sniper' &&
+        opticsSystem.adsWanted &&
+        opticsSystem.adsBlend >= controllerSystem.SNIPER_BREATH_READY_BLEND &&
+        pointInCircle(p.x, p.y, layout.steady)
+      ) {
+        if (!opticsSystem.sniperBreathExhausted) devicesSystem.touchRoles.set(e.pointerId, 'steady');
+        return;
+      }
+      if (pointInCircle(p.x, p.y, layout.leftFire)) {
+        devicesSystem.touchVisual.fireUntil = performance.now() + 150;
+        combatSystem.pressTouchFire(
+          e.pointerId,
+          playerSystem.currentWeapon === 'akimbo1887' ? 'left' : 'right',
+        );
+        return;
+      }
+      if (pointInCircle(p.x, p.y, layout.crouch)) {
+        devicesSystem.touchRoles.set(e.pointerId, 'crouch');
+        movementSystem.toggleCrouch();
+        return;
+      }
+      if (!infectionSystem.localInfected && pointInCircle(p.x, p.y, layout.flash)) {
+        devicesSystem.touchVisual.flashUntil = performance.now() + 160;
+        if (
+          !devicesSystem.touchRoleActive('equipment') &&
+          equipmentSystem.beginEquipmentAim(gearSystem.tacticalEquipment)
+        )
+          devicesSystem.touchRoles.set(e.pointerId, 'equipment');
+        return;
+      }
+      if (!infectionSystem.localInfected && pointInCircle(p.x, p.y, layout.sticky)) {
+        devicesSystem.touchVisual.stickyUntil = performance.now() + 160;
+        if (
+          !devicesSystem.touchRoleActive('equipment') &&
+          equipmentSystem.beginEquipmentAim(gearSystem.lethalEquipment)
+        )
+          devicesSystem.touchRoles.set(e.pointerId, 'equipment');
+        return;
+      }
+      if (pointInCircle(p.x, p.y, layout.fire)) {
+        devicesSystem.touchVisual.fireUntil = performance.now() + 150;
+        combatSystem.pressTouchFire(e.pointerId);
+        return;
+      }
+      if (!infectionSystem.localInfected && pointInCircle(p.x, p.y, layout.reload)) {
+        devicesSystem.touchRoles.set(e.pointerId, 'reload');
+        devicesSystem.touchVisual.reloadUntil = performance.now() + 150;
+        equipmentSystem.doReload();
+        return;
+      }
+      if (!infectionSystem.localInfected && pointInCircle(p.x, p.y, layout.swap)) {
+        devicesSystem.touchRoles.set(e.pointerId, 'swap');
+        devicesSystem.touchVisual.swapUntil = performance.now() + 150;
+        equipmentSystem.switchWeapon(equipmentSystem.nextWeapon(playerSystem.currentWeapon));
+        return;
+      }
+      if (
+        !infectionSystem.localInfected &&
+        playerSystem.currentWeapon === 'assault' &&
+        pointInCircle(p.x, p.y, layout.mode)
+      ) {
+        devicesSystem.touchRoles.set(e.pointerId, 'mode');
+        devicesSystem.touchVisual.modeUntil = performance.now() + 150;
+        equipmentSystem.toggleFireMode();
+        return;
+      }
+      if (pointInCircle(p.x, p.y, layout.jump)) {
+        devicesSystem.touchRoles.set(e.pointerId, 'jump');
+        devicesSystem.touchVisual.jumpUntil = performance.now() + 150;
+        movementSystem.tryJump();
+        return;
+      }
+      const moveBoundary = hudSystem.viewW * tuningSystem.MOBILE_MOVE_ZONE_RATIO;
+      if (!devicesSystem.touchRoleActive('joy') && joystickSpawnAllowed(p, layout)) {
+        devicesSystem.joy.centerX = p.x;
+        devicesSystem.joy.centerY = p.y;
+        devicesSystem.touchRoles.set(e.pointerId, 'joy');
+        updateJoy(p.x, p.y, {
+          x: devicesSystem.joy.centerX,
+          y: devicesSystem.joy.centerY,
+          r: layout.joy.r,
+        });
+        return;
+      }
+      if (p.x > moveBoundary && !devicesSystem.touchRoleActive('look')) {
+        devicesSystem.touchRoles.set(e.pointerId, 'look');
+        devicesSystem.look.x = p.x;
+        devicesSystem.look.y = p.y;
+      }
+      return;
+    }
+  }
+
+  // Pointer events signal contact transitions; mouse events also report chorded
+  // buttons (for example, aiming while the fire button is already held).
+  // Pointer events signal contact transitions; mouse events also report chorded
+  // buttons (for example, aiming while the fire button is already held).
+  function onMouseButtonDown(e) {
+    if (
+      e.target !== widgetsSystem.canvas ||
+      (widgetsSystem.tree.pointerLockElement || widgetsSystem.tree.webkitPointerLockElement) !==
+        widgetsSystem.canvas ||
+      !lifecycleSystem.shell.canPlay ||
+      chatSystem.chatOpen ||
+      scoresSystem.scoreboardOpen ||
+      rewardsSystem.killstreakTargeting ||
+      infectionSystem.infectionBuying() ||
+      !matchAllowsCombat(matchSystem.matchState) ||
+      playerSystem.hp <= 0
+    )
+      return;
+    if (e.button === 0) {
+      if (playerSystem.currentWeapon === 'akimbo1887') combatSystem.requestShot('right');
+      else combatSystem.pressMouseFire();
+    } else if (e.button === 2) {
+      if (playerSystem.currentWeapon === 'akimbo1887') combatSystem.requestShot('left');
+      else equipmentSystem.toggleAim();
+    }
+  }
+  function onCanvasPointerMove(e) {
+    if (overlaysSystem.matchCanvasPointerMove(e)) return;
+    devicesSystem.gameplayPointers.move(e);
+    if (!lifecycleSystem.playerMovementActive()) return;
+    if (rewardsSystem.killstreakTargeting) return;
+    const role = devicesSystem.touchRoles.get(e.pointerId);
+    if (!role) return;
+    const p = canvasPoint(e);
+    e.preventDefault();
+    if (role === 'chat-scroll' && chatSystem.chatDrag && chatSystem.chatPanel) {
+      chatSystem.chatScroll = Math.max(
+        0,
+        Math.min(
+          chatSystem.chatPanel.maxScroll,
+          Math.round(
+            chatSystem.chatDrag.startScroll +
+              (p.y - chatSystem.chatDrag.startY) / Math.max(1, chatSystem.chatDrag.rowH),
+          ),
+        ),
+      );
+      hudSystem.hudLastDraw = 0;
+      return;
+    }
+    if (role === 'joy') {
+      const L = hudSystem.hudLayout || hudSystem.computeHudLayout();
+      updateJoy(p.x, p.y, {
+        x: devicesSystem.joy.centerX,
+        y: devicesSystem.joy.centerY,
+        r: L.joy.r,
+      });
+      return;
+    }
+    if (role === 'look' && playerSystem.hp > 0) {
+      const dx = p.x - devicesSystem.look.x,
+        dy = p.y - devicesSystem.look.y;
+      devicesSystem.look.x = p.x;
+      devicesSystem.look.y = p.y;
+      const beforePitch = playerSystem.pitch,
+        sens = controllerSystem.aimSensitivityScale() * settingsSystem.playerSettings.touchSensitivity;
+      controllerSystem.applyPlayerAimDelta(-dx * 0.006 * sens, -dy * 0.0052 * sens);
+      if (
+        diagnosticsSystem.diagnosticsRecordingEnabled() &&
+        devicesSystem.fireInputHeld() &&
+        Math.abs(playerSystem.pitch - beforePitch) > 0.02
+      )
+        diagnosticsSystem.diagnosticsRecordEvent('touch_look', {
+          dx: diagnosticsSystem.diagnosticsRound(dx, 2),
+          dy: diagnosticsSystem.diagnosticsRound(dy, 2),
+          pitchDelta: diagnosticsSystem.diagnosticsRound(playerSystem.pitch - beforePitch),
+          pointerId: e.pointerId,
+        });
+    }
+  }
+  function armCanvasAction(event, rect, action) {
+    const state = devicesSystem.gameplayPointers.get(event.pointerId);
+    if (state) {
+      state.rect = rect
+        ? {
+            ...rect,
+          }
+        : null;
+      state.action = action;
+      state.context = controllerNavigationSystem.controllerInputContext();
+    }
+  }
+  function releaseCanvasRole(id, completed) {
+    const role = devicesSystem.touchRoles.get(id);
+    devicesSystem.touchRoles.delete(id);
+    if (role === 'fire') combatSystem.endRecoilBurstIfReleased();
+    if (role === 'joy') {
+      devicesSystem.joy.x = devicesSystem.joy.y = 0;
+      devicesSystem.joy.centerX = devicesSystem.joy.centerY = 0;
+    }
+    if (role === 'equipment') {
+      if (completed) equipmentSystem.releaseEquipmentAim();
+      else equipmentSystem.cancelEquipmentAction();
+    }
+    if (role === 'chat-scroll') chatSystem.chatDrag = null;
+  }
+  function onCanvasPointerEnd(e) {
+    if (overlaysSystem.matchCanvasPointerEnd(e)) return;
+    const state = devicesSystem.gameplayPointers.end(e),
+      completed = e.type === 'pointerup';
+    releaseCanvasRole(e.pointerId, completed);
+    if (e.pointerType === 'mouse' && (e.button === 0 || !completed)) {
+      devicesSystem.mouseFireDown = false;
+      combatSystem.endRecoilBurstIfReleased();
+    }
+    if (
+      !completed ||
+      !state?.action ||
+      !lifecycleSystem.shell.canPlay ||
+      state.distance > 12 ||
+      state.context !== controllerNavigationSystem.controllerInputContext()
+    )
+      return;
+    const p = canvasPoint(e);
+    if (pointInRect(p.x, p.y, state.rect)) state.action(p);
+  }
+  function resetTouchInput() {
+    for (const id of overlaysSystem.matchCanvasPointers) {
+      overlaysSystem.matchCanvasMenus.pointerCancel(id);
+      try {
+        if (widgetsSystem.canvas.hasPointerCapture(id)) widgetsSystem.canvas.releasePointerCapture(id);
+      } catch {}
+    }
+    overlaysSystem.matchCanvasPointers.clear();
+    devicesSystem.gameplayPointers.cancelAll();
+    devicesSystem.touchRoles.clear();
+    devicesSystem.mouseFireDown = false;
+    combatSystem.endRecoilBurst();
+    devicesSystem.joy.x = devicesSystem.joy.y = 0;
+    devicesSystem.joy.centerX = devicesSystem.joy.centerY = 0;
+    chatSystem.chatDrag = null;
+    equipmentSystem.cancelEquipmentAction();
+    equipmentSystem.setAim(false);
+  }
+  function updateJoy(x, y, center) {
+    const stick = touchStick(x - center.x, y - center.y, center.r * 0.46);
+    devicesSystem.joy.x = stick.x;
+    devicesSystem.joy.y = stick.y;
+  }
+  function canvasPoint(e) {
+    const r = widgetsSystem.canvas.getBoundingClientRect(),
+      rw = Math.max(1, r.width),
+      rh = Math.max(1, r.height);
+    return {
+      x: (e.clientX - r.left) * (hudSystem.viewW / rw),
+      y: (e.clientY - r.top) * (hudSystem.viewH / rh),
+    };
+  }
+  function pointInCircle(x, y, c) {
+    return Math.hypot(x - c.x, y - c.y) <= c.r;
+  }
+  function pointNearCircle(x, y, c, padding = 0) {
+    return Math.hypot(x - c.x, y - c.y) <= c.r + padding;
+  }
+  function joystickSpawnAllowed(p, layout) {
+    // Editor HUD consumes its visible controls before this shared movement handler.
+    if (builderSystem.builderSession) return p.x <= layout.moveBoundary;
+    const buttons = [layout.leftFire, layout.flash, layout.sticky];
+    if (playerSystem.currentWeapon === 'assault') buttons.push(layout.mode);
+    if (
+      p.x > layout.moveBoundary ||
+      buttons.some((c) => pointNearCircle(p.x, p.y, c, tuningSystem.TOUCH_JOY_BUTTON_PADDING))
+    )
+      return false;
+    return (
+      !hudSystem.combatOverviewVisible() ||
+      !pointInRect(p.x, p.y, {
+        x: layout.streak.x - tuningSystem.TOUCH_JOY_BUTTON_PADDING,
+        y: layout.streak.y - tuningSystem.TOUCH_JOY_BUTTON_PADDING,
+        w: layout.streak.w + tuningSystem.TOUCH_JOY_BUTTON_PADDING * 2,
+        h: layout.streak.h + tuningSystem.TOUCH_JOY_BUTTON_PADDING * 2,
+      })
+    );
+  }
+  function pointInRect(x, y, r) {
+    return !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  }
+  function onScoreboardWheel(e) {
+    if (overlaysSystem.matchCanvasReady()) {
+      const p = canvasPoint(e);
+      if (
+        overlaysSystem.matchCanvasMenus.wheel({
+          ...p,
+          deltaY:
+            e.deltaY *
+            (e.deltaMode === 1
+              ? 48
+              : e.deltaMode === 2
+                ? Math.max(48, overlaysSystem.matchCanvasLayout.body?.h || hudSystem.viewH)
+                : 1),
+        })
+      ) {
+        e.preventDefault();
+        return;
+      }
+    }
+    const p = canvasPoint(e);
+    if (
+      chatSystem.chatOpen &&
+      chatSystem.chatPanel?.maxScroll > 0 &&
+      pointInRect(p.x, p.y, (hudSystem.hudLayout || hudSystem.computeHudLayout()).chatFeed)
+    ) {
+      e.preventDefault();
+      chatSystem.chatScroll = Math.max(
+        0,
+        Math.min(chatSystem.chatPanel.maxScroll, chatSystem.chatScroll - Math.sign(e.deltaY)),
+      );
+      hudSystem.hudLastDraw = 0;
+      return;
+    }
+    if (!scoresSystem.scoreboardOpen || !scoresSystem.scoreboardPanel) return;
+    e.preventDefault();
+  }
+  Object.assign(touchSystem, {
+    getViewSize,
+    resumeFromGesture,
+    phaseMenuVisible,
+    onCanvasPointerDown,
+    onMouseButtonDown,
+    onCanvasPointerMove,
+    releaseCanvasRole,
+    onCanvasPointerEnd,
+    resetTouchInput,
+    canvasPoint,
+    pointInRect,
+    onScoreboardWheel,
+  });
+}

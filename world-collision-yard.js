@@ -1,3 +1,12 @@
-import * as world from './world-geometry-yard.js?v=2.37.5';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=2.37.5';
-export const {worldFootingHeight,recoverBoxOverlap,worldBlockerAt,worldBlockedAt,worldMoveBlockedAt,worldHeightExpansionBlockedAt,findTraversalCandidate,collisionDebugStats}=createAuthoredWorldCollision(world);
+import * as world from './world-geometry-yard.js?v=3.0.0';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=3.0.0';
+export const {
+  worldFootingHeight,
+  recoverBoxOverlap,
+  worldBlockerAt,
+  worldBlockedAt,
+  worldMoveBlockedAt,
+  worldHeightExpansionBlockedAt,
+  findTraversalCandidate,
+  collisionDebugStats,
+} = createAuthoredWorldCollision(world);

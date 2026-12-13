@@ -1,0 +1,546 @@
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=3.0.0';
+import {
+  WEAPON_ORDER,
+  ATTACHMENTS,
+  normalizeWeaponAttachments,
+  normalizeLoadoutClassId,
+  loadoutClassById,
+  DEFAULT_WORLD_SETTINGS,
+  normalizeGameMode,
+  gameModeSpec,
+  KILLSTREAK_SELECTION_COUNT,
+  normalizeKillstreak,
+  normalizeKillstreakSelection,
+} from '../game-config.js?v=3.0.0';
+import { otherTeam, teamLabel } from '../team-model.js?v=3.0.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.0';
+export function installMenuSystem({
+  widgetsSystem,
+  preferencesSystem,
+  mapsSystem,
+  graphicsSystem,
+  librarySystem,
+  rulesSystem,
+  infectionSystem,
+  controlsSystem,
+  loadoutSystem,
+  adminSystem,
+  identitySystem,
+  settingsSystem,
+  connectionSystem,
+  sessionSystem,
+  gearSystem,
+  matchSystem,
+  scoresSystem,
+  feedbackSystem,
+  soundSystem,
+  diagnosticsSystem,
+  lobbySystem,
+  devicesSystem,
+  chatSystem,
+  benchmarkSystem,
+  lifecycleSystem,
+  menuSystem,
+  roomsSystem,
+  modelsSystem,
+  previewSystem,
+  touchSystem,
+  navigationSystem,
+  actionsSystem,
+}) {
+  function createIntegratedMenuAdapter() {
+    let hostRevision = 0,
+      hostAcceptedRevision = 0;
+    const hostPending = new Map(),
+      hostPreview = new Map(),
+      settingPreview = new Map();
+    // A convenience cache, never authoritative match state. Each class remembers
+    // its last valid setup per weapon; compatibility still comes from game rules.
+    let weaponSetups = {};
+    try {
+      weaponSetups = JSON.parse(localStorage.getItem('breach.weaponSetups.v1') || '{}') || {};
+    } catch {}
+    if (typeof weaponSetups !== 'object' || Array.isArray(weaponSetups)) weaponSetups = {};
+    const editContext = () => {
+      const surface = lifecycleSystem.shell.inLobby ? 'lobby' : 'match';
+      return {
+        surface,
+        id: loadoutSystem.loadoutEditClass[surface] || gearSystem.activeClassId,
+        loadout: loadoutSystem.loadoutDraftForSurface(surface),
+      };
+    };
+    const setupKey = (id, slot, weapon) => [id, slot, weapon].join(':');
+    const weaponAttachments = (weapon, slot) => {
+      const { id, loadout } = editContext();
+      return normalizeWeaponAttachments(
+        weapon,
+        weapon === loadout[slot + 'Weapon']
+          ? loadout[slot + 'Attachments']
+          : weaponSetups[setupKey(id, slot, weapon)] || loadout[slot + 'Attachments'],
+      );
+    };
+    const saveSetup = (id, slot, weapon, attachments) => {
+      weaponSetups[setupKey(id, slot, weapon)] = normalizeWeaponAttachments(weapon, attachments);
+    };
+    const hostBegin = () => {
+      adminSystem.populateAdminGameplay(rulesSystem.worldSettings);
+      adminSystem.populateAdminWeapons(rulesSystem.worldSettings);
+      for (const [id, p] of hostPending) controlsSystem.setGameControlValue(controlsSystem.$(id), p.value);
+      for (const [id, value] of hostPreview) controlsSystem.setGameControlValue(controlsSystem.$(id), value);
+    };
+    const hostFieldPatch = (id) => {
+      const gameplay = {
+        setRunSpeed: ['movement', 'runSpeed'],
+        setWalkSpeed: ['movement', 'walkSpeed'],
+        setJumpHeight: ['movement', 'jumpHeight'],
+        setGravity: ['movement', 'gravity'],
+        setRegenDelay: ['combat', 'regenDelayMs'],
+        setRegenRate: ['combat', 'regenPerSecond'],
+        setRespawnDelay: ['combat', 'respawnMs'],
+      };
+      if (gameplay[id]) {
+        const [group, key] = gameplay[id];
+        return {
+          section: 'gameplay',
+          patch: {
+            [group]: {
+              [key]: adminSystem.collectAdminGameplayPatch()[group][key],
+            },
+          },
+        };
+      }
+      for (const weapon of WEAPON_ORDER) {
+        const cap = weapon[0].toUpperCase() + weapon.slice(1);
+        for (const [suffix, key] of [
+          ['Damage', 'damage'],
+          ['Speed', 'speed'],
+          ['Reload', 'reloadMs'],
+          ['Cooldown', 'cooldownMs'],
+          ['Recoil', 'recoilScale'],
+        ])
+          if (id === 'set' + cap + suffix)
+            return {
+              section: 'advanced',
+              patch: {
+                weapons: {
+                  [weapon]: {
+                    [key]: adminSystem.collectAdminWeaponsPatch().weapons[weapon][key],
+                  },
+                },
+              },
+            };
+      }
+      return null;
+    };
+    const hostChange = (id, value, commit = true) => {
+      if (!sessionSystem.isMatchAdmin) return;
+      controlsSystem.setGameControlValue(controlsSystem.$(id), value);
+      hostPreview.set(id, Number(controlsSystem.$(id).value));
+      if (!commit) return;
+      const edit = hostFieldPatch(id);
+      hostPreview.delete(id);
+      if (!edit) return;
+      if (connectionSystem.socket?.readyState !== WebSocket.OPEN) {
+        hostBegin();
+        feedbackSystem.showToast('CONNECTION UNAVAILABLE', {
+          priority: 3,
+          key: 'host-offline',
+        });
+        return;
+      }
+      const rev = ++hostRevision;
+      hostPending.set(id, {
+        value: Number(controlsSystem.$(id).value),
+        rev,
+      });
+      connectionSystem.send({
+        t: 'adminSettings',
+        rev,
+        ...edit,
+      });
+    };
+    const hostFields = (tab, weapon) =>
+      tab === 'Gameplay'
+        ? [
+            ['setRunSpeed', 'Run speed', ' m/s', 1],
+            ['setWalkSpeed', 'Walk speed', ' m/s', 1],
+            ['setJumpHeight', 'Jump height', ' m', 1],
+            ['setGravity', 'Gravity', ' m/s²', 1],
+            ['setRegenDelay', 'Regen delay', ' s', 1],
+            ['setRegenRate', 'Health regeneration', ' HP/s', 0],
+            ['setRespawnDelay', 'Respawn delay', ' s', 1],
+          ].map(([id, label, unit, decimals]) => ({
+            id,
+            label,
+            unit,
+            decimals,
+          }))
+        : [
+            ['Damage', 'Damage', '', 0],
+            ['Speed', 'Projectile speed', ' m/s', 0],
+            ['Reload', 'Reload time', ' s', 2],
+            ['Cooldown', 'Fire rate', ' RPM', 0],
+            ['Recoil', 'Recoil', '%', 0],
+          ].map(([suffix, label, unit, decimals]) => ({
+            id: 'set' + weapon[0].toUpperCase() + weapon.slice(1) + suffix,
+            label,
+            unit,
+            decimals,
+          }));
+    return {
+      snapshot() {
+        const surface = lifecycleSystem.shell.inLobby ? 'lobby' : 'match',
+          classes = loadoutSystem.loadoutClassesForSurface(surface),
+          id = loadoutSystem.loadoutEditClass[surface] || gearSystem.activeClassId,
+          item = loadoutClassById(classes, id, loadoutSystem.selectedLoadout()),
+          rules = lobbySystem.lobbyMatchDraft || lobbySystem.committedLobbyMatchDraft(),
+          map = lobbySystem.lobbyMapDraft || mapsSystem.currentMapId;
+        return {
+          fullscreenSupported: !!lifecycleSystem.shell.snapshot().fullscreenSupported,
+          clock:
+            lifecycleSystem.shell.inMatch && lifecycleSystem.shell.paused ? matchSystem.matchClockText() : '',
+          score:
+            lifecycleSystem.shell.inMatch &&
+            lifecycleSystem.shell.paused &&
+            rulesSystem.currentModeSpec().scoreType === 'team'
+              ? scoresSystem.teamScores()
+              : null,
+          touchDevice: identitySystem.isTouch,
+          lastResult: scoresSystem.roomLastResult,
+          selfId: identitySystem.clientId,
+          inputMode: devicesSystem.activeInputMode,
+          name: sessionSystem.myName || widgetsSystem.nameInput.value || 'Operator',
+          code: widgetsSystem.codeInput.value,
+          status: widgetsSystem.menuStatus.textContent,
+          room: sessionSystem.currentRoom,
+          host: sessionSystem.isMatchAdmin,
+          inLobby: lifecycleSystem.shell.inLobby,
+          inMatch: lifecycleSystem.shell.inMatch,
+          godMode: sessionSystem.godMode,
+          mode: lobbySystem.lobbyDisplayMode(),
+          rules,
+          map,
+          mapName: mapsSystem.displayMapSpec(map).name,
+          team: sessionSystem.myTeam,
+          roster: adminSystem.adminPlayerSnapshot().map((p) => ({
+            ...p,
+            owner: p.id === sessionSystem.matchOwnerId,
+          })),
+          rolesAssigned: !lifecycleSystem.shell.inLobby,
+          spawnProblem: infectionSystem.infectionStartProblem,
+          canStart: sessionSystem.isMatchAdmin && !controlsSystem.$('lobbyStartBtn').disabled,
+          classes,
+          classId: id,
+          className: item.name,
+          currentClass: gearSystem.activeClassId,
+          currentClassName: loadoutClassById(
+            gearSystem.loadoutClasses,
+            gearSystem.activeClassId,
+            loadoutSystem.selectedLoadout(),
+          ).name,
+          queuedClassName:
+            gearSystem.pendingClassId || gearSystem.pendingLoadout
+              ? loadoutClassById(
+                  gearSystem.loadoutClasses,
+                  gearSystem.pendingClassId || gearSystem.activeClassId,
+                  loadoutSystem.selectedLoadout(),
+                ).name
+              : '',
+          startingClass: loadoutSystem.currentLobbyStartingClassId(),
+          playClass: gearSystem.pendingClassId || gearSystem.activeClassId,
+          pendingClass: !!gearSystem.pendingClassId,
+          loadout: loadoutSystem.loadoutDraftForSurface(surface),
+          streaks: lifecycleSystem.shell.inLobby
+            ? lobbySystem.stableKillstreakDraft()
+            : [...gearSystem.killstreakSelection],
+          streakLocked: lifecycleSystem.shell.inMatch || lobbySystem.lobbyKillstreakSyncPending,
+          fullscreen: lifecycleSystem.shell.fullscreen,
+          settings: {
+            ...settingsSystem.playerSettings,
+            ...Object.fromEntries(settingPreview),
+            mute: settingsSystem.masterMuted,
+          },
+          recording: diagnosticsSystem.diagnosticsRecordingEnabled(),
+          diagnosticsStatus: controlsSystem.$('diagnosticsStatus')?.textContent,
+          rosterOnly: adminSystem.adminRosterOnly,
+          canSwitchTeam:
+            rulesSystem.currentModeSpec().teamBased &&
+            !rulesSystem.currentModeSpec().cooperative &&
+            rulesSystem.currentGameMode() !== 'infection',
+          teamSwitchLabel: sessionSystem.pendingTeam
+            ? 'Queued for ' + teamLabel(sessionSystem.pendingTeam)
+            : teamLabel(sessionSystem.myTeam) + ' → ' + teamLabel(otherTeam(sessionSystem.myTeam)),
+          adminTab: adminSystem.activeAdminTab,
+          maps: librarySystem.mapLibraryMine,
+          mapsLoading: librarySystem.mapLibraryLoading,
+          selectedMap: librarySystem.selectedLibraryMap?.id,
+          custom: matchSystem.matchCustom,
+        };
+      },
+      actions: {
+        showHostOptions: actionsSystem.showHostOptions,
+        enterCode: actionsSystem.enterCode,
+        copyInvite: navigationSystem.copyInvite,
+        createMatch: roomsSystem.createMatch,
+        joinByCode: actionsSystem.joinByCode,
+        openLobbyQuitConfirm: navigationSystem.openLobbyQuitConfirm,
+        newMap: actionsSystem.newMap,
+        editMap: actionsSystem.editMap,
+        openMapDeleteConfirm: librarySystem.openMapDeleteConfirm,
+        startMatch: actionsSystem.startMatch,
+        editName: actionsSystem.editName,
+        openBuilder: actionsSystem.openBuilder,
+        openPlayerRoster: adminSystem.openPlayerRoster,
+        switchTeam: actionsSystem.switchTeam,
+        refreshRooms: actionsSystem.refreshRooms,
+        resumeFromGesture: touchSystem.resumeFromGesture,
+      },
+      page(name) {
+        if (lifecycleSystem.shell.inLobby) lobbySystem.switchLobbySide(name);
+      },
+      liveBots: adminSystem.adjustAdminBotCount,
+      bots: lobbySystem.adjustLobbyBotDraft,
+      team(team) {
+        if (connectionSystem.socket?.readyState === WebSocket.OPEN)
+          connectionSystem.send({
+            t: 'team',
+            team,
+          });
+      },
+      mode: lobbySystem.setLobbyModeDraft,
+      map: lobbySystem.setLobbyMapDraft,
+      rule(key, value) {
+        if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
+        const controls = {
+          difficulty: widgetsSystem.lobbyBotDifficulty,
+          scoreLimit: widgetsSystem.lobbyScoreLimit,
+          timeLimit: widgetsSystem.lobbyTimeLimit,
+          minimap: widgetsSystem.lobbyMinimapMode,
+        };
+        if (controls[key]) {
+          controlsSystem.setGameControlValue(controls[key], value);
+          lobbySystem.updateLobbyMatchDraftFromControls();
+        }
+      },
+      refreshMaps() {
+        librarySystem.mapGalleryTab = 'mine';
+        void librarySystem.refreshMapLibrary({
+          quiet: true,
+        });
+      },
+      savedMap: librarySystem.selectLibraryMap,
+      liveRooms() {
+        return roomsSystem.roomBrowser.snapshot().rows.map((room) => ({
+          capacity: room.players + '/' + room.maxPlayers,
+          label: room.code + ' · ' + gameModeSpec(normalizeGameMode(room.mode)).short,
+          action: () => roomsSystem.joinMatch(room.code),
+        }));
+      },
+      roomBrowser: () => roomsSystem.roomBrowser.snapshot(),
+      nextRooms: () => roomsSystem.roomBrowser.next(),
+      previousRooms: () => roomsSystem.roomBrowser.previous(),
+      openSettings: settingsSystem.openPlayerSettings,
+      openLoadout: loadoutSystem.openMatchLoadout,
+      closeLoadout: loadoutSystem.closeMatchLoadout,
+      closeAdmin: adminSystem.closeAdminPanel,
+      class(id) {
+        preferencesSystem.preferences.setItem('breachEditorClass', normalizeLoadoutClassId(id));
+        if (lifecycleSystem.shell.inLobby) loadoutSystem.selectLoadoutClass('lobby', id);
+        else loadoutSystem.switchLoadoutClass('match', id);
+      },
+      chooseClass(id) {
+        if (!lifecycleSystem.shell.inMatch) return;
+        loadoutSystem.selectLoadoutClass('match', id);
+        loadoutSystem.closeMatchLoadout();
+      },
+      weaponAttachments,
+      equip(next) {
+        const { id, loadout } = editContext(),
+          patch = {
+            ...next,
+          };
+        for (const slot of ['primary', 'secondary']) {
+          saveSetup(id, slot, loadout[slot + 'Weapon'], loadout[slot + 'Attachments']);
+          if (patch[slot + 'Weapon'] && !Object.prototype.hasOwnProperty.call(patch, slot + 'Attachments'))
+            patch[slot + 'Attachments'] = weaponAttachments(patch[slot + 'Weapon'], slot);
+          const weapon = patch[slot + 'Weapon'] || loadout[slot + 'Weapon'];
+          saveSetup(id, slot, weapon, patch[slot + 'Attachments'] || loadout[slot + 'Attachments']);
+        }
+        try {
+          localStorage.setItem('breach.weaponSetups.v1', JSON.stringify(weaponSetups));
+        } catch {}
+        if (lifecycleSystem.shell.inLobby) lobbySystem.setLobbyLoadoutDraft(patch);
+        else loadoutSystem.setMatchLoadoutDraft(patch);
+      },
+      rename(classId) {
+        const surface = lifecycleSystem.shell.inLobby ? 'lobby' : 'match',
+          target = widgetsSystem.tree.querySelector(`[data-loadout-class-name-edit="${surface}"]`);
+        if (!target) return;
+        const id = normalizeLoadoutClassId(classId || loadoutSystem.loadoutEditClass[surface]),
+          item = loadoutClassById(
+            loadoutSystem.loadoutClassesForSurface(surface),
+            id,
+            loadoutSystem.selectedLoadout(),
+          );
+        target.dataset.renameClassId = id;
+        target.value = item.name;
+        chatSystem.openGameTextEditor(target);
+      },
+      stats(weapon, attachments) {
+        return weaponPerformance(weapon, attachments, rulesSystem.worldSettings);
+      },
+      statRows(weapon, attachments, slot) {
+        return armoryStatRows(weapon, attachments, rulesSystem.worldSettings, slot);
+      },
+      effect(id, weapon) {
+        return loadoutSystem.attachmentEffectTags(ATTACHMENTS[id], weapon);
+      },
+      streakReplace(index, kind) {
+        if (lifecycleSystem.shell.inMatch || lobbySystem.lobbyKillstreakSyncPending) return false;
+        const id = normalizeKillstreak(kind),
+          next = [
+            ...(lifecycleSystem.shell.inLobby
+              ? lobbySystem.stableKillstreakDraft()
+              : gearSystem.killstreakSelection),
+          ];
+        if (!id || index < 0 || index >= KILLSTREAK_SELECTION_COUNT || next.includes(id)) return false;
+        next[index] = id;
+        if (lifecycleSystem.shell.inLobby) {
+          if (!matchAllowsLobbyEdits(matchSystem.matchState)) return false;
+          lobbySystem.lobbyKillstreakDraft = next;
+          lobbySystem.renderLobbyKillstreakSetup();
+          return lobbySystem.commitLobbyKillstreakSelection();
+        }
+        gearSystem.killstreakSelection = normalizeKillstreakSelection(next);
+        loadoutSystem.rememberKillstreakSelection(gearSystem.killstreakSelection);
+        return true;
+      },
+      settingPreview(key, value) {
+        settingPreview.set(key, value);
+      },
+      setting(key, value) {
+        settingPreview.delete(key);
+        if (key === 'mute') soundSystem.setMasterMuted(value);
+        else settingsSystem.savePlayerChoice(key, value);
+      },
+      closeSettings() {
+        for (const [key, value] of settingPreview) settingsSystem.savePlayerChoice(key, value);
+        settingPreview.clear();
+        settingsSystem.closePlayerSettings();
+      },
+      settingsReset() {
+        settingPreview.clear();
+        settingsSystem.resetPlayerSettings();
+      },
+      benchmark: benchmarkSystem.benchmark,
+      exportBenchmark: benchmarkSystem.exportBenchmark,
+      fullscreen() {
+        if (lifecycleSystem.shell.fullscreen) void lifecycleSystem.shell.exitFullscreenFromGesture();
+        else void lifecycleSystem.shell.enterFullscreenFromGesture();
+      },
+      diagnostics(action) {
+        if (action === 'record') diagnosticsSystem.toggleDiagnosticsRecording();
+        else if (action === 'export') diagnosticsSystem.exportDiagnosticsRecording();
+        else
+          diagnosticsSystem.resetDiagnosticsRecording({
+            markStart: diagnosticsSystem.diagnosticsRecordingEnabled(),
+          });
+      },
+      hostBegin,
+      hostFields,
+      hostClear() {
+        hostPending.clear();
+        hostPreview.clear();
+        hostAcceptedRevision = 0;
+      },
+      hostAccept(message) {
+        const rev = Number(message.rev) || 0;
+        if (message.by !== identitySystem.clientId || !rev) return true;
+        if (rev < hostAcceptedRevision) return false;
+        hostAcceptedRevision = rev;
+        return true;
+      },
+      hostAck(message) {
+        if (message.by === identitySystem.clientId)
+          for (const [id, p] of hostPending) if (p.rev <= Number(message.rev || 0)) hostPending.delete(id);
+        if (message.accepted === false) {
+          hostPending.clear();
+          hostPreview.clear();
+        }
+        hostBegin();
+      },
+      hostReset() {
+        if (!sessionSystem.isMatchAdmin || connectionSystem.socket?.readyState !== WebSocket.OPEN) return;
+        hostPending.clear();
+        hostPreview.clear();
+        const rev = ++hostRevision;
+        connectionSystem.send({
+          t: 'adminSettings',
+          rev,
+          section: 'gameplay',
+          patch: {
+            movement: DEFAULT_WORLD_SETTINGS.movement,
+            combat: DEFAULT_WORLD_SETTINGS.combat,
+          },
+        });
+        connectionSystem.send({
+          t: 'adminSettings',
+          rev: ++hostRevision,
+          section: 'advanced',
+          patch: {
+            weapons: DEFAULT_WORLD_SETTINGS.weapons,
+          },
+        });
+      },
+      hostValue: hostChange,
+      hostStep(id, delta) {
+        const n = controlsSystem.$(id);
+        if (n) hostChange(id, Number(n.value) + delta * (Number(n.dataset.step) || 1));
+      },
+      playerDraft(p) {
+        return {
+          godMode: p.godMode,
+          admin: p.admin,
+        };
+      },
+      playerFlag(p, key, value) {
+        if (sessionSystem.isMatchAdmin && connectionSystem.socket?.readyState === WebSocket.OPEN)
+          connectionSystem.send({
+            t: 'adminPlayer',
+            targetId: p.id,
+            action: key === 'godMode' ? 'god' : 'admin',
+            enabled: !!value,
+          });
+      },
+    };
+  }
+  function buildMenuPartModel(weapon, attachments, slot) {
+    const source = graphicsSystem.armoryModelSources(weapon)[0],
+      root = new graphicsSystem.THREE.Group();
+    modelsSystem.syncWeaponAttachmentVisuals(source, weapon, attachments);
+    const d = source.userData,
+      v = d.componentView,
+      id = attachments[slot],
+      selected = id ? d.attachmentVisuals?.[id] : null;
+    let parts = selected ? [selected] : [];
+    if (slot === 'optic' && weapon === 'sniper') parts = id ? [selected] : d.ironSightParts || [];
+    else if (slot === 'optic' && !id) parts = d.ironSightParts || [];
+    else if (slot === 'barrel') parts = [d.attachmentBarrel?.mesh];
+    else if (slot === 'magazine') parts = [d.attachmentMagazine || selected];
+    else if (slot === 'stock') parts = [v.stockSet?.[id] || v.stock];
+    else if (slot === 'underbarrel' && id === 'bipod') parts = [v.bipod || selected];
+    source.updateMatrixWorld(true);
+    const inverseRoot = source.matrixWorld.clone().invert();
+    for (const part of [...new Set(parts.filter(Boolean))]) {
+      const copy = previewSystem.cloneLoadoutPreviewNode(part);
+      if (copy) {
+        new graphicsSystem.THREE.Matrix4()
+          .multiplyMatrices(inverseRoot, part.matrixWorld)
+          .decompose(copy.position, copy.quaternion, copy.scale);
+        root.add(copy);
+      }
+    }
+    return root;
+  }
+  Object.assign(menuSystem, { createIntegratedMenuAdapter, buildMenuPartModel });
+}

@@ -1,10 +1,7 @@
-import { EDITOR_ITEMS } from "./editor-library.js?v=2.37.5";
+import { EDITOR_ITEMS } from './editor-library.js?v=3.0.0';
 // Canvas panel descriptions and commands. No DOM controls or browser prompts.
-import { APP_VERSION } from "./game-config.js?v=2.37.5";
-import {
-  assetResizeMode,
-  BUILDING_MATERIALS,
-} from "./object-catalog.js?v=2.37.5";
+import { APP_VERSION } from './game-config.js?v=3.0.0';
+import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=3.0.0';
 import {
   CATALOG,
   MATERIALS,
@@ -18,14 +15,8 @@ import {
   clone,
   uid,
   clamp,
-} from "./builder-model.js?v=2.37.5";
-export function createBuilderPanels({
-  editor: e,
-  save,
-  publish,
-  exit,
-  restore,
-}) {
+} from './builder-model.js?v=3.0.0';
+export function createBuilderPanels({ editor: e, save, publish, exit, restore }) {
   let screen = null,
     history = [],
     actions = new Map(),
@@ -35,19 +26,22 @@ export function createBuilderPanels({
     checkDoc = null,
     checkIssues = [],
     checkPending = false,
-    checkError = "",
-    libraryGroup = "Buildings",
+    checkError = '',
+    libraryGroup = 'Buildings',
     screenSequence = 0;
   const selection = () => e.allSelected();
   function show(name, data = {}, push = true) {
-    if(name === "save-map"){task(save);return;}
-    if (e.transaction && name !== "error") {
-      e.toast("Apply or Cancel the current edit");
+    if (name === 'save-map') {
+      task(save);
+      return;
+    }
+    if (e.transaction && name !== 'error') {
+      e.toast('Apply or Cancel the current edit');
       return;
     }
     e.cancelInteraction?.();
     if (push && screen) history.push(screen);
-    screen = { name, data, scope: "builder-panel:" + (++screenSequence) };
+    screen = { name, data, scope: 'builder-panel:' + ++screenSequence };
     keyboard = null;
     e.panel = { model };
     e.state.page = 0;
@@ -57,7 +51,7 @@ export function createBuilderPanels({
     e.syncUI();
   }
   function close() {
-    if (busy || screen?.name === "working") return;
+    if (busy || screen?.name === 'working') return;
     if (history.length) {
       const s = history.pop();
       show(s.name, s.data, false);
@@ -79,19 +73,17 @@ export function createBuilderPanels({
     reset();
   }
   function item(label, run, options = {}) {
-    const id = "ui:" + actions.size;
+    const id = 'ui:' + actions.size;
     actions.set(id, run);
     return { id, label, ...options };
   }
   function field(label, value, set, { min = -300, max = 300, step = 1 } = {}) {
     const row = item(label, () => {}, { slider: true, value, min, max, step });
-    actions.set("value:" + row.id, (v) =>
-      set(clamp(Math.round(v / step) * step, min, max)),
-    );
+    actions.set('value:' + row.id, (v) => set(clamp(Math.round(v / step) * step, min, max)));
     return row;
   }
   function choice(title, values, current, set) {
-    show("choice", { title, values, current, set });
+    show('choice', { title, values, current, set });
   }
   function editText(title, value, apply, numeric = false) {
     keyboard = {
@@ -121,8 +113,7 @@ export function createBuilderPanels({
   function setProperty(key, value) {
     const before = selection().map(clone),
       after = before.map((o) => ({ ...o, [key]: value }));
-    if (before.length)
-      e.commands.execute(new PatchCommand(e.doc, before, after, "Property"));
+    if (before.length) e.commands.execute(new PatchCommand(e.doc, before, after, 'Property'));
   }
   function changeSetting(change) {
     const before = e.settingsSnapshot(),
@@ -139,11 +130,11 @@ export function createBuilderPanels({
   }
   function activate(mode, itemToPlace) {
     if (itemToPlace) return e.choose(itemToPlace);
-    if (mode === "analysis") {
-      show("analysis");
+    if (mode === 'analysis') {
+      show('analysis');
       return;
     }
-    e.terrain(mode === "environment");
+    e.terrain(mode === 'environment');
   }
 
   async function task(run) {
@@ -153,14 +144,14 @@ export function createBuilderPanels({
     try {
       await run();
     } catch (error) {
-      show("error", { message: String(error?.message || error) }, false);
+      show('error', { message: String(error?.message || error) }, false);
     } finally {
       busy = false;
       e.syncUI();
     }
   }
   function confirm(title, message, run) {
-    show("confirm", { title, message, run });
+    show('confirm', { title, message, run });
   }
   function model() {
     actions = new Map();
@@ -168,25 +159,25 @@ export function createBuilderPanels({
     if (keyboard)
       return {
         title: keyboard.error || keyboard.title,
-        kind: "keyboard",
+        kind: 'keyboard',
         value: keyboard.draft,
         numeric: keyboard.numeric,
         caps: keyboard.caps,
         digits: keyboard.digits,
-        scope: screen.scope + ":keyboard:" + keyboard.title,
+        scope: screen.scope + ':keyboard:' + keyboard.title,
       };
     const { name, data } = screen;
-    let title = "",
+    let title = '',
       items = [],
-      description = "";
-    if (name === "working") {
-      title = "Working…";
-      description = "Please wait";
-    } else if (name === "restore") {
-      title = "Restore autosave";
-      description = "Replace this map with the saved local draft?";
-      items = [item("Cancel", close), item("Restore", () => task(restore))];
-    } else if (name === "choice") {
+      description = '';
+    if (name === 'working') {
+      title = 'Working…';
+      description = 'Please wait';
+    } else if (name === 'restore') {
+      title = 'Restore autosave';
+      description = 'Replace this map with the saved local draft?';
+      items = [item('Cancel', close), item('Restore', () => task(restore))];
+    } else if (name === 'choice') {
       title = data.title;
       items = data.values.map((v) => {
         const [value, label] = Array.isArray(v) ? v : [v, v];
@@ -199,73 +190,72 @@ export function createBuilderPanels({
           { selected: value === data.current },
         );
       });
-    } else if (name === "confirm") {
+    } else if (name === 'confirm') {
       title = data.title;
       description = data.message;
       items = [
-        item("Cancel", close),
-        item("Confirm", () =>
+        item('Cancel', close),
+        item('Confirm', () =>
           task(async () => {
             await data.run();
             dismiss();
           }),
         ),
       ];
-    } else if (name === "error") {
-      title = "Could not finish";
+    } else if (name === 'error') {
+      title = 'Could not finish';
       description = data.message;
-      items = [item("Back", close), item("Map Check", () => show("check"))];
-    } else if (name === "test-menu") {
-      title = "Test map";
+      items = [item('Back', close), item('Map Check', () => show('check'))];
+    } else if (name === 'test-menu') {
+      title = 'Test map';
       items = [
-        item("Return to editing", () => {
+        item('Return to editing', () => {
           dismiss();
           e.toggleTest();
         }),
-        item("Player collision", () => {
+        item('Player collision', () => {
           dismiss();
-          e.gameRuntime.debugCollision("player");
+          e.gameRuntime.debugCollision('player');
         }),
-        item("Projectile collision", () => {
+        item('Projectile collision', () => {
           dismiss();
-          e.gameRuntime.debugCollision("projectile");
+          e.gameRuntime.debugCollision('projectile');
         }),
-        item("Hide collision", () => {
+        item('Hide collision', () => {
           dismiss();
-          e.gameRuntime.debugCollision("off");
+          e.gameRuntime.debugCollision('off');
         }),
       ];
-    } else if (name === "edit") {
-      title = "Object properties";
+    } else if (name === 'edit') {
+      title = 'Object properties';
       const objects = selection(),
         o = objects[0];
       if (!o) {
-        description = "Select an object first";
+        description = 'Select an object first';
         items = [
-          item("Select", () => {
+          item('Select', () => {
             dismiss();
-            e.action("select");
+            e.action('select');
           }),
         ];
       } else {
-        description =
-          objects.length > 1
-            ? `${objects.length} selected`
-            : IssueGuide.objectLabel(o);
+        description = objects.length > 1 ? `${objects.length} selected` : IssueGuide.objectLabel(o);
         const groupActions = [
-          item(objects.some(x=>x.groupId)?'Ungroup':'Group',()=>objects.some(x=>x.groupId)?e.ungroupSelected():e.groupSelected()),
-          item('Save group',()=>editText('Group name',`Piece ${e.prefabs.length+1}`,saveGroup)),
+          item(objects.some((x) => x.groupId) ? 'Ungroup' : 'Group', () =>
+            objects.some((x) => x.groupId) ? e.ungroupSelected() : e.groupSelected(),
+          ),
+          item('Save group', () => editText('Group name', `Piece ${e.prefabs.length + 1}`, saveGroup)),
         ];
         items = [];
         if (objects.length === 1) {
           for (const [key, label, min, max, step] of [
-            ["x", "X", -e.doc.arenaLimit, e.doc.arenaLimit, 0.5],
-            ["z", "Z", -e.doc.arenaLimit, e.doc.arenaLimit, 0.5],
-            ["rot", "Rotation", 0, 359, 15],
-            ["yOffset", "Height", -8, 20, 0.25],
-            ["yaw", "Facing", 0, 359, 15],
+            ['x', 'X', -e.doc.arenaLimit, e.doc.arenaLimit, 0.5],
+            ['z', 'Z', -e.doc.arenaLimit, e.doc.arenaLimit, 0.5],
+            ['rot', 'Rotation', 0, 359, 15],
+            ['yOffset', 'Height', -8, 20, 0.25],
+            ['yaw', 'Facing', 0, 359, 15],
           ])
-            if (key in o && !(o.type==="road" && key==="yOffset"))
+            if (key in o && !(o.type === 'road' && key === 'yOffset'))
               items.push(
                 field(label, o[key], (v) => setProperty(key, v), {
                   min,
@@ -273,17 +263,18 @@ export function createBuilderPanels({
                   step,
                 }),
               );
-          if(o.type==="road")items.push(field("Road width",o.d,v=>setProperty("d",v),{min:1,max:40,step:.5}));
-          if (o.type!=="road" && assetResizeMode(o) === "parametric")
+          if (o.type === 'road')
+            items.push(field('Road width', o.d, (v) => setProperty('d', v), { min: 1, max: 40, step: 0.5 }));
+          if (o.type !== 'road' && assetResizeMode(o) === 'parametric')
             for (const [key, label, min, max, step] of [
-              ["w", "Width", o.type === "building" ? 8 : 1, 80, 0.5],
-              ["d", "Depth", o.type === "building" ? 6 : 1, 80, 0.5],
-              ["h", "Height", 0.2, 40, 0.25],
-              ["levels", "Floors", 1, 8, 1],
-              ["floorH", "Floor height", 2.2, 5, 0.1],
-              ["balcony", "Balcony", 0, 10, 0.5],
-              ["rise", "Rise", 0.5, 24, 0.25],
-              ["base", "Base", 2, 60, 0.5],
+              ['w', 'Width', o.type === 'building' ? 8 : 1, 80, 0.5],
+              ['d', 'Depth', o.type === 'building' ? 6 : 1, 80, 0.5],
+              ['h', 'Height', 0.2, 40, 0.25],
+              ['levels', 'Floors', 1, 8, 1],
+              ['floorH', 'Floor height', 2.2, 5, 0.1],
+              ['balcony', 'Balcony', 0, 10, 0.5],
+              ['rise', 'Rise', 0.5, 24, 0.25],
+              ['base', 'Base', 2, 60, 0.5],
             ])
               if (key in o)
                 items.push(
@@ -293,161 +284,137 @@ export function createBuilderPanels({
                     step,
                   }),
                 );
-          if (o.type === "building")
+          if (o.type === 'building')
             items.push(
-              item("Material: " + o.style, () =>
-                choice(
-                  "Building material",
-                  Object.keys(BUILDING_MATERIALS),
-                  o.style,
-                  (v) => setProperty("style", v),
+              item('Material: ' + o.style, () =>
+                choice('Building material', Object.keys(BUILDING_MATERIALS), o.style, (v) =>
+                  setProperty('style', v),
                 ),
               ),
             );
-          if (o.type === "spawn")
+          if (o.type === 'spawn')
             items.push(
-              item("Team: " + o.team, () =>
+              item('Team: ' + o.team, () =>
                 choice(
-                  "Team",
+                  'Team',
                   [
-                    ["blue", "Alpha"],
-                    ["red", "Bravo"],
-                    ["ffa", "Free for all"],
+                    ['blue', 'Alpha'],
+                    ['red', 'Bravo'],
+                    ['ffa', 'Free for all'],
                   ],
                   o.team,
-                  (v) => setProperty("team", v),
+                  (v) => setProperty('team', v),
                 ),
               ),
             );
-          if (o.type === "ladder" && o.parentId)
+          if (o.type === 'ladder' && o.parentId)
             items.push(
-              item("Detach ladder", () => {
+              item('Detach ladder', () => {
                 const before = clone(o),
                   after = { ...before, parentId: null, attached: false };
-                e.commands.execute(
-                  new PatchCommand(e.doc, [before], [after], "Detach ladder"),
-                );
+                e.commands.execute(new PatchCommand(e.doc, [before], [after], 'Detach ladder'));
               }),
             );
-          if (o.type === "ladder")
-            for (const key of o.parentId
-              ? ["width"]
-              : ["width", "bottomY", "topY"])
+          if (o.type === 'ladder')
+            for (const key of o.parentId ? ['width'] : ['width', 'bottomY', 'topY'])
               items.push(
                 field(key, o[key], (v) => setProperty(key, v), {
-                  min: key === "width" ? 0.5 : -8,
-                  max: key === "width" ? 5 : 60,
+                  min: key === 'width' ? 0.5 : -8,
+                  max: key === 'width' ? 5 : 60,
                   step: 0.25,
                 }),
               );
         }
         items.push(...groupActions);
       }
-    } else if (name === "library" || name === "objects") {
-      title = "Objects";
+    } else if (name === 'library' || name === 'objects') {
+      title = 'Objects';
       const group = data.group || libraryGroup;
       libraryGroup = group;
       const groups = [
-        ...(e.recentItems?.length ? ["Recent"] : []),
-        "Buildings",
-        "Pieces",
-        "Cover",
-        "Nature",
-        "Roads",
-        "Starts",
-        "Groups",
+        ...(e.recentItems?.length ? ['Recent'] : []),
+        'Buildings',
+        'Pieces',
+        'Cover',
+        'Nature',
+        'Roads',
+        'Starts',
+        'Groups',
       ];
       const tabs = groups.map((g) =>
-        item(g, () => show("library", { group: g }, false), {
+        item(g, () => show('library', { group: g }, false), {
           selected: g === group,
         }),
       );
-      let objects = group === "Recent" ? (e.recentItems || []) : EDITOR_ITEMS.filter((o) => o.group === group);
-      if (group === "Pieces")
+      let objects = group === 'Recent' ? e.recentItems || [] : EDITOR_ITEMS.filter((o) => o.group === group);
+      if (group === 'Pieces')
         objects = [
           ...objects,
-          ...CATALOG.build.filter((o) => o.type === "mound"),
-          ...CATALOG.gameplay.filter((o) => o.type === "ladder"),
+          ...CATALOG.build.filter((o) => o.type === 'mound'),
+          ...CATALOG.gameplay.filter((o) => o.type === 'ladder'),
         ];
-      if (group === "Roads") objects = CATALOG.roads;
-      if (group === "Starts")
-        objects = CATALOG.gameplay.filter((o) => o.type !== "ladder");
+      if (group === 'Roads') objects = CATALOG.roads;
+      if (group === 'Starts') objects = CATALOG.gameplay.filter((o) => o.type !== 'ladder');
       items = objects.map((o) =>
         item(o.label, () => e.choose(o), {
           thumbnail: e.gameRuntime.thumbnail?.(o),
           tile: true,
         }),
       );
-      if (group === "Groups")
+      if (group === 'Groups')
         items = e.prefabs.map((p) =>
-          item(
-            p.name,
-            () => e.choose({ type: "prefab", label: p.name, prefabId: p.id }),
-            { tile: true },
-          ),
+          item(p.name, () => e.choose({ type: 'prefab', label: p.name, prefabId: p.id }), { tile: true }),
         );
-      if (group === "Groups")
-        items.push(item("Manage groups", () => show("prefabs")));
-      return { title, kind: "library", tabs, items, back: history.length > 0, scope: screen.scope };
-    } else if (name === "ground") {
-      title = "Ground";
-      description = "Shape terrain or paint surfaces. Every stroke is undoable.";
+      if (group === 'Groups') items.push(item('Manage groups', () => show('prefabs')));
+      return { title, kind: 'library', tabs, items, back: history.length > 0, scope: screen.scope };
+    } else if (name === 'ground') {
+      title = 'Ground';
+      description = 'Shape terrain or paint surfaces. Every stroke is undoable.';
       items = [
-        item("Shape ground", () => { dismiss(); e.terrain(); }),
-        item("Paint ground", () => show("paint")),
-        item("Terrain options", () => show("terrain")),
-        item("Light & weather", () => show("weather")),
+        item('Shape ground', () => {
+          dismiss();
+          e.terrain();
+        }),
+        item('Paint ground', () => show('paint')),
+        item('Terrain options', () => show('terrain')),
+        item('Light & weather', () => show('weather')),
       ];
-    } else if (name === "tools") {
-      title = "Map tools";
+    } else if (name === 'tools') {
+      title = 'Map tools';
       items = [
-        item("Undo", () => e.commands.undo(), { disabled: !e.commands.undoStack.length }),
-        item("Redo", () => e.commands.redo(), { disabled: !e.commands.redoStack.length }),
-        item("Starts & routes", () => show("setup")),
-        item("Light & weather", () => show("weather")),
-        item("Snapping", () => show("snap")),
-        item("Layers", () => show("layers")),
-        item("Map analysis", () => show("analysis")),
+        item('Undo', () => e.commands.undo(), { disabled: !e.commands.undoStack.length }),
+        item('Redo', () => e.commands.redo(), { disabled: !e.commands.redoStack.length }),
+        item('Starts & routes', () => show('setup')),
+        item('Light & weather', () => show('weather')),
+        item('Snapping', () => show('snap')),
+        item('Layers', () => show('layers')),
+        item('Map analysis', () => show('analysis')),
       ];
-    } else if (name === "roads" || name === "setup" || name === "catalog") {
-      title =
-        name === "roads"
-          ? "Roads"
-          : name === "setup"
-            ? "Starts & ladders"
-            : "Object library";
-      const group =
-        name === "roads"
-          ? "roads"
-          : name === "setup"
-            ? "gameplay"
-            : data.group || "build";
-      if (name === "setup")
+    } else if (name === 'roads' || name === 'setup' || name === 'catalog') {
+      title = name === 'roads' ? 'Roads' : name === 'setup' ? 'Starts & ladders' : 'Object library';
+      const group = name === 'roads' ? 'roads' : name === 'setup' ? 'gameplay' : data.group || 'build';
+      if (name === 'setup')
         items.push(
-          item("Auto setup", () => e.autoGameplay()),
-          item("Rebuild bot routes", () => e.autoFlow()),
+          item('Auto setup', () => e.autoGameplay()),
+          item('Rebuild bot routes', () => e.autoFlow()),
         );
 
-      items.push(
-        ...CATALOG[group].map((o) =>
-          item(o.label, () => activate("select", o)),
-        ),
-      );
-    } else if (name === "paint") {
-      title = "Paint ground";
+      items.push(...CATALOG[group].map((o) => item(o.label, () => activate('select', o))));
+    } else if (name === 'paint') {
+      title = 'Paint ground';
       items = Object.entries(MATERIALS).map(([key, v]) =>
         item(
           v.label,
           () => {
             e.materialBrush.material = key;
-            activate("environment");
+            activate('environment');
           },
           { selected: e.materialBrush.material === key },
         ),
       );
       items.push(
         field(
-          "Brush radius",
+          'Brush radius',
           e.materialBrush.radius,
           (v) => {
             e.materialBrush.radius = v;
@@ -455,21 +422,21 @@ export function createBuilderPanels({
           { min: e.minimumBrushRadius(), max: 30, step: 2 },
         ),
       );
-    } else if (name === "terrain") {
-      title = "Shape ground";
-      items = ["raise", "lower", "smooth", "level"].map((tool) =>
+    } else if (name === 'terrain') {
+      title = 'Shape ground';
+      items = ['raise', 'lower', 'smooth', 'level'].map((tool) =>
         item(
-          tool === "level" ? "Flatten" : tool[0].toUpperCase() + tool.slice(1),
+          tool === 'level' ? 'Flatten' : tool[0].toUpperCase() + tool.slice(1),
           () => {
             e.brush.tool = tool;
-            activate("terrain");
+            activate('terrain');
           },
           { selected: e.brush.tool === tool },
         ),
       );
       items.push(
         field(
-          "Brush radius",
+          'Brush radius',
           e.brush.radius,
           (v) => {
             e.brush.radius = v;
@@ -477,79 +444,66 @@ export function createBuilderPanels({
           { min: e.minimumBrushRadius(), max: 30, step: 2 },
         ),
         field(
-          "Rate",
+          'Rate',
           e.brush.rate,
           (v) => {
             e.brush.rate = v;
           },
           { min: 0.25, max: 8, step: 0.25 },
         ),
-        item(
-          "Sample flatten height: " + (e.brush.sampleHeight ? "On" : "Off"),
-          () => {
-            e.brush.sampleHeight = !e.brush.sampleHeight;
-          },
-        ),
+        item('Sample flatten height: ' + (e.brush.sampleHeight ? 'On' : 'Off'), () => {
+          e.brush.sampleHeight = !e.brush.sampleHeight;
+        }),
         field(
-          "Flatten height",
+          'Flatten height',
           e.brush.level,
           (v) => {
             e.brush.level = v;
           },
           { min: -6, max: 6, step: 0.25 },
         ),
-        item("Flatten entire map", () =>
-          confirm(
-            "Flatten ground",
-            "This replaces all terrain shaping. Undo can restore it.",
-            () => e.resetTerrainSurface("flat"),
+        item('Flatten entire map', () =>
+          confirm('Flatten ground', 'This replaces all terrain shaping. Undo can restore it.', () =>
+            e.resetTerrainSurface('flat'),
           ),
         ),
-        item("Reset shaping", () =>
-          confirm(
-            "Reset shaping",
-            "Restore the base terrain. Undo can restore your edits.",
-            () => e.resetTerrainSurface("base"),
+        item('Reset shaping', () =>
+          confirm('Reset shaping', 'Restore the base terrain. Undo can restore your edits.', () =>
+            e.resetTerrainSurface('base'),
           ),
         ),
       );
-    } else if (name === "weather") {
-      title = "Light & weather";
+    } else if (name === 'weather') {
+      title = 'Light & weather';
       items = Object.entries(ENV_PRESETS).map(([key, v]) =>
         item(
           v.label,
           () => {
             const before = clone(e.doc.environment);
-            e.commands.execute(
-              new EnvironmentCommand(e, before, EnvironmentRules.preset(key)),
-            );
+            e.commands.execute(new EnvironmentCommand(e, before, EnvironmentRules.preset(key)));
           },
           { selected: e.doc.environment.preset === key },
         ),
       );
       items.push(
-        item("Weather: " + e.doc.environment.weather, () =>
-          choice(
-            "Weather",
-            ["clear", "overcast", "rain", "storm"],
-            e.doc.environment.weather,
-            (v) =>
-              environment((a) => {
-                a.weather = v;
-                a.preset = "custom";
-              }),
+        item('Weather: ' + e.doc.environment.weather, () =>
+          choice('Weather', ['clear', 'overcast', 'rain', 'storm'], e.doc.environment.weather, (v) =>
+            environment((a) => {
+              a.weather = v;
+              a.preset = 'custom';
+            }),
           ),
         ),
       );
       for (const [key, label, min, max, step] of [
-        ["sunAzimuth", "Sun direction", 0, 359, 15],
-        ["sunElevation", "Sun height", -30, 85, 5],
-        ["cloudAmount", "Clouds", 0, 1, 0.1],
-        ["fogAmount", "Fog", 0, 0.85, 0.05],
-        ["rainIntensity", "Precipitation", 0, 1, 0.1],
-        ["ambient", "Ambient light", 0.12, 1, 0.05],
-        ["wetness", "Wet ground", 0, 1, 0.1],
-        ["wind", "Wind", 0, 1, 0.1],
+        ['sunAzimuth', 'Sun direction', 0, 359, 15],
+        ['sunElevation', 'Sun height', -30, 85, 5],
+        ['cloudAmount', 'Clouds', 0, 1, 0.1],
+        ['fogAmount', 'Fog', 0, 0.85, 0.05],
+        ['rainIntensity', 'Precipitation', 0, 1, 0.1],
+        ['ambient', 'Ambient light', 0.12, 1, 0.05],
+        ['wetness', 'Wet ground', 0, 1, 0.1],
+        ['wind', 'Wind', 0, 1, 0.1],
       ])
         items.push(
           field(
@@ -558,27 +512,27 @@ export function createBuilderPanels({
             (v) =>
               environment((a) => {
                 a[key] = v;
-                a.preset = "custom";
+                a.preset = 'custom';
               }),
             { min, max, step },
           ),
         );
-    } else if (name === "snap") {
-      title = "Snapping";
+    } else if (name === 'snap') {
+      title = 'Snapping';
       for (const [key, label] of [
-        ["grid", "Grid"],
-        ["objects", "Objects"],
-        ["roads", "Road ends"],
+        ['grid', 'Grid'],
+        ['objects', 'Objects'],
+        ['roads', 'Road ends'],
       ])
         items.push(
-          item(label + ": " + (e.snapConfig[key] ? "On" : "Off"), () => {
+          item(label + ': ' + (e.snapConfig[key] ? 'On' : 'Off'), () => {
             e.snapConfig[key] = !e.snapConfig[key];
-            e.previewKey = "";
+            e.previewKey = '';
           }),
         );
       items.push(
         field(
-          "Grid size",
+          'Grid size',
           e.snapConfig.gridSize,
           (v) => {
             e.snapConfig.gridSize = v;
@@ -586,7 +540,7 @@ export function createBuilderPanels({
           { min: 0.25, max: 10, step: 0.25 },
         ),
         field(
-          "Rotation step",
+          'Rotation step',
           e.snapConfig.angle,
           (v) => {
             e.snapConfig.angle = v;
@@ -594,12 +548,12 @@ export function createBuilderPanels({
           { min: 1, max: 90, step: 5 },
         ),
       );
-    } else if (name === "layers") {
-      title = "Layer locks";
-      description = "Locked objects cannot be selected or edited.";
+    } else if (name === 'layers') {
+      title = 'Layer locks';
+      description = 'Locked objects cannot be selected or edited.';
       for (const [key, v] of Object.entries(e.layerState)) {
         items.push(
-          item(key + ": " + (v.locked ? "Locked" : "Unlocked"), () => {
+          item(key + ': ' + (v.locked ? 'Locked' : 'Unlocked'), () => {
             v.locked = !v.locked;
             e.selected = new Set(e.allSelected().map((o) => o.id));
             e.syncUI();
@@ -607,56 +561,52 @@ export function createBuilderPanels({
           }),
         );
       }
-    } else if (name === "prefabs") {
-      title = "Saved groups";
+    } else if (name === 'prefabs') {
+      title = 'Saved groups';
       items = [
-        item("Save selection", () => {
+        item('Save selection', () => {
           if (!selection().length) {
-            e.toast("Select objects first");
+            e.toast('Select objects first');
             return;
           }
-          editText("Group name", `Piece ${e.prefabs.length + 1}`, saveGroup);
+          editText('Group name', `Piece ${e.prefabs.length + 1}`, saveGroup);
         }),
       ];
       for (const p of e.prefabs)
         items.push(
-          item("Place " + p.name, () =>
-            activate("select", {
-              type: "prefab",
+          item('Place ' + p.name, () =>
+            activate('select', {
+              type: 'prefab',
               label: p.name,
               prefabId: p.id,
             }),
           ),
-          item("Remove " + p.name, () =>
-            confirm("Remove saved group", p.name, () => {
+          item('Remove ' + p.name, () =>
+            confirm('Remove saved group', p.name, () => {
               e.prefabs = e.prefabs.filter((x) => x.id !== p.id);
               e.persistPrefabs();
             }),
           ),
         );
-    } else if (name === "settings") {
-      title = "Map settings";
+    } else if (name === 'settings') {
+      title = 'Map settings';
       items = [
-        item("Name: " + e.doc.meta.name, () =>
-          editText("Map name", e.doc.meta.name, (v) =>
+        item('Name: ' + e.doc.meta.name, () =>
+          editText('Map name', e.doc.meta.name, (v) =>
             changeSetting((a) => {
-              a.meta.name = v.trim().slice(0, 64) || "NEW MAP";
+              a.meta.name = v.trim().slice(0, 64) || 'NEW MAP';
             }),
           ),
         ),
-        item("Base: " + e.doc.theme, () =>
-          choice(
-            "Base terrain",
-            ["flat", "highlands", "depot", "yard", "rig"],
-            e.doc.theme,
-            (v) =>
-              changeSetting((a) => {
-                a.theme = v;
-              }),
+        item('Base: ' + e.doc.theme, () =>
+          choice('Base terrain', ['flat', 'highlands', 'depot', 'yard', 'rig'], e.doc.theme, (v) =>
+            changeSetting((a) => {
+              a.theme = v;
+            }),
           ),
         ),
         field(
-          "Play area",
+          'Play area',
           e.doc.arenaLimit,
           (v) =>
             changeSetting((a) => {
@@ -668,7 +618,7 @@ export function createBuilderPanels({
           { min: Math.ceil(e.minimumArena()), max: 300, step: 5 },
         ),
         field(
-          "Minimap area",
+          'Minimap area',
           e.doc.minimapLimit,
           (v) =>
             changeSetting((a) => {
@@ -676,88 +626,73 @@ export function createBuilderPanels({
             }),
           { min: 20, max: e.doc.arenaLimit, step: 5 },
         ),
-        item("Rebuild bot routes", () => e.autoFlow()),
-        item("Generate map", () => show("generate")),
-        item("Starting maps", () => show("templates")),
+        item('Rebuild bot routes', () => e.autoFlow()),
+        item('Generate map', () => show('generate')),
+        item('Starting maps', () => show('templates')),
       ];
-    } else if (name === "generate") {
-      title = "Generate map";
+    } else if (name === 'generate') {
+      title = 'Generate map';
       const d = screen.data;
       if (!d.style)
         Object.assign(d, {
-          style: "urban",
-          size: "medium",
-          density: "normal",
-          seed: "MAP",
+          style: 'urban',
+          size: 'medium',
+          density: 'normal',
+          seed: 'MAP',
         });
       items = [
-        item("Style: " + d.style, () =>
-          choice(
-            "Style",
-            ["urban", "mixed", "depot", "yard", "outpost", "highlands"],
-            d.style,
-            (v) => {
-              d.style = v;
-            },
-          ),
+        item('Style: ' + d.style, () =>
+          choice('Style', ['urban', 'mixed', 'depot', 'yard', 'outpost', 'highlands'], d.style, (v) => {
+            d.style = v;
+          }),
         ),
-        item("Size: " + d.size, () =>
-          choice("Size", ["small", "medium", "large"], d.size, (v) => {
+        item('Size: ' + d.size, () =>
+          choice('Size', ['small', 'medium', 'large'], d.size, (v) => {
             d.size = v;
           }),
         ),
-        item("Density: " + d.density, () =>
-          choice("Density", ["light", "normal", "heavy"], d.density, (v) => {
+        item('Density: ' + d.density, () =>
+          choice('Density', ['light', 'normal', 'heavy'], d.density, (v) => {
             d.density = v;
           }),
         ),
-        item("Seed: " + d.seed, () =>
-          editText("Seed", d.seed, (v) => {
+        item('Seed: ' + d.seed, () =>
+          editText('Seed', d.seed, (v) => {
             d.seed = v;
           }),
         ),
-        item("Generate", () =>
-          confirm(
-            "Replace current map",
-            "Save first if you need this draft.",
-            () => e.generate(d.style, d.size, d.density, d.seed),
+        item('Generate', () =>
+          confirm('Replace current map', 'Save first if you need this draft.', () =>
+            e.generate(d.style, d.size, d.density, d.seed),
           ),
         ),
       ];
-    } else if (name === "templates") {
-      title = "Starting maps";
-      items = ["blank", "highlands", "depot", "yard", "rig"].map((k) =>
-        item(k === "blank" ? "Flat map" : k, () =>
-          confirm(
-            "Replace current map",
-            "Save first if you need this draft.",
-            () => e.loadTemplate(k),
-          ),
+    } else if (name === 'templates') {
+      title = 'Starting maps';
+      items = ['blank', 'highlands', 'depot', 'yard', 'rig'].map((k) =>
+        item(k === 'blank' ? 'Flat map' : k, () =>
+          confirm('Replace current map', 'Save first if you need this draft.', () => e.loadTemplate(k)),
         ),
       );
       items.push(
-        item("Collision test map", () =>
-          confirm(
-            "Replace current map",
-            "Load all assets on flat ground? Undo can restore your map.",
-            () => e.loadCollisionLab(),
+        item('Collision test map', () =>
+          confirm('Replace current map', 'Load all assets on flat ground? Undo can restore your map.', () =>
+            e.loadCollisionLab(),
           ),
         ),
-        item("Reference map", () =>
-          confirm("Replace current map", "Load the reference map?", () =>
-            e.buildShowcase(),
-          ),
+        item('Reference map', () =>
+          confirm('Replace current map', 'Load the reference map?', () => e.buildShowcase()),
         ),
       );
-    } else if (name === "check") {
-      title = "Map Check";
+    } else if (name === 'check') {
+      title = 'Map Check';
       if (checkDoc !== e.doc || checkRevision !== e.sceneRev) {
         const doc = e.doc,
           revision = e.sceneRev;
         checkDoc = doc;
         checkRevision = revision;
         checkIssues = [];
-        checkError = "";
+        checkError = '';
         checkPending = true;
         e.validate()
           .then((issues) => {
@@ -776,116 +711,125 @@ export function createBuilderPanels({
       const issues = checkIssues,
         status = Validator.statusFrom(issues);
       description = checkPending
-        ? "Checking actual runtime collision…"
+        ? 'Checking actual runtime collision…'
         : checkError ||
           (status.exportable
-            ? (status.warnings ? "Ready to publish · warnings are optional reviews" : "Ready to publish")
-            : "Fix blockers before publishing · warnings are optional reviews");
+            ? status.warnings
+              ? 'Ready to publish · warnings are optional reviews'
+              : 'Ready to publish'
+            : 'Fix blockers before publishing · warnings are optional reviews');
       items = [
         item(
-          "Test map",
+          'Test map',
           () => {
             dismiss();
-            e.action("playtest");
+            e.action('playtest');
           },
           { disabled: checkPending },
         ),
-        item("Collision overlay", () => show("analysis")),
+        item('Collision overlay', () => show('analysis')),
       ];
       const checkActions = items;
       items = [];
-      for (const issue of issues.filter((i) => i.tone !== "good").sort((a,b) => (a.tone === "bad" ? 0 : 1) - (b.tone === "bad" ? 0 : 1))) {
+      for (const issue of issues
+        .filter((i) => i.tone !== 'good')
+        .sort((a, b) => (a.tone === 'bad' ? 0 : 1) - (b.tone === 'bad' ? 0 : 1))) {
         const guide = IssueGuide.describe(issue, e.doc);
-        items.push(item(`${issue.tone === "bad" ? "Fix" : "Review"} · ${IssueGuide.objectLabel(e.doc.get(issue.target))}${e.doc.get(issue.target) ? ` (${Math.round(e.doc.get(issue.target).x)}, ${Math.round(e.doc.get(issue.target).z)})` : ""}`, () => show("issue", { issue, guide }), { subtitle: guide.title, aria: `${issue.tone === "bad" ? "Publishing blocker" : "Warning"}. ${guide.where}. ${guide.title}`, tone: issue.tone }));
+        items.push(
+          item(
+            `${issue.tone === 'bad' ? 'Fix' : 'Review'} · ${IssueGuide.objectLabel(e.doc.get(issue.target))}${e.doc.get(issue.target) ? ` (${Math.round(e.doc.get(issue.target).x)}, ${Math.round(e.doc.get(issue.target).z)})` : ''}`,
+            () => show('issue', { issue, guide }),
+            {
+              subtitle: guide.title,
+              aria: `${issue.tone === 'bad' ? 'Publishing blocker' : 'Warning'}. ${guide.where}. ${guide.title}`,
+              tone: issue.tone,
+            },
+          ),
+        );
       }
       items.push(...checkActions);
-    } else if (name === "issue") {
+    } else if (name === 'issue') {
       title = data.guide.title;
-      description = `${data.issue.tone === "bad" ? "Publishing blocker" : "Warning · publishing allowed"}. ${data.guide.where}. ${data.guide.reason} ${data.guide.fix}`;
+      description = `${data.issue.tone === 'bad' ? 'Publishing blocker' : 'Warning · publishing allowed'}. ${data.guide.where}. ${data.guide.reason} ${data.guide.fix}`;
       items = [
-        item(data.issue.target ? "Show object" : "Show map", () => {
+        item(data.issue.target ? 'Show object' : 'Show map', () => {
           dismiss();
           if (data.issue.target) e.focusTarget(data.issue.target);
           else e.showChecks();
         }),
-        item("Check again", () => show("check", {}, false)),
-        item("Undo last edit", () => e.commands.undo()),
+        item('Check again', () => show('check', {}, false)),
+        item('Undo last edit', () => e.commands.undo()),
       ];
-    } else if (name === "analysis") {
-      title = "Collision & analysis";
-      description = "Overlays show the actual compiled runtime collision.";
-      items = ["player", "projectile", "both", "off"].map((mode) =>
-        item(mode === "off" ? "Hide collision" : mode + " collision", () => {
+    } else if (name === 'analysis') {
+      title = 'Collision & analysis';
+      description = 'Overlays show the actual compiled runtime collision.';
+      items = ['player', 'projectile', 'both', 'off'].map((mode) =>
+        item(mode === 'off' ? 'Hide collision' : mode + ' collision', () => {
           dismiss();
           e.gameRuntime.debugCollision(mode);
         }),
       );
-      items.push(item("Map Check", () => show("check")));
+      items.push(item('Map Check', () => show('check')));
       const m = e.analysisData();
-      if (m)
-        description += ` ${e.doc.all().length} objects. Inspect geometry, then Test movement.`;
-    } else if (name === "help") {
-      title = "Controls";
+      if (m) description += ` ${e.doc.all().length} objects. Inspect geometry, then Test movement.`;
+    } else if (name === 'help') {
+      title = 'Controls';
       description =
-        "Tap objects to select. Drag to orbit; two fingers or right-drag pan; pinch or wheel zoom. In Ground, drag directly to paint or shape; two fingers navigate without painting. Place previews with a tap, then Place confirms. Roads: tap points, drag numbered handles or + to bend, then Finish. Other end extends the opposite end. Test uses the game’s movement. Controller: left stick pans, right stick orbits, bumpers zoom; LT focuses tools. A selects, B goes back. LB/RB switch panel tabs. Tab focuses tools; arrows navigate; Enter selects. Escape cancels. F focuses selection. Ctrl/Cmd+Z undoes.";
+        'Tap objects to select. Drag to orbit; two fingers or right-drag pan; pinch or wheel zoom. In Ground, drag directly to paint or shape; two fingers navigate without painting. Place previews with a tap, then Place confirms. Roads: tap points, drag numbered handles or + to bend, then Finish. Other end extends the opposite end. Test uses the game’s movement. Controller: left stick pans, right stick orbits, bumpers zoom; LT focuses tools. A selects, B goes back. LB/RB switch panel tabs. Tab focuses tools; arrows navigate; Enter selects. Escape cancels. F focuses selection. Ctrl/Cmd+Z undoes.';
       items = [
-        item("Objects", () => {
+        item('Objects', () => {
           dismiss();
-          e.action("pick");
+          e.action('pick');
         }),
-        item("Properties", () => show("edit")),
-        item("Terrain tools", () => show("terrain")),
+        item('Properties', () => show('edit')),
+        item('Terrain tools', () => show('terrain')),
       ];
-    } else if (name === "exit") {
-      title = "Unsaved map";
-      description = "Save this draft before returning to Maps?";
+    } else if (name === 'exit') {
+      title = 'Unsaved map';
+      description = 'Save this draft before returning to Maps?';
       items = [
-        item("Keep editing", dismiss),
-        item("Save & exit", () =>
+        item('Keep editing', dismiss),
+        item('Save & exit', () =>
           task(async () => {
             await save();
             exit();
           }),
         ),
-        item("Discard & exit", exit),
+        item('Discard & exit', exit),
       ];
-    } else if (name === "files") {
-      title = "Local recovery";
-      description = "Restore your saved local draft without changing maps saved to your account.";
+    } else if (name === 'files') {
+      title = 'Local recovery';
+      description = 'Restore your saved local draft without changing maps saved to your account.';
       items = [
-        item("Restore autosave", () =>
-          confirm(
-            "Restore autosave",
-            "Replace the current map with the saved local draft?",
-            restore,
-          ),
+        item('Restore autosave', () =>
+          confirm('Restore autosave', 'Replace the current map with the saved local draft?', restore),
         ),
       ];
     } else {
-      title = "Map · " + APP_VERSION;
+      title = 'Map · ' + APP_VERSION;
       items = [
-        item("Save", () => task(save), { accent: true }),
-        item("Publish", () => task(publish)),
-        item("Map settings", () => show("settings")),
-        item("Map Check", () => show("check")),
-        item("Restore autosave", () => show("files")),
-        item("Controls", () => show("help")),
-        item("Back to maps", () => {
+        item('Save', () => task(save), { accent: true }),
+        item('Publish', () => task(publish)),
+        item('Map settings', () => show('settings')),
+        item('Map Check', () => show('check')),
+        item('Restore autosave', () => show('files')),
+        item('Controls', () => show('help')),
+        item('Back to maps', () => {
           dismiss();
-          e.onUI("exit");
+          e.onUI('exit');
         }),
       ];
     }
     if (busy) {
-      title = "Working…";
+      title = 'Working…';
       items = items.map((i) => ({ ...i, disabled: true }));
     }
     return {
       title,
       description,
       items,
-      kind: "list",
-      primaryPair: name === "map" || name === "issue",
+      kind: 'list',
+      primaryPair: name === 'map' || name === 'issue',
       back: history.length > 0,
       scope: screen.scope,
       busy,
@@ -903,52 +847,51 @@ export function createBuilderPanels({
       o.z -= center.z;
     }
     e.prefabs.push({
-      id: uid("prefab"),
-      name: name.trim().slice(0, 48) || "Piece",
+      id: uid('prefab'),
+      name: name.trim().slice(0, 48) || 'Piece',
       objects: all,
       created: Date.now(),
     });
     e.persistPrefabs();
-    e.toast("Group saved");
+    e.toast('Group saved');
   }
   function action(id) {
     if (!id) return false;
-    if (id.startsWith("value:")) {
-      const split = id.lastIndexOf(":"),
+    if (id.startsWith('value:')) {
+      const split = id.lastIndexOf(':'),
         value = Number(id.slice(split + 1));
       const run = actions.get(id.slice(0, split));
       if (run && Number.isFinite(value) && !busy) {
         try {
           run(value);
         } catch (error) {
-          show("error", { message: error.message });
+          show('error', { message: error.message });
         }
         e.syncUI();
       }
       return true;
     }
-    if (id === "close") {
+    if (id === 'close') {
       if (keyboard) {
         keyboard = null;
         e.syncUI();
       } else close();
       return true;
     }
-    if (keyboard && id.startsWith("text:")) {
+    if (keyboard && id.startsWith('text:')) {
       const key = id.slice(5);
-      keyboard.error = "";
-      if (key === "done") commitText();
-      else if (key === "cancel") {
+      keyboard.error = '';
+      if (key === 'done') commitText();
+      else if (key === 'cancel') {
         keyboard = null;
-      } else if (key === "back")
-        keyboard.draft = Array.from(keyboard.draft).slice(0, -1).join("");
-      else if (key === "digits") keyboard.digits = !keyboard.digits;
-      else if (key === "clear") keyboard.draft = "";
-      else if (key === "caps") keyboard.caps = !keyboard.caps;
+      } else if (key === 'back') keyboard.draft = Array.from(keyboard.draft).slice(0, -1).join('');
+      else if (key === 'digits') keyboard.digits = !keyboard.digits;
+      else if (key === 'clear') keyboard.draft = '';
+      else if (key === 'caps') keyboard.caps = !keyboard.caps;
       else if (keyboard.draft.length < 64 || keyboard.selectAll) {
-        if (keyboard.selectAll) keyboard.draft = "";
+        if (keyboard.selectAll) keyboard.draft = '';
         keyboard.selectAll = false;
-        keyboard.draft += key === "space" ? " " : key;
+        keyboard.draft += key === 'space' ? ' ' : key;
       }
       e.syncUI();
       return true;
@@ -959,7 +902,7 @@ export function createBuilderPanels({
       try {
         run();
       } catch (error) {
-        show("error", { message: error.message });
+        show('error', { message: error.message });
       }
     }
     e.syncUI();
@@ -968,34 +911,40 @@ export function createBuilderPanels({
   function key(ev) {
     if (!keyboard) return false;
     if (ev.ctrlKey || ev.metaKey) {
-      if (ev.key.toLowerCase() === "a") { keyboard.selectAll = true; return true; }
+      if (ev.key.toLowerCase() === 'a') {
+        keyboard.selectAll = true;
+        return true;
+      }
       // Native clipboard events carry text; no hidden input is necessary.
-      if (["c", "v", "x"].includes(ev.key.toLowerCase())) return false;
+      if (['c', 'v', 'x'].includes(ev.key.toLowerCase())) return false;
       return true;
     }
     ev.preventDefault();
-    if (ev.key === "Enter") commitText();
-    else if (ev.key === "Escape") action("text:cancel");
-    else if (ev.key === "Backspace") action("text:back");
-    else if (ev.key.startsWith("Arrow")) return false;
-    else if (
-      ev.key.length === 1 &&
-      (!keyboard.numeric || /[0-9.\-]/.test(ev.key))
-    )
-      action("text:" + ev.key);
+    if (ev.key === 'Enter') commitText();
+    else if (ev.key === 'Escape') action('text:cancel');
+    else if (ev.key === 'Backspace') action('text:back');
+    else if (ev.key.startsWith('Arrow')) return false;
+    else if (ev.key.length === 1 && (!keyboard.numeric || /[0-9.\-]/.test(ev.key))) action('text:' + ev.key);
     return true;
   }
   function paste(ev) {
     if (!keyboard) return false;
-    let value = ev.clipboardData?.getData("text/plain") || "";
-    value = keyboard.numeric ? value.replace(/[^0-9.\-]/g, "") : value.replace(/[\r\n\t]+/g, " ");
-    keyboard.draft = ((keyboard.selectAll ? "" : keyboard.draft) + value).slice(0, 64);
-    keyboard.selectAll = false; keyboard.error = ""; e.syncUI(); return true;
+    let value = ev.clipboardData?.getData('text/plain') || '';
+    value = keyboard.numeric ? value.replace(/[^0-9.\-]/g, '') : value.replace(/[\r\n\t]+/g, ' ');
+    keyboard.draft = ((keyboard.selectAll ? '' : keyboard.draft) + value).slice(0, 64);
+    keyboard.selectAll = false;
+    keyboard.error = '';
+    e.syncUI();
+    return true;
   }
   function copy(ev) {
     if (!keyboard || !ev.clipboardData) return false;
-    ev.clipboardData.setData("text/plain", keyboard.draft);
-    if (ev.type === "cut") { keyboard.draft = ""; keyboard.selectAll = false; e.syncUI(); }
+    ev.clipboardData.setData('text/plain', keyboard.draft);
+    if (ev.type === 'cut') {
+      keyboard.draft = '';
+      keyboard.selectAll = false;
+      e.syncUI();
+    }
     return true;
   }
   return {

@@ -1,0 +1,495 @@
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.0';
+import { GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=3.0.0';
+import { createPointerSessions } from '../pointer-sessions.js?v=3.0.0';
+export function installDevicesSystem({
+  replaysSystem,
+  widgetsSystem,
+  builderSystem,
+  graphicsSystem,
+  tuningSystem,
+  rulesSystem,
+  infectionSystem,
+  loadoutSystem,
+  adminSystem,
+  identitySystem,
+  settingsSystem,
+  hudSystem,
+  gearSystem,
+  matchSystem,
+  playerSystem,
+  opticsSystem,
+  movementSystem,
+  scoresSystem,
+  feedbackSystem,
+  traversalSystem,
+  combatSystem,
+  rewardsSystem,
+  devicesSystem,
+  controllerNavigationSystem,
+  chatSystem,
+  lifecycleSystem,
+  overlaysSystem,
+  controllerSystem,
+  touchSystem,
+  navigationSystem,
+  equipmentSystem,
+}) {
+  let controllerOwnsAim, lastGamepadKey;
+  devicesSystem.touchRoles = new Map();
+  devicesSystem.mouseFireDown = false;
+  devicesSystem.akimboLeftCycleStartedAt = 0;
+  devicesSystem.akimboRightCycleStartedAt = 0;
+  devicesSystem.AKIMBO_1887_CYCLE_MS = 920;
+  devicesSystem.controllerRecording = null;
+  devicesSystem.gamepadFireDown = false;
+  controllerOwnsAim = false;
+  function controllerInputActive() {
+    return (
+      devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.CONTROLLER &&
+      devicesSystem.gamepadFrame.connected
+    );
+  }
+  function touchGameplayControlsVisible() {
+    return (
+      identitySystem.isTouch &&
+      devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.TOUCH &&
+      !chatSystem.chatOpen &&
+      !scoresSystem.scoreboardOpen &&
+      (builderSystem.builderSession
+        ? builderSystem.builderControlsAvailable()
+        : !lifecycleSystem.shell.paused && !lifecycleSystem.shell.panel)
+    );
+  }
+  function clearControllerGameplayInput() {
+    devicesSystem.gamepadFireDown = false;
+    combatSystem.endRecoilBurst();
+    controllerSystem.resetControllerAimMotion();
+    if (controllerOwnsAim) {
+      controllerOwnsAim = false;
+      equipmentSystem.setAim(false);
+    }
+    if (combatSystem.combatActionActive()) equipmentSystem.cancelEquipmentAction();
+  }
+  function setActiveInputMode(mode, { quiet = false } = {}) {
+    if (!Object.values(devicesSystem.INPUT_MODE).includes(mode) || mode === devicesSystem.activeInputMode)
+      return false;
+    const previous = devicesSystem.activeInputMode;
+    widgetsSystem.uiGestures.cancel();
+    movementSystem.stopSlide();
+    movementSystem.cancelSprint();
+    combatSystem.endRecoilBurst();
+    if (previous === devicesSystem.INPUT_MODE.CONTROLLER) {
+      clearControllerGameplayInput();
+      controllerNavigationSystem.clearControllerUiFocus();
+      controllerNavigationSystem.resetControllerUiAxis();
+    }
+    if (mode === devicesSystem.INPUT_MODE.CONTROLLER) {
+      movementSystem.keys.clear();
+      touchSystem.resetTouchInput();
+      devicesSystem.mouseFireDown = false;
+    } else if (mode === devicesSystem.INPUT_MODE.TOUCH) {
+      movementSystem.keys.clear();
+      devicesSystem.mouseFireDown = false;
+    } else {
+      touchSystem.resetTouchInput();
+    }
+    devicesSystem.activeInputMode = mode;
+    widgetsSystem.appRoot.dataset.inputMode = mode;
+    hudSystem.hudLayout = null;
+    for (const surface of ['lobby', 'match']) loadoutSystem.flashLoadoutInputHint(surface, 1600);
+    return true;
+  }
+  function activateTouchInputMode() {
+    if (identitySystem.isTouch) return false;
+    identitySystem.isTouch = true;
+    widgetsSystem.appRoot.classList.add('touch');
+    widgetsSystem.appRoot.classList.remove('desktop');
+    hudSystem.hudLayout = null;
+    if (graphicsSystem.renderer) {
+      graphicsSystem.applyGraphicsQuality();
+      hudSystem.onResize();
+    }
+    return true;
+  }
+  function suspendGameplayInput() {
+    movementSystem.keys.clear();
+    if (rewardsSystem.killstreakTargeting) rewardsSystem.closeKillstreakTargeting();
+    devicesSystem.gamepadInput.reset();
+    widgetsSystem.uiGestures.cancel();
+    for (const key of [...loadoutSystem.loadoutPreviewAdsKeys]) loadoutSystem.setLoadoutAdsPreview(key, false);
+    movementSystem.stopSlide();
+    movementSystem.cancelSprint();
+    touchSystem.resetTouchInput();
+    clearControllerGameplayInput();
+    combatSystem.clearFireInput();
+    equipmentSystem.cancelEquipmentAction();
+    equipmentSystem.setAim(false);
+    devicesSystem.mouseFireDown = false;
+    scoresSystem.scoreboardOpen = false;
+    controllerNavigationSystem.controllerScoreboardHeld = false;
+  }
+  function touchRoleActive(role) {
+    for (const value of devicesSystem.touchRoles.values()) if (value === role) return true;
+    return false;
+  }
+  function fireInputHeld() {
+    return devicesSystem.mouseFireDown || touchRoleActive('fire') || devicesSystem.gamepadFireDown;
+  }
+  function updateGamepadInput(dt) {
+    const previousConnected = !!devicesSystem.gamepadFrame.connected;
+    const enabled = !widgetsSystem.tree.hidden && lifecycleSystem.shell.snapshot().focused;
+    devicesSystem.gamepadFrame = devicesSystem.gamepadInput.poll({
+      context: controllerNavigationSystem.controllerInputContext(),
+      enabled,
+    });
+    if (!enabled) {
+      clearControllerGameplayInput();
+      return;
+    }
+    const key = devicesSystem.gamepadFrame.connected
+      ? `${devicesSystem.gamepadFrame.index}:${devicesSystem.gamepadFrame.id}`
+      : '';
+    if (devicesSystem.gamepadFrame.connected && key !== lastGamepadKey) {
+      lastGamepadKey = key;
+    } else if (!devicesSystem.gamepadFrame.connected && previousConnected) {
+      if (lifecycleSystem.shell.inBuilder) {
+        builderSystem.integratedMapBuilder?.handleControllerFrame?.(devicesSystem.gamepadFrame, dt);
+        builderSystem.builderSession?.editor?.cancelInteraction?.();
+      }
+      lastGamepadKey = '';
+      if (devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.CONTROLLER) {
+        clearControllerGameplayInput();
+        if (lifecycleSystem.shell.inMatch && !lifecycleSystem.shell.paused)
+          lifecycleSystem.shell.pause('controller-disconnect');
+        setActiveInputMode(
+          identitySystem.isTouch ? devicesSystem.INPUT_MODE.TOUCH : devicesSystem.INPUT_MODE.KEYBOARD_MOUSE,
+          {
+            quiet: true,
+          },
+        );
+        if (lifecycleSystem.shell.inMatch)
+          feedbackSystem.showToast('CONTROLLER DISCONNECTED · GAME PAUSED', {
+            duration: 2200,
+            key: 'controller-disconnect',
+          });
+      }
+    } else if (
+      devicesSystem.gamepadFrame.connected &&
+      devicesSystem.gamepadFrame.meaningful &&
+      devicesSystem.activeInputMode !== devicesSystem.INPUT_MODE.CONTROLLER
+    )
+      setActiveInputMode(devicesSystem.INPUT_MODE.CONTROLLER, {
+        quiet: true,
+      });
+    if (!controllerInputActive()) return;
+    const pressed = devicesSystem.gamepadFrame.pressed,
+      released = devicesSystem.gamepadFrame.released,
+      buttons = devicesSystem.gamepadFrame.buttons;
+    if (replaysSystem.replayPlayback) {
+      clearControllerGameplayInput();
+      controllerNavigationSystem.clearControllerUiFocus();
+      if (
+        replaysSystem.replayPlayback.kind === 'killcam' &&
+        (pressed[GAMEPAD_BUTTON.A] || pressed[GAMEPAD_BUTTON.B])
+      )
+        replaysSystem.skipReplayPlayback();
+      return;
+    }
+    if (lifecycleSystem.shell.inBuilder) {
+      controllerNavigationSystem.clearControllerUiFocus();
+      if (lifecycleSystem.playerMovementActive()) {
+        controllerSystem.applyControllerAim(dt);
+        if (builderSystem.builderSession.editor.state.phase === 'test') {
+          if (pressed[GAMEPAD_BUTTON.A]) movementSystem.tryJump();
+          if (pressed[GAMEPAD_BUTTON.B]) movementSystem.toggleCrouch();
+          if (pressed[GAMEPAD_BUTTON.LS]) movementSystem.toggleSprint();
+        }
+      }
+      builderSystem.integratedMapBuilder?.handleControllerFrame?.(devicesSystem.gamepadFrame, dt);
+      return;
+    }
+    if (chatSystem.chatOpen || chatSystem.gameTextEditorTarget) {
+      clearControllerGameplayInput();
+      controllerNavigationSystem.handleControllerUiNavigation(pressed);
+      if (chatSystem.chatOpen && Math.abs(devicesSystem.gamepadFrame.lookY) > 0.18)
+        chatSystem.scrollNativeChatHistory(devicesSystem.gamepadFrame.lookY * 620 * dt);
+      return;
+    }
+    if (lifecycleSystem.shell.inMatch && pressed[GAMEPAD_BUTTON.MENU]) {
+      combatSystem.clearFireInput();
+      equipmentSystem.cancelEquipmentAction();
+      if (lifecycleSystem.shell.panel === SHELL_PANEL.SETTINGS) {
+        settingsSystem.closePlayerSettings();
+        return;
+      }
+      if (lifecycleSystem.shell.panel === SHELL_PANEL.ADMIN) {
+        adminSystem.closeAdminPanel();
+        return;
+      }
+      if (lifecycleSystem.shell.panel === SHELL_PANEL.LOADOUT) {
+        loadoutSystem.closeMatchLoadout();
+        return;
+      }
+      if (lifecycleSystem.shell.paused) {
+        if (lifecycleSystem.shell.resumeFromAlternateInput()) {
+          graphicsSystem.clock?.getDelta();
+          return;
+        }
+        feedbackSystem.showToast('RETURN TO GAME VIEW');
+        return;
+      }
+      navigationSystem.openPause();
+      return;
+    }
+    if (overlaysSystem.matchCanvasHandleController(pressed, dt)) return;
+    if (!lifecycleSystem.shell.canPlay) {
+      devicesSystem.gamepadFireDown = false;
+      combatSystem.endRecoilBurst();
+      controllerSystem.resetControllerAimMotion();
+      if (controllerOwnsAim) {
+        controllerOwnsAim = false;
+        equipmentSystem.setAim(false);
+      }
+      controllerNavigationSystem.updateControllerLoadoutAdsPreview();
+      controllerNavigationSystem.rotateLoadoutPreviewFromController(dt);
+      controllerNavigationSystem.handleControllerUiNavigation(pressed);
+      return;
+    }
+    for (const activeKey of [...loadoutSystem.loadoutPreviewAdsKeys])
+      if (activeKey.startsWith('match-') || activeKey.startsWith('lobby-'))
+        loadoutSystem.setLoadoutAdsPreview(activeKey, false);
+    if (
+      rulesSystem.currentGameMode() === 'infection' &&
+      playerSystem.hp > 0 &&
+      pressed[GAMEPAD_BUTTON.DPAD_DOWN]
+    ) {
+      infectionSystem.infectionAction('ping');
+      return;
+    }
+    if (infectionSystem.infectionBuying()) {
+      clearControllerGameplayInput();
+      traversalSystem.traversalConsumedIntentSeq = traversalSystem.traversalIntentSeq;
+      traversalSystem.traversalIntentUntil = 0;
+      if (pressed[GAMEPAD_BUTTON.B]) infectionSystem.closeInfectionSupply();
+      else if (pressed[GAMEPAD_BUTTON.DPAD_LEFT])
+        infectionSystem.infectionShopIndex =
+          (infectionSystem.infectionShopIndex + infectionSystem.infectionItems().length - 1) %
+          infectionSystem.infectionItems().length;
+      else if (pressed[GAMEPAD_BUTTON.DPAD_RIGHT])
+        infectionSystem.infectionShopIndex =
+          (infectionSystem.infectionShopIndex + 1) % infectionSystem.infectionItems().length;
+      else if (pressed[GAMEPAD_BUTTON.A] || pressed[GAMEPAD_BUTTON.X])
+        infectionSystem.buyInfectionItem(infectionSystem.infectionShopIndex);
+      return;
+    }
+    if (pressed[GAMEPAD_BUTTON.VIEW]) {
+      controllerNavigationSystem.controllerScoreboardHeld = true;
+      scoresSystem.scoreboardOpen = true;
+      scoresSystem.scoreboardPage = 0;
+      movementSystem.keys.clear();
+      touchSystem.resetTouchInput();
+      combatSystem.clearFireInput();
+      equipmentSystem.cancelEquipmentAction();
+    }
+    if (
+      controllerNavigationSystem.controllerScoreboardHeld &&
+      !devicesSystem.gamepadFrame.physicalHeld[GAMEPAD_BUTTON.VIEW]
+    ) {
+      controllerNavigationSystem.controllerScoreboardHeld = false;
+      scoresSystem.scoreboardOpen = false;
+      return;
+    }
+    if (!matchAllowsMovement(matchSystem.matchState)) {
+      clearControllerGameplayInput();
+      controllerNavigationSystem.clearControllerUiFocus();
+      return;
+    }
+    controllerNavigationSystem.clearControllerUiFocus();
+    if (rewardsSystem.killstreakTargeting) {
+      clearControllerGameplayInput();
+      rewardsSystem.updateControllerKillstreakTarget(dt, pressed);
+      return;
+    }
+    // Scoreboard is a read-only hold overlay. While View is held, consume the
+    // controller so D-pad shortcuts cannot accidentally deploy streaks or open chat.
+    if (scoresSystem.scoreboardOpen) {
+      clearControllerGameplayInput();
+      if (pressed[GAMEPAD_BUTTON.B]) {
+        controllerNavigationSystem.controllerScoreboardHeld = false;
+        scoresSystem.scoreboardOpen = false;
+      }
+      return;
+    }
+    if (playerSystem.hp <= 0 && pressed[GAMEPAD_BUTTON.Y]) {
+      if (rulesSystem.currentGameMode() === 'infection') infectionSystem.openInfectionArmory();
+      else loadoutSystem.openMatchLoadout();
+      return;
+    }
+    // Conventional FPS controller contract: LS sprint / sniper steady, Down chat,
+    // Left fire mode, Up killstreak select, Right killstreak use. Y alone swaps weapons.
+    if (
+      playerSystem.hp > 0 &&
+      pressed[GAMEPAD_BUTTON.LS] &&
+      !(playerSystem.currentWeapon === 'sniper' && opticsSystem.adsWanted)
+    )
+      movementSystem.toggleSprint();
+    if (
+      playerSystem.hp > 0 &&
+      pressed[GAMEPAD_BUTTON.DPAD_LEFT] &&
+      rulesSystem.currentGameMode() === 'infection'
+    ) {
+      infectionSystem.infectionAction(
+        infectionSystem.infectionBuildRect ? 'build' : infectionSystem.localInfected ? 'ability' : 'frost',
+      );
+      return;
+    }
+    if (
+      playerSystem.hp > 0 &&
+      pressed[GAMEPAD_BUTTON.DPAD_UP] &&
+      rulesSystem.currentGameMode() === 'infection' &&
+      infectionSystem.atInfectionSupply()
+    ) {
+      infectionSystem.openInfectionSupply();
+      return;
+    }
+    if (playerSystem.hp > 0 && pressed[GAMEPAD_BUTTON.DPAD_DOWN]) {
+      chatSystem.openChat();
+      return;
+    }
+    if (playerSystem.hp > 0 && pressed[GAMEPAD_BUTTON.DPAD_LEFT] && playerSystem.currentWeapon === 'assault') {
+      equipmentSystem.toggleFireMode();
+      return;
+    }
+    if (
+      rulesSystem.currentGameMode() !== 'infection' &&
+      playerSystem.hp > 0 &&
+      pressed[GAMEPAD_BUTTON.DPAD_UP]
+    ) {
+      rewardsSystem.cycleKillstreak(1);
+      return;
+    }
+    if (
+      rulesSystem.currentGameMode() !== 'infection' &&
+      playerSystem.hp > 0 &&
+      pressed[GAMEPAD_BUTTON.DPAD_RIGHT]
+    ) {
+      rewardsSystem.requestKillstreak();
+      return;
+    }
+    if (!infectionSystem.localInfected && playerSystem.currentWeapon === 'akimbo1887') {
+      if (controllerOwnsAim) {
+        controllerOwnsAim = false;
+        equipmentSystem.setAim(false);
+      }
+      if (pressed[GAMEPAD_BUTTON.LT]) combatSystem.requestShot('left');
+      if (pressed[GAMEPAD_BUTTON.RT]) combatSystem.requestShot('right');
+      devicesSystem.gamepadFireDown = false;
+    } else {
+      const adsHeld = buttons[GAMEPAD_BUTTON.LT] >= tuningSystem.CONTROLLER_TRIGGER_THRESHOLD;
+      if (infectionSystem.localInfected) {
+        if (pressed[GAMEPAD_BUTTON.LT]) infectionSystem.infectionAction('ability');
+      }
+      if (adsHeld) {
+        controllerOwnsAim = true;
+        if (!opticsSystem.adsWanted) equipmentSystem.setAim(true);
+      } else if (controllerOwnsAim) {
+        controllerOwnsAim = false;
+        equipmentSystem.setAim(false);
+      }
+      const rtValue = buttons[GAMEPAD_BUTTON.RT] || 0,
+        fireHeld = devicesSystem.gamepadFireDown
+          ? rtValue >= tuningSystem.CONTROLLER_TRIGGER_RELEASE_THRESHOLD
+          : rtValue >= tuningSystem.CONTROLLER_TRIGGER_THRESHOLD;
+      if (fireHeld && !devicesSystem.gamepadFireDown) {
+        devicesSystem.gamepadFireDown = true;
+        combatSystem.requestShot();
+      } else if (!fireHeld && devicesSystem.gamepadFireDown) {
+        devicesSystem.gamepadFireDown = false;
+        combatSystem.endRecoilBurstIfReleased();
+      }
+    }
+    if (playerSystem.hp > 0) controllerSystem.applyControllerAim(dt);
+    else controllerSystem.resetControllerAimMotion();
+    if (pressed[GAMEPAD_BUTTON.A]) movementSystem.tryJump();
+    if (pressed[GAMEPAD_BUTTON.B]) movementSystem.toggleCrouch();
+    if (pressed[GAMEPAD_BUTTON.X]) equipmentSystem.doReload();
+    if (pressed[GAMEPAD_BUTTON.Y])
+      equipmentSystem.switchWeapon(equipmentSystem.nextWeapon(playerSystem.currentWeapon));
+    if (pressed[GAMEPAD_BUTTON.LB]) {
+      if (rulesSystem.currentGameMode() === 'infection')
+        infectionSystem.infectionAction(infectionSystem.localInfected ? 'ability' : 'frost');
+      else equipmentSystem.beginEquipmentAim(gearSystem.tacticalEquipment);
+    }
+    if (pressed[GAMEPAD_BUTTON.RB]) {
+      if (rulesSystem.currentGameMode() === 'infection')
+        infectionSystem.infectionAction(infectionSystem.localInfected ? 'ability' : 'frost');
+      else equipmentSystem.beginEquipmentAim(gearSystem.lethalEquipment);
+    }
+    if (released[GAMEPAD_BUTTON.LB] && combatSystem.equipmentAimKind() === gearSystem.tacticalEquipment)
+      equipmentSystem.releaseEquipmentAim();
+    if (released[GAMEPAD_BUTTON.RB] && combatSystem.equipmentAimKind() === gearSystem.lethalEquipment)
+      equipmentSystem.releaseEquipmentAim();
+  }
+  function configureInput() {
+    devicesSystem.joy = {
+      x: 0,
+      y: 0,
+      centerX: 0,
+      centerY: 0,
+    };
+    devicesSystem.look = {
+      x: 0,
+      y: 0,
+    };
+    devicesSystem.gameplayPointers = createPointerSessions(widgetsSystem.canvas, {
+      onCancel: (state) => touchSystem.releaseCanvasRole(state.id, false),
+    });
+    devicesSystem.akimboCycleSoundPlayed = {
+      left: false,
+      right: false,
+    };
+    devicesSystem.akimboReadyAt = {
+      left: 0,
+      right: 0,
+    };
+    devicesSystem.touchVisual = {
+      jumpUntil: 0,
+      fireUntil: 0,
+      reloadUntil: 0,
+      swapUntil: 0,
+      modeUntil: 0,
+      flashUntil: 0,
+      stickyUntil: 0,
+    };
+    devicesSystem.gamepadInput = createGamepadInput({
+      buttonThreshold: tuningSystem.CONTROLLER_TRIGGER_THRESHOLD,
+      onPoll: (sample) => devicesSystem.controllerRecording?.sample(sample),
+    });
+    devicesSystem.INPUT_MODE = Object.freeze({
+      TOUCH: 'touch',
+      KEYBOARD_MOUSE: 'keyboardMouse',
+      CONTROLLER: 'controller',
+    });
+    devicesSystem.gamepadFrame = devicesSystem.gamepadInput.poll();
+    devicesSystem.activeInputMode = identitySystem.isTouch
+      ? devicesSystem.INPUT_MODE.TOUCH
+      : devicesSystem.INPUT_MODE.KEYBOARD_MOUSE;
+    lastGamepadKey = devicesSystem.gamepadFrame.connected
+      ? `${devicesSystem.gamepadFrame.index}:${devicesSystem.gamepadFrame.id}`
+      : '';
+    widgetsSystem.appRoot.dataset.inputMode = devicesSystem.activeInputMode;
+  }
+  Object.assign(devicesSystem, {
+    controllerInputActive,
+    touchGameplayControlsVisible,
+    clearControllerGameplayInput,
+    setActiveInputMode,
+    activateTouchInputMode,
+    suspendGameplayInput,
+    touchRoleActive,
+    fireInputHeld,
+    updateGamepadInput,
+    configureInput,
+  });
+}

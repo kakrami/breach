@@ -47,14 +47,11 @@ export function rayBox(origin, dir, p, max = 60) {
   };
 }
 function boxFor(p) {
-  if (p.type === "round") return { ...p, w: p.r * 2, d: p.r * 2 };
+  if (p.type === 'round') return { ...p, w: p.r * 2, d: p.r * 2 };
   return p;
 }
 export function boxesOverlap(a, b, skin = 0.045) {
-  if (
-    (a.maxY ?? a.topY) <= (b.minY ?? b.bottomY) + skin ||
-    (b.maxY ?? b.topY) <= (a.minY ?? a.bottomY) + skin
-  )
+  if ((a.maxY ?? a.topY) <= (b.minY ?? b.bottomY) + skin || (b.maxY ?? b.topY) <= (a.minY ?? a.bottomY) + skin)
     return false;
   const aa = rad(a.rot || 0),
     ba = rad(b.rot || 0),
@@ -71,8 +68,7 @@ export function boxesOverlap(a, b, skin = 0.045) {
       br =
         (Math.abs(x * Math.cos(ba) + z * Math.sin(ba)) * b.w) / 2 +
         (Math.abs(-x * Math.sin(ba) + z * Math.cos(ba)) * b.d) / 2;
-    if (Math.abs((a.x - b.x) * x + (a.z - b.z) * z) >= ar + br - skin)
-      return false;
+    if (Math.abs((a.x - b.x) * x + (a.z - b.z) * z) >= ar + br - skin) return false;
   }
   return true;
 }

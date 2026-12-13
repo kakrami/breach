@@ -1,0 +1,116 @@
+import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=3.0.0';
+import { otherTeam } from '../team-model.js?v=3.0.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.0';
+export function installActionsSystem({
+  widgetsSystem,
+  builderSystem,
+  graphicsSystem,
+  librarySystem,
+  infectionSystem,
+  controlsSystem,
+  loadoutSystem,
+  adminSystem,
+  connectionSystem,
+  sessionSystem,
+  gearSystem,
+  matchSystem,
+  lobbySystem,
+  devicesSystem,
+  chatSystem,
+  lifecycleSystem,
+  roomsSystem,
+  actionsSystem,
+}) {
+  function openBuilder() {
+    return void builderSystem.openIntegratedMapBuilder();
+  }
+  function refreshRooms() {
+    roomsSystem.setStatus('');
+    void roomsSystem.refreshMatches({
+      reset: true,
+    });
+  }
+  function switchTeam() {
+    return adminSystem.requestTeamChange(
+      sessionSystem.godMode
+        ? otherTeam(sessionSystem.myTeam)
+        : sessionSystem.pendingTeam
+          ? sessionSystem.myTeam
+          : otherTeam(sessionSystem.myTeam),
+    );
+  }
+  function joinByCode() {
+    return roomsSystem.joinMatch(roomsSystem.normalizeCode(widgetsSystem.codeInput.value));
+  }
+  function editName() {
+    return chatSystem.openGameTextEditor(widgetsSystem.nameInput);
+  }
+  function enterCode() {
+    return chatSystem.openGameTextEditor(widgetsSystem.codeInput);
+  }
+  function showHostOptions() {
+    return adminSystem.openAdminPanel('gameplay');
+  }
+  function newMap() {
+    return builderSystem.openIntegratedMapBuilder();
+  }
+  function editMap() {
+    if (librarySystem.selectedLibraryMap?.id)
+      builderSystem.openIntegratedMapBuilder(librarySystem.selectedLibraryMap.id);
+  }
+  async function startMatch() {
+    if (controlsSystem.$('lobbyStartBtn').disabled) return;
+    if (
+      !sessionSystem.isMatchAdmin ||
+      connectionSystem.socket?.readyState !== WebSocket.OPEN ||
+      !matchAllowsLobbyEdits(matchSystem.matchState)
+    )
+      return;
+    infectionSystem.infectionStartProblem = '';
+    const setup = lobbySystem.collectLobbyStartSetup();
+    if (!setup) {
+      controlsSystem.$('lobbyStatus').textContent = `Maximum ${MAX_MATCH_BOTS} bots per match.`;
+      return;
+    }
+    const button = controlsSystem.$('lobbyStartBtn');
+    button.disabled = true;
+    controlsSystem.$('lobbyStatus').textContent = 'Preparing match…';
+    // Validate first. Fullscreen/input capture happens only for a setup that can actually start.
+    if (!(await lifecycleSystem.shell.prepareInputFromGesture())) {
+      button.disabled = false;
+      controlsSystem.$('lobbyStatus').textContent = 'Fullscreen / game input is required to start.';
+      return;
+    }
+    if (!(await graphicsSystem.prepareGameRuntime())) {
+      lifecycleSystem.shell.releaseInput?.('runtime-failure');
+      (
+        widgetsSystem.browserDocument.exitPointerLock || widgetsSystem.browserDocument.webkitExitPointerLock
+      )?.call(widgetsSystem.browserDocument);
+      devicesSystem.suspendGameplayInput('runtime-failure', lifecycleSystem.shell.snapshot());
+      lifecycleSystem.shell.enterLobby();
+      button.disabled = false;
+      controlsSystem.$('lobbyStatus').textContent =
+        'Game runtime could not be prepared. Your lobby is still available.';
+      return;
+    }
+    gearSystem.loadoutClasses = normalizeLoadoutClasses(setup.loadoutClasses, loadoutSystem.selectedLoadout());
+    loadoutSystem.rememberLoadoutClasses(gearSystem.loadoutClasses, setup.classId);
+    connectionSystem.send({
+      t: 'startMatch',
+      setup,
+    });
+    controlsSystem.$('lobbyStatus').textContent = 'Starting match…';
+  }
+  Object.assign(actionsSystem, {
+    openBuilder,
+    refreshRooms,
+    switchTeam,
+    joinByCode,
+    editName,
+    enterCode,
+    showHostOptions,
+    newMap,
+    editMap,
+    startMatch,
+  });
+}

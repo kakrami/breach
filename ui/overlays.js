@@ -1,0 +1,754 @@
+import { drawBenchmarkHud } from '../benchmark.js?v=3.0.0';
+import {
+  drawMatchScoreboard,
+  drawMatchDeath,
+  drawMatchTarget,
+  createMatchMenuController,
+} from '../match-menu-ui.js?v=3.0.0';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=3.0.0';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=3.0.0';
+import { loadoutClassById, KILLSTREAK_SPECS, normalizeKillstreakSelection } from '../game-config.js?v=3.0.0';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=3.0.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.0.0';
+export function installOverlaysSystem({
+  replaysSystem,
+  widgetsSystem,
+  mapsSystem,
+  tuningSystem,
+  rulesSystem,
+  infectionSystem,
+  loadoutSystem,
+  identitySystem,
+  hudSystem,
+  sessionSystem,
+  gearSystem,
+  matchSystem,
+  playerSystem,
+  opticsSystem,
+  movementSystem,
+  scoresSystem,
+  feedbackSystem,
+  traversalSystem,
+  combatSystem,
+  diagnosticsSystem,
+  actorsSystem,
+  rewardsSystem,
+  devicesSystem,
+  controllerNavigationSystem,
+  chatSystem,
+  minimapSystem,
+  benchmarkSystem,
+  lifecycleSystem,
+  overlaysSystem,
+  touchSystem,
+  navigationSystem,
+  equipmentSystem,
+  rewardEffectsSystem,
+  reticleSystem,
+}) {
+  let matchListOffset, matchCanvasLayoutKey;
+  matchListOffset = 0;
+  overlaysSystem.matchCanvasLayout = null;
+  matchCanvasLayoutKey = '';
+  overlaysSystem.matchCanvasShopScroll = 0;
+  overlaysSystem.matchCanvasShopReleasedPointer = false;
+  overlaysSystem.matchCanvasPointers = new Set();
+  function matchCanvasReady() {
+    return !!overlaysSystem.matchCanvasLayout && matchCanvasLayoutKey === hudSystem.matchCanvasCurrentKey();
+  }
+  function setMatchCanvasLayout(layout) {
+    const key = hudSystem.matchCanvasCurrentKey();
+    if (!key) return layout;
+    if (key !== matchCanvasLayoutKey) matchListOffset = 0;
+    if (key !== matchCanvasLayoutKey && layout.kind === 'shop') {
+      movementSystem.keys.clear();
+      touchSystem.resetTouchInput();
+      combatSystem.clearFireInput();
+      equipmentSystem.cancelEquipmentAction();
+      devicesSystem.clearControllerGameplayInput();
+      movementSystem.stopSlide();
+      movementSystem.cancelSprint();
+      devicesSystem.joy.x = devicesSystem.joy.y = 0;
+      playerSystem.jumpBufferedUntil = 0;
+      traversalSystem.traversalIntentUntil = 0;
+      traversalSystem.traversalConsumedIntentSeq = traversalSystem.traversalIntentSeq;
+      overlaysSystem.matchCanvasShopScroll = 0;
+      layout.scroll = 0;
+      if (
+        devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE &&
+        lifecycleSystem.playerPointerLocked()
+      ) {
+        overlaysSystem.matchCanvasShopReleasedPointer = true;
+        (
+          widgetsSystem.browserDocument.exitPointerLock || widgetsSystem.browserDocument.webkitExitPointerLock
+        )?.call(widgetsSystem.browserDocument);
+      }
+    }
+    overlaysSystem.matchCanvasLayout = layout;
+    matchCanvasLayoutKey = key;
+    overlaysSystem.matchCanvasMenus.setLayout(key, layout);
+    return layout;
+  }
+  function setMatchCustomization(value) {
+    const next = !!value;
+    if (next !== matchSystem.matchCustom) {
+      matchSystem.matchCustom = next;
+      hudSystem.hudLayout = null;
+      hudSystem.hudLastDraw = 0;
+    }
+  }
+  function matchCanvasOptions({ final = false, roundEnd = false } = {}) {
+    return {
+      scroll: matchCanvasReady() ? matchListOffset : 0,
+      ...matchScoreboardPresentation(matchSystem.matchState, {
+        final,
+        roundEnd,
+        selfId: identitySystem.clientId,
+        selfTeam: sessionSystem.myTeam,
+        custom: matchSystem.matchCustom,
+        rounds: INFECTION.rounds,
+        rows: final ? scoresSystem.allCombatStats() : undefined,
+      }),
+      w: hudSystem.viewW,
+      h: hudSystem.viewH,
+      safe: (hudSystem.hudLayout || hudSystem.computeHudLayout()).safe,
+      controller: devicesSystem.controllerInputActive(),
+      focusId: overlaysSystem.matchCanvasMenus.getFocus(),
+    };
+  }
+  function matchCanvasRows() {
+    const spec = rulesSystem.currentModeSpec(),
+      final = matchSystem.matchState.status === 'ended';
+    return scoresSystem.allCombatStats().map((p) => {
+      const infection = identitySystem.samePlayerId(p.id, identitySystem.clientId)
+        ? infectionSystem.localInfection
+        : infectionSystem.infectionActorStates.get(p.id);
+      return {
+        ...p,
+        infectionStats: infection?.[final ? 'infectionTotals' : 'infectionStats'],
+        survivalMs: infection?.[final ? 'survivalTotalMs' : 'survivalMs'],
+        color: relationshipColor(
+          relationshipFor({
+            self: identitySystem.samePlayerId(p.id, identitySystem.clientId),
+            bot: p.bot,
+            viewerTeam: sessionSystem.myTeam,
+            actorTeam: p.team,
+            teamBased: spec.teamBased,
+          }),
+        ),
+        teamLabel: spec.teamBased ? teamLabel(p.team) : '',
+      };
+    });
+  }
+  function matchCanvasSubtitle() {
+    return matchScoreboardPresentation(matchSystem.matchState, {
+      custom: matchSystem.matchCustom,
+      rounds: INFECTION.rounds,
+    }).subtitle;
+  }
+  function matchCanvasPointerDown(e) {
+    if (!matchCanvasReady()) return false;
+    if (e.button !== undefined && e.button !== 0) {
+      e.preventDefault();
+      return true;
+    }
+    const p = touchSystem.canvasPoint(e),
+      owned = overlaysSystem.matchCanvasMenus.pointerDown({
+        id: e.pointerId,
+        button: e.button ?? 0,
+        ...p,
+      });
+    if (owned) {
+      e.preventDefault();
+      overlaysSystem.matchCanvasPointers.add(e.pointerId);
+      try {
+        widgetsSystem.canvas.setPointerCapture(e.pointerId);
+      } catch {}
+      return true;
+    }
+    if (overlaysSystem.matchCanvasLayout.kind !== 'death') {
+      e.preventDefault();
+      return true;
+    }
+    return false;
+  }
+  function matchCanvasPointerMove(e) {
+    if (!overlaysSystem.matchCanvasPointers.has(e.pointerId)) return false;
+    e.preventDefault();
+    if (!matchCanvasReady()) overlaysSystem.matchCanvasMenus.pointerCancel(e.pointerId);
+    else
+      overlaysSystem.matchCanvasMenus.pointerMove({
+        id: e.pointerId,
+        ...touchSystem.canvasPoint(e),
+      });
+    return true;
+  }
+  function matchCanvasPointerEnd(e) {
+    if (!overlaysSystem.matchCanvasPointers.delete(e.pointerId)) return false;
+    e.preventDefault();
+    if (e.type === 'pointerup' && matchCanvasReady())
+      overlaysSystem.matchCanvasMenus.pointerUp({
+        id: e.pointerId,
+        ...touchSystem.canvasPoint(e),
+      });
+    else overlaysSystem.matchCanvasMenus.pointerCancel(e.pointerId);
+    try {
+      if (widgetsSystem.canvas.hasPointerCapture(e.pointerId))
+        widgetsSystem.canvas.releasePointerCapture(e.pointerId);
+    } catch {}
+    return true;
+  }
+  function matchCanvasHandleKey(e) {
+    if (!matchCanvasReady()) return false;
+    const supported = [
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Enter',
+      'Space',
+      'Escape',
+      'PageUp',
+      'PageDown',
+      'Home',
+      'End',
+    ];
+    if (!supported.includes(e.code)) {
+      if (
+        overlaysSystem.matchCanvasLayout.kind === 'shop' &&
+        [
+          'KeyW',
+          'KeyA',
+          'KeyS',
+          'KeyD',
+          'ShiftLeft',
+          'ShiftRight',
+          'KeyC',
+          'KeyR',
+          'KeyQ',
+          'KeyB',
+          'KeyF',
+          'KeyG',
+          'KeyH',
+        ].includes(e.code)
+      ) {
+        e.preventDefault();
+        return true;
+      }
+      return false;
+    }
+    e.preventDefault();
+    if (!(e.repeat && ['Enter', 'Space', 'Escape'].includes(e.code)))
+      overlaysSystem.matchCanvasMenus.key(e.code);
+    return true;
+  }
+  function matchCanvasHandleController(pressed, dt) {
+    if (!matchCanvasReady()) return false;
+    if (
+      controllerNavigationSystem.controllerScoreboardHeld &&
+      !devicesSystem.gamepadFrame.physicalHeld[GAMEPAD_BUTTON.VIEW]
+    ) {
+      controllerNavigationSystem.controllerScoreboardHeld = false;
+      scoresSystem.scoreboardOpen = false;
+      hudSystem.hudLastDraw = 0;
+      return true;
+    }
+    if (pressed[GAMEPAD_BUTTON.VIEW] && !scoresSystem.scoreboardOpen) {
+      controllerNavigationSystem.controllerScoreboardHeld = true;
+      scoresSystem.scoreboardOpen = true;
+      scoresSystem.scoreboardPage = 0;
+      hudSystem.hudLastDraw = 0;
+      return true;
+    }
+    if (overlaysSystem.matchCanvasLayout.kind === 'death' && pressed[GAMEPAD_BUTTON.Y]) {
+      if (rulesSystem.currentGameMode() === 'infection') infectionSystem.openInfectionArmory();
+      else loadoutSystem.openMatchLoadout();
+      return true;
+    }
+    if (overlaysSystem.matchCanvasLayout.kind === 'shop' && pressed[GAMEPAD_BUTTON.X]) {
+      infectionSystem.buyInfectionItem(infectionSystem.infectionShopIndex);
+      return true;
+    }
+    const nav = controllerNavigationSystem.controllerUiDirection(pressed);
+    overlaysSystem.matchCanvasMenus.gamepad({
+      A: pressed[GAMEPAD_BUTTON.A],
+      B: pressed[GAMEPAD_BUTTON.B],
+      LB: pressed[GAMEPAD_BUTTON.LB],
+      RB: pressed[GAMEPAD_BUTTON.RB],
+      UP: nav?.dy < 0,
+      DOWN: nav?.dy > 0,
+      LEFT: nav?.dx < 0,
+      RIGHT: nav?.dx > 0,
+      scrollY: devicesSystem.gamepadFrame.lookY,
+      dt,
+    });
+    devicesSystem.clearControllerGameplayInput();
+    return true;
+  }
+  function drawKillstreakPanel(c, r) {
+    if (!r) return;
+    const equipped = normalizeKillstreakSelection(gearSystem.killstreakSelection);
+    c.save();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = '800 11px system-ui';
+    c.shadowColor = 'rgba(0,0,0,.85)';
+    c.shadowBlur = 3;
+    equipped.forEach((kind, index) => {
+      const slot = r.slots[index],
+        ready = rewardsSystem.killstreakStatus.available.includes(kind),
+        selected = ready && rewardsSystem.killstreakSelected === kind;
+      const label =
+        kind === 'lightning'
+          ? 'LGT'
+          : kind === 'asteroids'
+            ? 'AST'
+            : kind === 'earthquake'
+              ? 'EQ'
+              : kind === 'solarnuke'
+                ? 'NUKE'
+                : KILLSTREAK_SPECS[kind].short;
+      const x = slot.x + slot.w / 2,
+        bottom = slot.y + slot.h;
+      c.fillStyle = ready ? tuningSystem.HUD_ACCENT : '#8c99a3';
+      c.fillText(label, x, bottom - 10);
+      if (selected) {
+        c.fillStyle = tuningSystem.HUD_ACCENT;
+        c.fillRect(x - 10, bottom - 3, 20, 2);
+      }
+    });
+    c.restore();
+  }
+  function drawKillstreakTargetingPlayers(c, r) {
+    const limit = minimapSystem.minimapWorldLimit(),
+      toX = (x) => r.x + (x / limit + 1) * 0.5 * r.w,
+      toY = (z) => r.y + (z / limit + 1) * 0.5 * r.h,
+      teamBased = rulesSystem.currentModeSpec().teamBased,
+      now = performance.now(),
+      pulse = 0.5 + 0.5 * Math.sin(now * 0.008),
+      targetRadius = Math.max(
+        4,
+        Number(KILLSTREAK_SPECS[rewardsSystem.killstreakTargeting?.kind]?.targetRadius) || 11,
+      ),
+      inside = [];
+    for (const rmt of actorsSystem.remotes.values()) {
+      if ((Number(rmt.hp) || 0) <= 0) continue;
+      const friendly = teamBased && rulesSystem.modeFriendly(rmt.team),
+        enemy = !friendly,
+        x = toX(rmt.group.position.x),
+        y = toY(rmt.group.position.z),
+        distance = Math.hypot(
+          rmt.group.position.x - rewardsSystem.killstreakTargeting.x,
+          rmt.group.position.z - rewardsSystem.killstreakTargeting.z,
+        );
+      if (enemy && distance <= targetRadius) inside.push(rmt);
+      c.save();
+      c.translate(x, y);
+      if (enemy) {
+        c.rotate(Math.PI / 4);
+        c.fillStyle = '#ff493f';
+        c.fillRect(-4.8, -4.8, 9.6, 9.6);
+        c.strokeStyle = `rgba(255,230,220,${0.72 + 0.28 * pulse})`;
+        c.lineWidth = 1.4;
+        c.strokeRect(-6.2, -6.2, 12.4, 12.4);
+      } else {
+        c.beginPath();
+        c.moveTo(0, -5.8);
+        c.lineTo(4.6, 4.6);
+        c.lineTo(0, 2.7);
+        c.lineTo(-4.6, 4.6);
+        c.closePath();
+        c.fillStyle = relationshipColor(rulesSystem.gameplayRelation(rmt.team, rmt.bot));
+        c.fill();
+        c.strokeStyle = '#dff4ff';
+        c.lineWidth = 1;
+        c.stroke();
+      }
+      c.restore();
+    }
+    if (movementSystem.position) {
+      const x = toX(movementSystem.position.x),
+        y = toY(movementSystem.position.z);
+      c.save();
+      c.translate(x, y);
+      c.rotate(-playerSystem.yaw);
+      c.beginPath();
+      c.moveTo(0, -6.6);
+      c.lineTo(5, 5.2);
+      c.lineTo(0, 3);
+      c.lineTo(-5, 5.2);
+      c.closePath();
+      c.fillStyle = rulesSystem.localDisplayColor();
+      c.fill();
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 1.3;
+      c.stroke();
+      c.restore();
+    }
+    return inside.length;
+  }
+  function drawKillstreakTargeting(c, w, h) {
+    if (!rewardsSystem.killstreakTargeting) return;
+    const spec = KILLSTREAK_SPECS[rewardsSystem.killstreakTargeting.kind] || KILLSTREAK_SPECS.asteroids,
+      targetRadius = Math.max(4, Number(spec.targetRadius) || 11),
+      enemies = [...actorsSystem.remotes.values()].filter(
+        (r) =>
+          (Number(r.hp) || 0) > 0 &&
+          !(rulesSystem.currentModeSpec().teamBased && rulesSystem.modeFriendly(r.team)) &&
+          Math.hypot(
+            r.group.position.x - rewardsSystem.killstreakTargeting.x,
+            r.group.position.z - rewardsSystem.killstreakTargeting.z,
+          ) <= targetRadius,
+      ).length;
+    const layout = drawMatchTarget(c, {
+        ...matchCanvasOptions(),
+        title: spec.name,
+        chosen: rewardsSystem.killstreakTargeting.chosen,
+        enemies,
+      }),
+      r = layout.map,
+      { x, y } = r,
+      size = r.w;
+    rewardsSystem.killstreakTargetRect = r;
+    rewardsSystem.killstreakTargetConfirmRect = layout.confirm;
+    rewardsSystem.killstreakTargetCancelRect = layout.cancel;
+    c.save();
+    c.beginPath();
+    c.rect(x, y, size, size);
+    c.clip();
+    c.drawImage(minimapSystem.getMinimapStatic(768, 768, mapsSystem.currentMapId), x, y, size, size);
+    c.fillStyle = 'rgba(255,64,30,.055)';
+    c.fillRect(x, y, size, size);
+    drawKillstreakTargetingPlayers(c, r);
+    const limit = minimapSystem.minimapWorldLimit(),
+      tx = x + (rewardsSystem.killstreakTargeting.x / limit + 1) * 0.5 * size,
+      ty = y + (rewardsSystem.killstreakTargeting.z / limit + 1) * 0.5 * size,
+      scatter = (targetRadius / (limit * 2)) * size;
+    c.strokeStyle = '#ff6f45';
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.arc(tx, ty, Math.max(12, scatter), 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,210,180,.88)';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.arc(tx, ty, Math.max(17, scatter + 6), 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(tx - 12, ty);
+    c.lineTo(tx + 12, ty);
+    c.moveTo(tx, ty - 12);
+    c.lineTo(tx, ty + 12);
+    c.stroke();
+    c.restore();
+  }
+  function drawCustomMatchLabel(c, L) {
+    if (!matchSystem.matchCustom) return;
+    c.save();
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.font = '750 10px system-ui';
+    c.fillStyle = '#e8c38b';
+    c.fillText('CUSTOM MATCH', L.kill.x, L.kill.y - 9);
+    c.restore();
+  }
+  function drawHud(now) {
+    const scopeAmount = opticsSystem.activeScopeMaskAmount(),
+      scoped = scopeAmount > 0.002,
+      scopeAnimating = scoped && scopeAmount < 0.998,
+      hudInterval = scopeAnimating ? 16 : devicesSystem.touchGameplayControlsVisible() ? 33 : 16,
+      scopeStateChanged = scoped !== hudSystem.hudLastScopeActive;
+    if (!scopeStateChanged && !scopeAnimating && now - hudSystem.hudLastDraw < hudInterval) return;
+    hudSystem.hudLastDraw = now;
+    hudSystem.hudLastScopeActive = scoped;
+    if (!hudSystem.hudLayout) hudSystem.hudLayout = hudSystem.computeHudLayout();
+    const c = hudSystem.hudCtx,
+      s = hudSystem.hudScale,
+      w = hudSystem.viewW,
+      h = hudSystem.viewH,
+      L = hudSystem.hudLayout,
+      toast = feedbackSystem.activeToast(now);
+    c.setTransform(s, 0, 0, s, 0, 0);
+    c.clearRect(0, 0, w, h);
+    c.textBaseline = 'middle';
+    if (replaysSystem.replayPlayback) {
+      replaysSystem.drawReplayHud(c, w, h);
+      hudSystem.hudTexture.needsUpdate = true;
+      return;
+    }
+    if (replaysSystem.replayPending?.kind === 'final') {
+      replaysSystem.drawReplayPendingHud(c, w, h);
+      hudSystem.hudTexture.needsUpdate = true;
+      return;
+    }
+    rewardEffectsSystem.drawKillstreakEnvironmentOverlay(c, w, h, now);
+    if (now < playerSystem.flashUntil) {
+      const a =
+        now < playerSystem.flashPeakUntil
+          ? 1
+          : Math.max(
+              0,
+              (playerSystem.flashUntil - now) /
+                Math.max(1, playerSystem.flashUntil - playerSystem.flashPeakUntil),
+            );
+      c.fillStyle = `rgba(255,255,255,${Math.min(0.96, a * 0.92)})`;
+      c.fillRect(0, 0, w, h);
+    }
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    const missingHealth = Math.max(
+        0,
+        Math.min(1, (infectionSystem.localMaxHp - playerSystem.hp) / infectionSystem.localMaxHp),
+      ),
+      hurtPulse = now < feedbackSystem.hurtUntil ? Math.max(0, (feedbackSystem.hurtUntil - now) / 700) : 0,
+      damageAlpha = Math.min(0.82, missingHealth * 0.58 + hurtPulse * 0.38);
+    if (damageAlpha > 0.01) {
+      const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.1, w / 2, h / 2, Math.max(w, h) * 0.72);
+      g.addColorStop(0, 'rgba(255,18,40,0)');
+      g.addColorStop(0.58, `rgba(255,18,40,${damageAlpha * 0.12})`);
+      g.addColorStop(0.82, `rgba(185,0,22,${damageAlpha * 0.42})`);
+      g.addColorStop(1, `rgba(125,0,16,${damageAlpha})`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+    }
+    feedbackSystem.drawBloodSplatter(c, w, h, now, missingHealth);
+    if (scoresSystem.scoreboardOpen) {
+      scoresSystem.drawScoreboard(c, L);
+      hudSystem.drawNetworkDiagnostics(c, w, h);
+      hudSystem.hudTexture.needsUpdate = true;
+      return;
+    }
+    if (infectionSystem.infectionBuying()) {
+      scoresSystem.drawInfectionShop(c, w, h);
+      hudSystem.hudTexture.needsUpdate = true;
+      return;
+    }
+    if (!matchAllowsMovement(matchSystem.matchState)) {
+      scoresSystem.drawMatchStatus(c, w, h);
+      if (touchSystem.phaseMenuVisible()) {
+        scoresSystem.drawScoreboardButton(c, L.team);
+        reticleSystem.drawMenuButton(c, L.menu);
+      }
+      hudSystem.drawNetworkDiagnostics(c, w, h);
+      hudSystem.hudTexture.needsUpdate = true;
+      return;
+    }
+    if (playerSystem.hp <= 0) {
+      drawDeathScreen(c, L, w, h, now);
+      hudSystem.drawNetworkDiagnostics(c, w, h);
+      hudSystem.hudTexture.needsUpdate = true;
+      return;
+    }
+    if (hudSystem.combatOverviewVisible(scopeAmount)) {
+      minimapSystem.drawKillFeed(
+        c,
+        benchmarkSystem.benchmark.active
+          ? {
+              ...L.kill,
+              y: L.kill.y + 23,
+            }
+          : L.kill,
+        now,
+      );
+      minimapSystem.drawMiniMap(c, L.map);
+      scoresSystem.drawTeamBar(c, L.team);
+      scoresSystem.drawTeamIndicator(c, L.teamIndicator);
+      drawCustomMatchLabel(c, L);
+      if (rulesSystem.currentGameMode() !== 'infection') drawKillstreakPanel(c, L.streak);
+    }
+    if (scoped) {
+      reticleSystem.drawScopeMask(c, w, h, scopeAmount);
+      reticleSystem.drawThermalOptic(c, w, h, opticsSystem.thermalOpticAmount());
+    }
+    reticleSystem.drawMenuButton(c, L.menu);
+    scoresSystem.drawAmmo(c, L.ammo);
+    scoresSystem.drawInfectionShop(c, w, h);
+    feedbackSystem.drawDamageIndicators(c, w, h, now);
+    chatSystem.drawChatFeed(c, L, w, h, now);
+    if (identitySystem.isTouch) chatSystem.drawChatButton(c, L.chat);
+    if (chatSystem.chatOpen) scoresSystem.activeAnnouncer(now);
+    else scoresSystem.drawAnnouncer(c, L, now);
+    if (devicesSystem.touchGameplayControlsVisible()) reticleSystem.drawTouchControls(c, L, now);
+    feedbackSystem.drawActionFeedback(c, L, now);
+    if (toast) {
+      c.font = '800 11px system-ui';
+      const toastLabel = chatSystem.clipHudText(c, toast.text, Math.max(70, L.notice.w - 20)),
+        tw = Math.min(L.notice.w, c.measureText(toastLabel).width + 24),
+        tx = L.notice.x + (L.notice.w - tw) / 2,
+        ty = L.notice.y;
+      reticleSystem.roundRect(c, tx, ty, tw, L.notice.h, 8, tuningSystem.HUD_SURFACE, tuningSystem.HUD_LINE);
+      c.fillStyle = '#fff';
+      c.textAlign = 'center';
+      c.fillText(toastLabel, tx + tw / 2, ty + L.notice.h / 2);
+    }
+    const hitActive = now < feedbackSystem.hitUntil,
+      headshotHit = now < feedbackSystem.headshotUntil,
+      scopeReticle = opticsSystem.activeScopeReticleAmount();
+    if (scopeReticle > 0.002) {
+      reticleSystem.drawScopeReticle(c, w, h, hitActive, headshotHit, scopeReticle);
+      reticleSystem.drawSniperBreathMeter(c, w, h);
+    } else
+      reticleSystem.drawWeaponCrosshair(
+        c,
+        w / 2,
+        h / 2,
+        playerSystem.currentWeapon,
+        hitActive,
+        opticsSystem.adsBlend,
+        headshotHit,
+      );
+    if (hitActive) reticleSystem.drawHitConfirm(c, w / 2, h / 2, now);
+    if (rewardsSystem.killstreakTargeting) drawKillstreakTargeting(c, w, h);
+    hudSystem.drawNetworkDiagnostics(c, w, h);
+    if (benchmarkSystem.benchmark.active && !chatSystem.chatOpen && !rewardsSystem.killstreakTargeting)
+      drawBenchmarkHud(
+        c,
+        benchmarkSystem.benchmark.active,
+        L.kill.x,
+        diagnosticsSystem.diagnosticsRecordingEnabled() ? 92 : L.kill.y,
+      );
+    hudSystem.hudTexture.needsUpdate = true;
+  }
+  function drawDeathScreen(c, L, w, h, now) {
+    c.fillStyle = 'rgba(24,3,8,.60)';
+    c.fillRect(0, 0, w, h);
+    scoresSystem.drawTeamBar(c, L.team);
+    minimapSystem.drawMiniMap(c, L.map);
+    reticleSystem.drawMenuButton(c, L.menu);
+    const coop = !!rulesSystem.currentModeSpec().cooperative,
+      total =
+        rulesSystem.currentGameMode() === 'infection'
+          ? INFECTION.respawnMs
+          : Math.max(500, Number(rulesSystem.worldSettings.combat.respawnMs) || 3000),
+      remain = Math.max(0, playerSystem.wastedUntil - matchSystem.serverNow()),
+      progress = Math.max(0, Math.min(1, 1 - remain / total)),
+      details = [];
+    if (opticsSystem.lastWastedWeapon) details.push(scoresSystem.weaponLabel(opticsSystem.lastWastedWeapon));
+    if (opticsSystem.lastWastedHeadshot) details.push('HEADSHOT');
+    if (opticsSystem.lastWastedDistance >= 1) details.push(`${opticsSystem.lastWastedDistance.toFixed(1)} m`);
+    const classId = gearSystem.pendingClassId || gearSystem.activeClassId,
+      classInfo = loadoutClassById(gearSystem.loadoutClasses, classId, loadoutSystem.selectedLoadout()),
+      showNext =
+        !!gearSystem.pendingLoadout ||
+        (!!gearSystem.pendingClassId && gearSystem.pendingClassId !== gearSystem.activeClassId),
+      infection = rulesSystem.currentGameMode() === 'infection';
+    const layout = setMatchCanvasLayout(
+      drawMatchDeath(c, {
+        ...matchCanvasOptions(),
+        attacker: opticsSystem.lastWastedBy,
+        detail: details.join(' · '),
+        nextLoadout: infection
+          ? infectionClass(infectionSystem.localInfection.infectionNextClass).label
+          : showNext
+            ? String(classInfo?.name || 'CLASS').toUpperCase()
+            : '',
+        progress: coop ? 0 : progress,
+        status: infection
+          ? remain > 120
+            ? `RESPAWN ${Math.max(1, Math.ceil(remain / 1000))}`
+            : 'FINDING A SAFE SPAWN'
+          : coop
+            ? 'RETURNING NEXT WAVE'
+            : remain > 120
+              ? `RESPAWN ${Math.max(1, Math.ceil(remain / 1000))}`
+              : 'RESPAWNING',
+        allowLoadout: !infection || infectionSystem.localInfected,
+        loadoutLabel: infection ? 'CHOOSE NEXT SPAWN CLASS' : '',
+        backdrop: false,
+      }),
+    );
+    L.deathLoadout = layout.loadout;
+  }
+  function drawFinalStandings(c, w, h, returnIn) {
+    const footerLines = [
+      ...(rulesSystem.currentGameMode() === 'infection'
+        ? [
+            `YOUR SURVIVAL ${matchSurvivalText(infectionSystem.localInfection.survivalTotalMs)} · ${infectionSystem.localCash} CREDITS`,
+          ]
+        : []),
+      returnIn > 0 ? `LOBBY IN ${returnIn}s` : 'RETURNING TO LOBBY',
+    ];
+    const layout = setMatchCanvasLayout(
+      drawMatchScoreboard(c, {
+        ...matchCanvasOptions({
+          final: true,
+        }),
+        rows: matchCanvasRows(),
+        selfId: identitySystem.clientId,
+        page: scoresSystem.scoreboardPage,
+        kind: 'results',
+        footerLines,
+      }),
+    );
+    scoresSystem.scoreboardPage = layout.page;
+    scoresSystem.scoreboardPanel = {
+      ...layout.panel,
+      ...layout,
+    };
+  }
+  function createMatchMenus() {
+    overlaysSystem.matchCanvasMenus = createMatchMenuController({
+      onScroll(value, layout) {
+        if (layout.kind === 'shop') overlaysSystem.matchCanvasShopScroll = value;
+        else matchListOffset = value;
+        hudSystem.hudLastDraw = 0;
+      },
+      onPage(value) {
+        scoresSystem.scoreboardPage = value;
+        hudSystem.hudLastDraw = 0;
+      },
+      onTab(direction, layout) {
+        if (layout?.kind === 'shop') {
+          const tabs = infectionSystem.infectionTabs();
+          infectionSystem.setInfectionTab(
+            tabs[
+              (tabs.findIndex((t) => t.id === infectionSystem.infectionShopTab) + direction + tabs.length) %
+                tabs.length
+            ].id,
+          );
+        }
+      },
+      onFocus(id, layout) {
+        if (layout?.kind === 'shop') {
+          const row = layout.focusTargets.find((row) => row.id === id);
+          if (Number.isInteger(row?.index)) infectionSystem.infectionShopIndex = row.index;
+        }
+        hudSystem.hudLastDraw = 0;
+      },
+      onAction(action, target) {
+        if (action === 'shopTab') infectionSystem.setInfectionTab(target.tab);
+        else if (action === 'buy') infectionSystem.buyInfectionItem(target.index);
+        else if (action === 'loadout') {
+          if (rulesSystem.currentGameMode() === 'infection') infectionSystem.openInfectionArmory();
+          else loadoutSystem.openMatchLoadout();
+        }
+        hudSystem.hudLastDraw = 0;
+      },
+      onBack(layout) {
+        if (layout.kind === 'scoreboard') {
+          controllerNavigationSystem.controllerScoreboardHeld = false;
+          scoresSystem.scoreboardOpen = false;
+        } else if (layout.kind === 'shop') infectionSystem.closeInfectionSupply();
+        else if (layout.kind !== 'results') navigationSystem.openPause();
+        hudSystem.hudLastDraw = 0;
+      },
+    });
+  }
+  Object.assign(overlaysSystem, {
+    matchCanvasReady,
+    setMatchCanvasLayout,
+    setMatchCustomization,
+    matchCanvasOptions,
+    matchCanvasRows,
+    matchCanvasSubtitle,
+    matchCanvasPointerDown,
+    matchCanvasPointerMove,
+    matchCanvasPointerEnd,
+    matchCanvasHandleKey,
+    matchCanvasHandleController,
+    drawHud,
+    drawFinalStandings,
+    createMatchMenus,
+  });
+}

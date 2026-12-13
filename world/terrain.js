@@ -1,0 +1,388 @@
+import { COVER, naturalParts } from '../collision-primitives.js?v=3.0.0';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=3.0.0';
+import { authoredYaw } from '../geometry-contract.js?v=3.0.0';
+import { ladderFrame } from '../movement-model.js?v=3.0.0';
+export function installTerrainSystem({
+  mapsSystem,
+  graphicsSystem,
+  trajectorySystem,
+  scenerySystem,
+  terrainSystem,
+}) {
+  function addBoundaryWallsBatch(mat) {
+    const transforms = mapsSystem.worldGeometry.STATIC_PARTS.filter((p) => p.role === 'arenaBoundary').map(
+      (p) => ({
+        x: p.x,
+        y: (p.minY + p.maxY) / 2,
+        z: p.z,
+        sx: p.w,
+        sy: p.maxY - p.minY,
+        sz: p.d,
+      }),
+    );
+    scenerySystem.addStaticInstancedMesh(new graphicsSystem.THREE.BoxGeometry(1, 1, 1), mat, transforms);
+  }
+  function addLaddersBatch() {
+    if (!mapsSystem.LADDERS.length) return;
+    const metal = scenerySystem.worldMat(0x8d8170, 'rustedMetal', 0.82, 0.35);
+    for (const ladder of mapsSystem.LADDERS) {
+      const frame = ladderFrame(ladder);
+      if (!frame) continue;
+      const g = new graphicsSystem.THREE.Group(),
+        height = Math.max(0.8, ladder.topY - ladder.bottomY),
+        cx = ladder.x + frame.nx * 0.05,
+        cz = ladder.z + frame.nz * 0.05;
+      g.position.set(cx, ladder.bottomY, cz);
+      graphicsSystem.worldRoot.add(g);
+      const horizontal = Math.abs(frame.tx) > 0.5;
+      const railOffset = ladder.width * 0.43;
+      for (const side of [-1, 1]) {
+        const rail = new graphicsSystem.THREE.Mesh(
+          new graphicsSystem.THREE.CylinderGeometry(0.045, 0.045, height, 8),
+          metal,
+        );
+        rail.position.set(frame.tx * railOffset * side, height / 2, frame.tz * railOffset * side);
+        g.add(rail);
+      }
+      const rungCount = Math.max(4, Math.floor(height / 0.34));
+      for (let i = 0; i <= rungCount; i++) {
+        const rung = new graphicsSystem.THREE.Mesh(
+          new graphicsSystem.THREE.CylinderGeometry(0.032, 0.032, ladder.width * 0.9, 8),
+          metal,
+        );
+        rung.position.y = 0.18 + (height - 0.36) * (i / rungCount);
+        rung.quaternion.setFromUnitVectors(
+          new graphicsSystem.THREE.Vector3(0, 1, 0),
+          new graphicsSystem.THREE.Vector3(frame.tx, 0, frame.tz),
+        );
+        g.add(rung);
+      }
+    }
+  }
+  function authoredPropRole(role) {
+    const r = String(role || '');
+    if (r.includes('Wheel')) return 'wheel';
+    if (r.startsWith('burntCar') || r.startsWith('burntBus'))
+      return r.includes('Cabin') || r.includes('Upper') ? 'vehicleUpper' : 'vehicleBody';
+    if (r.startsWith('fuelTank')) return 'fuelTank';
+    if (r.startsWith('dumpster')) return 'dumpster';
+    if (r.startsWith('checkpoint')) return 'checkpoint';
+    if (r === 'sandbag') return 'sandbag';
+    if (r === 'brokenWall') return 'brokenWall';
+    if (r === 'crate') return 'crate';
+    if (r === 'pipe') return 'pipe';
+    if (r === 'tank') return 'tank';
+    if (r === 'shed') return 'shed';
+    if (r === 'barrier' || r === 'boundary') return 'concrete';
+    if (r === 'containerBlue') return 'containerBlue';
+    if (r === 'containerRed') return 'containerRed';
+    if (r === 'containerGreen') return 'containerGreen';
+    if (r === 'containerTan') return 'containerTan';
+    return 'default';
+  }
+  function authoredPropMaterials() {
+    return {
+      wheel: new graphicsSystem.THREE.MeshStandardMaterial({
+        color: 0x111213,
+        roughness: 1,
+      }),
+      vehicleBody: scenerySystem.worldMat(0x252728, 'charredMetal', 0.94, 0.12),
+      vehicleUpper: scenerySystem.worldMat(0x5f4030, 'rustedMetal', 0.97, 0.04),
+      fuelTank: scenerySystem.worldMat(0x485056, 'paintedMetal', 0.84, 0.18),
+      dumpster: scenerySystem.worldMat(0x303438, 'charredMetal', 0.92, 0.12),
+      checkpoint: scenerySystem.worldMat(0x76523a, 'rustedMetal', 0.96, 0.05),
+      sandbag: scenerySystem.worldMat(0x8b7753, 'sandbag', 1, 0),
+      brokenWall: scenerySystem.worldMat(0x8e8a80, 'concrete', 0.98, 0),
+      crate: scenerySystem.worldMat(0x755437, 'wood', 0.96, 0),
+      pipe: scenerySystem.worldMat(0x6d665d, 'rustedMetal', 0.76, 0.18),
+      tank: scenerySystem.worldMat(0x82755f, 'rustedMetal', 0.8, 0.12),
+      shed: scenerySystem.worldMat(0x765744, 'corrugatedMetal', 0.88, 0.08),
+      concrete: scenerySystem.worldMat(0x9a8b70, 'concrete', 0.96, 0),
+      containerBlue: scenerySystem.worldMat(0x385f78, 'corrugatedMetal', 0.82, 0.06),
+      containerRed: scenerySystem.worldMat(0x8a473f, 'corrugatedMetal', 0.84, 0.06),
+      containerGreen: scenerySystem.worldMat(0x4f6d58, 'corrugatedMetal', 0.86, 0.06),
+      containerTan: scenerySystem.worldMat(0x847457, 'corrugatedMetal', 0.88, 0.05),
+      default: scenerySystem.worldMat(0x6f706d, 'concrete', 0.95, 0),
+    };
+  }
+  function addCanonicalAuthoredStaticProps() {
+    const parts = mapsSystem.worldGeometry?.STATIC_PARTS;
+    if (!Array.isArray(parts) || !parts.length) return false;
+    const unitBox = new graphicsSystem.THREE.BoxGeometry(1, 1, 1),
+      unitRound = new graphicsSystem.THREE.CylinderGeometry(1, 1, 1, COVER.round.sides),
+      boxGroups = new Map(),
+      roundGroups = new Map();
+    const roleKey = authoredPropRole,
+      materials = authoredPropMaterials();
+    const push = (map, key, t) => {
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(t);
+    };
+    for (const part of parts) {
+      if (part.role === 'arenaBoundary') continue;
+      const key = roleKey(part.role),
+        bottom = Number(part.minY ?? part.bottomY),
+        top = Number(part.maxY ?? part.topY),
+        h = top - bottom;
+      if (!(h > 0)) continue;
+      if (part.type === 'round')
+        push(roundGroups, key, {
+          x: part.x,
+          y: (bottom + top) / 2,
+          z: part.z,
+          sx: part.r,
+          sy: h,
+          sz: part.r,
+        });
+      else
+        push(boxGroups, key, {
+          x: part.x,
+          y: (bottom + top) / 2,
+          z: part.z,
+          sx: part.w,
+          sy: h,
+          sz: part.d,
+          ry: authoredYaw(part.rot),
+        });
+    }
+    for (const [key, transforms] of boxGroups)
+      scenerySystem.addStaticInstancedMesh(unitBox, materials[key] || materials.default, transforms);
+    for (const [key, transforms] of roundGroups)
+      scenerySystem.addStaticInstancedMesh(unitRound, materials[key] || materials.default, transforms);
+    return true;
+  }
+  function addStaticBoxesBatch(mat) {
+    addCanonicalAuthoredStaticProps();
+    for (const o of mapsSystem.STATIC_BOXES)
+      trajectorySystem.mapObstacles.push({
+        type: 'box',
+        x: o.x,
+        z: o.z,
+        w: o.w,
+        d: o.d,
+        rot: o.rot || 0,
+      });
+  }
+  function addPyramidsBatch(mat) {
+    const transforms = [];
+    for (const p of mapsSystem.PYRAMIDS) {
+      const radius = p.base / Math.sqrt(2),
+        ground = p.minY;
+      transforms.push({
+        x: p.x,
+        y: ground + p.h / 2,
+        z: p.z,
+        ry: Math.PI / 4,
+        sx: radius,
+        sy: p.h,
+        sz: radius,
+      });
+      trajectorySystem.mapObstacles.push({
+        type: 'pyramid',
+        x: p.x,
+        z: p.z,
+        base: p.base,
+      });
+    }
+    scenerySystem.addStaticInstancedMesh(new graphicsSystem.THREE.ConeGeometry(1, 1, 4, 1), mat, transforms);
+  }
+  function naturalVisualBatches(objects, baseHeight) {
+    const batches = {
+      trunk: [],
+      crown: [],
+      bush: [],
+      rock: [],
+    };
+    for (const o of objects) for (const part of naturalParts(o, baseHeight(o))) batches[part.shape].push(part);
+    return [batches.trunk, batches.crown, batches.bush, batches.rock];
+  }
+  function naturalVisualGeometries() {
+    const { trunk, crown, bush, rock } = COVER;
+    return [
+      new graphicsSystem.THREE.CylinderGeometry(trunk.topRatio, 1, 1, trunk.sides),
+      new graphicsSystem.THREE.ConeGeometry(1, 1, crown.sides),
+      new graphicsSystem.THREE.SphereGeometry(1, bush.sides, bush.rings),
+      new graphicsSystem.THREE.CylinderGeometry(rock.topRatio, 1, 1, rock.sides, 2, false),
+    ];
+  }
+  function addNaturalObstaclesBatch(trunkMat, leafMat, bushMat, rockMat) {
+    const batches = naturalVisualBatches(mapsSystem.NATURAL_OBSTACLES, (o) =>
+        mapsSystem.naturalGroundBase(o.type, o.x, o.z, o.r),
+      ),
+      geometries = naturalVisualGeometries(),
+      materials = [trunkMat, leafMat, bushMat, rockMat];
+    for (const o of mapsSystem.NATURAL_OBSTACLES)
+      trajectorySystem.mapObstacles.push({
+        type: o.type,
+        x: o.x,
+        z: o.z,
+        r: o.r,
+        h: o.h,
+      });
+    for (let i = 0; i < 4; i++)
+      scenerySystem.addStaticInstancedMesh(
+        geometries[i],
+        materials[i],
+        batches[i],
+        i >= 2
+          ? {
+              castShadow: false,
+              receiveShadow: false,
+            }
+          : {},
+      );
+  }
+  function addBuildingsBatch() {
+    const unitBox = new graphicsSystem.THREE.BoxGeometry(1, 1, 1);
+    for (let index = 0; index < mapsSystem.BUILDINGS.length; index++) {
+      const b = mapsSystem.BUILDINGS[index],
+        geometry = mapsSystem.BUILDING_GEOMETRY[index];
+      const buildingStyle = BUILDING_MATERIALS[b.style] || BUILDING_MATERIALS.industrial;
+      const materials = {
+        wall: scenerySystem.worldMat(
+          buildingStyle
+            ? buildingStyle[0]
+            : mapsSystem.currentMapId === 'rig'
+              ? b.tall
+                ? 0x6f6250
+                : 0x89735b
+              : mapsSystem.currentMapId === 'depot'
+                ? b.tall
+                  ? 0x7d8589
+                  : 0x919698
+                : b.tall
+                  ? 0x929aa0
+                  : 0xa8adb0,
+          scenerySystem.buildingWallTexture(b.style),
+          0.92,
+          b.style === 'industrial' || b.style === 'warehouse' ? 0.05 : 0,
+        ),
+        trim: scenerySystem.worldMat(
+          buildingStyle
+            ? buildingStyle[1]
+            : mapsSystem.currentMapId === 'rig'
+              ? b.tall
+                ? 0x3b3229
+                : 0x514336
+              : mapsSystem.currentMapId === 'depot'
+                ? b.tall
+                  ? 0x30383d
+                  : 0x41494e
+                : b.tall
+                  ? 0x39444d
+                  : 0x4f5961,
+          'paintedMetal',
+          0.78,
+          0.1,
+        ),
+        floor: scenerySystem.worldMat(
+          buildingStyle
+            ? buildingStyle[2]
+            : mapsSystem.currentMapId === 'rig'
+              ? 0x5b5145
+              : mapsSystem.currentMapId === 'depot'
+                ? 0x5d6264
+                : 0x6d7478,
+          'concrete',
+          0.97,
+          0,
+        ),
+      };
+      const groups = {
+        wall: [],
+        trim: [],
+        floor: [],
+      };
+      for (const part of geometry.parts) {
+        const h = part.topY - part.bottomY,
+          key =
+            part.role === 'wall'
+              ? 'wall'
+              : part.role === 'trim' ||
+                  part.role === 'rail' ||
+                  part.role === 'roof' ||
+                  part.role === 'stairSide'
+                ? 'trim'
+                : 'floor';
+        groups[key].push({
+          x: part.x,
+          y: (part.bottomY + part.topY) / 2,
+          z: part.z,
+          sx: part.w,
+          sy: h,
+          sz: part.d,
+          ry: authoredYaw(part.rot),
+        });
+      }
+      for (const key of ['wall', 'trim', 'floor'])
+        scenerySystem.addStaticInstancedMesh(unitBox, materials[key], groups[key]);
+      trajectorySystem.mapObstacles.push({
+        type: 'box',
+        x: b.x,
+        z: b.z,
+        w: b.w,
+        d: b.d,
+        rot: b.rot || 0,
+      });
+    }
+    const elevationRoles = new Set(['platform', 'overpass', 'overpassSupport', 'rampStep', 'stairStep']),
+      elevationTransforms = [];
+    for (const part of (mapsSystem.worldGeometry.ELEVATION_GEOMETRY || []).flatMap((g) => g.parts))
+      if (elevationRoles.has(part.role))
+        elevationTransforms.push({
+          x: part.x,
+          y: (part.bottomY + part.topY) / 2,
+          z: part.z,
+          sx: part.w,
+          sy: part.topY - part.bottomY,
+          sz: part.d,
+          ry: authoredYaw(part.rot),
+        });
+    if (elevationTransforms.length)
+      scenerySystem.addStaticInstancedMesh(
+        unitBox,
+        scenerySystem.worldMat(0x68757c, 'concrete', 0.92, 0.03),
+        elevationTransforms,
+      );
+  }
+  function addMarkersBatch(mat) {
+    const transforms = [];
+    for (const [x, z] of [
+      [-102, -102],
+      [102, -102],
+      [-102, 102],
+      [102, 102],
+      [0, -108],
+      [108, 0],
+      [0, 108],
+      [-108, 0],
+    ])
+      transforms.push({
+        x,
+        y: mapsSystem.terrainHeight(x, z) + 2.6,
+        z,
+      });
+    scenerySystem.addStaticInstancedMesh(
+      new graphicsSystem.THREE.CylinderGeometry(0.28, 0.4, 5.2, 10),
+      mat,
+      transforms,
+      {
+        castShadow: false,
+        receiveShadow: false,
+      },
+    );
+  }
+  Object.assign(terrainSystem, {
+    addBoundaryWallsBatch,
+    addLaddersBatch,
+    authoredPropRole,
+    authoredPropMaterials,
+    addStaticBoxesBatch,
+    addPyramidsBatch,
+    naturalVisualBatches,
+    naturalVisualGeometries,
+    addNaturalObstaclesBatch,
+    addBuildingsBatch,
+    addMarkersBatch,
+  });
+}
