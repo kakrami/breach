@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=3.0.0';
+import { createRoomBrowser } from '../room-discovery.js?v=3.0.1';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -7,8 +7,8 @@ import {
   loadoutClassById,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=3.0.0';
-import { createBotDecoder } from './botDecoder.js?v=3.0.0';
+} from '../game-config.js?v=3.0.1';
+import { createBotDecoder } from './botDecoder.js?v=3.0.1';
 export function installRoomsSystem({
   widgetsSystem,
   preferencesSystem,
@@ -323,8 +323,9 @@ export function installRoomsSystem({
     const decode = createBotDecoder();
     ws.addEventListener('message', (e) => {
       if (ws !== connectionSystem.socket) return;
+      let m;
       try {
-        const m = decode(JSON.parse(e.data));
+        m = decode(JSON.parse(e.data));
         if (!m) return;
         if (m.t === 'moveAck') {
           const held = connectionSystem.movementWatch.held;
@@ -372,6 +373,16 @@ export function installRoomsSystem({
       } catch (error) {
         metricsSystem.netDiag.messageErrors++;
         console.error('WebSocket message handling failed', error);
+        // A received welcome is not a completed join. Unwind only this socket's attempt.
+        if (m?.t === 'welcome' && !reconnecting && current() && ws === connectionSystem.socket) {
+          const reason = 'Could not open the lobby. Please try again.';
+          connectionSystem.cancelInitialConnection(reason);
+          try {
+            navigationSystem.leaveMatch();
+          } finally {
+            setStatus(reason, 'error');
+          }
+        }
       }
     });
     ws.addEventListener('close', (e) => {

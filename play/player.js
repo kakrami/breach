@@ -1,9 +1,9 @@
-import { createMotion } from '../view-motion.js?v=3.0.0';
-import { CROUCH_HEIGHT } from '../game-config.js?v=3.0.0';
+import { unit as clamp01 } from '../game-feel.js?v=3.0.1';
+import { createMotion } from '../view-motion.js?v=3.0.1';
+import { CROUCH_HEIGHT } from '../game-config.js?v=3.0.1';
 export function installPlayerSystem({
   preferencesSystem,
   mapsSystem,
-  graphicsSystem,
   tuningSystem,
   identitySystem,
   gearSystem,
@@ -85,7 +85,7 @@ export function installPlayerSystem({
     };
   }
   function smoothstep01(value) {
-    const t = graphicsSystem.THREE.MathUtils.clamp(value, 0, 1);
+    const t = clamp01(value);
     return t * t * (3 - 2 * t);
   }
   function resetViewVertical() {

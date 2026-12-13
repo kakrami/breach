@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=3.0.0';
+} from '../game-config.js?v=3.0.1';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=3.0.0';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.0';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.0';
+} from '../team-model.js?v=3.0.1';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.1';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.1';
 export function installLobbySystem({
   widgetsSystem,
   builderSystem,
@@ -904,7 +904,6 @@ export function installLobbySystem({
   }
   function showLobby() {
     connectionSystem.movementWatch.reset();
-    connectionSystem.finishInitialConnectionAttempt();
     const leave = controlsSystem.$('leaveBtn');
     if (leave) {
       leave.disabled = false;
@@ -914,6 +913,7 @@ export function installLobbySystem({
     lifecycleSystem.shell.enterLobby();
     refreshLobbyDraftOwnership();
     syncLobby();
+    connectionSystem.finishInitialConnectionAttempt();
     const url = new URL(location.href);
     url.searchParams.set('room', sessionSystem.currentRoom);
     history.replaceState(null, '', url);

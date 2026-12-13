@@ -1,16 +1,16 @@
-import { groundStep, touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=3.0.0';
-import { actorDimensions } from '../actor-rules.js?v=3.0.0';
-import { infectionAbilityActive } from '../infection-rules.js?v=3.0.0';
-import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER, GROUND_FOLLOW_DROP } from '../game-config.js?v=3.0.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.0';
+import { groundStep, touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=3.0.1';
+import { actorDimensions } from '../actor-rules.js?v=3.0.1';
+import { infectionAbilityActive } from '../infection-rules.js?v=3.0.1';
+import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER, GROUND_FOLLOW_DROP } from '../game-config.js?v=3.0.1';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.1';
 import {
   advanceVerticalMotion,
   advanceKnockback,
   sweepHorizontalMovement,
   createTraversalPlan,
   traversalPose,
-} from '../movement-model.js?v=3.0.0';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.0.0';
+} from '../movement-model.js?v=3.0.1';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.0.1';
 export function installMovementSystem({
   builderSystem,
   mapsSystem,

@@ -1,6 +1,6 @@
-import { markerShape } from '../game-feel.js?v=3.0.0';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=3.0.0';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=3.0.0';
+import { markerShape } from '../game-feel.js?v=3.0.1';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=3.0.1';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=3.0.1';
 export function installReticleSystem({
   graphicsSystem,
   tuningSystem,
@@ -239,6 +239,8 @@ export function installReticleSystem({
     }
   }
   function syncThermalOpticSignatures() {
+    // A lobby can receive its roster before the 3D scene exists.
+    if (!graphicsSystem.engineReady || !actorsSystem.remotes.size) return;
     const mode = opticsSystem.thermalOpticMode(),
       active = !!mode && opticsSystem.thermalOpticScopeAmount() > 0.9 && playerSystem.hp > 0;
     for (const r of actorsSystem.remotes.values()) {

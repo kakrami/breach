@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=3.0.0';
+import { mergeRoomResult } from '../match-results.js?v=3.0.1';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -9,10 +9,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=3.0.0';
-import { teamLabel } from '../team-model.js?v=3.0.0';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.0';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.0';
+} from '../game-config.js?v=3.0.1';
+import { teamLabel } from '../team-model.js?v=3.0.1';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.1';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.1';
 export function installLobbyPacketsSystem({
   replaysSystem,
   widgetsSystem,
@@ -56,7 +56,6 @@ export function installLobbyPacketsSystem({
     connectionSystem.movementSync = m.movementSync === true;
     connectionSystem.movementWatch.reset(m.movementReceipts === true);
     const previousMatch = matchSystem.matchState;
-    connectionSystem.finishInitialConnectionAttempt();
     if (Number(m.protocol) !== PROTOCOL_VERSION) {
       void updatesSystem.checkForClientUpdate('welcome-protocol');
       feedbackSystem.showToast('CLIENT / SERVER VERSION MISMATCH');

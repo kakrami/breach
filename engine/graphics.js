@@ -74,7 +74,7 @@ export function installGraphicsSystem({
   graphicsSystem.fpEquipmentProp = undefined;
   graphicsSystem.fpRigScratch = undefined;
   graphicsSystem.graphicsContextAvailable = true;
-  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=3.0.0';
+  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=3.0.1';
   graphicsSystem.engineReady = false;
   engineLoadPromise = null;
   graphicsSystem.engineInitialized = false;
@@ -92,7 +92,7 @@ export function installGraphicsSystem({
     engineLoadPromise = (async () => {
       try {
         const mod = await import(ENGINE_MODULE_URL);
-        builderSystem.EditorScene ||= (await import('../editor-scene.js?v=3.0.0')).EditorScene;
+        builderSystem.EditorScene ||= (await import('../editor-scene.js?v=3.0.1')).EditorScene;
         if (!mod?.WebGLRenderer || !mod?.Scene || !mod?.Vector3)
           throw new Error('Bundled 3D engine is invalid');
         graphicsSystem.THREE = mod;

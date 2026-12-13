@@ -1,7 +1,7 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.0';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.0';
-import { GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=3.0.0';
-import { createPointerSessions } from '../pointer-sessions.js?v=3.0.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.1';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.1';
+import { GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=3.0.1';
+import { createPointerSessions } from '../pointer-sessions.js?v=3.0.1';
 export function installDevicesSystem({
   replaysSystem,
   widgetsSystem,

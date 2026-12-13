@@ -1,6 +1,7 @@
-import { ATTACHMENTS } from '../game-config.js?v=3.0.0';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=3.0.0';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.0.0';
+import { unit as clamp01 } from '../game-feel.js?v=3.0.1';
+import { ATTACHMENTS } from '../game-config.js?v=3.0.1';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=3.0.1';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.0.1';
 export function installOpticsSystem({
   graphicsSystem,
   loadoutSystem,
@@ -71,9 +72,7 @@ export function installOpticsSystem({
   function thermalOpticScopeAmount() {
     if (!thermalOpticMode()) return 0;
     if (playerSystem.currentWeapon === 'sniper') return sniperMaskAmount();
-    const t = playerSystem.smoothstep01(
-      (graphicsSystem.THREE.MathUtils.clamp(opticsSystem.adsBlend, 0, 1) - 0.52) / 0.43,
-    );
+    const t = playerSystem.smoothstep01((clamp01(opticsSystem.adsBlend) - 0.52) / 0.43);
     return Math.pow(t, 1.45);
   }
   function activeScopeMaskAmount() {
@@ -208,7 +207,7 @@ export function installOpticsSystem({
   }
   function sniperAdsMotion() {
     if (playerSystem.currentWeapon !== 'sniper') return 0;
-    const t = graphicsSystem.THREE.MathUtils.clamp(opticsSystem.adsBlend, 0, 1);
+    const t = clamp01(opticsSystem.adsBlend);
     return t * t * t * (t * (t * 6 - 15) + 10);
   }
   function sniperCenterAmount() {
@@ -322,7 +321,7 @@ export function installOpticsSystem({
     }
     const seconds = now * 0.001,
       steadyScale = 1 - 0.965 * sniperBreathSteadyBlend,
-      moveScale = 1 + graphicsSystem.THREE.MathUtils.clamp(soundSystem.localMoveAmount, 0, 1) * 0.32;
+      moveScale = 1 + clamp01(soundSystem.localMoveAmount) * 0.32;
     // Two slow, offset harmonics avoid a mechanical circle while keeping the
     // motion readable as breathing. The reticle stays fixed; this moves the real
     // camera/shot ray beneath it, so what the player sees is what the rifle fires.

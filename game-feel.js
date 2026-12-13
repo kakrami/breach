@@ -1,5 +1,5 @@
 // Pure response curves shared by the local prediction and presentation tests.
-const unit = (x) => Math.max(0, Math.min(1, x));
+export const unit = (x) => Math.max(0, Math.min(1, x));
 
 // Integrate the acceleration ramp, then cruise at the requested velocity
 // for the rest of the step. Using the final velocity throughout the step
