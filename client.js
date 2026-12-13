@@ -1,33 +1,33 @@
-import {COVER,naturalParts} from './collision-primitives.js?v=2.37.2';
-import {createBenchmark,drawBenchmarkHud} from './benchmark.js?v=2.37.2';
-import {createLabelPicker,deferHidden,shareDecorations} from './presentation.js?v=2.37.2';
-import {advanceDrive,recordDrive,mixDrive} from './locomotion.js?v=2.37.2';
-import {createEffects,indexSurfaces,surfaceLight} from './environment-fx.js?v=2.37.2';
-import {createMotion,stepMotion,exchangePose,equipmentPose} from './view-motion.js?v=2.37.2';
-import {dressProp} from './prop-art.js?v=2.37.2';
-import {createOperator,poseOperator,createHands,createEquipmentToken} from './operator.js?v=2.37.2';
-import {createContacts,sunlight,dressLight} from './lighting.js?v=2.37.2';
-import {createSky,createGroundLight} from './atmosphere.js?v=2.37.2';
-import {groundStep,touchStick,touchSprint,gaitStep,crossedStep,followHeight,jumpOffset,landingStrength,landingPulse,confirmEvent,markerShape} from './game-feel.js?v=2.37.2';
-import {normalizePlayerName} from './player-name.js?v=2.37.2';
-import {createSessionNetworkOwner} from './session-network.js?v=2.37.2';
-import {createRoomBrowser} from './room-discovery.js?v=2.37.2';
-import {resolveDamageSource, damageSourceYaw, addDamageIndicator, drawDamageIndicatorLayer} from './damage-indicators.js?v=2.37.2';
-import {battleRifleCycle} from './battle-rifle.js?v=2.37.2';
-import {createWeaponModel, selectWeaponComponents, poseWeaponModel} from './weapon-models.js?v=2.37.2';
-import {compileInfectionWorld} from './infection-world.js?v=2.37.2';
-import {createInfectionFieldPresentation} from './infection-presentation.js?v=2.37.2';
-import {resolveWeaponRules} from './game-config.js?v=2.37.2';
-import {armoryStatRows,weaponPerformance} from './armory-stats.js?v=2.37.2';
-import {createInfectionVisuals} from './infection-models.js?v=2.37.2';
-import { drawMatchScoreboard, drawMatchShop, drawMatchDeath, drawMatchTarget, drawMatchNotice, drawMatchReplay, createMatchMenuController } from './match-menu-ui.js?v=2.37.2';
-import { matchScoreboardPresentation, matchSurvivalText, mergeRoomResult } from './match-results.js?v=2.37.2';
-import { createNativeUi, nativeStyle, isWidget } from './native-ui.js?v=2.37.2';
-import { createNativeScreenTree } from './native-screen-tree.js?v=2.37.2';
-import { createGameMenu } from './game-menu.js?v=2.37.2';
-import { createMenuScene } from './menu-scene.js?v=2.37.2';
-import { createNativeRenderer } from './native-layout.js?v=2.37.2';
-import { createCanvasInputOwner, installCanvasInteractionGuards } from './canvas-input.js?v=2.37.2';
+import {COVER,naturalParts} from './collision-primitives.js?v=2.37.3';
+import {createBenchmark,drawBenchmarkHud} from './benchmark.js?v=2.37.3';
+import {createLabelPicker,deferHidden,shareDecorations} from './presentation.js?v=2.37.3';
+import {advanceDrive,recordDrive,mixDrive} from './locomotion.js?v=2.37.3';
+import {createEffects,indexSurfaces,surfaceLight} from './environment-fx.js?v=2.37.3';
+import {createMotion,stepMotion,exchangePose,equipmentPose} from './view-motion.js?v=2.37.3';
+import {dressProp} from './prop-art.js?v=2.37.3';
+import {createOperator,poseOperator,createHands,createEquipmentToken} from './operator.js?v=2.37.3';
+import {createContacts,sunlight,dressLight} from './lighting.js?v=2.37.3';
+import {createSky,createGroundLight} from './atmosphere.js?v=2.37.3';
+import {groundStep,touchStick,touchSprint,gaitStep,crossedStep,followHeight,jumpOffset,landingStrength,landingPulse,confirmEvent,markerShape} from './game-feel.js?v=2.37.3';
+import {normalizePlayerName} from './player-name.js?v=2.37.3';
+import {createSessionNetworkOwner} from './session-network.js?v=2.37.3';
+import {createRoomBrowser} from './room-discovery.js?v=2.37.3';
+import {resolveDamageSource, damageSourceYaw, addDamageIndicator, drawDamageIndicatorLayer} from './damage-indicators.js?v=2.37.3';
+import {battleRifleCycle} from './battle-rifle.js?v=2.37.3';
+import {createWeaponModel, selectWeaponComponents, poseWeaponModel} from './weapon-models.js?v=2.37.3';
+import {compileInfectionWorld} from './infection-world.js?v=2.37.3';
+import {createInfectionFieldPresentation} from './infection-presentation.js?v=2.37.3';
+import {resolveWeaponRules} from './game-config.js?v=2.37.3';
+import {armoryStatRows,weaponPerformance} from './armory-stats.js?v=2.37.3';
+import {createInfectionVisuals} from './infection-models.js?v=2.37.3';
+import { drawMatchScoreboard, drawMatchShop, drawMatchDeath, drawMatchTarget, drawMatchNotice, drawMatchReplay, createMatchMenuController } from './match-menu-ui.js?v=2.37.3';
+import { matchScoreboardPresentation, matchSurvivalText, mergeRoomResult } from './match-results.js?v=2.37.3';
+import { createNativeUi, nativeStyle, isWidget } from './native-ui.js?v=2.37.3';
+import { createNativeScreenTree } from './native-screen-tree.js?v=2.37.3';
+import { createGameMenu } from './game-menu.js?v=2.37.3';
+import { createMenuScene } from './menu-scene.js?v=2.37.3';
+import { createNativeRenderer } from './native-layout.js?v=2.37.3';
+import { createCanvasInputOwner, installCanvasInteractionGuards } from './canvas-input.js?v=2.37.3';
 // Replay presentation is optional during initial loadout normalization.
 let replayPlayback=null;
 const browserDocument = globalThis.document;
@@ -37,47 +37,47 @@ const getComputedStyle = el => isWidget(el) ? nativeStyle(el) : globalThis.getCo
 // Native scene-graph construction. Text is never interpreted as markup or browser UI.
 function uiNode(type,text='',classes='',attrs={},children=[]){const node=document.createElement(type);if(classes)node.className=classes;for(const [key,value] of Object.entries(attrs)){if(value!==false&&value!==null&&value!==undefined)node.setAttribute(key,value===true?'':String(value));}if(text!==null&&text!=='')node.textContent=String(text);node.append(...children.filter(Boolean));return node;}
 const uiCopy=(title,detail='')=>[uiNode('strong',title),...(detail?[uiNode('small',detail)]:[])];
-import { createBossPresentation, updateBossPresentation, createMoonSupplyPresentation } from './mode-presentation.js?v=2.37.2';
-import { actorScale, actorDimensions, roleMovement } from './actor-rules.js?v=2.37.2';
-import {INFECTION,INFECTION_ROUND_INTENTS,INFECTION_CLASSES,infectionBuildSite,infectionAbilityActive,isInfectionPrimaryWeapon,infectionClass,infectionPrice,INFECTION_SHOP as INFECTION_CATALOG,infectionPurchaseAvailability,infectionShopItems,infectionPublicState} from './infection-rules.js?v=2.37.2';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from './road-path.js?v=2.37.2';
+import { createBossPresentation, updateBossPresentation, createMoonSupplyPresentation } from './mode-presentation.js?v=2.37.3';
+import { actorScale, actorDimensions, roleMovement } from './actor-rules.js?v=2.37.3';
+import {INFECTION,INFECTION_ROUND_INTENTS,INFECTION_CLASSES,infectionBuildSite,infectionAbilityActive,isInfectionPrimaryWeapon,infectionClass,infectionPrice,INFECTION_SHOP as INFECTION_CATALOG,infectionPurchaseAvailability,infectionShopItems,infectionPublicState} from './infection-rules.js?v=2.37.3';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from './road-path.js?v=2.37.3';
 let EditorScene;
-import { BUILDING_MATERIALS } from './object-catalog.js?v=2.37.2';
-import { authoredYaw, collisionDebugShapes } from './geometry-contract.js?v=2.37.2';
-import { createMoonSky } from './mod-environment.js?v=2.37.2';
-import * as HighlandsGeometry from './world-geometry.js?v=2.37.2';
-import * as DepotGeometry from './world-geometry-depot.js?v=2.37.2';
-import * as YardGeometry from './world-geometry-yard.js?v=2.37.2';
-import * as MoonGeometry from './world-geometry-moon.js?v=2.37.2';
-import * as MoonWorldCollision from './world-collision-moon.js?v=2.37.2';
-import * as RigGeometry from './world-geometry-rig.js?v=2.37.2';
-import * as HighlandsWorldCollision from './world-collision.js?v=2.37.2';
-import * as DepotWorldCollision from './world-collision-depot.js?v=2.37.2';
-import * as YardWorldCollision from './world-collision-yard.js?v=2.37.2';
-import * as RigWorldCollision from './world-collision-rig.js?v=2.37.2';
+import { BUILDING_MATERIALS } from './object-catalog.js?v=2.37.3';
+import { authoredYaw, collisionDebugShapes } from './geometry-contract.js?v=2.37.3';
+import { createMoonSky } from './mod-environment.js?v=2.37.3';
+import * as HighlandsGeometry from './world-geometry.js?v=2.37.3';
+import * as DepotGeometry from './world-geometry-depot.js?v=2.37.3';
+import * as YardGeometry from './world-geometry-yard.js?v=2.37.3';
+import * as MoonGeometry from './world-geometry-moon.js?v=2.37.3';
+import * as MoonWorldCollision from './world-collision-moon.js?v=2.37.3';
+import * as RigGeometry from './world-geometry-rig.js?v=2.37.3';
+import * as HighlandsWorldCollision from './world-collision.js?v=2.37.3';
+import * as DepotWorldCollision from './world-collision-depot.js?v=2.37.3';
+import * as YardWorldCollision from './world-collision-yard.js?v=2.37.3';
+import * as RigWorldCollision from './world-collision-rig.js?v=2.37.3';
 import {
   APP_VERSION, BUILD_ID, PROTOCOL_VERSION, ROOM_CODE_LENGTH, MAX_PLAYERS, MAX_BOTS_PER_TEAM, MAX_MATCH_BOTS, REPLAY_PRE_MS, REPLAY_POST_MS, REPLAY_FINAL_SLOW_PRE_MS, REPLAY_FINAL_SLOW_POST_MS, REPLAY_FINAL_SLOW_RATE, WEAPON_ORDER, PRIMARY_WEAPONS, SECONDARY_WEAPONS, WEAPON_SPECS, ATTACHMENT_SLOTS, ATTACHMENTS, normalizeWeaponAttachments, attachmentOptionsForWeapon, attachmentModsForWeapon, attachmentAccuracyModsForWeapon, attachmentAdsMoveAddForWeapon, resolveWeaponSpec, resolveWeaponAccuracy, attachmentSoundScale, weaponHasAttachment, weaponSpreadRadians, weaponHeatAfterDelay, weaponHeatAfterShot, CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER, EQUIPMENT_CAPS, EQUIPMENT_SPECS, TACTICAL_EQUIPMENT, LETHAL_EQUIPMENT, normalizeTactical, normalizeLethal, equipmentForLoadout, LOADOUT_CLASS_COUNT, LOADOUT_CLASS_IDS, normalizeLoadoutClassId, normalizeLoadoutClassName, normalizeLoadoutDefinition, defaultLoadoutClasses, normalizeLoadoutClasses, loadoutClassById,
   DEFAULT_WORLD_SETTINGS, DEFAULT_MATCH_RULES, GAME_MODES, DEFAULT_GAME_MODE, normalizeGameMode, gameModeSpec, normalizeWorldSettings, normalizeGameMod, gameModSpec, GAME_MOD_ORDER, modMovement, modGravity, MOVEMENT_FEEL, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS, EQUIPMENT_WEAPON_RECOVER_MS, TACTICAL_THROW_SPEED, TACTICAL_THROW_LOFT, TACTICAL_GRAVITY, equipmentCollisionRadius, SMOKE_DURATION_MS, SMOKE_LOS_RADIUS_SCALE, SMOKE_GROW_MS, SMOKE_START_SCALE, GROUND_FOLLOW_DROP,
   DEFAULT_MAP_ID, normalizeMapId, mapSpec, KILLSTREAK_ORDER, KILLSTREAK_SPECS, KILLSTREAK_SELECTION_COUNT, DEFAULT_KILLSTREAK_SELECTION, normalizeKillstreak, normalizeKillstreakSelection
-} from './game-config.js?v=2.37.2';
-import { RELATIONSHIP, RELATIONSHIP_COLORS, normalizeTeam, otherTeam, teamLabel, teamKey, factionColor, factionUniform, relationshipFor, relationshipColor } from './team-model.js?v=2.37.2';
-import { createProjectileCollisionGrid } from './collision-grid.js?v=2.37.2';
-import { createAudioEngine } from './audio-engine.js?v=2.37.2';
-import { normalizeMatchState as normalizeSharedMatchState } from './match-model.js?v=2.37.2';
-import { MATCH_STATUS, matchAllowsLobbyEdits, matchAllowsMovement, matchAllowsCombat, matchPhaseChanged } from './gameplay-phase.js?v=2.37.2';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, advanceVerticalMotion, advanceKnockback, sweepHorizontalMovement, createTraversalPlan, traversalPose, tacticalThrowVelocity, LADDER_CLIMB_SPEED, ladderById, ladderFrame, ladderClimbPoint, ladderBottomExitPoint, ladderTopExitPoint, findLadderEntry, ladderClimbStep } from './movement-model.js?v=2.37.2';
-import { SHELL_PANEL, createSessionShell, detectInputPlatform } from './app-lifecycle.js?v=2.37.2';
-import { GAMEPAD_BUTTON, createGamepadInput } from './gamepad-input.js?v=2.37.2';
-import { createControllerRecording } from './controller-recording.js?v=2.37.2';
-import { createPointerSessions } from './pointer-sessions.js?v=2.37.2';
-import { createSafeStorage } from './browser-storage.js?v=2.37.2';
-import { createIntegratedMapBuilder } from './map-builder.js?v=2.37.2';
-import { createUiFocusScope } from './ui-focus.js?v=2.37.2';
-import { createUiGestures } from './ui-gestures.js?v=2.37.2';
-import { CUSTOM_MAP_DEFINITION } from './authored-map-custom.js?v=2.37.2';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy, AUTHORED_ROAD_MARKING_POLICY } from './authored-world-geometry.js?v=2.37.2';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=2.37.2';
-import { sanitizeUploadedMapDefinition, customMapSummary, customMapFingerprint } from './uploaded-map.js?v=2.37.2';
+} from './game-config.js?v=2.37.3';
+import { RELATIONSHIP, RELATIONSHIP_COLORS, normalizeTeam, otherTeam, teamLabel, teamKey, factionColor, factionUniform, relationshipFor, relationshipColor } from './team-model.js?v=2.37.3';
+import { createProjectileCollisionGrid } from './collision-grid.js?v=2.37.3';
+import { createAudioEngine } from './audio-engine.js?v=2.37.3';
+import { normalizeMatchState as normalizeSharedMatchState } from './match-model.js?v=2.37.3';
+import { MATCH_STATUS, matchAllowsLobbyEdits, matchAllowsMovement, matchAllowsCombat, matchPhaseChanged } from './gameplay-phase.js?v=2.37.3';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, advanceVerticalMotion, advanceKnockback, sweepHorizontalMovement, createTraversalPlan, traversalPose, tacticalThrowVelocity, LADDER_CLIMB_SPEED, ladderById, ladderFrame, ladderClimbPoint, ladderBottomExitPoint, ladderTopExitPoint, findLadderEntry, ladderClimbStep } from './movement-model.js?v=2.37.3';
+import { SHELL_PANEL, createSessionShell, detectInputPlatform } from './app-lifecycle.js?v=2.37.3';
+import { GAMEPAD_BUTTON, createGamepadInput } from './gamepad-input.js?v=2.37.3';
+import { createControllerRecording } from './controller-recording.js?v=2.37.3';
+import { createPointerSessions } from './pointer-sessions.js?v=2.37.3';
+import { createSafeStorage } from './browser-storage.js?v=2.37.3';
+import { createIntegratedMapBuilder } from './map-builder.js?v=2.37.3';
+import { createUiFocusScope } from './ui-focus.js?v=2.37.3';
+import { createUiGestures } from './ui-gestures.js?v=2.37.3';
+import { CUSTOM_MAP_DEFINITION } from './authored-map-custom.js?v=2.37.3';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy, AUTHORED_ROAD_MARKING_POLICY } from './authored-world-geometry.js?v=2.37.3';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=2.37.3';
+import { sanitizeUploadedMapDefinition, customMapSummary, customMapFingerprint } from './uploaded-map.js?v=2.37.3';
 
 const preferences=createSafeStorage('localStorage');
 const FALLBACK_CUSTOM_MAP_DEFINITION=sanitizeUploadedMapDefinition(CUSTOM_MAP_DEFINITION);
@@ -1163,7 +1163,7 @@ startVersionWatcher();
 syncMusicUI();
 syncPlayerSettingsUI();
 
-const ENGINE_MODULE_URL = './vendor/three.module.min.js?v=2.37.2';
+const ENGINE_MODULE_URL = './vendor/three.module.min.js?v=2.37.3';
 let engineReady=false, engineLoadPromise=null, engineInitialized=false;
 
 async function ensureThreeEngine(){
@@ -1171,7 +1171,7 @@ async function ensureThreeEngine(){
   if(engineLoadPromise)return engineLoadPromise;
   engineLoadPromise=(async()=>{
     try{
-      const mod=await import(ENGINE_MODULE_URL);EditorScene||=(await import('./editor-scene.js?v=2.37.2')).EditorScene;
+      const mod=await import(ENGINE_MODULE_URL);EditorScene||=(await import('./editor-scene.js?v=2.37.3')).EditorScene;
       if(!mod?.WebGLRenderer||!mod?.Scene||!mod?.Vector3)throw new Error('Bundled 3D engine is invalid');
       THREE=mod;
       position=new THREE.Vector3(0,0,0);
@@ -5497,10 +5497,12 @@ function updateMovement(dt){
   }
   const moved=Math.hypot(position.x-startX,position.z-startZ),wasGround=onGround,previousY=position.y;
   const verticalStep=advanceVerticalMotion(previousY,verticalVelocity,movement.gravity,dt);
-  const vertical=resolveCeilingCollision(previousY,verticalStep.y,position.x,position.z,currentPlayerHeight());position.y=vertical.y;verticalVelocity=verticalStep.velocity;if(vertical.hit&&verticalVelocity>0)verticalVelocity=0;const ground=worldSupportHeight(position.x,position.z,position.y);
+  const vertical=resolveCeilingCollision(previousY,verticalStep.y,position.x,position.z,currentPlayerHeight());position.y=vertical.y;verticalVelocity=verticalStep.velocity;if(vertical.hit&&verticalVelocity>0)verticalVelocity=0;const ground=activeWorldCollision.worldFootingHeight(position.x,position.z,position.y,previousY);
   if(position.y<=ground||(wasGround&&verticalVelocity<=0&&position.y<ground+.3)){
     const landingSpeed=!wasGround?Math.max(0,-verticalVelocity):0;
     position.y=ground;verticalVelocity=0;onGround=true;lastGroundedAt=now;
+    const exit=activeWorldCollision.recoverBoxOverlap(position.x,position.y,position.z,currentPlayerHeight());
+    if(exit&&!remoteActorBlocked(exit.x,exit.z,exit.y,position.x,position.z))position.set(exit.x,exit.y,exit.z);
     if(!wasGround){
       landScale=landingStrength(landingSpeed);landingKick=landScale>0?1:0;
       nextFootstepAt=now+120;
@@ -5539,7 +5541,7 @@ function remoteActorBlocked(x,z,y,fromX,fromZ,playerHeight=currentPlayerHeight()
 function moveHorizontal(dx,dz){
   const next=sweepHorizontalMovement({
     x:position.x,y:position.y,z:position.z,dx,dz,grounded:onGround,arenaLimit:ARENA_LIMIT,followDrop:GROUND_FOLLOW_DROP,
-    supportHeight:(x,z,y)=>worldSupportHeight(x,z,y,crouched),
+    supportHeight:(x,z,y)=>activeWorldCollision.worldFootingHeight(x,z,y,y,crouched),
     stepUpHeight:(x,z,y,maxStep)=>worldStepUpHeight(x,z,y,maxStep,PLAYER_RADIUS),maxStepHeight:MAX_STEP_HEIGHT,
     blockedAt:(x,z,y,fromX,fromZ,fromY)=>worldMoveBlockedAt(x,z,y,fromX,fromZ,currentPlayerHeight(),PLAYER_RADIUS,fromY)||remoteActorBlocked(x,z,y,fromX,fromZ),
   });
