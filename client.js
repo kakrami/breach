@@ -1,33 +1,33 @@
-import {COVER,naturalParts} from './collision-primitives.js?v=2.37.4';
-import {createBenchmark,drawBenchmarkHud} from './benchmark.js?v=2.37.4';
-import {createLabelPicker,deferHidden,shareDecorations} from './presentation.js?v=2.37.4';
-import {advanceDrive,recordDrive,mixDrive} from './locomotion.js?v=2.37.4';
-import {createEffects,indexSurfaces,surfaceLight} from './environment-fx.js?v=2.37.4';
-import {createMotion,stepMotion,exchangePose,equipmentPose} from './view-motion.js?v=2.37.4';
-import {dressProp} from './prop-art.js?v=2.37.4';
-import {createOperator,poseOperator,createHands,createEquipmentToken} from './operator.js?v=2.37.4';
-import {createContacts,sunlight,dressLight} from './lighting.js?v=2.37.4';
-import {createSky,createGroundLight} from './atmosphere.js?v=2.37.4';
-import {groundStep,touchStick,touchSprint,gaitStep,crossedStep,followHeight,jumpOffset,landingStrength,landingPulse,confirmEvent,markerShape} from './game-feel.js?v=2.37.4';
-import {normalizePlayerName} from './player-name.js?v=2.37.4';
-import {createSessionNetworkOwner,createMovementWatch} from './session-network.js?v=2.37.4';
-import {createRoomBrowser} from './room-discovery.js?v=2.37.4';
-import {resolveDamageSource, damageSourceYaw, addDamageIndicator, drawDamageIndicatorLayer} from './damage-indicators.js?v=2.37.4';
-import {battleRifleCycle} from './battle-rifle.js?v=2.37.4';
-import {createWeaponModel, selectWeaponComponents, poseWeaponModel} from './weapon-models.js?v=2.37.4';
-import {compileInfectionWorld} from './infection-world.js?v=2.37.4';
-import {createInfectionFieldPresentation} from './infection-presentation.js?v=2.37.4';
-import {resolveWeaponRules} from './game-config.js?v=2.37.4';
-import {armoryStatRows,weaponPerformance} from './armory-stats.js?v=2.37.4';
-import {createInfectionVisuals} from './infection-models.js?v=2.37.4';
-import { drawMatchScoreboard, drawMatchShop, drawMatchDeath, drawMatchTarget, drawMatchNotice, drawMatchReplay, createMatchMenuController } from './match-menu-ui.js?v=2.37.4';
-import { matchScoreboardPresentation, matchSurvivalText, mergeRoomResult } from './match-results.js?v=2.37.4';
-import { createNativeUi, nativeStyle, isWidget } from './native-ui.js?v=2.37.4';
-import { createNativeScreenTree } from './native-screen-tree.js?v=2.37.4';
-import { createGameMenu } from './game-menu.js?v=2.37.4';
-import { createMenuScene } from './menu-scene.js?v=2.37.4';
-import { createNativeRenderer } from './native-layout.js?v=2.37.4';
-import { createCanvasInputOwner, installCanvasInteractionGuards } from './canvas-input.js?v=2.37.4';
+import {COVER,naturalParts} from './collision-primitives.js?v=2.37.5';
+import {createBenchmark,drawBenchmarkHud} from './benchmark.js?v=2.37.5';
+import {createLabelPicker,deferHidden,shareDecorations} from './presentation.js?v=2.37.5';
+import {advanceDrive,recordDrive,mixDrive} from './locomotion.js?v=2.37.5';
+import {createEffects,indexSurfaces,surfaceLight} from './environment-fx.js?v=2.37.5';
+import {createMotion,stepMotion,exchangePose,equipmentPose} from './view-motion.js?v=2.37.5';
+import {dressProp} from './prop-art.js?v=2.37.5';
+import {createOperator,poseOperator,createHands,createEquipmentToken} from './operator.js?v=2.37.5';
+import {createContacts,sunlight,dressLight} from './lighting.js?v=2.37.5';
+import {createSky,createGroundLight} from './atmosphere.js?v=2.37.5';
+import {groundStep,touchStick,touchSprint,gaitStep,crossedStep,followHeight,jumpOffset,landingStrength,landingPulse,confirmEvent,markerShape} from './game-feel.js?v=2.37.5';
+import {normalizePlayerName} from './player-name.js?v=2.37.5';
+import {createSessionNetworkOwner,createMovementWatch} from './session-network.js?v=2.37.5';
+import {createRoomBrowser} from './room-discovery.js?v=2.37.5';
+import {resolveDamageSource, damageSourceYaw, addDamageIndicator, drawDamageIndicatorLayer} from './damage-indicators.js?v=2.37.5';
+import {battleRifleCycle} from './battle-rifle.js?v=2.37.5';
+import {createWeaponModel, selectWeaponComponents, poseWeaponModel} from './weapon-models.js?v=2.37.5';
+import {compileInfectionWorld} from './infection-world.js?v=2.37.5';
+import {createInfectionFieldPresentation} from './infection-presentation.js?v=2.37.5';
+import {resolveWeaponRules} from './game-config.js?v=2.37.5';
+import {armoryStatRows,weaponPerformance} from './armory-stats.js?v=2.37.5';
+import {createInfectionVisuals} from './infection-models.js?v=2.37.5';
+import { drawMatchScoreboard, drawMatchShop, drawMatchDeath, drawMatchTarget, drawMatchNotice, drawMatchReplay, createMatchMenuController } from './match-menu-ui.js?v=2.37.5';
+import { matchScoreboardPresentation, matchSurvivalText, mergeRoomResult } from './match-results.js?v=2.37.5';
+import { createNativeUi, nativeStyle, isWidget } from './native-ui.js?v=2.37.5';
+import { createNativeScreenTree } from './native-screen-tree.js?v=2.37.5';
+import { createGameMenu } from './game-menu.js?v=2.37.5';
+import { createMenuScene } from './menu-scene.js?v=2.37.5';
+import { createNativeRenderer } from './native-layout.js?v=2.37.5';
+import { createCanvasInputOwner, installCanvasInteractionGuards } from './canvas-input.js?v=2.37.5';
 // Replay presentation is optional during initial loadout normalization.
 let replayPlayback=null;
 const browserDocument = globalThis.document;
@@ -37,47 +37,47 @@ const getComputedStyle = el => isWidget(el) ? nativeStyle(el) : globalThis.getCo
 // Native scene-graph construction. Text is never interpreted as markup or browser UI.
 function uiNode(type,text='',classes='',attrs={},children=[]){const node=document.createElement(type);if(classes)node.className=classes;for(const [key,value] of Object.entries(attrs)){if(value!==false&&value!==null&&value!==undefined)node.setAttribute(key,value===true?'':String(value));}if(text!==null&&text!=='')node.textContent=String(text);node.append(...children.filter(Boolean));return node;}
 const uiCopy=(title,detail='')=>[uiNode('strong',title),...(detail?[uiNode('small',detail)]:[])];
-import { createBossPresentation, updateBossPresentation, createMoonSupplyPresentation } from './mode-presentation.js?v=2.37.4';
-import { actorScale, actorDimensions, roleMovement } from './actor-rules.js?v=2.37.4';
-import {INFECTION,INFECTION_ROUND_INTENTS,INFECTION_CLASSES,infectionBuildSite,infectionAbilityActive,isInfectionPrimaryWeapon,infectionClass,infectionPrice,INFECTION_SHOP as INFECTION_CATALOG,infectionPurchaseAvailability,infectionShopItems,infectionPublicState} from './infection-rules.js?v=2.37.4';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from './road-path.js?v=2.37.4';
+import { createBossPresentation, updateBossPresentation, createMoonSupplyPresentation } from './mode-presentation.js?v=2.37.5';
+import { actorScale, actorDimensions, roleMovement } from './actor-rules.js?v=2.37.5';
+import {INFECTION,INFECTION_ROUND_INTENTS,INFECTION_CLASSES,infectionBuildSite,infectionAbilityActive,isInfectionPrimaryWeapon,infectionClass,infectionPrice,INFECTION_SHOP as INFECTION_CATALOG,infectionPurchaseAvailability,infectionShopItems,infectionPublicState} from './infection-rules.js?v=2.37.5';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from './road-path.js?v=2.37.5';
 let EditorScene;
-import { BUILDING_MATERIALS } from './object-catalog.js?v=2.37.4';
-import { authoredYaw, collisionDebugShapes } from './geometry-contract.js?v=2.37.4';
-import { createMoonSky } from './mod-environment.js?v=2.37.4';
-import * as HighlandsGeometry from './world-geometry.js?v=2.37.4';
-import * as DepotGeometry from './world-geometry-depot.js?v=2.37.4';
-import * as YardGeometry from './world-geometry-yard.js?v=2.37.4';
-import * as MoonGeometry from './world-geometry-moon.js?v=2.37.4';
-import * as MoonWorldCollision from './world-collision-moon.js?v=2.37.4';
-import * as RigGeometry from './world-geometry-rig.js?v=2.37.4';
-import * as HighlandsWorldCollision from './world-collision.js?v=2.37.4';
-import * as DepotWorldCollision from './world-collision-depot.js?v=2.37.4';
-import * as YardWorldCollision from './world-collision-yard.js?v=2.37.4';
-import * as RigWorldCollision from './world-collision-rig.js?v=2.37.4';
+import { BUILDING_MATERIALS } from './object-catalog.js?v=2.37.5';
+import { authoredYaw, collisionDebugShapes } from './geometry-contract.js?v=2.37.5';
+import { createMoonSky } from './mod-environment.js?v=2.37.5';
+import * as HighlandsGeometry from './world-geometry.js?v=2.37.5';
+import * as DepotGeometry from './world-geometry-depot.js?v=2.37.5';
+import * as YardGeometry from './world-geometry-yard.js?v=2.37.5';
+import * as MoonGeometry from './world-geometry-moon.js?v=2.37.5';
+import * as MoonWorldCollision from './world-collision-moon.js?v=2.37.5';
+import * as RigGeometry from './world-geometry-rig.js?v=2.37.5';
+import * as HighlandsWorldCollision from './world-collision.js?v=2.37.5';
+import * as DepotWorldCollision from './world-collision-depot.js?v=2.37.5';
+import * as YardWorldCollision from './world-collision-yard.js?v=2.37.5';
+import * as RigWorldCollision from './world-collision-rig.js?v=2.37.5';
 import {
   APP_VERSION, BUILD_ID, PROTOCOL_VERSION, ROOM_CODE_LENGTH, MAX_PLAYERS, MAX_BOTS_PER_TEAM, MAX_MATCH_BOTS, REPLAY_PRE_MS, REPLAY_POST_MS, REPLAY_FINAL_SLOW_PRE_MS, REPLAY_FINAL_SLOW_POST_MS, REPLAY_FINAL_SLOW_RATE, WEAPON_ORDER, PRIMARY_WEAPONS, SECONDARY_WEAPONS, WEAPON_SPECS, ATTACHMENT_SLOTS, ATTACHMENTS, normalizeWeaponAttachments, attachmentOptionsForWeapon, attachmentModsForWeapon, attachmentAccuracyModsForWeapon, attachmentAdsMoveAddForWeapon, resolveWeaponSpec, resolveWeaponAccuracy, attachmentSoundScale, weaponHasAttachment, weaponSpreadRadians, weaponHeatAfterDelay, weaponHeatAfterShot, CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER, EQUIPMENT_CAPS, EQUIPMENT_SPECS, TACTICAL_EQUIPMENT, LETHAL_EQUIPMENT, normalizeTactical, normalizeLethal, equipmentForLoadout, LOADOUT_CLASS_COUNT, LOADOUT_CLASS_IDS, normalizeLoadoutClassId, normalizeLoadoutClassName, normalizeLoadoutDefinition, defaultLoadoutClasses, normalizeLoadoutClasses, loadoutClassById,
   DEFAULT_WORLD_SETTINGS, DEFAULT_MATCH_RULES, GAME_MODES, DEFAULT_GAME_MODE, normalizeGameMode, gameModeSpec, normalizeWorldSettings, normalizeGameMod, gameModSpec, GAME_MOD_ORDER, modMovement, modGravity, MOVEMENT_FEEL, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS, EQUIPMENT_WEAPON_RECOVER_MS, TACTICAL_THROW_SPEED, TACTICAL_THROW_LOFT, TACTICAL_GRAVITY, equipmentCollisionRadius, SMOKE_DURATION_MS, SMOKE_LOS_RADIUS_SCALE, SMOKE_GROW_MS, SMOKE_START_SCALE, GROUND_FOLLOW_DROP,
   DEFAULT_MAP_ID, normalizeMapId, mapSpec, KILLSTREAK_ORDER, KILLSTREAK_SPECS, KILLSTREAK_SELECTION_COUNT, DEFAULT_KILLSTREAK_SELECTION, normalizeKillstreak, normalizeKillstreakSelection
-} from './game-config.js?v=2.37.4';
-import { RELATIONSHIP, RELATIONSHIP_COLORS, normalizeTeam, otherTeam, teamLabel, teamKey, factionColor, factionUniform, relationshipFor, relationshipColor } from './team-model.js?v=2.37.4';
-import { createProjectileCollisionGrid } from './collision-grid.js?v=2.37.4';
-import { createAudioEngine } from './audio-engine.js?v=2.37.4';
-import { normalizeMatchState as normalizeSharedMatchState } from './match-model.js?v=2.37.4';
-import { MATCH_STATUS, matchAllowsLobbyEdits, matchAllowsMovement, matchAllowsCombat, matchPhaseChanged } from './gameplay-phase.js?v=2.37.4';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, advanceVerticalMotion, advanceKnockback, sweepHorizontalMovement, createTraversalPlan, traversalPose, tacticalThrowVelocity, LADDER_CLIMB_SPEED, ladderById, ladderFrame, ladderClimbPoint, ladderBottomExitPoint, ladderTopExitPoint, findLadderEntry, ladderClimbStep } from './movement-model.js?v=2.37.4';
-import { SHELL_PANEL, createSessionShell, detectInputPlatform } from './app-lifecycle.js?v=2.37.4';
-import { GAMEPAD_BUTTON, createGamepadInput } from './gamepad-input.js?v=2.37.4';
-import { createControllerRecording } from './controller-recording.js?v=2.37.4';
-import { createPointerSessions } from './pointer-sessions.js?v=2.37.4';
-import { createSafeStorage } from './browser-storage.js?v=2.37.4';
-import { createIntegratedMapBuilder } from './map-builder.js?v=2.37.4';
-import { createUiFocusScope } from './ui-focus.js?v=2.37.4';
-import { createUiGestures } from './ui-gestures.js?v=2.37.4';
-import { CUSTOM_MAP_DEFINITION } from './authored-map-custom.js?v=2.37.4';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy, AUTHORED_ROAD_MARKING_POLICY } from './authored-world-geometry.js?v=2.37.4';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=2.37.4';
-import { sanitizeUploadedMapDefinition, customMapSummary, customMapFingerprint } from './uploaded-map.js?v=2.37.4';
+} from './game-config.js?v=2.37.5';
+import { RELATIONSHIP, RELATIONSHIP_COLORS, normalizeTeam, otherTeam, teamLabel, teamKey, factionColor, factionUniform, relationshipFor, relationshipColor } from './team-model.js?v=2.37.5';
+import { createProjectileCollisionGrid } from './collision-grid.js?v=2.37.5';
+import { createAudioEngine } from './audio-engine.js?v=2.37.5';
+import { normalizeMatchState as normalizeSharedMatchState } from './match-model.js?v=2.37.5';
+import { MATCH_STATUS, matchAllowsLobbyEdits, matchAllowsMovement, matchAllowsCombat, matchPhaseChanged } from './gameplay-phase.js?v=2.37.5';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, advanceVerticalMotion, advanceKnockback, sweepHorizontalMovement, createTraversalPlan, traversalPose, tacticalThrowVelocity, LADDER_CLIMB_SPEED, ladderById, ladderFrame, ladderClimbPoint, ladderBottomExitPoint, ladderTopExitPoint, findLadderEntry, ladderClimbStep } from './movement-model.js?v=2.37.5';
+import { SHELL_PANEL, createSessionShell, detectInputPlatform } from './app-lifecycle.js?v=2.37.5';
+import { GAMEPAD_BUTTON, createGamepadInput } from './gamepad-input.js?v=2.37.5';
+import { createControllerRecording } from './controller-recording.js?v=2.37.5';
+import { createPointerSessions } from './pointer-sessions.js?v=2.37.5';
+import { createSafeStorage } from './browser-storage.js?v=2.37.5';
+import { createIntegratedMapBuilder } from './map-builder.js?v=2.37.5';
+import { createUiFocusScope } from './ui-focus.js?v=2.37.5';
+import { createUiGestures } from './ui-gestures.js?v=2.37.5';
+import { CUSTOM_MAP_DEFINITION } from './authored-map-custom.js?v=2.37.5';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy, AUTHORED_ROAD_MARKING_POLICY } from './authored-world-geometry.js?v=2.37.5';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=2.37.5';
+import { sanitizeUploadedMapDefinition, customMapSummary, customMapFingerprint } from './uploaded-map.js?v=2.37.5';
 
 const preferences=createSafeStorage('localStorage');
 const FALLBACK_CUSTOM_MAP_DEFINITION=sanitizeUploadedMapDefinition(CUSTOM_MAP_DEFINITION);
@@ -623,11 +623,27 @@ let hudScene, hudCamera, hudMaterial, hudTexture, hudCanvas, hudCtx, hudScale = 
 let socket = null, reconnectTimer = null, reconnectAttempt = 0;
 let connectGeneration=0, reconnectController=null,rejoin=null,rejoinDeadline=null;
 const movementWatch=createMovementWatch();
-let holdPing=null;
-function resumePrediction(){
+let holdPing=null,movementSync=false;
+function resumePrediction(pose){
   holdPing=null;
-  netDiagEvent('prediction_resumed');
-  benchmark.connection({type:'prediction_resumed'});
+  const info={source:pose?'server':'legacy',correctionM:null};
+  if(pose && pose.alive && hp>0 && shell.inMatch && matchAllowsMovement(matchState)){
+    info.correctionM=Math.round(Math.hypot(position.x-pose.x,position.y-pose.y,position.z-pose.z)*1000)/1000;
+    position.set(pose.x,pose.y,pose.z);
+    onGround=pose.grounded;verticalVelocity=pose.verticalVelocity;
+    lastGroundedAt=onGround?performance.now():0;
+    crouched=crouchWanted=pose.crouched;
+    ladderState=ladderStateFromServer(pose.ladder);
+    traversal=pose.traversal?traversalPlanFromServer(pose.traversal):null;
+    moveVelocityX=moveVelocityZ=knockX=knockZ=0;
+    traversalIntentUntil=jumpBufferedUntil=0;
+    clearCorrectionView();resetViewVertical();
+    // Keep the monotonic sequence. Delayed corrections for a pre-gap
+    // prediction must never be applied to the restored pose.
+    localPredictionHistory.length=0;lastCorrectionSeq=stateSeq;lastStateSent=0;
+  }
+  netDiagEvent('prediction_resumed',info);
+  benchmark.connection({type:'prediction_resumed',...info});
   shell.endConnection();
 }
 function beginRejoin(code,reason='close'){
@@ -1173,7 +1189,7 @@ startVersionWatcher();
 syncMusicUI();
 syncPlayerSettingsUI();
 
-const ENGINE_MODULE_URL = './vendor/three.module.min.js?v=2.37.4';
+const ENGINE_MODULE_URL = './vendor/three.module.min.js?v=2.37.5';
 let engineReady=false, engineLoadPromise=null, engineInitialized=false;
 
 async function ensureThreeEngine(){
@@ -1181,7 +1197,7 @@ async function ensureThreeEngine(){
   if(engineLoadPromise)return engineLoadPromise;
   engineLoadPromise=(async()=>{
     try{
-      const mod=await import(ENGINE_MODULE_URL);EditorScene||=(await import('./editor-scene.js?v=2.37.4')).EditorScene;
+      const mod=await import(ENGINE_MODULE_URL);EditorScene||=(await import('./editor-scene.js?v=2.37.5')).EditorScene;
       if(!mod?.WebGLRenderer||!mod?.Scene||!mod?.Vector3)throw new Error('Bundled 3D engine is invalid');
       THREE=mod;
       position=new THREE.Vector3(0,0,0);
@@ -3206,16 +3222,21 @@ async function connectMatch(code, reconnecting=false, initialAttempt=null){
       if(!m)return;
       if(m.t==='moveAck'){
         const held=movementWatch.held;
+        if(held&&movementSync){
+          const p=m.pose;
+          if(!p||m.session!==matchState.sessionId||![p.x,p.y,p.z,p.verticalVelocity].every(Number.isFinite))return;
+        }
         if(!rejoin&&movementWatch.confirm(m.probe,performance.now())){
           sessionNetwork.confirmed(ws);
-          if(held)resumePrediction();
+          if(held)resumePrediction(m.pose);
         }
         return;
       }
       if(m.t==='pong'){
         if(!sessionNetwork.acknowledge(ws,m.clientAt))return;
         // Fallback if a rolling server update stops issuing receipts.
-        if(movementWatch.held&&m.clientAt===holdPing){
+        if(movementWatch.held&&m.clientAt===holdPing&&(!movementSync||!m.movementSync)){
+          movementSync=false;
           movementWatch.reset();resumePrediction();
         }
       }
@@ -3251,6 +3272,11 @@ function applyMatchPhaseTransition(previous,next){
   if(benchmark.active?.meta&&(next.status===MATCH_STATUS.ENDED||next.sessionId!==previous.sessionId))benchmark.finish('match ended');
   if(next.status!=='waiting')integratedMenu.closeResults?.();
   if(!matchPhaseChanged(previous,next))return;
+  if(previous.sessionId!==next.sessionId||!matchAllowsMovement(next)){
+    const held=movementWatch.held;
+    movementWatch.reset();
+    if(held&&!rejoin)shell.endConnection();
+  }
   if(!matchAllowsCombat(next)){clearFireInput();cancelEquipmentAction();setAim(false);reloadRequestPending=false;}
   if(next.status===MATCH_STATUS.ENDED){
     clearKillstreakFx();resetKillstreakClientState();
@@ -3359,6 +3385,7 @@ function handleMessage(m){
   if(m.t==='infectionBuy'){if(!infectionReceiptCurrent(m))return;infectionPurchasePending=false;applyInfectionInventory(m.player);if(m.accepted&&INFECTION_CATALOG[m.item]?.weapon){pendingWeapon='';reloadRequestPending=false;reloadUntil=0;reloadWeapon='';reloadStartedAt=0;}showInfectionShopFeedback(m.cancelled?'RESERVATION CANCELLED':m.accepted?`${INFECTION_CATALOG[m.item]?.label||'ITEM'} ${INFECTION_CATALOG[m.item]?.classId?(localInfected?'QUEUED FOR NEXT SPAWN':'PREFERRED INFECTED CLASS'):INFECTION_CATALOG[m.item]?.weapon?'EQUIPPED FREE':'RESERVED · CHARGED ONLY IF HUMAN'}`:String(m.reason||'PURCHASE UNAVAILABLE').replaceAll('_',' ').toUpperCase());return;}
 
   if(m.t==='welcome'){
+    movementSync=m.movementSync===true;
     movementWatch.reset(m.movementReceipts===true);
     const previousMatch=matchState;
     finishInitialConnectionAttempt();
@@ -3435,7 +3462,7 @@ function handleMessage(m){
   if(m.t==='settings'){if(!integratedMenuAdapter.hostAccept(m))return;applyWorldSettings(m.settings||DEFAULT_WORLD_SETTINGS);if(typeof m.custom==='boolean')setMatchCustomization(m.custom);integratedMenuAdapter.hostAck(m);if(m.accepted===false)showToast(m.reason||'SETTINGS NOT SAVED',{priority:3,key:'host-rejected'});syncLobby();return;}
   if(m.t==='bots'){botConfig=normalizeBotConfig(m.config);syncLobbyBots(m.bots||[]);if(shell.inMatch&&engineReady)syncBotRoster(m.bots||[]);syncLobby();if(shell.panel===SHELL_PANEL.ADMIN){populateAdminBots(botConfig);renderAdminPlayers(true);setAdminStatus('');}return;}
   if(m.t==='notice'){showToast(m.text||'Server notice',{priority:m.tone==='error'?3:1,key:`notice:${m.text||'server'}`});if(shell.panel===SHELL_PANEL.ADMIN)setAdminStatus(m.text||'Server notice',m.tone==='error'?'error':'');return;}
-  if(m.t==='pong'){const echoed=Number(m.clientAt)||lastPingLocalAt;if(echoed&&Number.isFinite(Number(m.at))){const received=Date.now(),mid=echoed+(received-echoed)/2,estimate=Number(m.at)-mid;recordNetPong(echoed,received,m.net);serverClockOffset=serverClockOffset*.7+estimate*.3;}return;}
+  if(m.t==='pong'){const echoed=Number(m.clientAt)||lastPingLocalAt;if(echoed&&Number.isFinite(Number(m.at))){const received=Date.now(),mid=echoed+(received-echoed)/2,estimate=Number(m.at)-mid;movementWatch.observeHeartbeat(received-echoed);recordNetPong(echoed,received,m.net);serverClockOffset=serverClockOffset*.7+estimate*.3;}return;}
   if(m.t==='health'){if(m.id===clientId){hp=Math.max(0,Math.min(localMaxHp,Number(m.hp)||0));syncLocalStatus();}else{const r=remotes.get(m.id);if(r)r.hp=Math.max(0,Number(m.hp)||0);}return;}
   if(m.t==='hit'){handleHit(m);return;}
   if(m.t==='respawn'){handleRespawn(m.player);return;}
@@ -4176,7 +4203,12 @@ function rememberPredictionState(p,now=performance.now()){
 }
 function sendCurrentState(force=false){
   if(builderSession||socket?.readyState!==WebSocket.OPEN)return false;
-  const now=performance.now(),preview=statePayload(stateSeq+1),changed=stateChanged(preview),interval=changed?ACTIVE_STATE_INTERVAL:IDLE_STATE_INTERVAL;
+  const now=performance.now();
+  if(movementWatch.held&&movementSync){
+    const positionProbe=movementWatch.probe(now,false);
+    return positionProbe!==undefined&&send({t:'ping',positionProbe});
+  }
+  const preview=statePayload(stateSeq+1),changed=stateChanged(preview),interval=changed?ACTIVE_STATE_INTERVAL:IDLE_STATE_INTERVAL;
   if(!force&&now-lastStateSent<interval)return false;
   if(!rejoin){
     // A fresh snapshot, camera rotation or loadout update can change state
@@ -5045,11 +5077,11 @@ function animate(){
   updateGamepadInput(frameDt);updateLoadoutPreviewFrame(performance.now(),Math.min(rawFrameDt,.10));
   if(shell.inBuilder&&builderSession){if(!document.hidden)frameBuilderRuntime(frameDt);return;}
   if(!shell.inMatch||document.hidden||rejoin)return;
-  // Hold prediction before the next physics pass. Keep sending neutral
-  // updates on this socket so a brief interruption needs no new session.
+  // Hold before the next physics pass. Only poll for an authoritative
+  // pose during recovery on servers that advertise movement sync.
   if(movementWatch.held){maintainNetwork();return;}
   if(shell.canPlay&&hp>0&&matchAllowsMovement(matchState)){
-    const ageMs=movementWatch.check(performance.now());
+    const ageMs=movementWatch.check(performance.now(),rawFrameDt*1000);
     if(ageMs){
       holdPing=null;
       const info={ageMs,offlineHint:navigator.onLine===false};
@@ -5529,7 +5561,13 @@ function updateMovement(dt){
     }
     else if(len>.04){const next=approachVector(moveVelocityX,moveVelocityZ,targetX,targetZ,AIR_ACCELERATION*dt);moveVelocityX=next.x;moveVelocityZ=next.z;const airSpeed=Math.hypot(moveVelocityX,moveVelocityZ),airCap=movement.runSpeed;if(airSpeed>airCap){moveVelocityX=moveVelocityX/airSpeed*airCap;moveVelocityZ=moveVelocityZ/airSpeed*airCap;}}
   }
-  const knock=advanceKnockback(knockX,knockZ,dt),dx=(groundMotion?.dx??moveVelocityX*dt)+knock.dx,dz=(groundMotion?.dz??moveVelocityZ*dt)+knock.dz,startX=position.x,startZ=position.z;
+  // Only limit local input. Gravity, contact resolution and external
+  // impulses continue to run on the regular physics clock.
+  const travel=builderSession?1:movementWatch.travel;
+  const knock=advanceKnockback(knockX,knockZ,dt);
+  const dx=(groundMotion?.dx??moveVelocityX*dt)*travel+knock.dx;
+  const dz=(groundMotion?.dz??moveVelocityZ*dt)*travel+knock.dz;
+  const startX=position.x,startZ=position.z;
   knockX=knock.xVelocity;knockZ=knock.zVelocity;
   // Collision resolution already removes the blocked displacement and slides
   // the capsule along the free axis. Do not damp the full velocity merely

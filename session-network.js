@@ -66,16 +66,23 @@ export function createSessionNetworkOwner({ heartbeat, onTimeout, intervalMs = (
 // Only a reply for this connection's own probe can release a hold.
 export function createMovementWatch(){
   let enabled=false,serial=0,last=-Infinity,held=false,barrier=0;
-  const delays=[];
+  let travel=1;
+  const delays=[],heartbeats=[];
+  function observeHeartbeat(ms){
+    if(held||!Number.isFinite(ms)||ms<0)return;
+    heartbeats.push(ms);
+    if(heartbeats.length>4)heartbeats.shift();
+  }
   const pending=new Map();
   function reset(supported=enabled){
-    enabled=supported;pending.clear();delays.length=0;last=-Infinity;held=false;
+    if(!supported)heartbeats.length=0;
+    travel=1;enabled=supported;pending.clear();delays.length=0;last=-Infinity;held=false;
   }
   function probe(at,moving){
-    if(!enabled || (!moving&&!pending.size&&!held) || at-last<200)return;
+    if(!enabled || (!moving&&!pending.size&&!held) || at-last<(held||!pending.size?200:120))return;
     last=at;
     pending.set(++serial,at);
-    if(pending.size>24)pending.delete(pending.keys().next().value);
+    if(pending.size>32)pending.delete(pending.keys().next().value);
     return serial;
   }
   function confirm(token,at){
@@ -89,16 +96,28 @@ export function createMovementWatch(){
     // must not stretch the prediction window in the next match.
     delays.push(at-sent);
     if(delays.length>5)delays.shift();
-    held=false;
+    travel=1;held=false;
     return true;
   }
-  function check(at){
-    if(held||pending.size<3)return 0;
+  function check(at,frameMs=0){
+    if(held)return 0;
+    travel=1;
+    if(pending.size<2)return 0;
     const age=at-pending.values().next().value;
-    const grace=delays.length<3 ? 550 : Math.min(3000,Math.max(550,Math.min(...delays)+250));
-    if(age<grace)return 0;
-    held=true;barrier=serial;
+    // Before movement has its own samples, use the fastest of recent
+    // heartbeats. An isolated loading hitch must not inflate the deadline.
+    const baseline=delays.length>=3 ? Math.min(...delays)
+      : heartbeats.length>=2 ? Math.min(...heartbeats)
+      : delays.length ? Math.min(...delays) : 300;
+    // Reduce speculative travel before displaying a connection screen.
+    // An ordinary delayed frame keeps touch and look controls, and a receipt
+    // immediately returns movement to full speed without a catch-up burst.
+    const coast=Math.max(160,baseline+85);
+    travel=Math.max(0,Math.min(1,(coast+140-age)/140));
+    const grace=Math.min(3000,Math.max(600,baseline+300,frameMs+300));
+    if(age<grace||pending.size<3)return 0;
+    held=true;barrier=serial;last=-Infinity;
     return Math.round(age);
   }
-  return {reset,probe,confirm,check,get held(){return held;}};
+  return {reset,probe,confirm,check,observeHeartbeat,get travel(){return travel;},get held(){return held;}};
 }
