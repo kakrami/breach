@@ -1,4 +1,4 @@
-import { createCanvasInputOwner } from './canvas-input.js?v=2.36.0';
+import { createCanvasInputOwner } from './canvas-input.js?v=2.37.2';
 
 // Keyboard, controller and pointer focus all point at the graph's activeElement.
 // The owner document may be a native widget graph or a real document.

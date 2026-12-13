@@ -47,7 +47,7 @@ function summarize(run,reason){
     p95Ms:round(sorted[Math.ceil(times.length*.95)-1]),worstMs:round(sorted[sorted.length-1]),
     hitches,estimatedMissed:Math.round(missed),windowSeconds:window,
     startFps:window?round(first/window):null,endFps:window?round(last/window):null,
-    interruptions:run.breaks,series};
+    interruptions:run.breaks,connectionEvents:run.connectionEvents,series};
 }
 export function createBenchmark(storage,onFinish=()=>{}){
   const history=readHistory(storage);
@@ -55,7 +55,7 @@ export function createBenchmark(storage,onFinish=()=>{}){
   function start(duration,target){
     if(run||!durations.includes(duration)||!targets.includes(target))return false;
     run={duration,target,meta:null,warm:0,ms:0,last:null,times:[],breaks:0,
-      liveFps:null,mark:0,markFrames:0};
+      liveFps:null,mark:0,markFrames:0,connectionEvents:[]};
     return true;
   }
   function suspend(){
@@ -94,12 +94,20 @@ export function createBenchmark(storage,onFinish=()=>{}){
     if(run.preview?.frames!==run.times.length)run.preview=summarize(run,'paused');
     return run.preview;
   }
+  function connection(event){
+    if(!run?.meta)return;
+    // Only numeric timing, status codes, bounded labels and correction distance.
+    const log=run.connectionEvents;
+    log.push({activeMs:Math.round(run.ms),...event});
+    if(log.length>32)log.shift();
+    run.preview=null;
+  }
   function report(){
     return {format:'breach-benchmark-v1',exportedAt:new Date().toISOString(),
       method:'Live game frame intervals after 3s warm-up. Excludes suspended time. Series shows FPS per second with any fractional tail included in the final bin. Hitches exceed 50ms. Estimated missed frames sum positive per-second shortfalls vs target. Display presentation is not measured.',
       runs:history};
   }
-  return {start,suspend,finish,frame,report,preview,history,get active(){return run;},
+  return {start,suspend,finish,frame,report,connection,preview,history,get active(){return run;},
     clear(){history.length=0;storage.removeItem(KEY);}};
 }
 
