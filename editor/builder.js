@@ -1,8 +1,8 @@
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=3.0.2';
-import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=3.0.2';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.2';
-import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=3.0.2';
-import { createIntegratedMapBuilder } from '../map-builder.js?v=3.0.2';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=3.0.3';
+import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=3.0.3';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.3';
+import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=3.0.3';
+import { createIntegratedMapBuilder } from '../map-builder.js?v=3.0.3';
 export function installBuilderSystem({
   widgetsSystem,
   builderSystem,

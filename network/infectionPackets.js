@@ -1,4 +1,4 @@
-import { INFECTION_SHOP as INFECTION_CATALOG } from '../infection-rules.js?v=3.0.2';
+import { INFECTION_SHOP as INFECTION_CATALOG } from '../infection-rules.js?v=3.0.3';
 export function installInfectionPacketsSystem({
   replaysSystem,
   infectionSystem,

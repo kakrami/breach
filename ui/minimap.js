@@ -1,6 +1,7 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=3.0.2';
-import { RELATIONSHIP, relationshipFor, relationshipColor } from '../team-model.js?v=3.0.2';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=3.0.3';
+import { RELATIONSHIP, relationshipFor, relationshipColor } from '../team-model.js?v=3.0.3';
 export function installMinimapSystem({
+  benchmarkSystem,
   replaysSystem,
   widgetsSystem,
   mapsSystem,
@@ -526,6 +527,7 @@ export function installMinimapSystem({
     const localDeath =
       identitySystem.samePlayerId(m.victim.id, identitySystem.clientId) &&
       !identitySystem.samePlayerId(m.attacker.id, identitySystem.clientId);
+    if (localDeath) benchmarkSystem.benchmark.death(m);
     if (m.finalKill) replaysSystem.scheduleReplayFromKill(m, 'final');
     else if (localDeath && rulesSystem.currentGameMode() !== 'infection')
       replaysSystem.scheduleReplayFromKill(m, 'killcam');

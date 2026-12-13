@@ -1,14 +1,14 @@
-import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=3.0.2';
-import { advanceDrive } from '../locomotion.js?v=3.0.2';
-import { poseOperator } from '../operator.js?v=3.0.2';
-import { gaitStep } from '../game-feel.js?v=3.0.2';
-import { battleRifleCycle } from '../battle-rifle.js?v=3.0.2';
-import { poseWeaponModel } from '../weapon-models.js?v=3.0.2';
-import { updateBossPresentation } from '../mode-presentation.js?v=3.0.2';
-import { actorScale } from '../actor-rules.js?v=3.0.2';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=3.0.2';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.2';
-import { traversalPose } from '../movement-model.js?v=3.0.2';
+import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=3.0.3';
+import { advanceDrive } from '../locomotion.js?v=3.0.3';
+import { poseOperator } from '../operator.js?v=3.0.3';
+import { gaitStep } from '../game-feel.js?v=3.0.3';
+import { battleRifleCycle } from '../battle-rifle.js?v=3.0.3';
+import { poseWeaponModel } from '../weapon-models.js?v=3.0.3';
+import { updateBossPresentation } from '../mode-presentation.js?v=3.0.3';
+import { actorScale } from '../actor-rules.js?v=3.0.3';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=3.0.3';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.3';
+import { traversalPose } from '../movement-model.js?v=3.0.3';
 export function installAvatarsSystem({
   mapsSystem,
   graphicsSystem,

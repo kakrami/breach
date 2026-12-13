@@ -1,7 +1,7 @@
-import { EDITOR_ITEMS } from './editor-library.js?v=3.0.2';
+import { EDITOR_ITEMS } from './editor-library.js?v=3.0.3';
 // Canvas panel descriptions and commands. No DOM controls or browser prompts.
-import { APP_VERSION } from './game-config.js?v=3.0.2';
-import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=3.0.2';
+import { APP_VERSION } from './game-config.js?v=3.0.3';
+import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=3.0.3';
 import {
   CATALOG,
   MATERIALS,
@@ -15,7 +15,7 @@ import {
   clone,
   uid,
   clamp,
-} from './builder-model.js?v=3.0.2';
+} from './builder-model.js?v=3.0.3';
 export function createBuilderPanels({ editor: e, save, publish, exit, restore }) {
   let screen = null,
     history = [],

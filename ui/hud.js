@@ -1,5 +1,5 @@
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=3.0.2';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=3.0.2';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=3.0.3';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=3.0.3';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,

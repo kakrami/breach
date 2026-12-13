@@ -1,10 +1,10 @@
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=3.0.2';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=3.0.2';
-import { battleRifleCycle } from '../battle-rifle.js?v=3.0.2';
-import { poseWeaponModel } from '../weapon-models.js?v=3.0.2';
-import { INFECTION } from '../infection-rules.js?v=3.0.2';
-import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=3.0.2';
-import { traversalPose } from '../movement-model.js?v=3.0.2';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=3.0.3';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=3.0.3';
+import { battleRifleCycle } from '../battle-rifle.js?v=3.0.3';
+import { poseWeaponModel } from '../weapon-models.js?v=3.0.3';
+import { INFECTION } from '../infection-rules.js?v=3.0.3';
+import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=3.0.3';
+import { traversalPose } from '../movement-model.js?v=3.0.3';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,

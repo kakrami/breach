@@ -1,4 +1,4 @@
-import { createTimings } from './timings.js?v=3.0.2';
+import { createTimings } from './timings.js?v=3.0.3';
 // Measure intervals between live game frames, independent of the physics clock.
 // The reference rate is a comparison point. It never caps the renderer.
 const KEY = 'breach.benchmark.v1',
@@ -86,6 +86,7 @@ function summarize(run, reason) {
     endFps: window ? round(last / window) : null,
     interruptions: run.breaks,
     connectionEvents: run.connectionEvents,
+    deaths: run.deaths,
     timings: run.timings.summary(),
     series,
   };
@@ -109,6 +110,7 @@ export function createBenchmark(storage, onFinish = () => {}) {
       mark: 0,
       markFrames: 0,
       connectionEvents: [],
+      deaths: [],
     };
     return true;
   }
@@ -174,6 +176,19 @@ export function createBenchmark(storage, onFinish = () => {}) {
     if (run.preview?.frames !== run.times.length) run.preview = summarize(run, 'paused');
     return run.preview;
   }
+  function death(m) {
+    if (!run?.meta || run.warm < WARMUP) return;
+    // Same active clock as the benchmark HUD. No player identifiers or positions.
+    run.deaths.push({
+      activeMs: Math.round(run.ms),
+      bot: !!m.attacker.bot,
+      weapon: String(m.weapon || '').slice(0, 32),
+      distance: round(Number(m.distance) || 0),
+      headshot: !!m.headshot,
+    });
+    if (run.deaths.length > 64) run.deaths.shift();
+    run.preview = null;
+  }
   function connection(event) {
     if (!run?.meta) return;
     // Only numeric timing, status codes, bounded labels and correction distance.
@@ -199,6 +214,7 @@ export function createBenchmark(storage, onFinish = () => {}) {
     beginRender,
     report,
     connection,
+    death,
     preview,
     history,
     get active() {

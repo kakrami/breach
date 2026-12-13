@@ -9,15 +9,36 @@ import {
   WEAPON_SPECS,
   normalizeWeaponAttachments,
   CROUCH_HEIGHT,
-} from '../game-config.js?v=3.0.2';
-import { recordDrive, mixDrive } from '../locomotion.js?v=3.0.2';
-import { battleRifleCycle } from '../battle-rifle.js?v=3.0.2';
-import { poseWeaponModel } from '../weapon-models.js?v=3.0.2';
-import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=3.0.2';
-import { actorScale } from '../actor-rules.js?v=3.0.2';
-import { infectionPublicState } from '../infection-rules.js?v=3.0.2';
-import { normalizeTeam, teamLabel } from '../team-model.js?v=3.0.2';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=3.0.2';
+} from '../game-config.js?v=3.0.3';
+import { recordDrive, mixDrive } from '../locomotion.js?v=3.0.3';
+import { battleRifleCycle } from '../battle-rifle.js?v=3.0.3';
+import { poseWeaponModel } from '../weapon-models.js?v=3.0.3';
+import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=3.0.3';
+import { actorScale } from '../actor-rules.js?v=3.0.3';
+import { infectionPublicState } from '../infection-rules.js?v=3.0.3';
+import { normalizeTeam, teamLabel } from '../team-model.js?v=3.0.3';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=3.0.3';
+// Replay frames contain interpolated characters drawn a little behind server time.
+// For a bot camera, use server timestamps and prefer the exact view at each shot.
+export function botCameraTrack(frames, events, killerId) {
+  const poses = new Map();
+  for (const event of events) {
+    if (event.type !== 'shot' || event.ownerId !== killerId || !event.botView) continue;
+    const { x, y, z, yaw, pitch, ads } = event.botView;
+    if (![event.at, x, y, z, yaw, pitch].every(Number.isFinite)) continue;
+    poses.set(event.at, { at: event.at, x, y, z, yaw, pitch, ads: !!ads });
+  }
+  if (!poses.size) return null;
+  // Simulation ticks have fractional milliseconds. A rounded network timestamp
+  // can otherwise precede the same shot by less than the interpolator's 1 ms floor.
+  const shotTimes = [...poses.keys()];
+  for (const frame of frames) {
+    const pose = frame.actors.find((actor) => actor.id === killerId)?.serverPose;
+    if (pose && !shotTimes.some((at) => Math.abs(pose.at - at) < 1)) poses.set(pose.at, pose);
+  }
+  const snapshots = [...poses.values()].sort((a, b) => a.at - b.at);
+  return { snapshots };
+}
 export function installReplaysSystem({
   replaysSystem,
   mapsSystem,
@@ -112,6 +133,7 @@ export function installReplaysSystem({
       name: String(r.name || 'Player'),
       team: normalizeTeam(r.team),
       bot: !!r.bot,
+      serverPose: r.bot ? r.snapshots?.at(-1) : undefined,
       zombie: !!r.zombie,
       drive: recordDrive(r.drive),
       phase: r.animPhase,
@@ -191,6 +213,7 @@ export function installReplaysSystem({
     if (!m || !effectsSystem.shotPacketPrimary(m)) return;
     recordReplayEvent({
       type: 'shot',
+      botView: m.botView,
       at: replayEventTime(m),
       ownerId: String(m.ownerId || ''),
       weapon: WEAPON_SPECS[m.weapon] ? m.weapon : 'pistol',
@@ -608,6 +631,7 @@ export function installReplaysSystem({
       ...timing,
       frames,
       events,
+      botTrack: descriptor.attacker.bot ? botCameraTrack(frames, events, killerId) : null,
       eventIndex: 0,
       startedAt: performance.now(),
       killerId,
@@ -768,6 +792,18 @@ export function installReplaysSystem({
           cameraActor: identitySystem.samePlayerId(identitySystem.clientId, replay.killerId),
         });
     }
+    if (replay.botTrack) {
+      const track = replay.botTrack;
+      const view = snapshotSystem.remoteSnapshotAt(track, Math.min(playAt, track.snapshots.at(-1).at));
+      if (view) {
+        killer.x = view.x;
+        killer.y = view.y;
+        killer.z = view.z;
+        killer.yaw = view.yaw;
+        killer.pitch = view.pitch;
+        killer.ads = view.ads;
+      }
+    }
     replay.actor = killer;
     for (const hand of ['left', 'right']) {
       const event = replay.shots[replay.killerId + ':' + hand];
@@ -830,7 +866,7 @@ export function installReplaysSystem({
     );
     graphicsSystem.camera.rotation.y = Number(killer.yaw) || 0;
     let replayPitch = Number(killer.pitch) || 0;
-    if (killer.bot && Math.abs(replayPitch) < 0.001) {
+    if (killer.bot && !replay.botTrack && Math.abs(replayPitch) < 0.001) {
       const victim = actors.get(String(replay.victim.id || ''));
       if (victim) {
         const dx = (Number(victim.x) || 0) - (Number(killer.x) || 0),

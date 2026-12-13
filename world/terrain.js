@@ -1,7 +1,7 @@
-import { COVER, naturalParts } from '../collision-primitives.js?v=3.0.2';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=3.0.2';
-import { authoredYaw } from '../geometry-contract.js?v=3.0.2';
-import { ladderFrame } from '../movement-model.js?v=3.0.2';
+import { COVER, naturalParts } from '../collision-primitives.js?v=3.0.3';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=3.0.3';
+import { authoredYaw } from '../geometry-contract.js?v=3.0.3';
+import { ladderFrame } from '../movement-model.js?v=3.0.3';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
