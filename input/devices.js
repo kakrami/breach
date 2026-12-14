@@ -1,8 +1,9 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.3';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.3';
-import { GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=3.0.3';
-import { createPointerSessions } from '../pointer-sessions.js?v=3.0.3';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.1.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.1.0';
+import { GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=3.1.0';
+import { createPointerSessions } from '../pointer-sessions.js?v=3.1.0';
 export function installDevicesSystem({
+  loopSystem,
   replaysSystem,
   widgetsSystem,
   builderSystem,
@@ -233,7 +234,7 @@ export function installDevicesSystem({
       }
       if (lifecycleSystem.shell.paused) {
         if (lifecycleSystem.shell.resumeFromAlternateInput()) {
-          graphicsSystem.clock?.getDelta();
+          loopSystem.resetClock();
           return;
         }
         feedbackSystem.showToast('RETURN TO GAME VIEW');

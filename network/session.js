@@ -1,4 +1,4 @@
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=3.0.3';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=3.1.0';
 export function installSessionSystem({
   rulesSystem,
   loadoutSystem,
@@ -45,7 +45,7 @@ export function installSessionSystem({
         source,
       });
     reticleSystem.syncThermalOpticSignatures();
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     diagnosticsSystem.diagnosticsVisualEvent('relationship_visual_refresh', {
       source: String(source || 'mode'),
       team: String(sessionSystem.myTeam || ''),

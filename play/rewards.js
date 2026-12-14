@@ -3,9 +3,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=3.0.3';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=3.0.3';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.0.3';
+} from '../game-config.js?v=3.1.0';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=3.1.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.1.0';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -60,7 +60,7 @@ export function installRewardsSystem({
     if (wanted && ready.includes(wanted)) rewardsSystem.killstreakSelected = wanted;
     else if (!ready.includes(rewardsSystem.killstreakSelected))
       rewardsSystem.killstreakSelected = ready[0] || '';
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     return rewardsSystem.killstreakSelected;
   }
   function killstreakKeyboardKey(kind) {
@@ -105,7 +105,7 @@ export function installRewardsSystem({
         );
     }
     lobbySystem.renderLobbyKillstreakSetup();
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function resetKillstreakClientState({ clearRewards = true } = {}) {
     if (clearRewards)
@@ -130,7 +130,7 @@ export function installRewardsSystem({
     rewardsSystem.earthquakeControlSeed = 0;
     rewardsSystem.earthquakeControlStrength = 0;
     rewardsSystem.ufoLocalLift = 0;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function cycleKillstreak(direction = 1) {
     const ready = readyKillstreakKinds();
@@ -142,7 +142,7 @@ export function installRewardsSystem({
     if (index < 0) index = 0;
     else index = (index + (direction < 0 ? -1 : 1) + ready.length) % ready.length;
     rewardsSystem.killstreakSelected = ready[index];
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     return true;
   }
   function killstreakCanUse(kind) {
@@ -162,7 +162,7 @@ export function installRewardsSystem({
     rewardsSystem.killstreakTargetRect = null;
     rewardsSystem.killstreakTargetConfirmRect = null;
     rewardsSystem.killstreakTargetCancelRect = null;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     if (recapture && devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE)
       void lifecycleSystem.shell.capturePointerFromGesture();
   }
@@ -193,7 +193,7 @@ export function installRewardsSystem({
       (widgetsSystem.tree.exitPointerLock || widgetsSystem.tree.webkitExitPointerLock)?.call(
         widgetsSystem.tree,
       );
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     return true;
   }
   function confirmKillstreakTarget({ recapture = false } = {}) {
@@ -251,7 +251,7 @@ export function installRewardsSystem({
       limit,
     );
     if (choose) rewardsSystem.killstreakTargeting.chosen = true;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     return true;
   }
   function updateControllerKillstreakTarget(dt, pressed) {
@@ -292,7 +292,7 @@ export function installRewardsSystem({
         });
       } else closeKillstreakTargeting();
     }
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     return true;
   }
   rewardsSystem.killstreakStatus = {

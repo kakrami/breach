@@ -1,5 +1,5 @@
-export // Each socket owns its baseline. Never apply a patch across a sequence gap.
-function createBotDecoder() {
+// Each socket owns its baseline. Never apply a patch across a sequence gap.
+export function createBotDecoder() {
   let previous = [],
     seq = null;
   return (m) => {

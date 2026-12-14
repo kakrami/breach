@@ -1,12 +1,11 @@
 import {
-  WEAPON_ORDER,
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=3.0.3';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.3';
+} from '../game-config.js?v=3.1.0';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=3.1.0';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,
@@ -55,24 +54,43 @@ export function installNavigationSystem({
     connectionSystem.finishInitialConnectionAttempt();
     reticleSystem.stopIntroMusic();
     lifecycleSystem.shell.beginConnection('Loading game…');
-    if (!(await graphicsSystem.prepareGameRuntime())) {
-      lifecycleSystem.shell.cancelConnection();
-      if (matchAllowsLobbyEdits(matchSystem.matchState)) lifecycleSystem.shell.enterLobby();
-      return;
+    const socket = connectionSystem.socket;
+    const current = () =>
+      socket === connectionSystem.socket &&
+      snapshot === snapshotSystem.pendingGameSnapshot &&
+      lifecycleSystem.shell.connecting;
+    // The connection timeout ends at welcome. Bound the separate engine load too.
+    let timer,
+      applying = false;
+    try {
+      const ready = await Promise.race([
+        graphicsSystem.prepareGameRuntime(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Engine startup timed out')), 30000);
+        }),
+      ]);
+      if (!current()) return;
+      if (!ready) throw new Error('3D engine unavailable');
+      applying = true;
+      if (!snapshotSystem.applyGameSnapshot(snapshot, { resetRound })) throw new Error('Missing match state');
+      if (rulesSystem.currentGameMode() === 'moon') moonSystem.syncMoonSupply(moonSystem.moonSupplyData, true);
+      await lifecycleSystem.shell.enterMatch();
+      if (socket !== connectionSystem.socket || !lifecycleSystem.shell.inMatch) return;
+      lobbySystem.syncPauseContext();
+      roomsSystem.disableMenu(false);
+      roomsSystem.setStatus('');
+      const url = new URL(location.href);
+      url.searchParams.set('room', sessionSystem.currentRoom);
+      history.replaceState(null, '', url);
+      hudSystem.onResize();
+    } catch (error) {
+      if (socket !== connectionSystem.socket || (!applying && !current())) return;
+      console.error('Match startup failed.', error);
+      leaveMatch();
+      roomsSystem.setStatus('Could not start the match. Please try again.', 'error');
+    } finally {
+      clearTimeout(timer);
     }
-    if (snapshot)
-      snapshotSystem.applyGameSnapshot(snapshot, {
-        resetRound,
-      });
-    if (rulesSystem.currentGameMode() === 'moon') moonSystem.syncMoonSupply(moonSystem.moonSupplyData, true);
-    await lifecycleSystem.shell.enterMatch();
-    lobbySystem.syncPauseContext();
-    roomsSystem.disableMenu(false);
-    roomsSystem.setStatus('');
-    const url = new URL(location.href);
-    url.searchParams.set('room', sessionSystem.currentRoom);
-    history.replaceState(null, '', url);
-    hudSystem.onResize();
   }
   function returnToLobby() {
     if (!lifecycleSystem.shell.inMatch) return;
@@ -262,32 +280,14 @@ export function installNavigationSystem({
     playerSystem.verticalVelocity = playerSystem.moveVelocityX = playerSystem.moveVelocityZ = 0;
     playerSystem.lastGroundedAt = 0;
     playerSystem.jumpBufferedUntil = 0;
-    playerSystem.recoilDebtPitch =
-      playerSystem.recoilDebtYaw =
-      playerSystem.recoilPatternPitch =
-      playerSystem.recoilPatternYaw =
-        0;
-    playerSystem.recoilBurstActive = false;
-    playerSystem.recoilBurstWeapon = '';
-    playerSystem.recoilBurstReleaseAt = 0;
-    playerSystem.recoilBurstEndedAt = performance.now();
-    playerSystem.weaponKickZ = playerSystem.weaponKickVelocity = 0;
-    playerSystem.lastLocalShotAt = 0;
-    combatSystem.localShotHeat = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
-    combatSystem.localShotHeatAt = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
-    combatSystem.localRecoilStep = Object.fromEntries(WEAPON_ORDER.map((name) => [name, -1]));
-    combatSystem.localWeaponShotSequence = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
-    traversalSystem.traversal = null;
-    traversalSystem.ladderState = null;
-    traversalSystem.traversalIntentUntil = 0;
-    traversalSystem.traversalIntentSeq = 0;
-    traversalSystem.traversalConsumedIntentSeq = 0;
+    combatSystem.resetRecoilBookkeeping();
+    combatSystem.resetShotHistory();
+    traversalSystem.resetTraversal();
     playerSystem.ammo = tuningSystem.freshClientAmmo();
     playerSystem.equipment = tuningSystem.freshClientEquipment(
       gearSystem.tacticalEquipment,
       gearSystem.lethalEquipment,
     );
-    playerSystem.reloadRequestPending = false;
     connectionSystem.lastStateSent = 0;
     predictionSystem.lastSentState = {
       x: NaN,
@@ -307,9 +307,7 @@ export function installNavigationSystem({
       ladderMove: 0,
     };
     playerSystem.pendingWeapon = '';
-    playerSystem.reloadUntil = 0;
-    playerSystem.reloadWeapon = '';
-    soundSystem.reloadStartedAt = 0;
+    playerSystem.clearReload();
     soundSystem.weaponSwapStartedAt = 0;
     soundSystem.deathAnimStartedAt = 0;
     soundSystem.localMoveAmount = 0;

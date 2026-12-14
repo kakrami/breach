@@ -1,7 +1,8 @@
-import { unit as clamp01 } from '../game-feel.js?v=3.0.3';
-import { createMotion } from '../view-motion.js?v=3.0.3';
-import { CROUCH_HEIGHT } from '../game-config.js?v=3.0.3';
+import { unit as clamp01 } from '../game-feel.js?v=3.1.0';
+import { createMotion } from '../view-motion.js?v=3.1.0';
+import { CROUCH_HEIGHT } from '../game-config.js?v=3.1.0';
 export function installPlayerSystem({
+  rulesSystem,
   preferencesSystem,
   mapsSystem,
   tuningSystem,
@@ -18,9 +19,28 @@ export function installPlayerSystem({
 }) {
   playerSystem.hp = 100;
   playerSystem.wastedUntil = 0;
-  playerSystem.reloadUntil = 0;
-  playerSystem.reloadWeapon = '';
-  playerSystem.reloadRequestPending = false;
+  // These four values always transition together, on prediction, ack and cancellation.
+  function clearReload() {
+    playerSystem.reloadRequestPending = false;
+    playerSystem.reloadWeapon = '';
+    playerSystem.reloadStartedAt = playerSystem.reloadUntil = 0;
+  }
+  function startReload(weapon, start, duration) {
+    playerSystem.reloadRequestPending = true;
+    playerSystem.reloadWeapon = weapon;
+    playerSystem.reloadStartedAt = start;
+    playerSystem.reloadUntil = start + duration;
+  }
+  function syncReload(state) {
+    const end = Number(state.reloadAt);
+    if (!Number.isFinite(end) || end <= 0) return clearReload();
+    const weapon = state.reloadWeapon || playerSystem.currentWeapon;
+    playerSystem.reloadRequestPending = false;
+    playerSystem.reloadWeapon = weapon;
+    playerSystem.reloadUntil = end;
+    playerSystem.reloadStartedAt = end - rulesSystem.weaponRules(weapon).reloadMs;
+  }
+  clearReload();
   playerSystem.pendingWeapon = '';
   playerSystem.flashUntil = 0;
   playerSystem.flashPeakUntil = 0;
@@ -47,8 +67,6 @@ export function installPlayerSystem({
   playerSystem.onGround = true;
   playerSystem.lastShotVisualAt = 0;
   playerSystem.lastLocalShotAt = 0;
-  playerSystem.remoteDelayJitterMs = 0;
-  playerSystem.remoteDelaySamples = 0;
   function syncLocalStatus() {
     if (playerSystem.hp <= 0) equipmentSystem.setAim(false);
     lobbySystem.syncPauseContext();
@@ -117,10 +135,11 @@ export function installPlayerSystem({
   }
   function resetReadiness() {
     playerSystem.fireReadyAt = gearSystem.freshClientFireReady();
-    playerSystem.remoteViewDelayMs = tuningSystem.REMOTE_INTERPOLATION_MS;
-    playerSystem.remoteDelayMeanMs = tuningSystem.REMOTE_INTERPOLATION_MS;
   }
   Object.assign(playerSystem, {
+    clearReload,
+    startReload,
+    syncReload,
     syncLocalStatus,
     currentPlayerHeight,
     canStandHere,

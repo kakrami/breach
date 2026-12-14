@@ -1,5 +1,5 @@
-import { createContacts } from '../lighting.js?v=3.0.3';
-import { WEAPON_ORDER } from '../game-config.js?v=3.0.3';
+import { createContacts } from '../lighting.js?v=3.1.0';
+import { WEAPON_ORDER } from '../game-config.js?v=3.1.0';
 export function installGeometrySystem({
   widgetsSystem,
   graphicsSystem,
@@ -10,7 +10,6 @@ export function installGeometrySystem({
   geometrySystem,
   scenerySystem,
   touchSystem,
-  loopSystem,
 }) {
   geometrySystem.WORLD_TEXTURE_ASSET_REV = 'textures-20260826-1';
   geometrySystem.worldTextureCache = new Map();
@@ -42,7 +41,6 @@ export function installGeometrySystem({
     graphicsSystem.renderer.toneMapping = graphicsSystem.THREE.ACESFilmicToneMapping;
     graphicsSystem.renderer.toneMappingExposure = 1.05;
     graphicsSystem.applyGraphicsQuality();
-    graphicsSystem.clock = new graphicsSystem.THREE.Clock();
     hudSystem.initHudOverlay();
     graphicsSystem.worldHemiLight = new graphicsSystem.THREE.HemisphereLight(0xdaf4ff, 0x52604c, 2.2);
     graphicsSystem.scene.add(graphicsSystem.worldHemiLight);
@@ -186,7 +184,6 @@ export function installGeometrySystem({
     graphicsSystem.mantleHands.renderOrder = 1000;
     graphicsSystem.camera.add(graphicsSystem.mantleHands);
     graphicsSystem.scene.add(graphicsSystem.camera);
-    loopSystem.animate();
   }
   geometrySystem.WORLD_TEXTURE_DEFS = Object.freeze({
     concrete: Object.freeze({

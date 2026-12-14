@@ -1,8 +1,7 @@
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=3.0.3';
-import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=3.0.3';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.3';
-import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=3.0.3';
-import { createIntegratedMapBuilder } from '../map-builder.js?v=3.0.3';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=3.1.0';
+import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=3.1.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.1.0';
+import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=3.1.0';
 export function installBuilderSystem({
   widgetsSystem,
   builderSystem,
@@ -34,33 +33,16 @@ export function installBuilderSystem({
   loopSystem,
   reticleSystem,
 }) {
-  let mapBuilderWarmScheduled, collisionOverlay, builderGameRuntime;
-  builderSystem.EditorScene = undefined;
+  let opening = false,
+    EditorScene,
+    collisionOverlay,
+    builderGameRuntime;
   builderSystem.integratedMapBuilder = null;
-  mapBuilderWarmScheduled = false;
   builderSystem.builderSession = null;
   collisionOverlay = null;
   builderSystem.collisionOverlayMode = 'off';
   builderSystem.editorThumbnailCache = new Map();
-  function scheduleMapBuilderWarmup() {
-    if (builderSystem.integratedMapBuilder || mapBuilderWarmScheduled) return;
-    mapBuilderWarmScheduled = true;
-    const warm = () => {
-      mapBuilderWarmScheduled = false;
-      if (builderSystem.integratedMapBuilder || !lifecycleSystem.shell.inLobby) return;
-      try {
-        ensureIntegratedMapBuilder();
-      } catch (error) {
-        console.warn('Map builder warmup failed', error);
-      }
-    };
-    if (typeof requestIdleCallback === 'function')
-      requestIdleCallback(warm, {
-        timeout: 1200,
-      });
-    else setTimeout(warm, 220);
-  }
-  function ensureIntegratedMapBuilder() {
+  function ensureIntegratedMapBuilder(createIntegratedMapBuilder) {
     if (builderSystem.integratedMapBuilder) return builderSystem.integratedMapBuilder;
     builderSystem.integratedMapBuilder = createIntegratedMapBuilder({
       host: widgetsSystem.browserDocument.body,
@@ -106,22 +88,35 @@ export function installBuilderSystem({
     });
     return builderSystem.integratedMapBuilder;
   }
+  function canOpenBuilder() {
+    const shell = lifecycleSystem.shell;
+    return (
+      !shell.connecting &&
+      !shell.inBuilder &&
+      !shell.inMatch &&
+      (!shell.inLobby || (sessionSystem.isMatchAdmin && matchAllowsLobbyEdits(matchSystem.matchState)))
+    );
+  }
   async function openIntegratedMapBuilder(mapId = '') {
-    if (
-      lifecycleSystem.shell.inMatch ||
-      (lifecycleSystem.shell.inLobby &&
-        (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)))
-    )
-      return;
+    if (opening || !canOpenBuilder()) return;
+    const room = sessionSystem.currentRoom;
+    opening = true;
     const errorUI = controlsSystem.$('mapBuilderError');
     if (errorUI) {
       errorUI.hidden = true;
       errorUI.textContent = '';
     }
     try {
-      if (!(await graphicsSystem.ensureThreeEngine()))
+      const [ready, editor, scene] = await Promise.all([
+        graphicsSystem.ensureThreeEngine(),
+        import('../map-builder.js?v=3.1.0'),
+        import('../editor-scene.js?v=3.1.0'),
+      ]);
+      if (!canOpenBuilder() || room !== sessionSystem.currentRoom) return;
+      if (!ready)
         throw new Error('The 3D engine could not start. Check that WebGL is available in this browser.');
-      const builder = ensureIntegratedMapBuilder();
+      EditorScene = scene.EditorScene;
+      const builder = ensureIntegratedMapBuilder(editor.createIntegratedMapBuilder);
       lifecycleSystem.shell.enterBuilder();
       await builder.open({
         mapId,
@@ -135,6 +130,8 @@ export function installBuilderSystem({
         errorUI.hidden = false;
       }
       roomsSystem.setStatus(`Map Builder: ${String(error?.message || 'Could not start')}`, 'error');
+    } finally {
+      opening = false;
     }
   }
   // Map editing is another local world session in the game engine. No second
@@ -710,7 +707,7 @@ export function installBuilderSystem({
         builderSystem.builderSession.editor = editor;
         builderSystem.builderSession.revision = -1;
         builderSystem.builderSession.adapter?.dispose();
-        builderSystem.builderSession.adapter = new builderSystem.EditorScene(
+        builderSystem.builderSession.adapter = new EditorScene(
           editor,
           graphicsSystem.scene,
           graphicsSystem.camera,
@@ -805,7 +802,6 @@ export function installBuilderSystem({
       );
   }
   Object.assign(builderSystem, {
-    scheduleMapBuilderWarmup,
     openIntegratedMapBuilder,
     builderControlsAvailable,
     frameBuilderRuntime,

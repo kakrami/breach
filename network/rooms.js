@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=3.0.3';
+import { createRoomBrowser } from '../room-discovery.js?v=3.1.0';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -7,27 +7,29 @@ import {
   loadoutClassById,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=3.0.3';
-import { createBotDecoder } from './botDecoder.js?v=3.0.3';
-export function installRoomsSystem({
-  widgetsSystem,
-  preferencesSystem,
-  mapsSystem,
-  configSystem,
-  controlsSystem,
-  identitySystem,
-  connectionSystem,
-  sessionSystem,
-  gearSystem,
-  matchSystem,
-  metricsSystem,
-  updatesSystem,
-  benchmarkSystem,
-  lifecycleSystem,
-  roomsSystem,
-  messagesSystem,
-  navigationSystem,
-}) {
+} from '../game-config.js?v=3.1.0';
+import { createBotDecoder } from './botDecoder.js?v=3.1.0';
+import { createMessageHandler } from './messages.js?v=3.1.0';
+export function installRoomsSystem(game) {
+  const handleMessage = createMessageHandler(game);
+  const {
+    widgetsSystem,
+    preferencesSystem,
+    mapsSystem,
+    configSystem,
+    controlsSystem,
+    identitySystem,
+    connectionSystem,
+    sessionSystem,
+    gearSystem,
+    matchSystem,
+    metricsSystem,
+    updatesSystem,
+    benchmarkSystem,
+    lifecycleSystem,
+    roomsSystem,
+    navigationSystem,
+  } = game;
   function normalizeCode(v) {
     return String(v || '')
       .toUpperCase()
@@ -364,12 +366,12 @@ export function installRoomsSystem({
             m.code !== sessionSystem.currentRoom
           )
             return;
-          messagesSystem.handleMessage(m);
+          handleMessage(m);
           if (ws === connectionSystem.socket && connectionSystem.rejoin) {
             connectionSystem.completeRejoin(m);
             connectionSystem.sessionNetwork.start(ws);
           }
-        } else messagesSystem.handleMessage(m);
+        } else handleMessage(m);
       } catch (error) {
         metricsSystem.netDiag.messageErrors++;
         console.error('WebSocket message handling failed', error);

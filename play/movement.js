@@ -1,16 +1,16 @@
-import { groundStep, touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=3.0.3';
-import { actorDimensions } from '../actor-rules.js?v=3.0.3';
-import { infectionAbilityActive } from '../infection-rules.js?v=3.0.3';
-import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER, GROUND_FOLLOW_DROP } from '../game-config.js?v=3.0.3';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.3';
+import { groundStep, touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=3.1.0';
+import { actorDimensions } from '../actor-rules.js?v=3.1.0';
+import { infectionAbilityActive } from '../infection-rules.js?v=3.1.0';
+import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER, GROUND_FOLLOW_DROP } from '../game-config.js?v=3.1.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.1.0';
 import {
   advanceVerticalMotion,
   advanceKnockback,
   sweepHorizontalMovement,
   createTraversalPlan,
   traversalPose,
-} from '../movement-model.js?v=3.0.3';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.0.3';
+} from '../movement-model.js?v=3.1.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.1.0';
 export function installMovementSystem({
   builderSystem,
   mapsSystem,
@@ -803,7 +803,7 @@ export function installMovementSystem({
   function remoteActorBlocked(x, z, y, fromX, fromZ, playerHeight = playerSystem.currentPlayerHeight()) {
     for (const r of actorsSystem.remotes.values()) {
       if (!r || Number(r.hp) <= 0) continue;
-      const actor = r.target || r.group?.position;
+      const actor = r.snapshots.at(-1) ?? r.group?.position;
       if (!actor) continue;
       const ax = Number(actor.x),
         ay = Number(actor.y),

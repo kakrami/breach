@@ -1,20 +1,16 @@
-import { confirmEvent } from '../game-feel.js?v=3.0.3';
-import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=3.0.3';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.3';
+import { confirmEvent } from '../game-feel.js?v=3.1.0';
+import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=3.1.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.1.0';
 export function installFeedbackSystem({
   replaysSystem,
   widgetsSystem,
   graphicsSystem,
   tuningSystem,
-  rulesSystem,
   infectionSystem,
   identitySystem,
   hudSystem,
-  matchSystem,
-  playerSystem,
   feedbackSystem,
   soundSystem,
-  diagnosticsSystem,
   actorsSystem,
   lifecycleSystem,
   reticleSystem,
@@ -35,22 +31,13 @@ export function installFeedbackSystem({
   feedbackSystem.damageIndicators = [];
   feedbackSystem.killFeed = [];
   actionFeedback = null;
-  function handleHit(m) {
-    const targetRemote = actorsSystem.remotes.get(m.target);
-    if (targetRemote) {
-      targetRemote.hp = m.hp;
-      if (m.wasted) {
-        targetRemote.traversal = null;
-        targetRemote.ladder = null;
-      }
-      if (m.damage > 0) actorsSystem.flashRemote(targetRemote);
+  function presentHit(m, { targetRemote, blocked, shieldBroken }) {
+    if (targetRemote && m.damage > 0) actorsSystem.flashRemote(targetRemote);
+    if (shieldBroken) {
+      showToast('BITE SHIELD BROKEN · NEXT BITE CONVERTS');
+      if (blocked) soundSystem.playSoundCue('impactWall', 0.6);
     }
-    if (
-      m.attacker === identitySystem.clientId &&
-      m.blockedDamage > 0 &&
-      !(m.damage > 0) &&
-      showHitmarker('blocked')
-    )
+    if (m.attacker === identitySystem.clientId && blocked && showHitmarker('blocked'))
       soundSystem.playSoundCue('impactWall', 0.45);
     if (
       m.attacker === identitySystem.clientId &&
@@ -64,50 +51,10 @@ export function installFeedbackSystem({
         else soundSystem.soundHitmarker();
       }
     }
-    if (m.target === identitySystem.clientId) {
-      if (m.blockedDamage > 0 && !(m.damage > 0)) {
-        playerSystem.hp = m.hp;
-        if (rulesSystem.currentGameMode() === 'infection' && Number.isFinite(Number(m.armor))) {
-          const previousArmor = infectionSystem.localArmor;
-          infectionSystem.localArmor = Math.max(0, Number(m.armor));
-          if (previousArmor > 0 && infectionSystem.localArmor === 0) {
-            showToast('BITE SHIELD BROKEN · NEXT BITE CONVERTS');
-            soundSystem.playSoundCue('impactWall', 0.6);
-          }
-        }
-        playerSystem.syncLocalStatus();
-        return;
-      }
-      if (m.blast && diagnosticsSystem.diagnosticsRecordingEnabled())
-        diagnosticsSystem.diagnosticsRecordEvent('blast_hit', {
-          weapon: String(m.weapon || ''),
-          damage: Number(m.damage) || 0,
-          distance: diagnosticsSystem.diagnosticsRound(Number(m.distance) || 0, 2),
-          directImpact: !!m.directImpact,
-        });
-      playerSystem.hp = m.hp;
-      if (m.damage > 0 && infectionSystem.infectionShopOpen && playerSystem.hp > 0)
-        infectionSystem.closeInfectionSupply();
-      if (Number.isFinite(Number(m.armor))) {
-        const previousArmor = infectionSystem.localArmor;
-        infectionSystem.localArmor = Math.max(0, Number(m.armor));
-        if (
-          rulesSystem.currentGameMode() === 'infection' &&
-          previousArmor > 0 &&
-          infectionSystem.localArmor === 0
-        )
-          showToast('BITE SHIELD BROKEN · NEXT BITE CONVERTS');
-      }
-      playerSystem.knockX += m.knockback?.x || 0;
-      playerSystem.knockZ += m.knockback?.z || 0;
-      if (Number(m.knockback?.y) > 0)
-        playerSystem.verticalVelocity = Math.max(playerSystem.verticalVelocity, m.knockback?.y || 0);
-      if (Number(m.knockback?.y) > 0) playerSystem.onGround = false;
+    if (m.target === identitySystem.clientId && !blocked) {
       addDamageFeedback(m);
-      playerSystem.syncLocalStatus();
       showHurt();
       soundSystem.soundHurt();
-      if (m.wasted) matchSystem.enterLocalDeath(m);
     }
   }
   function addDamageFeedback(m) {
@@ -212,7 +159,7 @@ export function installFeedbackSystem({
       control,
       until: now + 1200,
     };
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function drawActionFeedback(c, L, now) {
     if (!actionFeedback || now >= actionFeedback.until) return;
@@ -271,7 +218,7 @@ export function installFeedbackSystem({
     toastQueue.push(item);
     toastQueue.sort((a, b) => b.priority - a.priority || a.queuedAt - b.queuedAt);
     if (toastQueue.length > 5) toastQueue.length = 5;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     widgetsSystem.tree.invalidate?.();
   }
   function activeToast(now) {
@@ -297,8 +244,21 @@ export function installFeedbackSystem({
     toastCurrent = null;
     toastQueue.length = 0;
   }
+  function addKillFeed(m) {
+    if (!m?.attacker || !m?.victim) return;
+    feedbackSystem.killFeed.unshift({
+      attacker: m.attacker,
+      victim: m.victim,
+      weapon: m.weapon || 'pistol',
+      headshot: !!m.headshot,
+      distance: Math.max(0, Number(m.distance) || 0),
+      until: performance.now() + 6500,
+    });
+    if (feedbackSystem.killFeed.length > 6) feedbackSystem.killFeed.length = 6;
+  }
   Object.assign(feedbackSystem, {
-    handleHit,
+    addKillFeed,
+    presentHit,
     drawBloodSplatter,
     drawDamageIndicators,
     showHitmarker,

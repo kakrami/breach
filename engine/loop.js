@@ -1,8 +1,9 @@
-import { advanceDrive } from '../locomotion.js?v=3.0.3';
-import { CROUCH_HEIGHT } from '../game-config.js?v=3.0.3';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=3.0.3';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=3.0.3';
+import { advanceDrive } from '../locomotion.js?v=3.1.0';
+import { CROUCH_HEIGHT } from '../game-config.js?v=3.1.0';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=3.1.0';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=3.1.0';
 export function installLoopSystem({
+  frameSystem,
   replaysSystem,
   widgetsSystem,
   builderSystem,
@@ -55,8 +56,30 @@ export function installLoopSystem({
     graphicsSystem.renderer.render(hudSystem.hudScene, hudSystem.hudCamera);
     graphicsSystem.renderer.autoClear = true;
   }
-  function animate() {
-    requestAnimationFrame(animate);
+  // A single clock drives menus, input, the editor, live play and replay.
+  // Queue the next tick first so an exception cannot stop the clock.
+  let previous = null,
+    started = false;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const elapsed = previous === null ? 0 : Math.max(0, (now - previous) / 1000);
+    previous = now;
+    try {
+      frameSystem.nativeRenderer.tick();
+    } finally {
+      if (graphicsSystem.engineReady) runGameFrame(elapsed);
+      else devicesSystem.updateGamepadInput(Math.min(0.1, elapsed));
+    }
+  }
+  function start() {
+    if (started) return;
+    started = true;
+    requestAnimationFrame(frame);
+  }
+  function resetClock() {
+    previous = null;
+  }
+  function runGameFrame(rawFrameDt) {
     const sampleAt = benchmarkSystem.benchmark.active ? performance.now() : null;
     if (sampleAt !== null) {
       if (
@@ -67,8 +90,7 @@ export function installLoopSystem({
       else if (!lifecycleSystem.shell.canPlay || replaysSystem.replayPlayback || widgetsSystem.tree.hidden)
         benchmarkSystem.benchmark.suspend();
     }
-    const rawFrameDt = Math.max(0, graphicsSystem.clock.getDelta()),
-      frameDt = Math.min(rawFrameDt, tuningSystem.CLIENT_MAX_FRAME_SEC);
+    const frameDt = Math.min(rawFrameDt, tuningSystem.CLIENT_MAX_FRAME_SEC);
     metricsSystem.recordNetFrame(rawFrameDt);
     devicesSystem.updateGamepadInput(frameDt);
     previewSystem.updateLoadoutPreviewFrame(performance.now(), Math.min(rawFrameDt, 0.1));
@@ -388,5 +410,5 @@ export function installLoopSystem({
       quakeFade * Math.sin(now * 0.039 + quakeSeed * 0.005) * 0.052;
     connectionSystem.maintainNetwork();
   }
-  Object.assign(loopSystem, { animate, updateGameFrame });
+  Object.assign(loopSystem, { start, resetClock, updateGameFrame });
 }

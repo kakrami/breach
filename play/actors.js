@@ -1,16 +1,25 @@
-import { createOperator } from '../operator.js?v=3.0.3';
-import { dressLight } from '../lighting.js?v=3.0.3';
-import { createBossPresentation } from '../mode-presentation.js?v=3.0.3';
-import { actorScale } from '../actor-rules.js?v=3.0.3';
-import { WEAPON_ORDER, SECONDARY_WEAPONS, normalizeWeaponAttachments } from '../game-config.js?v=3.0.3';
+import { infectionPublicState } from '../infection-rules.js?v=3.1.0';
+import { createOperator } from '../operator.js?v=3.1.0';
+import { dressLight } from '../lighting.js?v=3.1.0';
+import { createBossPresentation } from '../mode-presentation.js?v=3.1.0';
+import { actorScale } from '../actor-rules.js?v=3.1.0';
+import {
+  resolveWeaponRules,
+  WEAPON_ORDER,
+  SECONDARY_WEAPONS,
+  normalizeWeaponAttachments,
+} from '../game-config.js?v=3.1.0';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=3.0.3';
+} from '../team-model.js?v=3.1.0';
 export function installActorsSystem({
+  mapsSystem,
+  soundSystem,
+  snapshotSystem,
   replaysSystem,
   widgetsSystem,
   graphicsSystem,
@@ -18,7 +27,6 @@ export function installActorsSystem({
   infectionSystem,
   identitySystem,
   sessionSystem,
-  matchSystem,
   traversalSystem,
   diagnosticsSystem,
   actorsSystem,
@@ -157,9 +165,6 @@ export function installActorsSystem({
       group,
       model,
       tag,
-      target: new graphicsSystem.THREE.Vector3(player.x || 0, player.y || 0, player.z || 0),
-      targetYaw: player.yaw || 0,
-      targetPitch: Number(player.pitch) || 0,
       renderPitch: Number(player.pitch) || 0,
       hp: player.hp ?? 100,
       kills: Number(player.kills) || 0,
@@ -194,13 +199,7 @@ export function installActorsSystem({
       godMode: !!player.godMode,
       admin: !!player.admin,
       lastSeen: now,
-      lastNetAt: now,
-      lastNetServerAt: Number.isFinite(Number(player.at)) ? Number(player.at) : matchSystem.serverNow(),
-      lastNetX: player.x || 0,
-      lastNetY: player.y || 0,
-      lastNetZ: player.z || 0,
       snapshots: [],
-      moveSpeed: 0,
       airborne: false,
       ads: !!player.ads,
       crouched: !!player.crouched,
@@ -439,7 +438,175 @@ export function installActorsSystem({
       until: Math.round(r.hitFlashUntil),
     });
   }
+  function restoreRemotePose(r) {
+    const pose = r.snapshots.at(-1);
+    if (!pose) return;
+    r.group.position.copy(pose);
+    r.group.rotation.y = pose.yaw;
+    r.renderPitch = pose.pitch;
+  }
+  function updateRemoteTarget(r, player, instant = false) {
+    const pose = snapshotSystem.pushRemoteSnapshot(r, player, { reset: instant });
+    if (!pose) return false;
+    r.lastSeen = performance.now();
+    if (Object.prototype.hasOwnProperty.call(player, 'ladderId')) {
+      if (player.ladderId) {
+        if (!r.ladder || String(r.ladder.id) !== String(player.ladderId))
+          r.ladder = {
+            id: String(player.ladderId),
+            seq: 0,
+            phase: 'climb',
+            entry: '',
+          };
+      } else r.ladder = null;
+    }
+    r.airborne = !!r.ladder || pose.y > mapsSystem.worldSupportHeight(pose.x, pose.z, pose.y) + 0.08;
+    r.ads = pose.ads;
+    r.crouched = pose.crouched;
+    if (Object.hasOwn(player, 'reloadAt')) {
+      r.reloadUntil = Number(player.reloadAt) || 0;
+      r.reloadWeapon = player.reloadWeapon || r.weapon;
+      r.reloadStartedAt = r.reloadUntil
+        ? r.reloadUntil -
+          resolveWeaponRules(
+            rulesSystem.worldSettings,
+            r.reloadWeapon,
+            effectsSystem.remoteAttachmentsForWeapon(r, r.reloadWeapon),
+          ).reloadMs
+        : 0;
+    }
+    if (instant) {
+      r.drive = null;
+      restoreRemotePose(r);
+    }
+    return true;
+  }
+  function upsertRemote(player, instant = false) {
+    if (!player?.id || !graphicsSystem.engineReady) return;
+    if (identitySystem.samePlayerId(player.id, identitySystem.clientId)) {
+      for (const [id] of actorsSystem.remotes) {
+        if (identitySystem.samePlayerId(id, identitySystem.clientId)) actorsSystem.removeRemote(id);
+      }
+      return;
+    }
+    let r = actorsSystem.remotes.get(player.id);
+    if (!r) {
+      r = actorsSystem.makeRemote(player);
+      actorsSystem.remotes.set(player.id, r);
+    }
+    if (!updateRemoteTarget(r, player, instant)) return;
+    if (player.infected !== undefined)
+      infectionSystem.infectionActorStates.set(player.id, {
+        ...infectionPublicState(player),
+        infected: !!player.infected,
+      });
+    const oldTeam = r.team,
+      oldBot = !!r.bot,
+      oldZombie = !!r.zombie,
+      oldName = r.name,
+      oldHp = Number(r.hp) || 0,
+      nextTeam = normalizeTeam(player.team || r.team),
+      nextBot = !!player.bot,
+      nextZombie = !!(player.zombie || player.infected),
+      nextName = player.name || r.name,
+      nextHp = player.hp ?? r.hp;
+    const oldBossPhase = r.bossPhase;
+    for (const key of [
+      'bossKind',
+      'bossPhase',
+      'bossPhaseStartedAt',
+      'bossPhaseEndsAt',
+      'bossAttackYaw',
+      'bossAttackWidth',
+      'bossAttackDistance',
+      'weakpointUntil',
+    ])
+      if (Object.hasOwn(player, key)) r[key] = player[key];
+    if (r.boss && oldBossPhase !== r.bossPhase) {
+      const pos = r.group.position;
+      if (r.bossPhase === 'windup')
+        soundSystem.playSpatialCue('semtexBeep', pos.x, pos.y, pos.z, 35, 0.6, {
+          playbackRate: r.bossKind === 'ravager' ? 1.3 : 0.65,
+        });
+      else if (r.bossPhase === 'attack')
+        soundSystem.playSpatialCue(r.bossKind === 'ravager' ? 'slide' : 'land', pos.x, pos.y, pos.z, 40, 1, {
+          playbackRate: 0.7,
+        });
+    }
+    r.boss = !!player.boss;
+    r.bossScale = actorScale(player);
+    r.bossAttackReach = Number(player.bossAttackReach) || r.bossAttackReach || 2.6;
+    r.bossWindupMs = Number(player.bossWindupMs) || r.bossWindupMs || 1100;
+    r.model.scale.set(r.bossScale, r.model.scale.y, r.bossScale);
+    r.name = nextName;
+    r.bot = nextBot;
+    r.zombie = nextZombie;
+    r.attackAt = Number(player.attackAt) || r.attackAt || 0;
+    r.telegraphUntil = Number(player.telegraphUntil) || 0;
+    r.maxHp = Number(player.maxHp) || r.maxHp;
+    r.team = nextTeam;
+    r.admin = player.admin ?? r.admin;
+    r.weapon = player.weapon || r.weapon;
+    if (infectionSystem.activePrimaryWeaponAllowed(player.primaryWeapon))
+      r.primaryWeapon = player.primaryWeapon;
+    if (SECONDARY_WEAPONS.includes(player.secondaryWeapon)) r.secondaryWeapon = player.secondaryWeapon;
+    if (Object.prototype.hasOwnProperty.call(player, 'primaryAttachments'))
+      r.primaryAttachments = normalizeWeaponAttachments(r.primaryWeapon, player.primaryAttachments);
+    if (Object.prototype.hasOwnProperty.call(player, 'secondaryAttachments'))
+      r.secondaryAttachments = normalizeWeaponAttachments(r.secondaryWeapon, player.secondaryAttachments);
+    if (player.ammo)
+      r.ammo = {
+        ...player.ammo,
+      };
+    r.hp = nextHp;
+    r.kills = Number(player.kills ?? r.kills) || 0;
+    r.deaths = Number(player.deaths ?? r.deaths) || 0;
+    r.godMode = player.godMode ?? r.godMode;
+    if (
+      player.traversal &&
+      typeof player.traversal === 'object' &&
+      Number(player.traversal.seq) !== Number(r.traversal?.seq)
+    )
+      r.traversal = traversalSystem.traversalPlanFromServer({
+        id: player.id,
+        accepted: true,
+        ...player.traversal,
+      });
+    else if (player.bot && player.traversal === null) r.traversal = null;
+    if (player.ladder && typeof player.ladder === 'object')
+      r.ladder = traversalSystem.ladderStateFromServer(player.ladder);
+    else if (player.ladder === null) r.ladder = null;
+    if (r.godRing) r.godRing.visible = !!r.godMode;
+    const identityChanged = oldTeam !== nextTeam || oldBot !== nextBot || oldZombie !== nextZombie;
+    if (identityChanged)
+      avatarsSystem.applyRemoteIdentityVisual(r, {
+        team: nextTeam,
+        bot: nextBot,
+        zombie: nextZombie,
+        name: nextName,
+        source: 'network_identity',
+      });
+    else if (oldName !== nextName)
+      avatarsSystem.syncRemoteRelationshipVisual(r, {
+        forceTag: true,
+        source: 'name',
+      });
+    effectsSystem.syncRemoteWeapon(r);
+    if (oldHp > 0 && Number(r.hp) <= 0) actorsSystem.createTeammateDeathMarker(r, player);
+    else if (oldHp <= 0 && Number(r.hp) > 0)
+      diagnosticsSystem.diagnosticsVisualEvent('remote_respawn', {
+        id: String(r.id || ''),
+        team: String(r.team || ''),
+        teamLabel: teamLabel(r.team),
+        bot: !!r.bot,
+        hp: Number(r.hp) || 0,
+      });
+    avatarsSystem.updateRemoteNameTagPresentation(r);
+  }
   Object.assign(actorsSystem, {
+    upsertRemote,
+    updateRemoteTarget,
+    restoreRemotePose,
     makeRemote,
     makeNameTag,
     teammateDeathMarkerAlpha,

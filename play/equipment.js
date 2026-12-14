@@ -7,9 +7,9 @@ import {
   EQUIPMENT_WEAPON_RECOVER_MS,
   TACTICAL_THROW_SPEED,
   TACTICAL_THROW_LOFT,
-} from '../game-config.js?v=3.0.3';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=3.0.3';
-import { tacticalThrowVelocity } from '../movement-model.js?v=3.0.3';
+} from '../game-config.js?v=3.1.0';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=3.1.0';
+import { tacticalThrowVelocity } from '../movement-model.js?v=3.1.0';
 export function installEquipmentSystem({
   preferencesSystem,
   graphicsSystem,
@@ -55,8 +55,7 @@ export function installEquipmentSystem({
     // Unlimited/God Mode has no reload transition, so Reload is a true no-op and
     // cannot terminate recoil, cancel sprint, or otherwise change combat state.
     if (sessionSystem.godMode) {
-      playerSystem.reloadUntil = 0;
-      playerSystem.reloadRequestPending = false;
+      playerSystem.clearReload();
       return;
     }
     movementSystem.clearQueuedSprintShot();
@@ -68,10 +67,7 @@ export function installEquipmentSystem({
     setAim(false);
     const predictedStart = matchSystem.serverNow(),
       predictedMs = Math.max(1, Number(rulesSystem.weaponRules(playerSystem.currentWeapon).reloadMs) || 1);
-    playerSystem.reloadRequestPending = true;
-    playerSystem.reloadWeapon = playerSystem.currentWeapon;
-    soundSystem.reloadStartedAt = predictedStart;
-    playerSystem.reloadUntil = predictedStart + predictedMs;
+    playerSystem.startReload(playerSystem.currentWeapon, predictedStart, predictedMs);
     connectionSystem.send({
       t: 'reload',
       weapon: playerSystem.currentWeapon,
@@ -111,10 +107,7 @@ export function installEquipmentSystem({
     combatSystem.resetRecoilBookkeeping();
     playerSystem.currentWeapon = weapon;
     playerSystem.pendingWeapon = weapon;
-    playerSystem.reloadRequestPending = false;
-    playerSystem.reloadUntil = 0;
-    playerSystem.reloadWeapon = '';
-    soundSystem.reloadStartedAt = 0;
+    playerSystem.clearReload();
     soundSystem.weaponSwapStartedAt = performance.now();
     combatSystem.delayFire(WEAPON_SWITCH_MS, weapon);
     soundSystem.warmWeaponAudio(weapon);
@@ -217,10 +210,7 @@ export function installEquipmentSystem({
     // CoD-style equipment use interrupts a weapon reload. The server receives the
     // same begin action and cancels its authoritative reload state as well.
     if (playerSystem.reloadUntil || playerSystem.reloadRequestPending) {
-      playerSystem.reloadUntil = 0;
-      playerSystem.reloadWeapon = '';
-      soundSystem.reloadStartedAt = 0;
-      playerSystem.reloadRequestPending = false;
+      playerSystem.clearReload();
     }
     combatSystem.combatAction = {
       phase: combatSystem.COMBAT_ACTION.EQUIPMENT_AIM,

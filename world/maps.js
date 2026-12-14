@@ -1,23 +1,23 @@
-import * as HighlandsGeometry from '../world-geometry.js?v=3.0.3';
-import * as DepotGeometry from '../world-geometry-depot.js?v=3.0.3';
-import * as YardGeometry from '../world-geometry-yard.js?v=3.0.3';
-import * as MoonGeometry from '../world-geometry-moon.js?v=3.0.3';
-import * as MoonWorldCollision from '../world-collision-moon.js?v=3.0.3';
-import * as RigGeometry from '../world-geometry-rig.js?v=3.0.3';
-import * as HighlandsWorldCollision from '../world-collision.js?v=3.0.3';
-import * as DepotWorldCollision from '../world-collision-depot.js?v=3.0.3';
-import * as YardWorldCollision from '../world-collision-yard.js?v=3.0.3';
-import * as RigWorldCollision from '../world-collision-rig.js?v=3.0.3';
-import { DEFAULT_MAP_ID, normalizeMapId, mapSpec } from '../game-config.js?v=3.0.3';
-import { createProjectileCollisionGrid } from '../collision-grid.js?v=3.0.3';
-import { CUSTOM_MAP_DEFINITION } from '../authored-map-custom.js?v=3.0.3';
-import { createAuthoredWorldGeometry } from '../authored-world-geometry.js?v=3.0.3';
-import { createAuthoredWorldCollision } from '../authored-world-collision.js?v=3.0.3';
+import * as HighlandsGeometry from '../world-geometry.js?v=3.1.0';
+import * as DepotGeometry from '../world-geometry-depot.js?v=3.1.0';
+import * as YardGeometry from '../world-geometry-yard.js?v=3.1.0';
+import * as MoonGeometry from '../world-geometry-moon.js?v=3.1.0';
+import * as MoonWorldCollision from '../world-collision-moon.js?v=3.1.0';
+import * as RigGeometry from '../world-geometry-rig.js?v=3.1.0';
+import * as HighlandsWorldCollision from '../world-collision.js?v=3.1.0';
+import * as DepotWorldCollision from '../world-collision-depot.js?v=3.1.0';
+import * as YardWorldCollision from '../world-collision-yard.js?v=3.1.0';
+import * as RigWorldCollision from '../world-collision-rig.js?v=3.1.0';
+import { DEFAULT_MAP_ID, normalizeMapId, mapSpec } from '../game-config.js?v=3.1.0';
+import { createProjectileCollisionGrid } from '../collision-grid.js?v=3.1.0';
+import { CUSTOM_MAP_DEFINITION } from '../authored-map-custom.js?v=3.1.0';
+import { createAuthoredWorldGeometry } from '../authored-world-geometry.js?v=3.1.0';
+import { createAuthoredWorldCollision } from '../authored-world-collision.js?v=3.1.0';
 import {
   sanitizeUploadedMapDefinition,
   customMapSummary,
   customMapFingerprint,
-} from '../uploaded-map.js?v=3.0.3';
+} from '../uploaded-map.js?v=3.1.0';
 export function installMapsSystem({
   builderSystem,
   preferencesSystem,
@@ -171,7 +171,7 @@ export function installMapsSystem({
     mapsSystem.authoredEnvironment = mapsSystem.worldGeometry.AUTHORED_ENVIRONMENT || null;
     rebuildTrajectoryCollision();
     minimapSystem.minimapStaticCache = null;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function setActiveMap(value, { rebuild = true } = {}) {
     if (builderSystem.builderSession) {

@@ -1,7 +1,6 @@
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=3.0.3';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=3.1.0';
 import {
   MAX_BOTS_PER_TEAM,
-  WEAPON_ORDER,
   SECONDARY_WEAPONS,
   normalizeTactical,
   normalizeLethal,
@@ -9,16 +8,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=3.0.3';
-import { teamLabel } from '../team-model.js?v=3.0.3';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=3.0.3';
+} from '../game-config.js?v=3.1.0';
+import { teamLabel } from '../team-model.js?v=3.1.0';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=3.1.0';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=3.0.3';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.3';
+} from '../gameplay-phase.js?v=3.1.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.1.0';
 export function installMatchSystem({
   replaysSystem,
   widgetsSystem,
@@ -92,7 +91,7 @@ export function installMatchSystem({
       combatSystem.clearFireInput();
       equipmentSystem.cancelEquipmentAction();
       equipmentSystem.setAim(false);
-      playerSystem.reloadRequestPending = false;
+      if (playerSystem.reloadRequestPending) playerSystem.clearReload();
     }
     if (next.status === MATCH_STATUS.ENDED) {
       rewardEffectsSystem.clearKillstreakFx();
@@ -109,9 +108,7 @@ export function installMatchSystem({
           widgetsSystem.browserDocument.exitPointerLock || widgetsSystem.browserDocument.webkitExitPointerLock
         )?.call(widgetsSystem.browserDocument);
       controllerNavigationSystem.clearControllerUiFocus();
-      playerSystem.reloadUntil = 0;
-      playerSystem.reloadWeapon = '';
-      soundSystem.reloadStartedAt = 0;
+      playerSystem.clearReload();
       playerSystem.pendingWeapon = '';
       soundSystem.weaponSwapStartedAt = 0;
       predictionSystem.localEquipmentCooldownUntil = 0;
@@ -133,11 +130,7 @@ export function installMatchSystem({
       feedbackSystem.bloodSplats.length = 0;
     }
     if (!matchAllowsMovement(next)) {
-      traversalSystem.traversal = null;
-      traversalSystem.ladderState = null;
-      traversalSystem.traversalIntentUntil = 0;
-      traversalSystem.traversalIntentSeq = 0;
-      traversalSystem.traversalConsumedIntentSeq = 0;
+      traversalSystem.resetTraversal();
       playerSystem.moveVelocityX = playerSystem.moveVelocityZ = 0;
       playerSystem.verticalVelocity = 0;
       playerSystem.knockX = playerSystem.knockZ = 0;
@@ -187,7 +180,7 @@ export function installMatchSystem({
       infectionSystem.infectionShopFeedbackUntil = 0;
       infectionSystem.infectionPurchasePending = false;
       infectionSystem.clawReadyAt = 0;
-      hudSystem.hudLastDraw = 0;
+      hudSystem.invalidate();
     }
     if (next.mode === 'infection' && next.infectionPhase !== previous.infectionPhase) {
       infectionSystem.clearInfectionHeldIntent();
@@ -313,11 +306,7 @@ export function installMatchSystem({
     opticsSystem.deathViewStartYaw = 0;
     opticsSystem.deathViewTargetYaw = NaN;
     opticsSystem.deathViewStartPitch = 0;
-    traversalSystem.traversal = null;
-    traversalSystem.ladderState = null;
-    traversalSystem.traversalIntentUntil = 0;
-    traversalSystem.traversalIntentSeq = 0;
-    traversalSystem.traversalConsumedIntentSeq = 0;
+    traversalSystem.resetTraversal();
     playerSystem.moveVelocityX = playerSystem.moveVelocityZ = 0;
     playerSystem.verticalVelocity = 0;
     playerSystem.knockX = playerSystem.knockZ = 0;
@@ -329,7 +318,7 @@ export function installMatchSystem({
     movementSystem.cancelSprint();
     equipmentSystem.setAim(false);
     hudSystem.hudLayout = null;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     predictionSystem.resetLocalPredictionHistory();
     snapshotSystem.resetRemoteNetworkTiming();
   }
@@ -407,7 +396,6 @@ export function installMatchSystem({
     lobbySystem.showLobby();
   }
 
-  // Each socket owns its baseline. Never apply a patch across a sequence gap.
   function normalizeBotConfig(value) {
     const v = value && typeof value === 'object' ? value : {};
     const blueBots = Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(Number(v.blueBots) || 0))),
@@ -426,8 +414,90 @@ export function installMatchSystem({
     for (const [id, r] of actorsSystem.remotes) {
       if (r.bot && !incoming.has(id)) actorsSystem.removeRemote(id);
     }
-    for (const b of list || []) replaysSystem.upsertRemote(b, true);
+    for (const b of list || []) actorsSystem.upsertRemote(b, true);
     lobbySystem.syncPauseContext();
+  }
+  function handleHit(m) {
+    const targetRemote = actorsSystem.remotes.get(m.target);
+    if (targetRemote) {
+      targetRemote.hp = m.hp;
+      if (m.wasted) {
+        targetRemote.traversal = null;
+        targetRemote.ladder = null;
+      }
+    }
+    const blocked = m.blockedDamage > 0 && !(m.damage > 0);
+    let shieldBroken = false;
+    if (m.target === identitySystem.clientId) {
+      playerSystem.hp = m.hp;
+      if (m.damage > 0 && infectionSystem.infectionShopOpen && playerSystem.hp > 0)
+        infectionSystem.closeInfectionSupply();
+      if (Number.isFinite(Number(m.armor))) {
+        const previousArmor = infectionSystem.localArmor;
+        infectionSystem.localArmor = Math.max(0, Number(m.armor));
+        shieldBroken =
+          rulesSystem.currentGameMode() === 'infection' &&
+          previousArmor > 0 &&
+          infectionSystem.localArmor === 0;
+      }
+      if (!blocked) {
+        if (m.blast && diagnosticsSystem.diagnosticsRecordingEnabled())
+          diagnosticsSystem.diagnosticsRecordEvent('blast_hit', {
+            weapon: String(m.weapon || ''),
+            damage: Number(m.damage) || 0,
+            distance: diagnosticsSystem.diagnosticsRound(Number(m.distance) || 0, 2),
+            directImpact: !!m.directImpact,
+          });
+        playerSystem.knockX += m.knockback?.x || 0;
+        playerSystem.knockZ += m.knockback?.z || 0;
+        if (Number(m.knockback?.y) > 0)
+          playerSystem.verticalVelocity = Math.max(playerSystem.verticalVelocity, m.knockback?.y || 0);
+        if (Number(m.knockback?.y) > 0) playerSystem.onGround = false;
+      }
+      playerSystem.syncLocalStatus();
+      if (m.wasted) enterLocalDeath(m);
+    }
+    feedbackSystem.presentHit(m, { targetRemote, blocked, shieldBroken });
+  }
+  function handleKill(m) {
+    if (!m?.attacker || !m?.victim) return;
+    replaysSystem.recordReplayEvent({ type: 'death', actorId: m.victim.id, at: m.at ?? serverNow() });
+    const update = (p) => {
+      if (!p) return;
+      if (p.id === identitySystem.clientId) {
+        scoresSystem.myStats.kills = Number(p.kills) || 0;
+        scoresSystem.myStats.deaths = Number(p.deaths) || 0;
+      } else {
+        const r = actorsSystem.remotes.get(p.id);
+        if (r) {
+          r.kills = Number(p.kills) || 0;
+          r.deaths = Number(p.deaths) || 0;
+        }
+      }
+    };
+    update(m.attacker);
+    update(m.victim);
+    const victimRemote = actorsSystem.remotes.get(m.victim.id);
+    if (victimRemote && rulesSystem.modeFriendly(victimRemote.team))
+      actorsSystem.createTeammateDeathMarker(victimRemote);
+    if (m.victim.id === identitySystem.clientId) {
+      opticsSystem.lastWastedBy = m.attacker.name || 'Player';
+      opticsSystem.lastWastedWeapon = m.weapon || '';
+      opticsSystem.lastWastedHeadshot = !!m.headshot;
+      opticsSystem.lastWastedDistance = Math.max(0, Number(m.distance) || 0);
+      // enterLocalDeath already resolved the hit origin. A delayed remote model
+      // may have moved by the time the score notification arrives.
+    }
+    const mine = m.attacker.id === identitySystem.clientId && m.victim.id !== identitySystem.clientId;
+    if (mine && feedbackSystem.showHitmarker('elimination')) soundSystem.soundKill();
+    feedbackSystem.addKillFeed(m);
+    const localDeath =
+      identitySystem.samePlayerId(m.victim.id, identitySystem.clientId) &&
+      !identitySystem.samePlayerId(m.attacker.id, identitySystem.clientId);
+    if (localDeath) benchmarkSystem.benchmark.death(m);
+    if (m.finalKill) replaysSystem.scheduleReplayFromKill(m, 'final');
+    else if (localDeath && rulesSystem.currentGameMode() !== 'infection')
+      replaysSystem.scheduleReplayFromKill(m, 'killcam');
   }
   function deathLookYawFromHit(m) {
     const attacker =
@@ -444,11 +514,7 @@ export function installMatchSystem({
     opticsSystem.deathViewStartPitch = predictionSystem.effectiveAimPitch();
     movementSystem.stopSlide();
     movementSystem.cancelSprint();
-    traversalSystem.traversal = null;
-    traversalSystem.ladderState = null;
-    traversalSystem.traversalIntentUntil = 0;
-    traversalSystem.traversalIntentSeq = 0;
-    traversalSystem.traversalConsumedIntentSeq = 0;
+    traversalSystem.resetTraversal();
     playerSystem.jumpBufferedUntil = 0;
     playerSystem.wastedUntil = m.respawnAt || serverNow() + rulesSystem.worldSettings.combat.respawnMs;
     soundSystem.deathAnimStartedAt = now;
@@ -457,10 +523,7 @@ export function installMatchSystem({
     movementSystem.clearQueuedSprintShot();
     equipmentSystem.setAim(false);
     combatSystem.resetRecoilBookkeeping();
-    playerSystem.reloadRequestPending = false;
-    playerSystem.reloadUntil = 0;
-    playerSystem.reloadWeapon = '';
-    soundSystem.reloadStartedAt = 0;
+    playerSystem.clearReload();
     playerSystem.pendingWeapon = '';
     soundSystem.weaponSwapStartedAt = 0;
     predictionSystem.localEquipmentCooldownUntil = 0;
@@ -469,15 +532,15 @@ export function installMatchSystem({
     soundSystem.localMoveAmount = 0;
   }
   function handleRespawn(player) {
-    if (replaysSystem.replayPending?.kind === 'killcam') replaysSystem.replayPending = null;
-    if (replaysSystem.replayPlayback?.kind === 'killcam')
-      replaysSystem.stopReplayPlayback({
-        reason: 'respawn',
-        sendSkip: false,
-      });
     if (!player?.id) return;
     const selfRespawn = player.id === identitySystem.clientId;
     if (selfRespawn) {
+      if (replaysSystem.replayPending?.kind === 'killcam') replaysSystem.replayPending = null;
+      if (replaysSystem.replayPlayback?.kind === 'killcam')
+        replaysSystem.stopReplayPlayback({
+          reason: 'respawn',
+          sendSkip: false,
+        });
       if (Number(player.hp) > 0) devicesSystem.suspendGameplayInput();
       feedbackSystem.damageIndicators.length = 0;
       infectionSystem.infectionPurchasePending = false;
@@ -498,21 +561,8 @@ export function installMatchSystem({
     });
     if (selfRespawn) {
       opticsSystem.resetSniperBreath();
-      playerSystem.recoilDebtPitch =
-        playerSystem.recoilDebtYaw =
-        playerSystem.recoilPatternPitch =
-        playerSystem.recoilPatternYaw =
-          0;
-      playerSystem.recoilBurstActive = false;
-      playerSystem.recoilBurstWeapon = '';
-      playerSystem.recoilBurstReleaseAt = 0;
-      playerSystem.recoilBurstEndedAt = performance.now();
-      playerSystem.weaponKickZ = playerSystem.weaponKickVelocity = 0;
-      playerSystem.lastLocalShotAt = 0;
-      combatSystem.localShotHeat = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
-      combatSystem.localShotHeatAt = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
-      combatSystem.localRecoilStep = Object.fromEntries(WEAPON_ORDER.map((name) => [name, -1]));
-      combatSystem.localWeaponShotSequence = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
+      combatSystem.resetRecoilBookkeeping();
+      combatSystem.resetShotHistory();
     }
     // Snapshot application also uses this entry point. A reconnect can legitimately
     // restore a player who is still inside the death/respawn window; do not treat
@@ -548,9 +598,7 @@ export function installMatchSystem({
       combatSystem.clearFireInput();
       equipmentSystem.cancelEquipmentAction();
       equipmentSystem.setAim(false);
-      playerSystem.reloadRequestPending = false;
-      playerSystem.reloadUntil = 0;
-      playerSystem.reloadWeapon = '';
+      playerSystem.clearReload();
       playerSystem.pendingWeapon = '';
       playerSystem.syncLocalStatus();
       return;
@@ -616,13 +664,7 @@ export function installMatchSystem({
       playerSystem.ammo = equipmentSystem.normalizeClientAmmo(player.ammo);
       playerSystem.equipment = equipmentSystem.normalizeEquipment(player.equipment);
       playerSystem.pendingWeapon = '';
-      playerSystem.reloadRequestPending = false;
-      playerSystem.reloadUntil = player.reloadAt || 0;
-      playerSystem.reloadWeapon = player.reloadWeapon || '';
-      soundSystem.reloadStartedAt = playerSystem.reloadUntil
-        ? playerSystem.reloadUntil -
-          rulesSystem.weaponRules(playerSystem.reloadWeapon || playerSystem.currentWeapon).reloadMs
-        : 0;
+      playerSystem.syncReload(player);
       soundSystem.deathAnimStartedAt = 0;
       soundSystem.landingKick = 0;
       soundSystem.nextFootstepAt = 0;
@@ -675,7 +717,7 @@ export function installMatchSystem({
       playerSystem.syncLocalStatus();
       return;
     }
-    replaysSystem.upsertRemote(player, true);
+    actorsSystem.upsertRemote(player, true);
   }
   matchSystem.matchState = {
     status: 'waiting',
@@ -701,6 +743,8 @@ export function installMatchSystem({
     difficulty: 'normal',
   };
   Object.assign(matchSystem, {
+    handleHit,
+    handleKill,
     serverNow,
     normalizeClientMatch,
     applyMatchPhaseTransition,

@@ -1,9 +1,9 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.3';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.0.3';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.1.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.1.0';
 export function installControllerNavigationSystem({
+  loopSystem,
   widgetsSystem,
   builderSystem,
-  graphicsSystem,
   librarySystem,
   tuningSystem,
   rulesSystem,
@@ -829,7 +829,7 @@ export function installControllerNavigationSystem({
       }
       if (lifecycleSystem.shell.paused) {
         lifecycleSystem.shell.resumeFromAlternateInput();
-        graphicsSystem.clock?.getDelta();
+        loopSystem.resetClock();
         return true;
       }
     }

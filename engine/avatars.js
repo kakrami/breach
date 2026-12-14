@@ -1,14 +1,14 @@
-import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=3.0.3';
-import { advanceDrive } from '../locomotion.js?v=3.0.3';
-import { poseOperator } from '../operator.js?v=3.0.3';
-import { gaitStep } from '../game-feel.js?v=3.0.3';
-import { battleRifleCycle } from '../battle-rifle.js?v=3.0.3';
-import { poseWeaponModel } from '../weapon-models.js?v=3.0.3';
-import { updateBossPresentation } from '../mode-presentation.js?v=3.0.3';
-import { actorScale } from '../actor-rules.js?v=3.0.3';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=3.0.3';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.3';
-import { traversalPose } from '../movement-model.js?v=3.0.3';
+import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=3.1.0';
+import { advanceDrive } from '../locomotion.js?v=3.1.0';
+import { poseOperator } from '../operator.js?v=3.1.0';
+import { gaitStep } from '../game-feel.js?v=3.1.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=3.1.0';
+import { poseWeaponModel } from '../weapon-models.js?v=3.1.0';
+import { updateBossPresentation } from '../mode-presentation.js?v=3.1.0';
+import { actorScale } from '../actor-rules.js?v=3.1.0';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=3.1.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.1.0';
+import { traversalPose } from '../movement-model.js?v=3.1.0';
 export function installAvatarsSystem({
   mapsSystem,
   graphicsSystem,
@@ -70,7 +70,7 @@ export function installAvatarsSystem({
       special: !actor && !!(r.traversal || r.ladder),
       pitch: actor?.pitch ?? r.renderPitch ?? 0,
       zombie: actor ? !!actor.zombie : r.zombie,
-      dead: (actor?.hp ?? r.hp) <= 0,
+      dead: actor ? actor.dead : r.hp <= 0,
       weapon: actor?.weapon || r.weapon,
       aim: actor?.ads ?? r.ads,
     });
@@ -153,6 +153,14 @@ export function installAvatarsSystem({
       source: String(source || 'identity'),
     });
   }
+  function applyDeathPose(r, dead, dt, start = r.deathPose) {
+    r.deathPose = playerSystem.expFollow(start, dead ? 1 : 0, dead ? 6 : 13, dt);
+    const dp = r.deathPose * r.deathPose * (3 - 2 * r.deathPose);
+    r.model.rotation.z = 1.34 * dp;
+    r.model.rotation.x = 0.1 * dp;
+    r.model.position.y = 0.21 * dp;
+    return dp;
+  }
   function updateRemoteVisuals(dt) {
     const now = performance.now(),
       srv = matchSystem.serverNow(),
@@ -187,11 +195,7 @@ export function installAvatarsSystem({
       const dead = r.hp <= 0;
       if (dead || traversing || laddering) r.drive = null;
       if (dead && r.bossView) r.bossView.tell.visible = false;
-      r.deathPose = playerSystem.expFollow(r.deathPose, dead ? 1 : 0, dead ? 6 : 13, dt);
-      const dp = r.deathPose * r.deathPose * (3 - 2 * r.deathPose);
-      r.model.rotation.z = 1.34 * dp;
-      r.model.rotation.x = 0.1 * dp;
-      r.model.position.y = 0.21 * dp;
+      const dp = applyDeathPose(r, dead, dt);
       updateRemoteNameTagPresentation(r);
       if (!dead) {
         r.crouchBlend = playerSystem.expFollow(r.crouchBlend || 0, r.crouched ? 1 : 0, 13, dt);
@@ -545,6 +549,7 @@ export function installAvatarsSystem({
     avatarsSystem.reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   }
   Object.assign(avatarsSystem, {
+    applyDeathPose,
     syncRemoteBodyVisual,
     updateOperatorPose,
     disposeRemoteTag,

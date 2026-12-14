@@ -1,8 +1,6 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=3.0.3';
-import { RELATIONSHIP, relationshipFor, relationshipColor } from '../team-model.js?v=3.0.3';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=3.1.0';
+import { RELATIONSHIP, relationshipFor, relationshipColor } from '../team-model.js?v=3.1.0';
 export function installMinimapSystem({
-  benchmarkSystem,
-  replaysSystem,
   widgetsSystem,
   mapsSystem,
   tuningSystem,
@@ -12,11 +10,9 @@ export function installMinimapSystem({
   sessionSystem,
   matchSystem,
   playerSystem,
-  opticsSystem,
   movementSystem,
   scoresSystem,
   feedbackSystem,
-  soundSystem,
   actorsSystem,
   lobbySystem,
   chatSystem,
@@ -357,7 +353,7 @@ export function installMinimapSystem({
         c.stroke();
         c.restore();
       } else if (matchSystem.matchState.minimapDirectional) {
-        const markerYaw = Number.isFinite(rmt.targetYaw) ? rmt.targetYaw : rmt.group.rotation.y,
+        const markerYaw = rmt.snapshots.at(-1)?.yaw ?? rmt.group.rotation.y,
           markerRotation = headingUp ? playerSystem.yaw - markerYaw : -markerYaw;
         c.save();
         c.translate(p.x, p.y);
@@ -489,61 +485,6 @@ export function installMinimapSystem({
       botTotal = [...actorsSystem.remotes.values()].filter((v) => v.bot).length;
     c.fillText(`${humanCount}P · ${botTotal}B`, r.x + r.w - 6, r.y + r.h - 7);
   }
-  function handleKill(m) {
-    if (!m?.attacker || !m?.victim) return;
-    const update = (p) => {
-      if (!p) return;
-      if (p.id === identitySystem.clientId) {
-        scoresSystem.myStats.kills = Number(p.kills) || 0;
-        scoresSystem.myStats.deaths = Number(p.deaths) || 0;
-      } else {
-        const r = actorsSystem.remotes.get(p.id);
-        if (r) {
-          r.kills = Number(p.kills) || 0;
-          r.deaths = Number(p.deaths) || 0;
-        }
-      }
-    };
-    update(m.attacker);
-    update(m.victim);
-    const victimRemote = actorsSystem.remotes.get(m.victim.id);
-    if (victimRemote && rulesSystem.modeFriendly(victimRemote.team))
-      actorsSystem.createTeammateDeathMarker(victimRemote);
-    if (m.victim.id === identitySystem.clientId) {
-      opticsSystem.lastWastedBy = m.attacker.name || 'Player';
-      opticsSystem.lastWastedWeapon = m.weapon || '';
-      opticsSystem.lastWastedHeadshot = !!m.headshot;
-      opticsSystem.lastWastedDistance = Math.max(0, Number(m.distance) || 0);
-      const killer = actorsSystem.remotes.get(m.attacker.id);
-      if (killer) {
-        const dx = killer.group.position.x - movementSystem.position.x,
-          dz = killer.group.position.z - movementSystem.position.z;
-        if (Math.hypot(dx, dz) > 0.05) opticsSystem.deathViewTargetYaw = Math.atan2(-dx, -dz);
-      }
-    }
-    const mine = m.attacker.id === identitySystem.clientId && m.victim.id !== identitySystem.clientId;
-    if (mine && feedbackSystem.showHitmarker('elimination')) soundSystem.soundKill();
-    addKillFeed(m);
-    const localDeath =
-      identitySystem.samePlayerId(m.victim.id, identitySystem.clientId) &&
-      !identitySystem.samePlayerId(m.attacker.id, identitySystem.clientId);
-    if (localDeath) benchmarkSystem.benchmark.death(m);
-    if (m.finalKill) replaysSystem.scheduleReplayFromKill(m, 'final');
-    else if (localDeath && rulesSystem.currentGameMode() !== 'infection')
-      replaysSystem.scheduleReplayFromKill(m, 'killcam');
-  }
-  function addKillFeed(m) {
-    if (!m?.attacker || !m?.victim) return;
-    feedbackSystem.killFeed.unshift({
-      attacker: m.attacker,
-      victim: m.victim,
-      weapon: m.weapon || 'pistol',
-      headshot: !!m.headshot,
-      distance: Math.max(0, Number(m.distance) || 0),
-      until: performance.now() + 6500,
-    });
-    if (feedbackSystem.killFeed.length > 6) feedbackSystem.killFeed.length = 6;
-  }
   function drawKillFeed(c, r, now) {
     while (
       feedbackSystem.killFeed.length &&
@@ -619,7 +560,6 @@ export function installMinimapSystem({
     getMinimapStatic,
     renderLobbyMapPreview,
     drawMiniMap,
-    handleKill,
     drawKillFeed,
   });
 }

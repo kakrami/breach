@@ -5,7 +5,7 @@ import {
   ladderTopExitPoint,
   findLadderEntry,
   ladderClimbStep,
-} from '../movement-model.js?v=3.0.3';
+} from '../movement-model.js?v=3.1.0';
 export function installTraversalSystem({
   builderSystem,
   mapsSystem,
@@ -416,7 +416,15 @@ export function installTraversalSystem({
     r.ladder = m.ladder ? ladderStateFromServer(m.ladder) : null;
     if (m.action === 'detach' || m.action === 'dismount') r.ladder = null;
   }
+  function resetTraversal() {
+    traversalSystem.traversal = null;
+    traversalSystem.ladderState = null;
+    traversalSystem.traversalIntentUntil = 0;
+    traversalSystem.traversalIntentSeq = 0;
+    traversalSystem.traversalConsumedIntentSeq = 0;
+  }
   Object.assign(traversalSystem, {
+    resetTraversal,
     traversalPlanFromServer,
     handleTraversalMessage,
     ladderStateFromServer,

@@ -1,6 +1,6 @@
-import { ROOM_CODE_LENGTH } from '../game-config.js?v=3.0.3';
-import { relationshipFor, relationshipColor } from '../team-model.js?v=3.0.3';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.3';
+import { ROOM_CODE_LENGTH } from '../game-config.js?v=3.1.0';
+import { relationshipFor, relationshipColor } from '../team-model.js?v=3.1.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.1.0';
 export function installChatSystem({
   widgetsSystem,
   tuningSystem,
@@ -290,7 +290,7 @@ export function installChatSystem({
       syncNativeChatHistory({
         follow: true,
       });
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function renderChatDraft() {
     if (!rulesSystem.currentModeSpec().teamBased) chatSystem.chatChannel = 'all';
@@ -425,7 +425,7 @@ export function installChatSystem({
         widgetsSystem.tree,
       );
     hudSystem.hudLayout = null;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     return true;
   }
   async function dismissChat({ restorePointer = true } = {}) {
@@ -454,7 +454,7 @@ export function installChatSystem({
     chatSystem.chatDrag = null;
     chatSystem.chatPanel = null;
     hudSystem.hudLayout = null;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     if (recapture && !captured) feedbackSystem.showToast('CLICK GAME TO CAPTURE MOUSE');
     return true;
   }

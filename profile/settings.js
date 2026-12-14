@@ -1,5 +1,5 @@
-import { MATCH_STATUS } from '../gameplay-phase.js?v=3.0.3';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.3';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=3.1.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.1.0';
 export function installSettingsSystem({
   preferencesSystem,
   graphicsSystem,
@@ -145,7 +145,7 @@ export function installSettingsSystem({
     settingsSystem.playerSettings = normalizePlayerSettingsValue(next);
     savePlayerSettings();
     graphicsSystem.applyGraphicsQuality();
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     syncPlayerSettingsUI(settingsSystem.playerSettings);
     setSettingsStatus(status, status ? 'ok' : '');
     return previous;
@@ -165,7 +165,7 @@ export function installSettingsSystem({
     settingsSystem.playerSettings = next;
     savePlayerSettings();
     if (graphics) graphicsSystem.applyGraphicsQuality();
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     syncPlayerSettingsUI(settingsSystem.playerSettings);
     setSettingsStatus('');
   }

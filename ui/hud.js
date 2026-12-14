@@ -1,5 +1,5 @@
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=3.0.3';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=3.0.3';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=3.1.0';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=3.1.0';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -31,8 +31,18 @@ export function installHudSystem({
   hudSystem.hudCanvas = undefined;
   hudSystem.hudCtx = undefined;
   hudSystem.hudScale = 1;
-  hudSystem.hudLastDraw = 0;
-  hudSystem.hudLastScopeActive = false;
+  let lastDraw = -Infinity,
+    lastScoped = false;
+  function invalidate() {
+    lastDraw = -Infinity;
+  }
+  function beginDraw(now, scoped, animating) {
+    const interval = devicesSystem.touchGameplayControlsVisible() ? 33 : 16;
+    if (!animating && scoped === lastScoped && now - lastDraw < interval) return false;
+    lastDraw = now;
+    lastScoped = scoped;
+    return true;
+  }
   hudSystem.aimedRemoteId = '';
   hudSystem.labelPicker = null;
   hudSystem.nextAimTagCheckAt = 0;
@@ -65,7 +75,7 @@ export function installHudSystem({
       resizeHudOverlay();
       minimapSystem.minimapStaticCache = null;
       scoresSystem.scoreboardPanel = null;
-      hudSystem.hudLastDraw = 0;
+      invalidate();
       if (identitySystem.isTouch) touchSystem.resetTouchInput();
     }
     hudSystem.hudLayout = computeHudLayout();
@@ -118,7 +128,7 @@ export function installHudSystem({
       willReadFrequently: true,
     });
     hudSystem.hudTexture.needsUpdate = true;
-    hudSystem.hudLastDraw = 0;
+    invalidate();
   }
   function safeInsets() {
     const cs = globalThis.getComputedStyle(widgetsSystem.browserDocument.documentElement);
@@ -453,6 +463,8 @@ export function installHudSystem({
     return '';
   }
   Object.assign(hudSystem, {
+    invalidate,
+    beginDraw,
     applyViewportSize,
     onResize,
     initHudOverlay,

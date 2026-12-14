@@ -1,11 +1,11 @@
-import { touchStick } from '../game-feel.js?v=3.0.3';
-import { normalizeKillstreakSelection } from '../game-config.js?v=3.0.3';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=3.0.3';
+import { touchStick } from '../game-feel.js?v=3.1.0';
+import { normalizeKillstreakSelection } from '../game-config.js?v=3.1.0';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=3.1.0';
 export function installTouchSystem({
+  loopSystem,
   replaysSystem,
   widgetsSystem,
   builderSystem,
-  graphicsSystem,
   tuningSystem,
   rulesSystem,
   infectionSystem,
@@ -44,7 +44,7 @@ export function installTouchSystem({
     if (!lifecycleSystem.shell.inMatch) return;
     if (!(await lifecycleSystem.shell.resumeFromGesture())) return;
     resetTouchInput();
-    graphicsSystem.clock?.getDelta();
+    loopSystem.resetClock();
   }
   function phaseMenuVisible() {
     return (
@@ -440,7 +440,7 @@ export function installTouchSystem({
           ),
         ),
       );
-      hudSystem.hudLastDraw = 0;
+      hudSystem.invalidate();
       return;
     }
     if (role === 'joy') {
@@ -610,7 +610,7 @@ export function installTouchSystem({
         0,
         Math.min(chatSystem.chatPanel.maxScroll, chatSystem.chatScroll - Math.sign(e.deltaY)),
       );
-      hudSystem.hudLastDraw = 0;
+      hudSystem.invalidate();
       return;
     }
     if (!scoresSystem.scoreboardOpen || !scoresSystem.scoreboardPanel) return;

@@ -1,4 +1,4 @@
-import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=3.0.3';
+import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=3.1.0';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -6,8 +6,8 @@ import {
   factionColor,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=3.0.3';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.0.3';
+} from '../team-model.js?v=3.1.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.1.0';
 export function installDiagnosticsSystem({
   replaysSystem,
   widgetsSystem,
@@ -300,7 +300,7 @@ export function installDiagnosticsSystem({
         inputMode: devicesSystem.activeInputMode,
       });
     syncDiagnosticsSettingsUI();
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function diagnosticsControllerSnapshot() {
     return {
@@ -616,7 +616,7 @@ export function installDiagnosticsSystem({
     if (next) resetDiagnosticsRecording();
     else {
       syncDiagnosticsSettingsUI();
-      hudSystem.hudLastDraw = 0;
+      hudSystem.invalidate();
     }
     settingsSystem.syncPlayerSettingsUI(settingsSystem.playerSettings);
     settingsSystem.setSettingsStatus('');

@@ -5,19 +5,16 @@ import {
   REPLAY_FINAL_SLOW_PRE_MS,
   REPLAY_FINAL_SLOW_POST_MS,
   REPLAY_FINAL_SLOW_RATE,
-  SECONDARY_WEAPONS,
   WEAPON_SPECS,
-  normalizeWeaponAttachments,
   CROUCH_HEIGHT,
-} from '../game-config.js?v=3.0.3';
-import { recordDrive, mixDrive } from '../locomotion.js?v=3.0.3';
-import { battleRifleCycle } from '../battle-rifle.js?v=3.0.3';
-import { poseWeaponModel } from '../weapon-models.js?v=3.0.3';
-import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=3.0.3';
-import { actorScale } from '../actor-rules.js?v=3.0.3';
-import { infectionPublicState } from '../infection-rules.js?v=3.0.3';
-import { normalizeTeam, teamLabel } from '../team-model.js?v=3.0.3';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=3.0.3';
+} from '../game-config.js?v=3.1.0';
+import { recordDrive, mixDrive } from '../locomotion.js?v=3.1.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=3.1.0';
+import { poseWeaponModel } from '../weapon-models.js?v=3.1.0';
+import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=3.1.0';
+import { actorScale } from '../actor-rules.js?v=3.1.0';
+import { normalizeTeam } from '../team-model.js?v=3.1.0';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=3.1.0';
 // Replay frames contain interpolated characters drawn a little behind server time.
 // For a bot camera, use server timestamps and prefer the exact view at each shot.
 export function botCameraTrack(frames, events, killerId) {
@@ -39,6 +36,16 @@ export function botCameraTrack(frames, events, killerId) {
   const snapshots = [...poses.values()].sort((a, b) => a.at - b.at);
   return { snapshots };
 }
+// A pose is continuous. A death or respawn only takes effect at its server timestamp.
+// Evaluate from clip time so slow motion and seeking produce the same pose.
+export function replayDeathAt(events, playAt, sampledDead) {
+  if (!events?.length) return sampledDead ? -Infinity : null;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const event = events[i];
+    if (event.at <= playAt) return event.type === 'death' ? event.at : null;
+  }
+  return events[0].type === 'respawn' && sampledDead ? -Infinity : null;
+}
 export function installReplaysSystem({
   replaysSystem,
   mapsSystem,
@@ -56,7 +63,6 @@ export function installReplaysSystem({
   movementSystem,
   scoresSystem,
   feedbackSystem,
-  traversalSystem,
   combatSystem,
   soundSystem,
   diagnosticsSystem,
@@ -113,7 +119,7 @@ export function installReplaysSystem({
       z: Number(movementSystem.position.z) || 0,
       yaw: Number(playerSystem.yaw) || 0,
       pitch: Number(playerSystem.pitch) || 0,
-      hp: Number(playerSystem.hp) || 0,
+      dead: playerSystem.hp <= 0,
       weapon: WEAPON_SPECS[playerSystem.currentWeapon] ? playerSystem.currentWeapon : 'pistol',
       ads: !!opticsSystem.adsWanted,
       crouched: !!movementSystem.crouched,
@@ -122,7 +128,7 @@ export function installReplaysSystem({
       ...loadoutSystem.selectedLoadout(),
       ammoCount: playerSystem.ammo[playerSystem.currentWeapon] || 0,
       reloadAt: playerSystem.reloadUntil,
-      reloadStartedAt: soundSystem.reloadStartedAt,
+      reloadStartedAt: playerSystem.reloadStartedAt,
       reloadWeapon: playerSystem.reloadWeapon,
     };
   }
@@ -146,9 +152,9 @@ export function installReplaysSystem({
       x: Number(r.group?.position?.x) || 0,
       y: Number(r.group?.position?.y) || 0,
       z: Number(r.group?.position?.z) || 0,
-      yaw: Number.isFinite(r.group?.rotation?.y) ? r.group.rotation.y : Number(r.targetYaw) || 0,
-      pitch: Number.isFinite(Number(r.renderPitch)) ? Number(r.renderPitch) : Number(r.targetPitch) || 0,
-      hp: Number(r.hp) || 0,
+      yaw: Number.isFinite(r.group?.rotation?.y) ? r.group.rotation.y : (r.snapshots.at(-1)?.yaw ?? 0),
+      pitch: Number.isFinite(Number(r.renderPitch)) ? Number(r.renderPitch) : (r.snapshots.at(-1)?.pitch ?? 0),
+      dead: r.hp <= 0,
       weapon: WEAPON_SPECS[r.weapon] ? r.weapon : 'pistol',
       ads: !!r.ads,
       crouched: !!r.crouched,
@@ -329,12 +335,7 @@ export function installReplaysSystem({
         z: graphicsSystem.THREE.MathUtils.lerp(Number(av.z) || 0, Number(bv.z) || 0, t),
         yaw: (Number(av.yaw) || 0) + yawDelta * t,
         pitch: graphicsSystem.THREE.MathUtils.lerp(Number(av.pitch) || 0, Number(bv.pitch) || 0, t),
-        hp: t < 0.5 ? av.hp : bv.hp,
-        weapon: t < 0.5 ? av.weapon : bv.weapon,
-        ads: t < 0.5 ? av.ads : bv.ads,
-        crouched: t < 0.5 ? av.crouched : bv.crouched,
-        sprinting: t < 0.5 ? av.sprinting : bv.sprinting,
-        sliding: t < 0.5 ? av.sliding : bv.sliding,
+        dead: t < 1 ? av.dead : bv.dead,
       });
     }
     return out;
@@ -447,11 +448,11 @@ export function installReplaysSystem({
     r.group.position.set(Number(actor.x) || 0, Number(actor.y) || 0, Number(actor.z) || 0);
     r.group.rotation.y = Number(actor.yaw) || 0;
     syncReplayActorVisual(r, actor);
-    const dead = Number(actor.hp) <= 0,
-      dp = dead ? 1 : 0;
-    r.model.rotation.z = 1.34 * dp;
-    r.model.rotation.x = 0.1 * dp;
-    r.model.position.y = 0.21 * dp;
+    const replay = replaysSystem.replayPlayback;
+    const deathAt = replayDeathAt(replay.lifeEvents.get(actor.id), replay.playAt, actor.dead);
+    actor.dead = deathAt !== null;
+    const elapsed = actor.dead ? (replay.playAt - deathAt) / 1000 : 0;
+    avatarsSystem.applyDeathPose(r, actor.dead, elapsed, 0);
     r.model.scale.y = actorScale(r);
     const view = r.weaponViews[actor.weapon];
     if (view) {
@@ -480,13 +481,8 @@ export function installReplaysSystem({
     if (!r?.group) return;
     r.drive = null;
     r.group.visible = true;
-    r.group.position.copy(r.target);
-    r.group.rotation.y = Number(r.targetYaw) || 0;
-    const dp = Number(r.hp) <= 0 ? 1 : 0;
-    r.deathPose = dp;
-    r.model.rotation.z = 1.34 * dp;
-    r.model.rotation.x = 0.1 * dp;
-    r.model.position.y = 0.21 * dp;
+    actorsSystem.restoreRemotePose(r);
+    avatarsSystem.applyDeathPose(r, r.hp <= 0, 0, r.hp <= 0 ? 1 : 0);
     r.model.scale.y = actorScale(r);
     avatarsSystem.syncRemoteBodyVisual(r, performance.now());
     effectsSystem.syncRemoteWeapon(r);
@@ -531,7 +527,7 @@ export function installReplaysSystem({
       killAt,
       postCaptureMs: REPLAY_POST_MS,
     });
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     return true;
   }
   function maybeStartPendingReplay(now = performance.now()) {
@@ -626,8 +622,16 @@ export function installReplaysSystem({
         ...event,
         actionPlayed: false,
       }));
+    const lifeEvents = new Map();
+    for (const event of events) {
+      if (event.type !== 'death' && event.type !== 'respawn') continue;
+      const id = String(event.actorId);
+      if (!lifeEvents.has(id)) lifeEvents.set(id, []);
+      lifeEvents.get(id).push(event);
+    }
     replaysSystem.replayPlayback = {
       ...descriptor,
+      lifeEvents,
       ...timing,
       frames,
       events,
@@ -650,7 +654,7 @@ export function installReplaysSystem({
       slowPostMs: descriptor.kind === 'final' ? REPLAY_FINAL_SLOW_POST_MS : 0,
       slowRate: timing.slowRate,
     });
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     return true;
   }
   function replayShotFeedback(event) {
@@ -923,7 +927,7 @@ export function installReplaysSystem({
       matchSystem.matchState.status !== MATCH_STATUS.ENDED
     )
       lifecycleSystem.shell.pause('replay-return');
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     diagnosticsSystem.diagnosticsVisualEvent('replay_stopped', {
       kind: replay.kind,
       reason: String(reason || 'stop'),
@@ -988,189 +992,6 @@ export function installReplaysSystem({
       backdrop: true,
     });
   }
-  function updateRemoteTarget(r, player, instant = false) {
-    const now = performance.now(),
-      x = Number(player.x) || 0,
-      y = Number(player.y) || 0,
-      z = Number(player.z) || 0,
-      serverAt = Number.isFinite(Number(player.at)) ? Number(player.at) : matchSystem.serverNow(),
-      elapsed = Math.max(0.016, (serverAt - r.lastNetServerAt) / 1000),
-      dist = Math.hypot(x - r.lastNetX, z - r.lastNetZ);
-    if (Number.isFinite(Number(player.at))) snapshotSystem.observeRemoteNetworkTime(player.at);
-    snapshotSystem.pushRemoteSnapshot(
-      r,
-      {
-        ...player,
-        at: serverAt,
-      },
-      {
-        reset: instant,
-      },
-    );
-    r.moveSpeed = graphicsSystem.THREE.MathUtils.lerp(r.moveSpeed, Math.min(16, dist / elapsed), 0.55);
-    if (Object.prototype.hasOwnProperty.call(player, 'ladderId')) {
-      if (player.ladderId) {
-        if (!r.ladder || String(r.ladder.id) !== String(player.ladderId))
-          r.ladder = {
-            id: String(player.ladderId),
-            seq: 0,
-            phase: 'climb',
-            entry: '',
-          };
-      } else r.ladder = null;
-    }
-    r.airborne = !!r.ladder || y > mapsSystem.worldSupportHeight(x, z, y) + 0.08;
-    r.ads = player.ads ?? r.ads;
-    r.crouched = player.crouched ?? r.crouched;
-    r.lastNetAt = now;
-    r.lastNetServerAt = serverAt;
-    r.lastNetX = x;
-    r.lastNetY = y;
-    r.lastNetZ = z;
-    r.target.set(x, y, z);
-    r.targetYaw = Number(player.yaw) || 0;
-    if (Number.isFinite(Number(player.pitch))) r.targetPitch = Number(player.pitch);
-    r.lastSeen = now;
-    if (Object.hasOwn(player, 'reloadAt')) {
-      r.reloadUntil = Number(player.reloadAt) || 0;
-      r.reloadWeapon = player.reloadWeapon || r.weapon;
-      r.reloadStartedAt = r.reloadUntil
-        ? r.reloadUntil -
-          resolveWeaponRules(
-            rulesSystem.worldSettings,
-            r.reloadWeapon,
-            effectsSystem.remoteAttachmentsForWeapon(r, r.reloadWeapon),
-          ).reloadMs
-        : 0;
-    }
-    if (instant) {
-      r.drive = null;
-      r.group.position.copy(r.target);
-      r.group.rotation.y = r.targetYaw;
-    }
-  }
-  function upsertRemote(player, instant = false) {
-    if (player?.infected !== undefined)
-      infectionSystem.infectionActorStates.set(player.id, {
-        ...infectionPublicState(player),
-        infected: !!player.infected,
-      });
-    if (!player?.id) return;
-    if (identitySystem.samePlayerId(player.id, identitySystem.clientId)) {
-      for (const [id] of actorsSystem.remotes) {
-        if (identitySystem.samePlayerId(id, identitySystem.clientId)) actorsSystem.removeRemote(id);
-      }
-      return;
-    }
-    let r = actorsSystem.remotes.get(player.id);
-    if (!r) {
-      r = actorsSystem.makeRemote(player);
-      actorsSystem.remotes.set(player.id, r);
-    }
-    const oldTeam = r.team,
-      oldBot = !!r.bot,
-      oldZombie = !!r.zombie,
-      oldName = r.name,
-      oldHp = Number(r.hp) || 0,
-      nextTeam = normalizeTeam(player.team || r.team),
-      nextBot = !!player.bot,
-      nextZombie = !!(player.zombie || player.infected),
-      nextName = player.name || r.name,
-      nextHp = player.hp ?? r.hp;
-    const oldBossPhase = r.bossPhase;
-    for (const key of [
-      'bossKind',
-      'bossPhase',
-      'bossPhaseStartedAt',
-      'bossPhaseEndsAt',
-      'bossAttackYaw',
-      'bossAttackWidth',
-      'bossAttackDistance',
-      'weakpointUntil',
-    ])
-      if (Object.hasOwn(player, key)) r[key] = player[key];
-    if (r.boss && oldBossPhase !== r.bossPhase) {
-      const pos = r.group.position;
-      if (r.bossPhase === 'windup')
-        soundSystem.playSpatialCue('semtexBeep', pos.x, pos.y, pos.z, 35, 0.6, {
-          playbackRate: r.bossKind === 'ravager' ? 1.3 : 0.65,
-        });
-      else if (r.bossPhase === 'attack')
-        soundSystem.playSpatialCue(r.bossKind === 'ravager' ? 'slide' : 'land', pos.x, pos.y, pos.z, 40, 1, {
-          playbackRate: 0.7,
-        });
-    }
-    r.boss = !!player.boss;
-    r.bossScale = actorScale(player);
-    r.bossAttackReach = Number(player.bossAttackReach) || r.bossAttackReach || 2.6;
-    r.bossWindupMs = Number(player.bossWindupMs) || r.bossWindupMs || 1100;
-    r.model.scale.set(r.bossScale, r.model.scale.y, r.bossScale);
-    r.name = nextName;
-    r.bot = nextBot;
-    r.zombie = nextZombie;
-    r.attackAt = Number(player.attackAt) || r.attackAt || 0;
-    r.telegraphUntil = Number(player.telegraphUntil) || 0;
-    r.maxHp = Number(player.maxHp) || r.maxHp;
-    r.team = nextTeam;
-    r.admin = player.admin ?? r.admin;
-    r.weapon = player.weapon || r.weapon;
-    if (infectionSystem.activePrimaryWeaponAllowed(player.primaryWeapon))
-      r.primaryWeapon = player.primaryWeapon;
-    if (SECONDARY_WEAPONS.includes(player.secondaryWeapon)) r.secondaryWeapon = player.secondaryWeapon;
-    if (Object.prototype.hasOwnProperty.call(player, 'primaryAttachments'))
-      r.primaryAttachments = normalizeWeaponAttachments(r.primaryWeapon, player.primaryAttachments);
-    if (Object.prototype.hasOwnProperty.call(player, 'secondaryAttachments'))
-      r.secondaryAttachments = normalizeWeaponAttachments(r.secondaryWeapon, player.secondaryAttachments);
-    if (player.ammo)
-      r.ammo = {
-        ...player.ammo,
-      };
-    r.hp = nextHp;
-    r.kills = Number(player.kills ?? r.kills) || 0;
-    r.deaths = Number(player.deaths ?? r.deaths) || 0;
-    r.godMode = player.godMode ?? r.godMode;
-    if (
-      player.traversal &&
-      typeof player.traversal === 'object' &&
-      Number(player.traversal.seq) !== Number(r.traversal?.seq)
-    )
-      r.traversal = traversalSystem.traversalPlanFromServer({
-        id: player.id,
-        accepted: true,
-        ...player.traversal,
-      });
-    else if (player.bot && player.traversal === null) r.traversal = null;
-    if (player.ladder && typeof player.ladder === 'object')
-      r.ladder = traversalSystem.ladderStateFromServer(player.ladder);
-    else if (player.ladder === null) r.ladder = null;
-    if (r.godRing) r.godRing.visible = !!r.godMode;
-    const identityChanged = oldTeam !== nextTeam || oldBot !== nextBot || oldZombie !== nextZombie;
-    if (identityChanged)
-      avatarsSystem.applyRemoteIdentityVisual(r, {
-        team: nextTeam,
-        bot: nextBot,
-        zombie: nextZombie,
-        name: nextName,
-        source: 'network_identity',
-      });
-    else if (oldName !== nextName)
-      avatarsSystem.syncRemoteRelationshipVisual(r, {
-        forceTag: true,
-        source: 'name',
-      });
-    effectsSystem.syncRemoteWeapon(r);
-    updateRemoteTarget(r, player, instant);
-    if (oldHp > 0 && Number(r.hp) <= 0) actorsSystem.createTeammateDeathMarker(r, player);
-    else if (oldHp <= 0 && Number(r.hp) > 0)
-      diagnosticsSystem.diagnosticsVisualEvent('remote_respawn', {
-        id: String(r.id || ''),
-        team: String(r.team || ''),
-        teamLabel: teamLabel(r.team),
-        bot: !!r.bot,
-        hp: Number(r.hp) || 0,
-      });
-    avatarsSystem.updateRemoteNameTagPresentation(r);
-  }
   Object.assign(replaysSystem, {
     captureReplayFrame,
     replayEventTime,
@@ -1187,7 +1008,5 @@ export function installReplaysSystem({
     replayProgress,
     drawReplayHud,
     drawReplayPendingHud,
-    updateRemoteTarget,
-    upsertRemote,
   });
 }

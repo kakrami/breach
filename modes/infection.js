@@ -1,7 +1,7 @@
-import { compileInfectionWorld } from '../infection-world.js?v=3.0.3';
-import { createInfectionFieldPresentation } from '../infection-presentation.js?v=3.0.3';
-import { createInfectionVisuals } from '../infection-models.js?v=3.0.3';
-import { roleMovement } from '../actor-rules.js?v=3.0.3';
+import { compileInfectionWorld } from '../infection-world.js?v=3.1.0';
+import { createInfectionFieldPresentation } from '../infection-presentation.js?v=3.1.0';
+import { createInfectionVisuals } from '../infection-models.js?v=3.1.0';
+import { roleMovement } from '../actor-rules.js?v=3.1.0';
 import {
   isInfectionPrimaryWeapon,
   infectionClass,
@@ -9,14 +9,14 @@ import {
   infectionPurchaseAvailability,
   infectionShopItems,
   infectionPublicState,
-} from '../infection-rules.js?v=3.0.3';
+} from '../infection-rules.js?v=3.1.0';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
   normalizeTactical,
   normalizeLethal,
-} from '../game-config.js?v=3.0.3';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=3.0.3';
+} from '../game-config.js?v=3.1.0';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=3.1.0';
 export function installInfectionSystem({
   replaysSystem,
   widgetsSystem,
@@ -115,7 +115,7 @@ export function installInfectionSystem({
     if (!infectionTabs().some((t) => t.id === id)) return;
     infectionSystem.infectionShopTab = id;
     infectionSystem.infectionShopIndex = 0;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function atInfectionSupply() {
     return (
@@ -161,7 +161,7 @@ export function installInfectionSystem({
     infectionSystem.infectionShopOpen = true;
     combatSystem.clearFireInput();
     equipmentSystem.setAim(false);
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function openInfectionArmory() {
     if (atInfectionSupply()) {
@@ -171,7 +171,7 @@ export function installInfectionSystem({
   }
   function closeInfectionSupply() {
     infectionSystem.infectionShopOpen = false;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     if (
       devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE &&
       !lifecycleSystem.playerPointerLocked()
@@ -244,7 +244,7 @@ export function installInfectionSystem({
       }
     }
     if (previousRole !== infectionSystem.localInfected) scenerySystem.applyWorldEnvironment();
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function applyInfectionInventory(player) {
     if (!player) return;
@@ -269,10 +269,7 @@ export function installInfectionSystem({
       });
       equipmentSystem.setAim(false);
       playerSystem.pendingWeapon = '';
-      playerSystem.reloadRequestPending = false;
-      playerSystem.reloadUntil = Number(player.reloadAt) || 0;
-      playerSystem.reloadWeapon = player.reloadWeapon || '';
-      soundSystem.reloadStartedAt = 0;
+      playerSystem.syncReload(player);
       soundSystem.weaponSwapStartedAt = 0;
       combatSystem.resetRecoilBookkeeping();
     }
@@ -285,7 +282,7 @@ export function installInfectionSystem({
   function applyInfectionRole(player) {
     if (!player?.id) return;
     if (!identitySystem.samePlayerId(player.id, identitySystem.clientId)) {
-      replaysSystem.upsertRemote(player, false);
+      actorsSystem.upsertRemote(player, false);
       return;
     }
     feedbackSystem.damageIndicators.length = 0;
@@ -305,10 +302,7 @@ export function installInfectionSystem({
       notify: false,
     });
     equipmentSystem.setAim(false);
-    playerSystem.reloadRequestPending = false;
-    playerSystem.reloadUntil = 0;
-    playerSystem.reloadWeapon = '';
-    soundSystem.reloadStartedAt = 0;
+    playerSystem.clearReload();
     playerSystem.pendingWeapon = '';
     combatSystem.resetRecoilBookkeeping();
     infectionSystem.clawReadyAt = performance.now() + 700;
@@ -317,7 +311,7 @@ export function installInfectionSystem({
   function applyInfectionEconomy(message) {
     if (identitySystem.samePlayerId(message.id, identitySystem.clientId)) {
       infectionSystem.localCash = Math.max(0, Number(message.cash) || 0);
-      hudSystem.hudLastDraw = 0;
+      hudSystem.invalidate();
     }
   }
   function infectionShopStatus(id) {
@@ -344,7 +338,7 @@ export function installInfectionSystem({
   function showInfectionShopFeedback(text) {
     infectionSystem.infectionShopFeedback = text;
     infectionSystem.infectionShopFeedbackUntil = performance.now() + 1800;
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function buyInfectionItem(index) {
     if (!infectionBuying() || infectionSystem.infectionPurchasePending) return;
@@ -402,7 +396,7 @@ export function installInfectionSystem({
       infectionSystem.infectionFieldCompiled,
       infectionSystem.infectionFieldData,
     );
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
   }
   function drawInfectionMarkers(c) {
     if (

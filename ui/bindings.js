@@ -1,5 +1,5 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=3.0.3';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.3';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=3.1.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.1.0';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -351,7 +351,6 @@ export function installBindingsSystem({
       quiet: true,
     });
     lobbySystem.updateCustomMapLobbyUi();
-    builderSystem.scheduleMapBuilderWarmup();
     controlsSystem.$('lobbyStartBtn').addEventListener('click', actionsSystem.startMatch);
     widgetsSystem.canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
@@ -363,7 +362,7 @@ export function installBindingsSystem({
       graphicsSystem.graphicsContextAvailable = true;
       lifecycleSystem.shell.render('graphics-restored');
       hudSystem.onResize();
-      hudSystem.hudLastDraw = 0;
+      hudSystem.invalidate();
       feedbackSystem.showToast('GRAPHICS RESTORED · RESUME WHEN READY');
     });
     widgetsSystem.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -560,7 +559,7 @@ export function installBindingsSystem({
           else return;
           rewardsSystem.killstreakTargeting.chosen = true;
           e.preventDefault();
-          hudSystem.hudLastDraw = 0;
+          hudSystem.invalidate();
           return;
         }
       }

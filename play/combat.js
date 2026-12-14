@@ -1,4 +1,4 @@
-import { INFECTION } from '../infection-rules.js?v=3.0.3';
+import { INFECTION } from '../infection-rules.js?v=3.1.0';
 import {
   WEAPON_ORDER,
   WEAPON_SPECS,
@@ -6,9 +6,9 @@ import {
   weaponHasAttachment,
   weaponHeatAfterDelay,
   weaponHeatAfterShot,
-} from '../game-config.js?v=3.0.3';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=3.0.3';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.0.3';
+} from '../game-config.js?v=3.1.0';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=3.1.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=3.1.0';
 export function installCombatSystem({
   graphicsSystem,
   rulesSystem,
@@ -785,10 +785,7 @@ export function installCombatSystem({
       return false;
     }
     if (interruptShotgunReload) {
-      playerSystem.reloadUntil = 0;
-      playerSystem.reloadWeapon = '';
-      soundSystem.reloadStartedAt = 0;
-      playerSystem.reloadRequestPending = false;
+      playerSystem.clearReload();
     }
     // The reticle is authoritative: fire along the exact camera aim including
     // recoil already accumulated from previous rounds. Applying the new impulse
@@ -869,10 +866,14 @@ export function installCombatSystem({
     )
       requestShot();
   }
-  combatSystem.localShotHeat = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
-  combatSystem.localShotHeatAt = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
-  combatSystem.localRecoilStep = Object.fromEntries(WEAPON_ORDER.map((name) => [name, -1]));
-  combatSystem.localWeaponShotSequence = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
+  function resetShotHistory() {
+    playerSystem.lastLocalShotAt = 0;
+    combatSystem.localShotHeat = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
+    combatSystem.localShotHeatAt = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
+    combatSystem.localRecoilStep = Object.fromEntries(WEAPON_ORDER.map((name) => [name, -1]));
+    combatSystem.localWeaponShotSequence = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
+  }
+  resetShotHistory();
   combatSystem.COMBAT_ACTION = Object.freeze({
     READY: 'ready',
     EQUIPMENT_AIM: 'equipmentAim',
@@ -903,6 +904,7 @@ export function installCombatSystem({
     pressTouchFire,
     automaticRecoilActive,
     resetRecoilBookkeeping,
+    resetShotHistory,
     weaponVisualKickProfile,
     updateWeaponKick,
     weaponActionPulse,

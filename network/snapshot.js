@@ -1,4 +1,4 @@
-import { roleMovement } from '../actor-rules.js?v=3.0.3';
+import { roleMovement } from '../actor-rules.js?v=3.1.0';
 export function installSnapshotSystem({
   replaysSystem,
   graphicsSystem,
@@ -6,7 +6,6 @@ export function installSnapshotSystem({
   rulesSystem,
   identitySystem,
   matchSystem,
-  playerSystem,
   movementSystem,
   feedbackSystem,
   actorsSystem,
@@ -17,6 +16,7 @@ export function installSnapshotSystem({
   rewardEffectsSystem,
   viewSystem,
 }) {
+  let viewDelay, delayMean, jitter, sampleCount, observedAt;
   snapshotSystem.pendingGameSnapshot = null;
   snapshotSystem.localDrive = null;
   function gameSnapshot(self, players = [], bots = [], at = undefined) {
@@ -29,13 +29,64 @@ export function installSnapshotSystem({
             }
           : p;
     return {
+      botRosterAt: Number.isFinite(stamp) ? stamp : -Infinity,
       self: mark(self) || null,
       players: Array.isArray(players) ? players.map(mark) : [],
       bots: Array.isArray(bots) ? bots.map(mark) : [],
     };
   }
+  // Events received while the renderer starts belong to the pending round.
+  // Merge by identity and never recreate a departed player from a late pose.
+  function updatePendingSnapshot(m) {
+    const pending = snapshotSystem.pendingGameSnapshot;
+    if (!pending) return false;
+    const merge = (row, allowJoin = true) => {
+      if (!row?.id) return;
+      const list = m.t === 'botState' || m.t === 'bots' || row.bot ? pending.bots : pending.players;
+      const i = list.findIndex((p) => p.id === row.id);
+      const local = identitySystem.samePlayerId(row.id, identitySystem.clientId);
+      if (i < 0 && !local && !allowJoin) return;
+      const old = local ? pending.self : list[i];
+      const at = row.at ?? m.at ?? old?.at;
+      if (old && at < old.at) return;
+      const next = { ...old, ...row, at };
+      if (i >= 0) list[i] = next;
+      else if (!local) list.push(next);
+      if (local) pending.self = next;
+    };
+    // Consume live-only events here. Roster changes also go to the lobby.
+    if (m.t === 'botState' || m.t === 'bots') {
+      if (Number.isFinite(m.at)) {
+        if (m.at < pending.botRosterAt) return true;
+        pending.botRosterAt = m.at;
+      }
+      const bots = m.bots || [];
+      const ids = new Set(bots.map((b) => b.id));
+      pending.bots = pending.bots.filter((b) => ids.has(b.id));
+      for (const bot of bots) merge(bot);
+      return m.t === 'botState';
+    }
+    if (m.t === 'hit' || m.t === 'health') {
+      const id = m.target ?? m.id;
+      const patch = { id, hp: m.hp, bot: pending.bots.some((b) => b.id === id) };
+      if (m.respawnAt != null) patch.wastedUntil = m.respawnAt;
+      if (m.armor != null) patch.armor = m.armor;
+      merge(patch, false);
+      return true;
+    }
+    if (m.t === 'kill') {
+      merge(m.attacker, false);
+      merge(m.victim, false);
+      return true;
+    }
+    if (m.t === 'leave') pending.players = pending.players.filter((p) => p.id !== m.id);
+    if (m.t === 'state') merge(m, false);
+    if (m.player) merge(m.player);
+    return m.t === 'respawn' || m.t === 'state';
+  }
   function applyGameSnapshot(snapshot, { resetRound = false } = {}) {
     if (!graphicsSystem.engineReady || !movementSystem.position || !snapshot) return false;
+    if (snapshot === snapshotSystem.pendingGameSnapshot) snapshotSystem.pendingGameSnapshot = null;
     if (resetRound) {
       replaysSystem.clearReplayState();
       feedbackSystem.killFeed.length = 0;
@@ -54,84 +105,76 @@ export function installSnapshotSystem({
     if (self) matchSystem.handleRespawn(self);
     for (const player of snapshot.players) {
       if (player?.id && !identitySystem.samePlayerId(player.id, identitySystem.clientId))
-        replaysSystem.upsertRemote(player, true);
+        actorsSystem.upsertRemote(player, true);
     }
-    for (const bot of snapshot.bots) replaysSystem.upsertRemote(bot, true);
+    for (const bot of snapshot.bots) actorsSystem.upsertRemote(bot, true);
     lobbySystem.syncPauseContext();
     return true;
   }
   function currentRemoteViewDelayMs() {
     return graphicsSystem.THREE.MathUtils.clamp(
-      playerSystem.remoteViewDelayMs,
+      viewDelay,
       tuningSystem.REMOTE_INTERPOLATION_MIN_MS,
       tuningSystem.REMOTE_INTERPOLATION_MAX_MS,
     );
   }
   function resetRemoteNetworkTiming() {
-    playerSystem.remoteViewDelayMs = tuningSystem.REMOTE_INTERPOLATION_MS;
-    playerSystem.remoteDelayMeanMs = tuningSystem.REMOTE_INTERPOLATION_MS;
-    playerSystem.remoteDelayJitterMs = 0;
-    playerSystem.remoteDelaySamples = 0;
+    viewDelay = tuningSystem.REMOTE_INTERPOLATION_MS;
+    delayMean = tuningSystem.REMOTE_INTERPOLATION_MS;
+    jitter = 0;
+    sampleCount = 0;
+    observedAt = -Infinity;
   }
   function observeRemoteNetworkTime(value) {
     const at = Number(value);
-    if (!Number.isFinite(at)) return;
+    // A bot batch is one observation, regardless of roster size.
+    if (!Number.isFinite(at) || at <= observedAt) return;
+    observedAt = at;
     const age = graphicsSystem.THREE.MathUtils.clamp(matchSystem.serverNow() - at, 0, 360);
-    if (playerSystem.remoteDelaySamples === 0) {
-      playerSystem.remoteDelayMeanMs = age;
-      playerSystem.remoteDelayJitterMs = 0;
-      playerSystem.remoteViewDelayMs = graphicsSystem.THREE.MathUtils.clamp(
+    if (sampleCount === 0) {
+      delayMean = age;
+      jitter = 0;
+      viewDelay = graphicsSystem.THREE.MathUtils.clamp(
         Math.max(tuningSystem.REMOTE_INTERPOLATION_MS, age + 18),
         tuningSystem.REMOTE_INTERPOLATION_MIN_MS,
         tuningSystem.REMOTE_INTERPOLATION_MAX_MS,
       );
     } else {
-      const previousMean = playerSystem.remoteDelayMeanMs;
-      playerSystem.remoteDelayMeanMs = graphicsSystem.THREE.MathUtils.lerp(
-        playerSystem.remoteDelayMeanMs,
-        age,
-        0.08,
-      );
-      playerSystem.remoteDelayJitterMs = graphicsSystem.THREE.MathUtils.lerp(
-        playerSystem.remoteDelayJitterMs,
-        Math.abs(age - previousMean),
-        0.12,
-      );
+      const previousMean = delayMean;
+      delayMean = graphicsSystem.THREE.MathUtils.lerp(delayMean, age, 0.08);
+      jitter = graphicsSystem.THREE.MathUtils.lerp(jitter, Math.abs(age - previousMean), 0.12);
       const desired = graphicsSystem.THREE.MathUtils.clamp(
-        playerSystem.remoteDelayMeanMs + Math.max(18, playerSystem.remoteDelayJitterMs * 1.6),
+        delayMean + Math.max(18, jitter * 1.6),
         tuningSystem.REMOTE_INTERPOLATION_MIN_MS,
         tuningSystem.REMOTE_INTERPOLATION_MAX_MS,
       );
-      playerSystem.remoteViewDelayMs = graphicsSystem.THREE.MathUtils.lerp(
-        playerSystem.remoteViewDelayMs,
-        desired,
-        playerSystem.remoteDelaySamples < 4 ? 0.45 : 0.08,
-      );
+      viewDelay = graphicsSystem.THREE.MathUtils.lerp(viewDelay, desired, sampleCount < 4 ? 0.45 : 0.08);
     }
-    playerSystem.remoteDelaySamples = Math.min(100000, playerSystem.remoteDelaySamples + 1);
+    sampleCount = Math.min(100000, sampleCount + 1);
   }
   function pushRemoteSnapshot(r, player, { reset = false } = {}) {
-    const history = r.snapshots || (r.snapshots = []),
-      at = Number.isFinite(Number(player.at)) ? Number(player.at) : matchSystem.serverNow();
+    const history = r.snapshots;
+    const stamped = Number.isFinite(player.at);
+    const at = stamped ? player.at : matchSystem.serverNow();
+    const previous = reset ? null : history.at(-1);
+    // Validate once, before changing any state consumed by collision, drawing or replay.
+    if (previous && at < previous.at) return null;
+    if (stamped) observeRemoteNetworkTime(at);
     const sample = {
       at,
-      x: Number(player.x) || 0,
-      y: Number(player.y) || 0,
-      z: Number(player.z) || 0,
-      yaw: Number(player.yaw) || 0,
-      pitch: Number.isFinite(Number(player.pitch)) ? Number(player.pitch) : Number(r.targetPitch) || 0,
-      ads: player.ads ?? r.ads,
-      crouched: player.crouched ?? r.crouched,
-      sprinting: player.sprinting ?? r.sprinting,
-      sliding: player.sliding ?? r.sliding,
+      x: Number.isFinite(player.x) ? player.x : (previous?.x ?? 0),
+      y: Number.isFinite(player.y) ? player.y : (previous?.y ?? 0),
+      z: Number.isFinite(player.z) ? player.z : (previous?.z ?? 0),
+      yaw: Number.isFinite(player.yaw) ? player.yaw : (previous?.yaw ?? 0),
+      pitch: Number.isFinite(player.pitch) ? player.pitch : (previous?.pitch ?? 0),
+      ads: player.ads ?? previous?.ads ?? r.ads,
+      crouched: player.crouched ?? previous?.crouched ?? r.crouched,
+      sprinting: player.sprinting ?? previous?.sprinting ?? r.sprinting,
+      sliding: player.sliding ?? previous?.sliding ?? r.sliding,
     };
     if (reset) history.length = 0;
-    const previous = history[history.length - 1];
-    if (previous && sample.at <= previous.at) {
-      if (Math.abs(sample.at - previous.at) <= 2) history[history.length - 1] = sample;
-      return sample;
-    }
-    history.push(sample);
+    if (previous?.at === at) history[history.length - 1] = sample;
+    else history.push(sample);
     const cutoff = sample.at - tuningSystem.REMOTE_HISTORY_MS;
     while (
       history.length > 2 &&
@@ -211,10 +254,10 @@ export function installSnapshotSystem({
   }
   Object.assign(snapshotSystem, {
     gameSnapshot,
+    updatePendingSnapshot,
     applyGameSnapshot,
     currentRemoteViewDelayMs,
     resetRemoteNetworkTiming,
-    observeRemoteNetworkTime,
     pushRemoteSnapshot,
     remoteSnapshotAt,
   });

@@ -1,4 +1,4 @@
-import { WEAPON_SPECS } from '../game-config.js?v=3.0.3';
+import { WEAPON_SPECS } from '../game-config.js?v=3.1.0';
 export function installConfigSystem({ configSystem }, { apiBase } = {}) {
   configSystem.ONLINE_API = apiBase ?? 'https://breach-online.kianoushakrami.workers.dev';
   configSystem.GRENADE_LAUNCH_PITCH =

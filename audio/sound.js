@@ -1,5 +1,5 @@
-import { WEAPON_ORDER, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=3.0.3';
-import { createAudioEngine } from '../audio-engine.js?v=3.0.3';
+import { WEAPON_ORDER, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=3.1.0';
+import { createAudioEngine } from '../audio-engine.js?v=3.1.0';
 export function installSoundSystem({
   widgetsSystem,
   preferencesSystem,
@@ -21,7 +21,6 @@ export function installSoundSystem({
   soundSystem.landScale = 0;
   soundSystem.airOffset = 0;
   soundSystem.weaponSwapStartedAt = 0;
-  soundSystem.reloadStartedAt = 0;
   soundSystem.deathAnimStartedAt = 0;
   soundSystem.nextFootstepAt = 0;
   soundSystem.footstepSide = 0;

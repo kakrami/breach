@@ -9,10 +9,9 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=3.0.3';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.3';
+} from '../game-config.js?v=3.1.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.1.0';
 export function installGearSystem({
-  rulesSystem,
   infectionSystem,
   loadoutSystem,
   identitySystem,
@@ -124,13 +123,7 @@ export function installGearSystem({
     }
     equipmentSystem.syncClientAmmo(m.ammo);
     if (m.equipment) playerSystem.equipment = equipmentSystem.normalizeEquipment(m.equipment);
-    playerSystem.reloadUntil = Math.max(0, Number(m.reloadAt) || 0);
-    playerSystem.reloadWeapon = m.reloadWeapon || '';
-    soundSystem.reloadStartedAt = playerSystem.reloadUntil
-      ? playerSystem.reloadUntil -
-        rulesSystem.weaponRules(playerSystem.reloadWeapon || playerSystem.currentWeapon).reloadMs
-      : 0;
-    playerSystem.reloadRequestPending = false;
+    playerSystem.syncReload(m);
     if (m.action === 'weapon' && m.accepted !== false) playerSystem.pendingWeapon = '';
     if (m.action === 'reloadShell') soundSystem.soundReload('shotgun');
     if (

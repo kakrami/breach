@@ -1,8 +1,8 @@
-import { createGameMenu } from '../game-menu.js?v=3.0.3';
-import { createMenuScene } from '../menu-scene.js?v=3.0.3';
-import { createNativeRenderer } from '../native-layout.js?v=3.0.3';
-import { installCanvasInteractionGuards } from '../canvas-input.js?v=3.0.3';
-import { createUiFocusScope } from '../ui-focus.js?v=3.0.3';
+import { createGameMenu } from '../game-menu.js?v=3.1.0';
+import { createMenuScene } from '../menu-scene.js?v=3.1.0';
+import { createNativeRenderer } from '../native-layout.js?v=3.1.0';
+import { installCanvasInteractionGuards } from '../canvas-input.js?v=3.1.0';
+import { createUiFocusScope } from '../ui-focus.js?v=3.1.0';
 export function installFrameSystem({
   widgetsSystem,
   graphicsSystem,
@@ -17,11 +17,6 @@ export function installFrameSystem({
   roomsSystem,
   previewSystem,
 }) {
-  let controllerUiFrameLast;
-  function drawNativeUiFrame() {
-    frameSystem.nativeRenderer.tick();
-    requestAnimationFrame(drawNativeUiFrame);
-  }
   function resizeNativeUi() {
     frameSystem.nativeRenderer.resize({
       width: globalThis.visualViewport?.width || innerWidth,
@@ -29,13 +24,6 @@ export function installFrameSystem({
       dpr: devicePixelRatio,
       safeArea: hudSystem.safeInsets(),
     });
-  }
-  function runPreEngineControllerFrame(now) {
-    if (graphicsSystem.engineInitialized) return;
-    requestAnimationFrame(runPreEngineControllerFrame);
-    const dt = Math.min(0.1, Math.max(0, (now - controllerUiFrameLast) / 1000));
-    controllerUiFrameLast = now;
-    devicesSystem.updateGamepadInput(dt);
   }
   function startInterface() {
     frameSystem.integratedMenuAdapter = menuSystem.createIntegratedMenuAdapter();
@@ -60,7 +48,6 @@ export function installFrameSystem({
         widgetsSystem.inputOwner.sync('native-action');
       },
     });
-    requestAnimationFrame(drawNativeUiFrame);
     window.addEventListener('resize', resizeNativeUi);
     globalThis.visualViewport?.addEventListener('resize', resizeNativeUi);
     installCanvasInteractionGuards({
@@ -110,8 +97,6 @@ export function installFrameSystem({
           quiet: true,
         }),
     });
-    controllerUiFrameLast = performance.now();
-    requestAnimationFrame(runPreEngineControllerFrame);
     if (
       lifecycleSystem.shell.location === 'menu' &&
       controlsSystem.$('menuShell')?.dataset.deployMode === 'play'

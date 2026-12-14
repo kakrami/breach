@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=3.0.3';
+} from '../game-config.js?v=3.1.0';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,12 +30,11 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=3.0.3';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.0.3';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=3.0.3';
+} from '../team-model.js?v=3.1.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=3.1.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=3.1.0';
 export function installLobbySystem({
   widgetsSystem,
-  builderSystem,
   mapsSystem,
   librarySystem,
   rulesSystem,
@@ -636,7 +635,7 @@ export function installLobbySystem({
     });
     renderLobbyKillstreakSetup();
     setLobbyActionState();
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     return true;
   }
   function applyKillstreakLoadoutAck(message = {}) {
@@ -652,7 +651,7 @@ export function installLobbySystem({
     lobbySystem.lobbyKillstreakDraft = [...gearSystem.killstreakSelection];
     renderLobbyKillstreakSetup();
     setLobbyActionState();
-    hudSystem.hudLastDraw = 0;
+    hudSystem.invalidate();
     if (message.accepted === false)
       feedbackSystem.showToast(
         message.reason === 'locked' ? 'KILLSTREAKS LOCKED DURING MATCH' : 'KILLSTREAK SELECTION REJECTED',
@@ -862,7 +861,6 @@ export function installLobbySystem({
     controlsSystem.$('lobbyHostSetup').classList.toggle('hide', !host);
     controlsSystem.$('lobbyGuestSetup').classList.toggle('hide', host);
     controlsSystem.$('lobbyCheatsTab')?.classList.toggle('hide', !host);
-    if (host) builderSystem.scheduleMapBuilderWarmup();
     const godToggle = controlsSystem.$('lobbyGodModeToggle');
     if (godToggle) {
       godToggle.classList.toggle('active', !!sessionSystem.godMode);
@@ -1113,7 +1111,6 @@ export function installLobbySystem({
     }
     if (next === 'map') {
       requestAnimationFrame(() => minimapSystem.renderLobbyMapPreview());
-      builderSystem.scheduleMapBuilderWarmup();
     }
     if (next === 'loadout') {
       loadoutSystem.setLoadoutWorkspaceMode('lobby', 'classes', {

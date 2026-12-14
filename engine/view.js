@@ -1,10 +1,10 @@
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=3.0.3';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=3.0.3';
-import { battleRifleCycle } from '../battle-rifle.js?v=3.0.3';
-import { poseWeaponModel } from '../weapon-models.js?v=3.0.3';
-import { INFECTION } from '../infection-rules.js?v=3.0.3';
-import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=3.0.3';
-import { traversalPose } from '../movement-model.js?v=3.0.3';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=3.1.0';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=3.1.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=3.1.0';
+import { poseWeaponModel } from '../weapon-models.js?v=3.1.0';
+import { INFECTION } from '../infection-rules.js?v=3.1.0';
+import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=3.1.0';
+import { traversalPose } from '../movement-model.js?v=3.1.0';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,
@@ -229,7 +229,7 @@ export function installViewSystem({
       reloadCurve = 0;
     if (reloading) {
       const total = rulesSystem.weaponRules(reloadW).reloadMs;
-      const start = soundSystem.reloadStartedAt || playerSystem.reloadUntil - total;
+      const start = playerSystem.reloadStartedAt || playerSystem.reloadUntil - total;
       reloadP = graphicsSystem.THREE.MathUtils.clamp(
         (matchSystem.serverNow() - start) / Math.max(1, total),
         0,
