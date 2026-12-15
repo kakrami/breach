@@ -1,7 +1,7 @@
-import { APP_VERSION, BUILD_ID } from '../game-config.js?v=3.1.0';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=3.1.0';
-import { createSessionShell } from '../app-lifecycle.js?v=3.1.0';
-import { createControllerRecording } from '../controller-recording.js?v=3.1.0';
+import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.0.0';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.0.0';
+import { createSessionShell } from '../app-lifecycle.js?v=4.0.0';
+import { createControllerRecording } from '../controller-recording.js?v=4.0.0';
 export function installLifecycleSystem({
   widgetsSystem,
   builderSystem,
@@ -94,7 +94,10 @@ export function installLifecycleSystem({
     );
   }
   function startSession() {
+    const resumeMenu = globalThis.location?.hash === '#menu';
+    if (resumeMenu) history.replaceState(null, '', location.pathname + location.search);
     lifecycleSystem.shell = createSessionShell({
+      resumeMenu,
       ownerDocument: widgetsSystem.tree,
       viewportElement: widgetsSystem.canvas,
       fullscreenTarget: widgetsSystem.browserDocument.body,

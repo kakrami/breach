@@ -8,8 +8,8 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=3.1.0';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=3.1.0';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.0.0';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.0.0';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -626,6 +626,16 @@ export function createNativeRenderer({
           maxLines: 1,
         }),
       );
+    if (editor && kb.classList.contains('code-mode')) {
+      const pitch = keyH + gap, step = unit + gap;
+      row('1234567890', ky);
+      row('qwertyuiop', ky + pitch);
+      row('asdfghjkl', ky + 2 * pitch, step / 2);
+      row('zxcvbnm', ky + 3 * pitch, step / 2);
+      button(action('backspace'), rect(x + 7.5 * step, ky + 3 * pitch, 2 * step - gap, keyH),
+        { label: '⌫', center: true, fontSize: 22 });
+      return;
+    }
     row(symbols ? '1234567890' : 'qwertyuiop', ky);
     row(symbols ? '@#$%&*()-' : 'asdfghjkl', ky + keyH + gap, (unit + gap) / 2);
     const third = ky + 2 * (keyH + gap),

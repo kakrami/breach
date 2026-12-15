@@ -1,6 +1,8 @@
-import { ROOM_CODE_LENGTH } from '../game-config.js?v=3.1.0';
-import { relationshipFor, relationshipColor } from '../team-model.js?v=3.1.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=3.1.0';
+import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.0.0';
+import { relationshipFor, relationshipColor } from '../team-model.js?v=4.0.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.0.0';
+const MAX_CODE_LENGTH = 5;
+const validCode = (code) => [ROOM_CODE_LENGTH, MAX_CODE_LENGTH].includes(code.length);
 export function installChatSystem({
   widgetsSystem,
   tuningSystem,
@@ -20,7 +22,7 @@ export function installChatSystem({
   controllerNavigationSystem,
   chatSystem,
   lifecycleSystem,
-  roomsSystem,
+  actionsSystem,
   touchSystem,
   equipmentSystem,
   reticleSystem,
@@ -46,7 +48,7 @@ export function installChatSystem({
       text = text
         .toUpperCase()
         .replace(/[^A-Z0-9]/g, '')
-        .slice(0, ROOM_CODE_LENGTH);
+        .slice(0, MAX_CODE_LENGTH);
     else {
       const max = Math.max(1, Number(chatSystem.gameTextEditorTarget?.dataset?.maxlength) || 18);
       text = text.replace(/\s+/g, ' ');
@@ -78,7 +80,7 @@ export function installChatSystem({
     }
     widgetsSystem.gameTextEditor.dataset.submitLabel = codeMode ? 'JOIN' : 'DONE';
     const done = widgetsSystem.gameTextKeyboard?.querySelector('[data-editor-action="done"]');
-    if (done) done.disabled = codeMode && gameTextEditorDraft.length !== ROOM_CODE_LENGTH;
+    if (done) done.disabled = codeMode && !validCode(gameTextEditorDraft);
     widgetsSystem.gameTextKeyboard?.classList.toggle('code-mode', codeMode);
     renderKeyboardLetterCase(widgetsSystem.gameTextKeyboard, 'editor', caps);
   }
@@ -118,9 +120,9 @@ export function installChatSystem({
   }
   function commitGameTextEditor() {
     const join = gameTextMode() === 'code';
-    if (join && normalizeGameTextDraft(gameTextEditorDraft).length !== ROOM_CODE_LENGTH) return;
+    if (join && !validCode(normalizeGameTextDraft(gameTextEditorDraft))) return;
     closeGameTextEditor(true);
-    if (join) void roomsSystem.joinMatch(roomsSystem.normalizeCode(widgetsSystem.codeInput.value));
+    if (join) void actionsSystem.joinByCode();
   }
   function appendGameTextChar(char) {
     if (!chatSystem.gameTextEditorTarget) return;
@@ -133,7 +135,7 @@ export function installChatSystem({
     }
     const max =
       gameTextMode() === 'code'
-        ? ROOM_CODE_LENGTH
+        ? MAX_CODE_LENGTH
         : Math.max(1, Number(chatSystem.gameTextEditorTarget.dataset.maxlength) || 18);
     if (
       (chatSystem.gameTextEditorTarget === widgetsSystem.nameInput

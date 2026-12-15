@@ -7,13 +7,84 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=3.1.0">
-<link rel="stylesheet" href="ui.css?v=3.1.0">
-<title>Breach v3.1.0</title>
+<link rel="manifest" href="manifest.webmanifest?v=4.0.0">
+<link rel="stylesheet" href="ui.css?v=4.0.0">
+<title>Breach v4.0.0</title>
 </head>
 <body>
 <canvas id="game" aria-label="Breach gameplay" draggable="false"></canvas>
 <canvas id="uiCanvas" aria-label="Breach menus. Arrow keys move, Enter selects, Escape goes back." draggable="false" tabindex="0"></canvas>
+<template id="duelView">
+    <canvas id="world"></canvas>
+    <section id="match" hidden>
+      <div id="hud" hidden>
+        <div id="score">
+          <div class="side">
+            <div><b>YOU</b><span id="mine">0</span></div>
+            <div class="health" id="hp"><i></i><i></i><i></i></div>
+          </div>
+          <div id="time"></div>
+          <div class="side rival">
+            <div><b id="rivalName">BOT</b><span id="theirs">0</span></div>
+            <div class="health" id="otherHp"><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div id="moment"></div>
+        <div id="marker" hidden aria-hidden="true"></div>
+        <div id="aim"></div>
+        <div id="impact">
+          <svg id="direction" viewBox="0 0 120 120" aria-hidden="true">
+            <path d="M25 24Q60 -4 95 24Q60 8 25 24Z" />
+            <path d="M54 9L60 3L66 9Z" />
+          </svg>
+        </div>
+        <div id="stick"><div></div></div>
+        <button id="jump" aria-label="Jump">
+          <svg viewBox="0 0 40 40"><path d="M7 22L20 9L33 22M20 10V33" /></svg>
+        </button>
+        <button id="fire" aria-label="Pulse">
+          <svg viewBox="0 0 40 40">
+            <circle cx="20" cy="20" r="12" />
+            <circle cx="20" cy="20" r="3" />
+            <path d="M20 2V12M20 28V38M2 20H12M28 20H38" />
+          </svg>
+        </button>
+        <div id="cue"></div>
+        <div id="replay" hidden>
+          <strong>KILLCAM</strong><span id="perspective"></span><b id="next"></b>
+          <i id="progress"></i>
+        </div>
+      </div>
+      <div id="panel" hidden>
+        <div id="summary">
+          <small id="subtitle"></small>
+          <h2 id="title"></h2>
+          <p id="detail"></p>
+          <button id="invite" hidden>COPY INVITE LINK</button>
+          <div id="results" hidden>
+            <div class="resultScore">
+              <span>YOU</span><b id="ourScore"></b><em>–</em><b id="theirScore"></b
+              ><span id="opponentName"></span>
+            </div>
+            <div class="numbers">
+              <div>HITS<b id="tags"></b></div>
+              <div>ACCURACY<b id="accuracy"></b></div>
+              <div>TIME<b id="elapsed"></b></div>
+            </div>
+            <div class="actions"><button id="again">REMATCH</button><button id="homeBtn">MENU</button></div>
+          </div>
+        </div>
+      </div>
+      <button id="audio" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9H7L12 5V19L7 15H3Z" />
+          <path class="on" d="M16 9Q19 12 16 15M19 6Q25 12 19 18" />
+          <path class="off" d="M16 9L22 15M22 9L16 15" />
+        </svg>
+      </button>
+      <button id="exit" aria-label="Leave match">✕</button>
+    </section>
+</template>
 <script>
 // Startup and failure messages are painted even if the game module cannot load.
 (() => {
@@ -25,7 +96,27 @@
   window.addEventListener('error',event=>{if(!window.__breachModuleBooted)paint('Client failed to start. Reload to try again.');});
   window.addEventListener('unhandledrejection',()=>{if(!window.__breachModuleBooted)paint('Client failed to start. Reload to try again.');});
   for(const type of ['contextmenu','selectstart','dragstart'])document.addEventListener(type,event=>{event.preventDefault();},{capture:true,passive:false});
-  import('./client.js?v=3.1.0').catch(error=>{console.error(error);paint('Client failed to start. Reload to try again.');});
+  const duel = new URLSearchParams(location.search).get('duel');
+  const inDuel = /^(bot|host|[A-Z0-9]{5})$/.test(duel);
+  async function boot() {
+    if (!inDuel) return import('./client.js?v=4.0.0');
+    const style = document.createElement('link');
+    style.rel = 'stylesheet';
+    style.href = './duel/style.css?v=4.0.0';
+    const styled = new Promise((resolve, reject) => { style.onload = resolve; style.onerror = reject; });
+    document.head.append(style);
+    const [game] = await Promise.all([import('./duel/main.js?v=4.0.0'), styled]);
+    document.body.replaceChildren(document.getElementById('duelView').content.cloneNode(true));
+    window.__breachModuleBooted = true;
+    game.play(duel);
+  }
+  boot().catch(error => {
+    console.error(error);
+    if (inDuel) {
+      paint('Duel unavailable. Tap to return to the menu.');
+      window.addEventListener('click', () => location.replace('./'), {once:true});
+    } else paint('Client failed to start. Reload to try again.');
+  });
 })();
 </script>
 </body>

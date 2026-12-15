@@ -1,7 +1,7 @@
-import { advanceDrive } from '../locomotion.js?v=3.1.0';
-import { CROUCH_HEIGHT } from '../game-config.js?v=3.1.0';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=3.1.0';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=3.1.0';
+import { advanceDrive } from '../locomotion.js?v=4.0.0';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.0.0';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.0.0';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.0.0';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,

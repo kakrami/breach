@@ -1,14 +1,14 @@
-import { createLabelPicker } from '../presentation.js?v=3.1.0';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=3.1.0';
-import { sunlight } from '../lighting.js?v=3.1.0';
-import { createSky, createGroundLight } from '../atmosphere.js?v=3.1.0';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=3.1.0';
-import { createMoonSky } from '../mod-environment.js?v=3.1.0';
-import { gameModSpec } from '../game-config.js?v=3.1.0';
+import { createLabelPicker } from '../presentation.js?v=4.0.0';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.0.0';
+import { sunlight } from '../lighting.js?v=4.0.0';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.0.0';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.0.0';
+import { createMoonSky } from '../mod-environment.js?v=4.0.0';
+import { gameModSpec } from '../game-config.js?v=4.0.0';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=3.1.0';
+} from '../authored-world-geometry.js?v=4.0.0';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,

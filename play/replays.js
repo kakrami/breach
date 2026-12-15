@@ -7,14 +7,14 @@ import {
   REPLAY_FINAL_SLOW_RATE,
   WEAPON_SPECS,
   CROUCH_HEIGHT,
-} from '../game-config.js?v=3.1.0';
-import { recordDrive, mixDrive } from '../locomotion.js?v=3.1.0';
-import { battleRifleCycle } from '../battle-rifle.js?v=3.1.0';
-import { poseWeaponModel } from '../weapon-models.js?v=3.1.0';
-import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=3.1.0';
-import { actorScale } from '../actor-rules.js?v=3.1.0';
-import { normalizeTeam } from '../team-model.js?v=3.1.0';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=3.1.0';
+} from '../game-config.js?v=4.0.0';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.0.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.0.0';
+import { poseWeaponModel } from '../weapon-models.js?v=4.0.0';
+import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.0.0';
+import { actorScale } from '../actor-rules.js?v=4.0.0';
+import { normalizeTeam } from '../team-model.js?v=4.0.0';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.0.0';
 // Replay frames contain interpolated characters drawn a little behind server time.
 // For a bot camera, use server timestamps and prefer the exact view at each shot.
 export function botCameraTrack(frames, events, killerId) {

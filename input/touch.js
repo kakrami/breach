@@ -1,6 +1,7 @@
-import { touchStick } from '../game-feel.js?v=3.1.0';
-import { normalizeKillstreakSelection } from '../game-config.js?v=3.1.0';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=3.1.0';
+import { dragStick } from './stick.js?v=4.0.0';
+import { touchStick } from '../game-feel.js?v=4.0.0';
+import { normalizeKillstreakSelection } from '../game-config.js?v=4.0.0';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.0.0';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -538,7 +539,11 @@ export function installTouchSystem({
     equipmentSystem.setAim(false);
   }
   function updateJoy(x, y, center) {
-    const stick = touchStick(x - center.x, y - center.y, center.r * 0.46);
+    const radius = center.r * 0.46;
+    const { dx, dy } = dragStick(center, x, y, radius);
+    devicesSystem.joy.centerX = center.x;
+    devicesSystem.joy.centerY = center.y;
+    const stick = touchStick(dx, dy, radius);
     devicesSystem.joy.x = stick.x;
     devicesSystem.joy.y = stick.y;
   }

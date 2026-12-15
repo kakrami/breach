@@ -1,5 +1,5 @@
-import { createContacts } from '../lighting.js?v=3.1.0';
-import { WEAPON_ORDER } from '../game-config.js?v=3.1.0';
+import { createContacts } from '../lighting.js?v=4.0.0';
+import { WEAPON_ORDER } from '../game-config.js?v=4.0.0';
 export function installGeometrySystem({
   widgetsSystem,
   graphicsSystem,
