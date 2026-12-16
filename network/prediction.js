@@ -1,6 +1,6 @@
-import { InputHistory } from './input-history.js?v=4.1.0';
-import { MAX_BATCH } from '../character-motion.js?v=4.1.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.0';
+import { InputHistory } from './input-history.js?v=4.1.1';
+import { MAX_BATCH } from '../character-motion.js?v=4.1.1';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.1';
 export function installPredictionSystem({
   builderSystem,
   graphicsSystem,
@@ -90,6 +90,18 @@ export function installPredictionSystem({
         grounded: m.grounded ?? before.grounded,
       };
     }
+    reconcileView(m, before, pose, seq);
+  }
+  function applyImpact(impulse) {
+    if (!impulse || traversalSystem.traversal || traversalSystem.ladderState) return false;
+    const { kx, kz, vy, grounded } = impulse;
+    if (![kx, kz, vy].every(Number.isFinite) || typeof grounded !== 'boolean') return false;
+    const before = movementSystem.readMotion();
+    const pose = history.impulse(impulse) ?? { ...before, kx, kz, vy, grounded };
+    reconcileView({ reason: 'impact' }, before, pose, 0);
+    return true;
+  }
+  function reconcileView(m, before, pose, seq) {
     const visualX = movementSystem.position.x + predictionSystem.correctionViewX,
       visualY = Number.isFinite(movementSystem.viewFeetY)
         ? movementSystem.viewFeetY
@@ -274,6 +286,7 @@ export function installPredictionSystem({
     discardMotion,
     predictMotion,
     applyServerCorrection,
+    applyImpact,
     updateCorrectionView,
     effectiveAimPitch,
     sendCurrentState,

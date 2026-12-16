@@ -7,14 +7,63 @@ import {
   REPLAY_FINAL_SLOW_RATE,
   WEAPON_SPECS,
   CROUCH_HEIGHT,
-} from '../game-config.js?v=4.1.0';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.1.0';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.1.0';
-import { poseWeaponModel } from '../weapon-models.js?v=4.1.0';
-import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.1.0';
-import { actorScale } from '../actor-rules.js?v=4.1.0';
-import { normalizeTeam } from '../team-model.js?v=4.1.0';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.1.0';
+} from '../game-config.js?v=4.1.1';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.1.1';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.1.1';
+import { poseWeaponModel } from '../weapon-models.js?v=4.1.1';
+import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.1.1';
+import { actorScale } from '../actor-rules.js?v=4.1.1';
+import { normalizeTeam } from '../team-model.js?v=4.1.1';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.1.1';
+// A kill can arrive well after a bot changed targets. Keep the original view
+// and play the actual shot through impact slowly, without extending respawn.
+export function replayTiming(kind, killAt, shotAt) {
+  const clipStartAt = killAt - REPLAY_PRE_MS,
+    final = kind === 'final';
+  const focused = Number.isFinite(shotAt) && shotAt >= clipStartAt && shotAt <= killAt;
+  const focusAt = focused ? shotAt : undefined;
+  const clipEndAt = killAt + (focused && !final ? 500 : REPLAY_POST_MS);
+  const slowStartAt = final
+    ? killAt - REPLAY_FINAL_SLOW_PRE_MS
+    : focused
+      ? Math.max(clipStartAt, shotAt - 100)
+      : killAt;
+  const slowEndAt = final ? killAt + REPLAY_FINAL_SLOW_POST_MS : focused ? killAt + 140 : killAt;
+  const normalBeforeMs = slowStartAt - clipStartAt,
+    slowTimelineMs = slowEndAt - slowStartAt;
+  // Reuse up to 1.5s of the former post-kill tail for the approach to impact.
+  const slowWallMs = final
+    ? slowTimelineMs / REPLAY_FINAL_SLOW_RATE
+    : Math.min(slowTimelineMs / 0.35, slowTimelineMs + 1500);
+  const slowRate = slowWallMs ? slowTimelineMs / slowWallMs : 1;
+  const normalAfterMs = clipEndAt - slowEndAt;
+  return {
+    focusAt,
+    clipStartAt,
+    clipEndAt,
+    slowStartAt,
+    slowEndAt,
+    slowRate,
+    normalBeforeMs,
+    slowTimelineMs,
+    slowWallMs,
+    normalAfterMs,
+    playbackDurationMs: normalBeforeMs + slowWallMs + normalAfterMs,
+  };
+}
+export function replayPlayAtFromElapsed(replay, elapsed) {
+  const next = timelineAt(replay, elapsed);
+  // The frame that would cross the trigger presents it exactly once. A long
+  // suspension does not rewind the camera to an event far in the past.
+  const shot = replay.focusAt;
+  return (replay.playAt ?? replay.clipStartAt - 1) < shot && next >= shot && next - shot <= 100 ? shot : next;
+}
+function timelineAt(replay, elapsed) {
+  if (elapsed <= replay.normalBeforeMs) return replay.clipStartAt + elapsed;
+  if (elapsed <= replay.normalBeforeMs + replay.slowWallMs)
+    return replay.slowStartAt + (elapsed - replay.normalBeforeMs) * replay.slowRate;
+  return Math.min(replay.clipEndAt, replay.slowEndAt + (elapsed - replay.normalBeforeMs - replay.slowWallMs));
+}
 // Replay frames contain interpolated characters drawn a little behind server time.
 // For a bot camera, use server timestamps and prefer the exact view at each shot.
 export function botCameraTrack(frames, events, killerId) {
@@ -153,7 +202,9 @@ export function installReplaysSystem({
       y: Number(r.group?.position?.y) || 0,
       z: Number(r.group?.position?.z) || 0,
       yaw: Number.isFinite(r.group?.rotation?.y) ? r.group.rotation.y : (r.snapshots.at(-1)?.yaw ?? 0),
-      pitch: Number.isFinite(Number(r.renderPitch)) ? Number(r.renderPitch) : (r.snapshots.at(-1)?.pitch ?? 0),
+      pitch: Number.isFinite(Number(r.renderPitch))
+        ? Number(r.renderPitch)
+        : (r.snapshots.at(-1)?.pitch ?? 0),
       dead: r.hp <= 0,
       weapon: WEAPON_SPECS[r.weapon] ? r.weapon : 'pistol',
       ads: !!r.ads,
@@ -243,10 +294,8 @@ export function installReplaysSystem({
       radius: Math.max(0, Number(m.radius) || 0),
     });
   }
-  function replayFramesForKill(killAt) {
-    const start = killAt - REPLAY_PRE_MS,
-      end = killAt + REPLAY_POST_MS,
-      inside = replaysSystem.replayHistory.filter((frame) => frame.at >= start && frame.at <= end);
+  function replayFramesForKill({ clipStartAt: start, clipEndAt: end }) {
+    const inside = replaysSystem.replayHistory.filter((frame) => frame.at >= start && frame.at <= end);
     if (replaysSystem.replayHistory.length) {
       const before = [...replaysSystem.replayHistory].reverse().find((frame) => frame.at < start);
       if (before) inside.unshift(before);
@@ -380,37 +429,6 @@ export function installReplaysSystem({
     if (graphicsSystem.worldHemiLight && Number.isFinite(env.hemiIntensity))
       graphicsSystem.worldHemiLight.intensity = env.hemiIntensity;
   }
-  function replayTiming(kind, killAt) {
-    const clipStartAt = killAt - REPLAY_PRE_MS,
-      clipEndAt = killAt + REPLAY_POST_MS,
-      final = kind === 'final',
-      slowRate = final ? REPLAY_FINAL_SLOW_RATE : 1,
-      slowStartAt = final ? Math.max(clipStartAt, killAt - REPLAY_FINAL_SLOW_PRE_MS) : killAt,
-      slowEndAt = final ? Math.min(clipEndAt, killAt + REPLAY_FINAL_SLOW_POST_MS) : killAt,
-      normalBeforeMs = Math.max(0, slowStartAt - clipStartAt),
-      slowTimelineMs = final ? Math.max(0, slowEndAt - slowStartAt) : 0,
-      slowWallMs = slowTimelineMs / Math.max(0.05, slowRate),
-      normalAfterMs = Math.max(0, clipEndAt - slowEndAt),
-      playbackDurationMs = normalBeforeMs + slowWallMs + normalAfterMs;
-    return {
-      clipStartAt,
-      clipEndAt,
-      slowStartAt,
-      slowEndAt,
-      slowRate,
-      normalBeforeMs,
-      slowTimelineMs,
-      slowWallMs,
-      normalAfterMs,
-      playbackDurationMs,
-    };
-  }
-  function replayPlayAtFromElapsed(replay, elapsed) {
-    if (elapsed <= replay.normalBeforeMs) return replay.clipStartAt + elapsed;
-    if (elapsed <= replay.normalBeforeMs + replay.slowWallMs)
-      return replay.slowStartAt + (elapsed - replay.normalBeforeMs) * replay.slowRate;
-    return Math.min(replay.clipEndAt, replay.slowEndAt + (elapsed - replay.normalBeforeMs - replay.slowWallMs));
-  }
   function replayPlaybackRateAtElapsed(replay, elapsed) {
     return replay.slowTimelineMs > 0 &&
       elapsed >= replay.normalBeforeMs &&
@@ -471,7 +489,11 @@ export function installReplaysSystem({
               hand,
             );
           poseWeaponModel(component, pose);
-          part.rotation.set(-0.08 + cycle.spin, hand === 'left' ? 0.14 : -0.14, hand === 'left' ? -0.03 : 0.03);
+          part.rotation.set(
+            -0.08 + cycle.spin,
+            hand === 'left' ? 0.14 : -0.14,
+            hand === 'left' ? -0.03 : 0.03,
+          );
           component.lever.rotation.x = -cycle.lever;
         }
     }
@@ -505,11 +527,21 @@ export function installReplaysSystem({
       });
     if (replaysSystem.replayPending?.kind === 'final' && !final) return false;
     const killAt = Number.isFinite(Number(m.at)) ? Number(m.at) : matchSystem.serverNow();
+    const shotAt =
+      m.attacker.bot &&
+      replaysSystem.replayEvents.some(
+        (e) => e.type === 'shot' && e.botView && e.ownerId === String(m.attacker.id) && e.at === m.shotAt,
+      )
+        ? m.shotAt
+        : undefined;
+    const timing = replayTiming(kind, killAt, shotAt);
+    const postCaptureMs = timing.clipEndAt - killAt;
     captureReplayFrame(true);
     replaysSystem.replayPending = {
+      timing,
       kind: final ? 'final' : 'killcam',
       killAt,
-      readyAt: performance.now() + REPLAY_POST_MS,
+      readyAt: performance.now() + postCaptureMs,
       attacker: {
         ...m.attacker,
       },
@@ -525,7 +557,7 @@ export function installReplaysSystem({
       attackerId: String(m.attacker.id),
       victimId: String(m.victim.id),
       killAt,
-      postCaptureMs: REPLAY_POST_MS,
+      postCaptureMs,
     });
     hudSystem.invalidate();
     return true;
@@ -533,7 +565,7 @@ export function installReplaysSystem({
   function maybeStartPendingReplay(now = performance.now()) {
     const pending = replaysSystem.replayPending;
     if (!pending || replaysSystem.replayPlayback || now < pending.readyAt) return false;
-    const frames = replayFramesForKill(pending.killAt),
+    const frames = replayFramesForKill(pending.timing),
       killerId = String(pending.attacker.id || ''),
       hasKiller = frames.some((frame) =>
         (frame.actors || []).some((actor) => identitySystem.samePlayerId(actor.id, killerId)),
@@ -565,7 +597,7 @@ export function installReplaysSystem({
         .flatMap((frame) => frame.actors || [])
         .find((actor) => identitySystem.samePlayerId(actor.id, identitySystem.clientId)),
       returnPaused = !!lifecycleSystem.shell.paused || !!lifecycleSystem.shell.panel,
-      timing = replayTiming(descriptor.kind, descriptor.killAt);
+      timing = descriptor.timing;
     for (const r of actorsSystem.remotes.values()) {
       reticleSystem.restoreRemoteThermalSignature(r, false);
       if (r.tag) r.tag.visible = false;
@@ -650,8 +682,8 @@ export function installReplaysSystem({
       victimId: String(descriptor.victim.id || ''),
       timelineMs: Math.round(timing.clipEndAt - timing.clipStartAt),
       playbackMs: Math.round(timing.playbackDurationMs),
-      slowPreMs: descriptor.kind === 'final' ? REPLAY_FINAL_SLOW_PRE_MS : 0,
-      slowPostMs: descriptor.kind === 'final' ? REPLAY_FINAL_SLOW_POST_MS : 0,
+      slowPreMs: descriptor.killAt - timing.slowStartAt,
+      slowPostMs: timing.slowEndAt - descriptor.killAt,
       slowRate: timing.slowRate,
     });
     hudSystem.invalidate();
@@ -823,8 +855,8 @@ export function installReplaysSystem({
                 : '';
       const delay =
         event.weapon === 'battleRifle'
-          ? resolveWeaponRules(rulesSystem.worldSettings, event.weapon, killer.primaryAttachments).cooldownMs *
-            0.32
+          ? resolveWeaponRules(rulesSystem.worldSettings, event.weapon, killer.primaryAttachments)
+              .cooldownMs * 0.32
           : event.weapon === 'shotgun'
             ? 350
             : 270;
@@ -970,7 +1002,9 @@ export function installReplaysSystem({
         weapon,
         replay.headshot ? 'HEADSHOT' : '',
         replay.distance >= 1 ? `${replay.distance.toFixed(1)} m` : '',
-        (Number(replay.currentRate) || 1) < 0.999 ? `SLOW ${Number(replay.currentRate || 1).toFixed(1)}×` : '',
+        (Number(replay.currentRate) || 1) < 0.999
+          ? `SLOW ${Number(replay.currentRate || 1).toFixed(1)}×`
+          : '',
       ]
         .filter(Boolean)
         .join(' · ');

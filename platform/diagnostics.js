@@ -1,4 +1,4 @@
-import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.1.0';
+import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.1.1';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -6,8 +6,8 @@ import {
   factionColor,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.1.0';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.1.0';
+} from '../team-model.js?v=4.1.1';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.1.1';
 export function installDiagnosticsSystem({
   replaysSystem,
   widgetsSystem,

@@ -1,5 +1,5 @@
-import { SimReconciler } from '../vendor/colyseus-prediction.js?v=4.1.0';
-import { STEP, MAX_PENDING, MAX_BATCH, stepCharacter } from '../character-motion.js?v=4.1.0';
+import { SimReconciler } from '../vendor/colyseus-prediction.js?v=4.1.1';
+import { STEP, MAX_PENDING, MAX_BATCH, stepCharacter } from '../character-motion.js?v=4.1.1';
 
 // Ordered WebSocket input handle for the Colyseus SDK. A network packet can cover
 // several fixed steps. Reconciliation consumes a prefix without resending any step.
@@ -40,6 +40,9 @@ export class InputHistory {
     this.checkpoint = pose;
     const history = this;
     class CharacterPrediction extends SimReconciler {
+      refreshCheckpoint() {
+        this.reconcile(history.lastProcessed);
+      }
       truthMatchesAt() {
         return history.matched;
       }
@@ -95,6 +98,15 @@ export class InputHistory {
     if (!this.sim || !this.unsent) return;
     this.flushed = this.sentCount;
     this.packets.set(seq, { id: this.flushed, entry: this.at(this.flushed) });
+  }
+  impulse({ kx, kz, vy, grounded }) {
+    if (!this.sim) return null;
+    // The ordered hit changes the last server pose, not the latest predicted one.
+    // Keep packet IDs intact so the next ack can consume exactly its own steps.
+    this.checkpoint = { ...this.checkpoint, kx, kz, vy, grounded };
+    this.matched = false;
+    this.sim.refreshCheckpoint();
+    return this.sim.world.pose;
   }
   accept(seq, truth) {
     const batch = this.packets.get(seq);

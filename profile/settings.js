@@ -1,5 +1,5 @@
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.1.0';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.1.0';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.1.1';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.1.1';
 export function installSettingsSystem({
   preferencesSystem,
   graphicsSystem,

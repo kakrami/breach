@@ -1,4 +1,4 @@
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.1.0';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.1.1';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -8,16 +8,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.1.0';
-import { teamLabel } from '../team-model.js?v=4.1.0';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.1.0';
+} from '../game-config.js?v=4.1.1';
+import { teamLabel } from '../team-model.js?v=4.1.1';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.1.1';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.1.0';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.1.0';
+} from '../gameplay-phase.js?v=4.1.1';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.1.1';
 export function installMatchSystem({
   replaysSystem,
   widgetsSystem,
@@ -240,7 +240,9 @@ export function installMatchSystem({
     if (m.status === 'warmup') return `START ${(Math.max(0, m.warmupEndsAt - now) / 1000).toFixed(1)}`;
     if (m.status === 'active') {
       if (spec.cooperative)
-        return m.nextWaveAt ? `NEXT ${Math.max(0, Math.ceil((m.nextWaveAt - now) / 1000))}s` : `WAVE ${m.wave}`;
+        return m.nextWaveAt
+          ? `NEXT ${Math.max(0, Math.ceil((m.nextWaveAt - now) / 1000))}s`
+          : `WAVE ${m.wave}`;
       if (spec.scoreType === 'none') return 'SANDBOX';
       const sec = Math.max(0, Math.ceil((m.endsAt - now) / 1000)),
         min = Math.floor(sec / 60);
@@ -344,7 +346,8 @@ export function installMatchSystem({
     overlaysSystem.setMatchCustomization(m.custom);
     const players = Array.isArray(m.players) ? m.players : [],
       bots = Array.isArray(m.bots) ? m.bots : [],
-      self = players.find((player) => identitySystem.samePlayerId(player?.id, identitySystem.clientId)) || null;
+      self =
+        players.find((player) => identitySystem.samePlayerId(player?.id, identitySystem.clientId)) || null;
     if (self) {
       infectionSystem.applyInfectionSelf(self);
       sessionSystem.setLocalTeam(self.team || sessionSystem.myTeam, {
@@ -448,11 +451,13 @@ export function installMatchSystem({
             distance: diagnosticsSystem.diagnosticsRound(Number(m.distance) || 0, 2),
             directImpact: !!m.directImpact,
           });
-        playerSystem.knockX += m.knockback?.x || 0;
-        playerSystem.knockZ += m.knockback?.z || 0;
-        if (Number(m.knockback?.y) > 0)
-          playerSystem.verticalVelocity = Math.max(playerSystem.verticalVelocity, m.knockback?.y || 0);
-        if (Number(m.knockback?.y) > 0) playerSystem.onGround = false;
+        if (!m.impulse || !predictionSystem.applyImpact(m.impulse)) {
+          playerSystem.knockX += m.knockback?.x || 0;
+          playerSystem.knockZ += m.knockback?.z || 0;
+          if (Number(m.knockback?.y) > 0)
+            playerSystem.verticalVelocity = Math.max(playerSystem.verticalVelocity, m.knockback?.y || 0);
+          if (Number(m.knockback?.y) > 0) playerSystem.onGround = false;
+        }
       }
       playerSystem.syncLocalStatus();
       if (m.wasted) enterLocalDeath(m);
@@ -691,7 +696,9 @@ export function installMatchSystem({
             ...player.traversal,
           })
         : null;
-      traversalSystem.ladderState = player.ladder ? traversalSystem.ladderStateFromServer(player.ladder) : null;
+      traversalSystem.ladderState = player.ladder
+        ? traversalSystem.ladderStateFromServer(player.ladder)
+        : null;
       traversalSystem.ladderSeq = Math.max(
         traversalSystem.ladderSeq,
         Math.floor(Number(player.ladder?.seq) || 0),
