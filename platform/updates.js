@@ -1,5 +1,5 @@
-import { APP_VERSION, BUILD_ID, PROTOCOL_VERSION } from '../game-config.js?v=4.1.1';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.1.1';
+import { APP_VERSION, BUILD_ID, PROTOCOL_VERSION } from '../game-config.js?v=4.1.2';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.1.2';
 export function installUpdatesSystem({
   widgetsSystem,
   configSystem,

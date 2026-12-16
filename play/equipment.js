@@ -7,9 +7,9 @@ import {
   EQUIPMENT_WEAPON_RECOVER_MS,
   TACTICAL_THROW_SPEED,
   TACTICAL_THROW_LOFT,
-} from '../game-config.js?v=4.1.1';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.1.1';
-import { tacticalThrowVelocity } from '../movement-model.js?v=4.1.1';
+} from '../game-config.js?v=4.1.2';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.1.2';
+import { tacticalThrowVelocity } from '../movement-model.js?v=4.1.2';
 export function installEquipmentSystem({
   preferencesSystem,
   graphicsSystem,
