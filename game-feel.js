@@ -1,20 +1,6 @@
 // Pure response curves shared by the local prediction and presentation tests.
 export const unit = (x) => Math.max(0, Math.min(1, x));
 
-// Integrate the acceleration ramp, then cruise at the requested velocity
-// for the rest of the step. Using the final velocity throughout the step
-// makes stopping distance depend on the display refresh rate.
-export function groundStep(vx, vz, tx, tz, acceleration, dt) {
-  const ax = tx - vx,
-    az = tz - vz;
-  const duration = Math.hypot(ax, az) / acceleration;
-  const ramp = Math.min(dt, duration);
-  const fraction = duration > 0 ? ramp / duration : 1;
-  const x = vx + ax * fraction,
-    z = vz + az * fraction;
-  return { x, z, dx: x * dt - (x - vx) * ramp * 0.5, dz: z * dt - (z - vz) * ramp * 0.5 };
-}
-
 // A small radial dead zone absorbs finger jitter without diagonal bias.
 export function touchStick(dx, dy, radius) {
   const distance = Math.hypot(dx, dy);

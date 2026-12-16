@@ -1,8 +1,6 @@
-import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.0.0';
-import { relationshipFor, relationshipColor } from '../team-model.js?v=4.0.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.0.0';
-const MAX_CODE_LENGTH = 5;
-const validCode = (code) => [ROOM_CODE_LENGTH, MAX_CODE_LENGTH].includes(code.length);
+import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.1.0';
+import { relationshipFor, relationshipColor } from '../team-model.js?v=4.1.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.0';
 export function installChatSystem({
   widgetsSystem,
   tuningSystem,
@@ -22,7 +20,7 @@ export function installChatSystem({
   controllerNavigationSystem,
   chatSystem,
   lifecycleSystem,
-  actionsSystem,
+  roomsSystem,
   touchSystem,
   equipmentSystem,
   reticleSystem,
@@ -47,8 +45,8 @@ export function installChatSystem({
     if (gameTextMode() === 'code')
       text = text
         .toUpperCase()
-        .replace(/[^A-Z0-9]/g, '')
-        .slice(0, MAX_CODE_LENGTH);
+        .replace(/[^A-HJ-NP-Z2-9]/g, '')
+        .slice(0, ROOM_CODE_LENGTH);
     else {
       const max = Math.max(1, Number(chatSystem.gameTextEditorTarget?.dataset?.maxlength) || 18);
       text = text.replace(/\s+/g, ' ');
@@ -80,7 +78,7 @@ export function installChatSystem({
     }
     widgetsSystem.gameTextEditor.dataset.submitLabel = codeMode ? 'JOIN' : 'DONE';
     const done = widgetsSystem.gameTextKeyboard?.querySelector('[data-editor-action="done"]');
-    if (done) done.disabled = codeMode && !validCode(gameTextEditorDraft);
+    if (done) done.disabled = codeMode && gameTextEditorDraft.length !== ROOM_CODE_LENGTH;
     widgetsSystem.gameTextKeyboard?.classList.toggle('code-mode', codeMode);
     renderKeyboardLetterCase(widgetsSystem.gameTextKeyboard, 'editor', caps);
   }
@@ -120,22 +118,22 @@ export function installChatSystem({
   }
   function commitGameTextEditor() {
     const join = gameTextMode() === 'code';
-    if (join && !validCode(normalizeGameTextDraft(gameTextEditorDraft))) return;
+    if (join && normalizeGameTextDraft(gameTextEditorDraft).length !== ROOM_CODE_LENGTH) return;
     closeGameTextEditor(true);
-    if (join) void actionsSystem.joinByCode();
+    if (join) void roomsSystem.joinMatch(roomsSystem.normalizeCode(widgetsSystem.codeInput.value));
   }
   function appendGameTextChar(char) {
     if (!chatSystem.gameTextEditorTarget) return;
     let out = String(char || '');
     if (gameTextMode() === 'code') {
       out = out.toUpperCase();
-      if (!/^[A-Z0-9]$/.test(out)) return;
+      if (!/^[A-HJ-NP-Z2-9]$/.test(out)) return;
     } else if (/^[a-z]$/i.test(out)) {
       out = chatSystem.gameTextEditorShift ? out.toUpperCase() : out.toLowerCase();
     }
     const max =
       gameTextMode() === 'code'
-        ? MAX_CODE_LENGTH
+        ? ROOM_CODE_LENGTH
         : Math.max(1, Number(chatSystem.gameTextEditorTarget.dataset.maxlength) || 18);
     if (
       (chatSystem.gameTextEditorTarget === widgetsSystem.nameInput

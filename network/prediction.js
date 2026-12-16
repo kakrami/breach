@@ -1,7 +1,8 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.0.0';
+import { InputHistory } from './input-history.js?v=4.1.0';
+import { MAX_BATCH } from '../character-motion.js?v=4.1.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.0';
 export function installPredictionSystem({
   builderSystem,
-  mapsSystem,
   graphicsSystem,
   tuningSystem,
   connectionSystem,
@@ -23,33 +24,19 @@ export function installPredictionSystem({
   predictionSystem.localEquipmentCooldownUntil = 0;
   predictionSystem.stateSeq = 0;
   predictionSystem.lastCorrectionSeq = 0;
-  predictionSystem.localPredictionHistory = [];
-  function predictionStateForSeq(seq) {
-    for (let i = predictionSystem.localPredictionHistory.length - 1; i >= 0; i--)
-      if (predictionSystem.localPredictionHistory[i].seq === seq)
-        return predictionSystem.localPredictionHistory[i];
-    return null;
+  const history = new InputHistory();
+  function discardMotion() {
+    history.clear();
+    predictionSystem.lastCorrectionSeq = predictionSystem.stateSeq;
   }
-  function rebasePredictionsAfter(seq, dx, dy, dz) {
-    if (!seq || (!dx && !dy && !dz)) return;
-    for (const sample of predictionSystem.localPredictionHistory) {
-      if (sample.seq <= seq) continue;
-      sample.x += dx;
-      sample.y += dy;
-      sample.z += dz;
-    }
-  }
-  function discardPredictionThrough(seq) {
-    while (
-      predictionSystem.localPredictionHistory.length &&
-      predictionSystem.localPredictionHistory[0].seq <= seq
-    )
-      predictionSystem.localPredictionHistory.shift();
+  function predictMotion(initial, drive, movement, space) {
+    const last = history.sim?.world.pose;
+    if (last && (initial.x !== last.x || initial.y !== last.y || initial.z !== last.z)) discardMotion();
+    if (history.unsent >= MAX_BATCH) sendCurrentState(true);
+    return history.predict(initial, drive, movement, space);
   }
   function resetLocalPredictionHistory() {
-    predictionSystem.localPredictionHistory.length = 0;
-    predictionSystem.stateSeq = 0;
-    predictionSystem.lastCorrectionSeq = 0;
+    discardMotion();
     connectionSystem.lastStateSent = 0;
     predictionSystem.lastSentState = {
       x: NaN,
@@ -81,41 +68,41 @@ export function installPredictionSystem({
       cz = Number(m.z),
       seq = Math.max(0, Math.floor(Number(m.seq) || 0));
     if (seq && seq <= predictionSystem.lastCorrectionSeq) return;
-    const serverX = Number.isFinite(cx) ? cx : movementSystem.position.x,
-      serverY = Number.isFinite(cy) ? cy : movementSystem.position.y,
-      serverZ = Number.isFinite(cz) ? cz : movementSystem.position.z;
+    if (![cx, cy, cz].every(Number.isFinite) || traversalSystem.ladderState) return;
+    const before = movementSystem.readMotion();
+    let pose;
+    if (m.motion) {
+      if (m.session !== matchSystem.matchState.sessionId || !history.packets.has(seq)) return;
+      const truth = { x: cx, y: cy, z: cz, ...m.motion };
+      if (![truth.vx, truth.vz, truth.vy, truth.kx, truth.kz].every(Number.isFinite)) return;
+      pose = history.accept(seq, truth);
+      predictionSystem.lastCorrectionSeq = seq;
+      if (!pose) return;
+    } else {
+      if (seq && seq !== predictionSystem.stateSeq) return;
+      discardMotion();
+      pose = {
+        ...before,
+        x: cx,
+        y: cy,
+        z: cz,
+        vy: m.verticalVelocity ?? before.vy,
+        grounded: m.grounded ?? before.grounded,
+      };
+    }
     const visualX = movementSystem.position.x + predictionSystem.correctionViewX,
       visualY = Number.isFinite(movementSystem.viewFeetY)
         ? movementSystem.viewFeetY
         : movementSystem.position.y + predictionSystem.correctionViewY,
       visualZ = movementSystem.position.z + predictionSystem.correctionViewZ;
-    const predicted = seq ? predictionStateForSeq(seq) : null;
-    // If the state has already aged out of the prediction window, snapping to
-    // an old correction is worse than keeping the newer authoritative stream.
-    if (seq && !predicted) {
-      predictionSystem.lastCorrectionSeq = Math.max(predictionSystem.lastCorrectionSeq, seq);
-      return;
-    }
-    let deltaX, deltaY, deltaZ;
-    if (predicted) {
-      deltaX = serverX - predicted.x;
-      deltaY = serverY - predicted.y;
-      deltaZ = serverZ - predicted.z;
-    } else {
-      deltaX = serverX - movementSystem.position.x;
-      deltaY = serverY - movementSystem.position.y;
-      deltaZ = serverZ - movementSystem.position.z;
-    }
-    movementSystem.position.x += deltaX;
-    movementSystem.position.y += deltaY;
-    movementSystem.position.z += deltaZ;
-    // Every prediction newer than the corrected snapshot was simulated in the
-    // same old coordinate frame. Rebase it once with the authoritative delta so
-    // later correction packets only contain NEW error instead of re-applying the
-    // same network correction over and over after a packet stall.
-    if (seq) rebasePredictionsAfter(seq, deltaX, deltaY, deltaZ);
+    const deltaX = pose.x - before.x,
+      deltaY = pose.y - before.y,
+      deltaZ = pose.z - before.z;
+    movementSystem.applyMotion(pose);
+    if (pose.grounded) playerSystem.lastGroundedAt = performance.now();
     const correctionMagnitude = Math.hypot(deltaX, deltaY, deltaZ),
       recent = !seq || predictionSystem.stateSeq - seq <= 2;
+    if (correctionMagnitude < 0.0001) return;
     metricsSystem.recordNetCorrection(m, correctionMagnitude);
     if (
       diagnosticsSystem.diagnosticsRecordingEnabled() &&
@@ -152,29 +139,10 @@ export function installPredictionSystem({
         tuningSystem.CORRECTION_MAX_VERTICAL,
       );
     }
-    if (seq) {
-      predictionSystem.lastCorrectionSeq = seq;
-      discardPredictionThrough(seq);
-    }
     if (recent && typeof m.crouched === 'boolean') {
       movementSystem.crouched = m.crouched;
       if (movementSystem.crouched) movementSystem.crouchWanted = true;
       else if (!movementSystem.crouchWanted) movementSystem.crouched = false;
-    }
-    if (recent && m.vertical) {
-      const serverVy = Number(m.verticalVelocity);
-      if (Number.isFinite(serverVy)) playerSystem.verticalVelocity = serverVy;
-      playerSystem.onGround =
-        typeof m.grounded === 'boolean'
-          ? m.grounded
-          : Math.abs(
-              movementSystem.position.y -
-                mapsSystem.worldSupportHeight(
-                  movementSystem.position.x,
-                  movementSystem.position.z,
-                  movementSystem.position.y,
-                ),
-            ) <= 0.08;
     }
   }
   function updateCorrectionView(dt) {
@@ -206,7 +174,8 @@ export function installPredictionSystem({
       yaw: movementSystem.round3(playerSystem.yaw),
       pitch: movementSystem.round3(playerSystem.pitch),
       ads: playerSystem.currentWeapon === 'akimbo1887' ? false : opticsSystem.adsWanted,
-      adsAmount: playerSystem.currentWeapon === 'akimbo1887' ? 0 : movementSystem.round3(opticsSystem.adsBlend),
+      adsAmount:
+        playerSystem.currentWeapon === 'akimbo1887' ? 0 : movementSystem.round3(opticsSystem.adsBlend),
       crouched: movementSystem.crouched,
       sprinting: movementSystem.sprinting,
       sliding: movementSystem.sliding,
@@ -238,25 +207,6 @@ export function installPredictionSystem({
       p.grounded !== predictionSystem.lastSentState.grounded
     );
   }
-  function rememberPredictionState(p, now = performance.now()) {
-    predictionSystem.localPredictionHistory.push({
-      seq: p.seq,
-      at: p.at,
-      localAt: now,
-      x: p.x,
-      y: p.y,
-      z: p.z,
-      grounded: p.grounded,
-      crouched: p.crouched,
-    });
-    const cutoff = now - tuningSystem.LOCAL_PREDICTION_HISTORY_MS;
-    while (
-      predictionSystem.localPredictionHistory.length &&
-      (predictionSystem.localPredictionHistory[0].localAt < cutoff ||
-        predictionSystem.localPredictionHistory.length > tuningSystem.LOCAL_PREDICTION_MAX_SAMPLES)
-    )
-      predictionSystem.localPredictionHistory.shift();
-  }
   function sendCurrentState(force = false) {
     if (builderSystem.builderSession || connectionSystem.socket?.readyState !== WebSocket.OPEN) return false;
     const now = performance.now();
@@ -273,11 +223,18 @@ export function installPredictionSystem({
     const preview = statePayload(predictionSystem.stateSeq + 1),
       changed = stateChanged(preview),
       interval = changed ? tuningSystem.ACTIVE_STATE_INTERVAL : tuningSystem.IDLE_STATE_INTERVAL;
-    if (!force && now - connectionSystem.lastStateSent < interval) return false;
+    if (!force && history.unsent < MAX_BATCH && now - connectionSystem.lastStateSent < interval) return false;
+    if (history.sim && !traversalSystem.traversal && !traversalSystem.ladderState)
+      history.event(movementSystem.readMotion());
+    preview.steps = history.batch();
+    if (!lifecycleSystem.shell.canPlay) preview.paused = true;
+    preview.session = matchSystem.matchState.sessionId;
+
     if (!connectionSystem.rejoin) {
       // A fresh snapshot, camera rotation or loadout update can change state
       // while standing still. Only sample player-driven movement.
-      const moving = preview.moveX !== 0 || preview.moveZ !== 0 || preview.ladderMove !== 0 || preview.sliding;
+      const moving =
+        preview.moveX !== 0 || preview.moveZ !== 0 || preview.ladderMove !== 0 || preview.sliding;
       const probe = connectionSystem.movementWatch.probe(
         now,
         moving &&
@@ -308,28 +265,14 @@ export function installPredictionSystem({
       ladderId: preview.ladderId || '',
       ladderMove: preview.ladderMove || 0,
     };
-    rememberPredictionState(preview, now);
+    history.sent(preview.seq);
     return true;
   }
-  predictionSystem.lastSentState = {
-    x: NaN,
-    y: NaN,
-    z: NaN,
-    yaw: NaN,
-    pitch: NaN,
-    ads: false,
-    adsAmount: 0,
-    crouched: false,
-    sprinting: false,
-    sliding: false,
-    grounded: true,
-    moveX: 0,
-    moveZ: 0,
-    ladderId: '',
-    ladderMove: 0,
-  };
+  resetLocalPredictionHistory();
   Object.assign(predictionSystem, {
     resetLocalPredictionHistory,
+    discardMotion,
+    predictMotion,
     applyServerCorrection,
     updateCorrectionView,
     effectiveAimPitch,

@@ -1,6 +1,6 @@
-import { unit as clamp01 } from '../game-feel.js?v=4.0.0';
-import { createMotion } from '../view-motion.js?v=4.0.0';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.0.0';
+import { unit as clamp01 } from '../game-feel.js?v=4.1.0';
+import { createMotion } from '../view-motion.js?v=4.1.0';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.1.0';
 export function installPlayerSystem({
   rulesSystem,
   preferencesSystem,
@@ -87,21 +87,6 @@ export function installPlayerSystem({
   function expFollow(current, target, rate, dt) {
     return current + (target - current) * (1 - Math.exp(-Math.max(0, rate) * Math.max(0, dt)));
   }
-  function approachVector(x, z, targetX, targetZ, maxDelta) {
-    const dx = targetX - x,
-      dz = targetZ - z,
-      d = Math.hypot(dx, dz);
-    if (d <= maxDelta || d < 1e-7)
-      return {
-        x: targetX,
-        z: targetZ,
-      };
-    const scale = maxDelta / d;
-    return {
-      x: x + dx * scale,
-      z: z + dz * scale,
-    };
-  }
   function smoothstep01(value) {
     const t = clamp01(value);
     return t * t * (3 - 2 * t);
@@ -144,7 +129,6 @@ export function installPlayerSystem({
     currentPlayerHeight,
     canStandHere,
     expFollow,
-    approachVector,
     smoothstep01,
     resetViewVertical,
     clearCorrectionView,

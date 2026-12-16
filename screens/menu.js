@@ -209,8 +209,8 @@ export default {
                               attrs: {
                                 'aria-label': 'Match code',
                                 'data-game-control': 'text',
-                                'data-maxlength': '5',
-                                'data-placeholder': '4 OR 5 CHARACTERS',
+                                'data-maxlength': '4',
+                                'data-placeholder': 'ABCD',
                                 'data-text-mode': 'code',
                                 'data-value': '',
                                 type: 'button',

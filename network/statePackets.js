@@ -28,6 +28,7 @@ export function createStatePackets({
         metricsSystem.recordNetReject('ladder', m.reason || m.action);
       traversalSystem.handleLadderMessage(m);
     },
+    motion: (m) => predictionSystem.applyServerCorrection(m),
     correction: (m) => predictionSystem.applyServerCorrection(m),
     botState(m) {
       for (const b of m.bots || [])

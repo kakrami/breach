@@ -1,4 +1,4 @@
-import { durations, targets } from './benchmark.js?v=4.0.0';
+import { durations, targets } from './benchmark.js?v=4.1.0';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -17,11 +17,11 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.0.0';
-import { INFECTION } from './infection-rules.js?v=4.0.0';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.0.0';
-import { retainedMatchPresentation } from './match-results.js?v=4.0.0';
-import { relationshipFor, relationshipColor } from './team-model.js?v=4.0.0';
+} from './game-config.js?v=4.1.0';
+import { INFECTION } from './infection-rules.js?v=4.1.0';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.1.0';
+import { retainedMatchPresentation } from './match-results.js?v=4.1.0';
+import { relationshipFor, relationshipColor } from './team-model.js?v=4.1.0';
 const paths = new Map();
 const icons = {
   back: 'M20 12H4m7-7-7 7 7 7',
@@ -306,7 +306,14 @@ export function createGameMenu({ ui, adapter, preview }) {
       ctx.stroke();
       for (let i = 0; i < 8; i++) {
         const a = (i * Math.PI) / 4;
-        line(x + Math.cos(a) * 9, y + Math.sin(a) * 9, x + Math.cos(a) * 12, y + Math.sin(a) * 12, color, 1.8);
+        line(
+          x + Math.cos(a) * 9,
+          y + Math.sin(a) * 9,
+          x + Math.cos(a) * 12,
+          y + Math.sin(a) * 12,
+          color,
+          1.8,
+        );
       }
     } else {
       ctx.beginPath();
@@ -952,7 +959,16 @@ export function createGameMenu({ ui, adapter, preview }) {
     }
     function cell(id, title, sub, x, y, w, h, act, opts = {}) {
       b(id, '', x, y, w, act, { size: 0, ariaLabel: title + ' ' + sub, ...opts }, h);
-      text(title, x + 11, y + h / 2 - 19, small ? 14 : 16, opts.active ? accent : T.text, w - 20, 'sans', 700);
+      text(
+        title,
+        x + 11,
+        y + h / 2 - 19,
+        small ? 14 : 16,
+        opts.active ? accent : T.text,
+        w - 20,
+        'sans',
+        700,
+      );
       text(sub, x + 11, y + h / 2 + 3, small ? 11 : 12, muted, w - 20);
     }
     const inset = small ? 16 : Math.min(40, W * 0.035);
@@ -1129,14 +1145,17 @@ export function createGameMenu({ ui, adapter, preview }) {
         command('code', 'Join by code', 'room', x, start + pitch * 2, w, () => adapter.actions.enterCode(), {
           height: pitch,
         });
-      const dw = Math.min(218, W * 0.35), right = W - x - dw;
-      const dy = start + pitch;
-      box(right, dy - 27, dw, 27, '#081017e6');
-      text('DUEL   /   1V1   /   90 SEC', right + 12, dy - 19, 11, accent, dw - 24);
-      command('duel-bot', 'Play bot', 'bot', right, dy, dw, () => adapter.actions.duel('bot'),
-        { glass: true, height: pitch });
-      command('duel-host', 'Host duel', 'players', right, dy + pitch, dw, () => adapter.actions.duel('host'),
-        { glass: true, height: pitch });
+      const quickWidth = Math.min(212, W * 0.35);
+      command(
+        'practice',
+        'Bot match',
+        'bot',
+        W - x - quickWidth,
+        start + 2 * pitch,
+        quickWidth,
+        () => adapter.actions.createMatch('practice'),
+        { glass: true, height: pitch },
+      );
       const bw = small ? 124 : 146;
       command('armory', 'Loadout', 'kit', x, fy, bw, () => adapter.openLoadout());
       command('builder', 'Map builder', 'builder', x + bw, fy, 158, () => adapter.actions.openBuilder());
@@ -1218,7 +1237,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       const rows = [['pause-resume', 'Resume', 'play', () => adapter.actions.resumeFromGesture()]];
       if (S.mode !== 'infection') rows.push(['pause-loadout', 'Loadout', 'kit', () => adapter.openLoadout()]);
       rows.push(['pause-players', 'Players', 'players', () => adapter.actions.openPlayerRoster()]);
-      if (S.canSwitchTeam) rows.push(['pause-team', 'Switch team', 'swap', () => adapter.actions.switchTeam()]);
+      if (S.canSwitchTeam)
+        rows.push(['pause-team', 'Switch team', 'swap', () => adapter.actions.switchTeam()]);
       rows.push(
         ['pause-settings', 'Settings', 'settings', () => adapter.openSettings()],
         ['pause-leave', 'Leave match', 'exit', () => adapter.actions.openLobbyQuitConfirm()],
@@ -1284,10 +1304,18 @@ export function createGameMenu({ ui, adapter, preview }) {
         available = room - pad - 48,
         mw = available * 0.46;
       command('tab-map', S.mapName + '  ›', '', pad + 48, 0, mw, () => go('map'));
-      command('tab-match', (small ? spec.short : spec.name) + '  ›', '', pad + 48 + mw, 0, available - mw, () =>
-        go('match'),
+      command(
+        'tab-match',
+        (small ? spec.short : spec.name) + '  ›',
+        '',
+        pad + 48 + mw,
+        0,
+        available - mw,
+        () => go('match'),
       );
-      command('invite', S.room, 'invite', room, 0, invite, () => adapter.actions.copyInvite(), { glass: true });
+      command('invite', S.room, 'invite', room, 0, invite, () => adapter.actions.copyInvite(), {
+        glass: true,
+      });
       command('Settings', '', 'settings', room + invite, 0, 48, () => adapter.openSettings());
       const teams = grouped ? ['blue', 'red'] : ['ffa'],
         rows = teams.map((t) => S.roster.filter((p) => !grouped || p.team === t));
@@ -1654,7 +1682,9 @@ export function createGameMenu({ ui, adapter, preview }) {
         model._toggle = inspect;
         model._action = inspect;
         if (state.inspect) {
-          b('finish-inspect', 'Finish inspection', pad + sw / 2 - 86, end - 48, 172, inspect, { active: true });
+          b('finish-inspect', 'Finish inspection', pad + sw / 2 - 86, end - 48, 172, inspect, {
+            active: true,
+          });
           return;
         }
         const mid = py + (ph - 48) / 2;
@@ -1670,7 +1700,13 @@ export function createGameMenu({ ui, adapter, preview }) {
           );
         const gap = Math.min(23, (sw - 50) / ids.length);
         ids.forEach((k, i) =>
-          box(pad + sw / 2 + gap * (i - ids.length / 2), end - 22, gap - 5, 4, k === id ? accent : '#ffffff55'),
+          box(
+            pad + sw / 2 + gap * (i - ids.length / 2),
+            end - 22,
+            gap - 5,
+            4,
+            k === id ? accent : '#ffffff55',
+          ),
         );
         // Snap projected anchors apart only where touch targets would collide.
         const fallback = {
@@ -1893,7 +1929,13 @@ export function createGameMenu({ ui, adapter, preview }) {
         rows
           .slice(start, start + count)
           .forEach((p, i) =>
-            colorRow(p, x + Math.floor(i / capacity) * (cw + 6), top + 52 + (i % capacity) * pitch, cw, pitch),
+            colorRow(
+              p,
+              x + Math.floor(i / capacity) * (cw + 6),
+              top + 52 + (i % capacity) * pitch,
+              cw,
+              pitch,
+            ),
           );
         if (!rows.length) text('Open team', x + 8, top + 62, 13, muted, wide - 12);
       });
@@ -2491,7 +2533,14 @@ export function createGameMenu({ ui, adapter, preview }) {
     return true;
   }
 
-  function draw({ context, viewport, screen: root, mark: markNode, hit: hitNode, registerScroll = () => {} }) {
+  function draw({
+    context,
+    viewport,
+    screen: root,
+    mark: markNode,
+    hit: hitNode,
+    registerScroll = () => {},
+  }) {
     if (!['menu', 'lobbyScreen', 'loadoutPanel', 'settingsPanel', 'adminPanel', 'pause'].includes(root.id))
       return false;
     ctx = context;

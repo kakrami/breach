@@ -1,16 +1,11 @@
-import { groundStep, touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=4.0.0';
-import { actorDimensions } from '../actor-rules.js?v=4.0.0';
-import { infectionAbilityActive } from '../infection-rules.js?v=4.0.0';
-import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER, GROUND_FOLLOW_DROP } from '../game-config.js?v=4.0.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.0.0';
-import {
-  advanceVerticalMotion,
-  advanceKnockback,
-  sweepHorizontalMovement,
-  createTraversalPlan,
-  traversalPose,
-} from '../movement-model.js?v=4.0.0';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.0.0';
+import { motionSpace, stepCharacter, SLIDE, CROUCH, BRAKE } from '../character-motion.js?v=4.1.0';
+import { touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=4.1.0';
+import { actorDimensions } from '../actor-rules.js?v=4.1.0';
+import { infectionAbilityActive } from '../infection-rules.js?v=4.1.0';
+import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER } from '../game-config.js?v=4.1.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.0';
+import { createTraversalPlan, traversalPose } from '../movement-model.js?v=4.1.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.1.0';
 export function installMovementSystem({
   builderSystem,
   mapsSystem,
@@ -364,6 +359,7 @@ export function installMovementSystem({
         dirX: round3(direction.x),
         dirZ: round3(direction.z),
       });
+    predictionSystem.discardMotion();
     if (playJump) soundSystem.soundJump();
     return true;
   }
@@ -445,7 +441,9 @@ export function installMovementSystem({
     playerSystem.lastGroundedAt = -Infinity;
     playerSystem.jumpSeq += 1;
     playerSystem.verticalVelocity = Math.sqrt(
-      2 * infectionSystem.localMovementSettings().gravity * infectionSystem.localMovementSettings().jumpHeight,
+      2 *
+        infectionSystem.localMovementSettings().gravity *
+        infectionSystem.localMovementSettings().jumpHeight,
     );
     playerSystem.onGround = false;
     soundSystem.landingKick = 0;
@@ -609,6 +607,8 @@ export function installMovementSystem({
     const sin = Math.sin(playerSystem.yaw),
       cos = Math.cos(playerSystem.yaw);
     movementSystem.updateSprintState(input);
+    let tx = 0,
+      tz = 0;
     if (movementSystem.sliding) {
       const elapsed = now - slideStartedAt,
         progress = Math.max(0, Math.min(1, elapsed / Math.max(1, tuningSystem.SLIDE_DURATION_MS)));
@@ -635,11 +635,11 @@ export function installMovementSystem({
         const decel = progress * progress,
           endSpeed = movement.runSpeed * tuningSystem.SLIDE_END_SPEED_MULTIPLIER,
           slideSpeed = graphicsSystem.THREE.MathUtils.lerp(slideStartSpeed, endSpeed, decel);
-        playerSystem.moveVelocityX = slideDirX * slideSpeed;
-        playerSystem.moveVelocityZ = slideDirZ * slideSpeed;
+        tx = slideDirX * slideSpeed;
+        tz = slideDirZ * slideSpeed;
       }
     }
-    let groundMotion = null;
+    let flags = movementSystem.sliding ? SLIDE : 0;
     if (!movementSystem.sliding) {
       const recovering = now < slideRecoveryUntil,
         adsMove = playerSystem.smoothstep01(opticsSystem.adsBlend),
@@ -662,119 +662,37 @@ export function installMovementSystem({
             (movementSystem.crouched ? CROUCH_SPEED_MULTIPLIER : 1),
         targetX = recovering ? 0 : (mx * cos + mz * sin) * targetSpeed,
         targetZ = recovering ? 0 : (-mx * sin + mz * cos) * targetSpeed;
-      if (playerSystem.onGround) {
-        const accel = recovering
-          ? tuningSystem.GROUND_BRAKING * 1.45
-          : len > 0.04
-            ? tuningSystem.GROUND_ACCELERATION
-            : tuningSystem.GROUND_BRAKING;
-        groundMotion = groundStep(
-          playerSystem.moveVelocityX,
-          playerSystem.moveVelocityZ,
-          targetX,
-          targetZ,
-          accel,
-          dt,
-        );
-        playerSystem.moveVelocityX = groundMotion.x;
-        playerSystem.moveVelocityZ = groundMotion.z;
-      } else if (len > 0.04) {
-        const next = playerSystem.approachVector(
-          playerSystem.moveVelocityX,
-          playerSystem.moveVelocityZ,
-          targetX,
-          targetZ,
-          tuningSystem.AIR_ACCELERATION * dt,
-        );
-        playerSystem.moveVelocityX = next.x;
-        playerSystem.moveVelocityZ = next.z;
-        const airSpeed = Math.hypot(playerSystem.moveVelocityX, playerSystem.moveVelocityZ),
-          airCap = movement.runSpeed;
-        if (airSpeed > airCap) {
-          playerSystem.moveVelocityX = (playerSystem.moveVelocityX / airSpeed) * airCap;
-          playerSystem.moveVelocityZ = (playerSystem.moveVelocityZ / airSpeed) * airCap;
-        }
-      }
+      tx = targetX;
+      tz = targetZ;
+      if (recovering) flags |= BRAKE;
     }
-    // Only limit local input. Gravity, contact resolution and external
-    // impulses continue to run on the regular physics clock.
+    if (movementSystem.crouched) flags |= CROUCH;
     const travel = builderSystem.builderSession ? 1 : connectionSystem.movementWatch.travel;
-    const knock = advanceKnockback(playerSystem.knockX, playerSystem.knockZ, dt);
-    const dx = (groundMotion?.dx ?? playerSystem.moveVelocityX * dt) * travel + knock.dx;
-    const dz = (groundMotion?.dz ?? playerSystem.moveVelocityZ * dt) * travel + knock.dz;
-    const startX = movementSystem.position.x,
-      startZ = movementSystem.position.z;
-    playerSystem.knockX = knock.xVelocity;
-    playerSystem.knockZ = knock.zVelocity;
-    // Collision resolution already removes the blocked displacement and slides
-    // the capsule along the free axis. Do not damp the full velocity merely
-    // because one contact occurred: that made continuous wall contact destroy
-    // tangential speed every simulation step and could reduce a run to a crawl.
-    const horizontalMove = movementSystem.moveHorizontal(dx, dz);
-    // Release pressure against a wall immediately without losing travel along it.
-    if (groundMotion && horizontalMove.blocked) {
-      if (Math.abs(movementSystem.position.x - startX) < 1e-6 && Math.abs(dx) > 1e-5)
-        playerSystem.moveVelocityX = 0;
-      if (Math.abs(movementSystem.position.z - startZ) < 1e-6 && Math.abs(dz) > 1e-5)
-        playerSystem.moveVelocityZ = 0;
-    }
-    const moved = Math.hypot(movementSystem.position.x - startX, movementSystem.position.z - startZ),
-      wasGround = playerSystem.onGround,
-      previousY = movementSystem.position.y;
-    const verticalStep = advanceVerticalMotion(previousY, playerSystem.verticalVelocity, movement.gravity, dt);
-    const vertical = mapsSystem.resolveCeilingCollision(
-      previousY,
-      verticalStep.y,
-      movementSystem.position.x,
-      movementSystem.position.z,
-      playerSystem.currentPlayerHeight(),
-    );
-    movementSystem.position.y = vertical.y;
-    playerSystem.verticalVelocity = verticalStep.velocity;
-    if (vertical.hit && playerSystem.verticalVelocity > 0) playerSystem.verticalVelocity = 0;
-    const ground = mapsSystem.activeWorldCollision.worldFootingHeight(
-      movementSystem.position.x,
-      movementSystem.position.z,
-      movementSystem.position.y,
-      previousY,
-    );
-    if (
-      movementSystem.position.y <= ground ||
-      (wasGround && playerSystem.verticalVelocity <= 0 && movementSystem.position.y < ground + 0.3)
-    ) {
-      const landingSpeed = !wasGround ? Math.max(0, -playerSystem.verticalVelocity) : 0;
-      movementSystem.position.y = ground;
-      playerSystem.verticalVelocity = 0;
-      playerSystem.onGround = true;
+    const drive = [tx, tz, flags, travel];
+    const initial = readMotion();
+    const space = motionSpace(mapsSystem, mapsSystem.activeWorldCollision, remoteActorBlocked);
+    const next = builderSystem.builderSession
+      ? stepCharacter(initial, drive, movement, space, dt)
+      : predictionSystem.predictMotion(initial, drive, movement, space);
+    applyMotion(next);
+    const moved = Math.hypot(next.x - initial.x, next.z - initial.z);
+    if (next.grounded) {
       playerSystem.lastGroundedAt = now;
-      const exit = mapsSystem.activeWorldCollision.recoverBoxOverlap(
-        movementSystem.position.x,
-        movementSystem.position.y,
-        movementSystem.position.z,
-        playerSystem.currentPlayerHeight(),
-      );
-      if (
-        exit &&
-        !remoteActorBlocked(exit.x, exit.z, exit.y, movementSystem.position.x, movementSystem.position.z)
-      )
-        movementSystem.position.set(exit.x, exit.y, exit.z);
-      if (!wasGround) {
-        soundSystem.landScale = landingStrength(landingSpeed);
+      if (next.landing > 0) {
+        soundSystem.landScale = landingStrength(next.landing);
         soundSystem.landingKick = soundSystem.landScale > 0 ? 1 : 0;
         soundSystem.nextFootstepAt = now + 120;
         if (soundSystem.landScale > 0) soundSystem.soundLanding(0.23 + 0.59 * soundSystem.landScale);
       }
       if (playerSystem.jumpBufferedUntil > now) {
-        startPlayerJump(now, {
-          allowTraversal: false,
-        });
+        startPlayerJump(now, { allowTraversal: false });
         return;
       }
-    } else playerSystem.onGround = false;
+    }
     if (playerSystem.jumpBufferedUntil && playerSystem.jumpBufferedUntil <= now)
       playerSystem.jumpBufferedUntil = 0;
     if (
-      horizontalMove?.blocked &&
+      next.blocked &&
       traversalSystem.traversalConsumedIntentSeq !== traversalSystem.traversalIntentSeq &&
       now < traversalSystem.traversalIntentUntil &&
       movementSystem.tryTraversal()
@@ -823,36 +741,28 @@ export function installMovementSystem({
     }
     return false;
   }
-  function moveHorizontal(dx, dz) {
-    const next = sweepHorizontalMovement({
-      x: movementSystem.position.x,
-      y: movementSystem.position.y,
-      z: movementSystem.position.z,
-      dx,
-      dz,
+  function readMotion() {
+    const { x, y, z } = movementSystem.position;
+    return {
+      x,
+      y,
+      z,
+      vx: playerSystem.moveVelocityX,
+      vz: playerSystem.moveVelocityZ,
+      vy: playerSystem.verticalVelocity,
       grounded: playerSystem.onGround,
-      arenaLimit: mapsSystem.ARENA_LIMIT,
-      followDrop: GROUND_FOLLOW_DROP,
-      supportHeight: (x, z, y) =>
-        mapsSystem.activeWorldCollision.worldFootingHeight(x, z, y, y, movementSystem.crouched),
-      stepUpHeight: (x, z, y, maxStep) =>
-        mapsSystem.worldStepUpHeight(x, z, y, maxStep, mapsSystem.PLAYER_RADIUS),
-      maxStepHeight: mapsSystem.MAX_STEP_HEIGHT,
-      blockedAt: (x, z, y, fromX, fromZ, fromY) =>
-        mapsSystem.worldMoveBlockedAt(
-          x,
-          z,
-          y,
-          fromX,
-          fromZ,
-          playerSystem.currentPlayerHeight(),
-          mapsSystem.PLAYER_RADIUS,
-          fromY,
-        ) || remoteActorBlocked(x, z, y, fromX, fromZ),
-    });
-    movementSystem.position.set(next.x, next.y, next.z);
-    playerSystem.onGround = next.grounded;
-    return next;
+      kx: playerSystem.knockX,
+      kz: playerSystem.knockZ,
+    };
+  }
+  function applyMotion(pose) {
+    movementSystem.position.set(pose.x, pose.y, pose.z);
+    playerSystem.moveVelocityX = pose.vx;
+    playerSystem.moveVelocityZ = pose.vz;
+    playerSystem.verticalVelocity = pose.vy;
+    playerSystem.onGround = pose.grounded;
+    playerSystem.knockX = pose.kx;
+    playerSystem.knockZ = pose.kz;
   }
   function round3(n) {
     return Math.round(n * 1000) / 1000;
@@ -869,7 +779,8 @@ export function installMovementSystem({
   };
   Object.assign(movementSystem, {
     updateSprintState,
-    moveHorizontal,
+    readMotion,
+    applyMotion,
     tryTraversal,
     updateViewVertical,
     updateCrouchState,

@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.0.0';
+} from '../game-config.js?v=4.1.0';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.0.0';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.0.0';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.0.0';
+} from '../team-model.js?v=4.1.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.1.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.1.0';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -246,7 +246,10 @@ export function installLobbySystem({
         Math.min(MAX_MATCH_BOTS, Math.floor(Number(draft.ffaBots) || 0) + Math.sign(delta)),
       );
     lobbySystem.lobbyMatchDraft = draft;
-    lobbySystem.lobbyMatchDirty = !sameLobbyMatchDraft(lobbySystem.lobbyMatchDraft, committedLobbyMatchDraft());
+    lobbySystem.lobbyMatchDirty = !sameLobbyMatchDraft(
+      lobbySystem.lobbyMatchDraft,
+      committedLobbyMatchDraft(),
+    );
     renderLobbyRoster(draft.mode);
     renderLobbySetupControls();
     setLobbyActionState();
@@ -265,7 +268,13 @@ export function installLobbySystem({
       ? `${humanCount}/${MAX_PLAYERS} PLAYERS`
       : `${humanCount}/${MAX_PLAYERS} PLAYERS · ${botCount}/${MAX_MATCH_BOTS} BOTS`;
     const playerRow = (p) => {
-      const role = p.bot ? 'BOT' : p.id === sessionSystem.matchOwnerId ? 'HOST' : p.admin ? 'ADMIN' : 'PLAYER';
+      const role = p.bot
+        ? 'BOT'
+        : p.id === sessionSystem.matchOwnerId
+          ? 'HOST'
+          : p.admin
+            ? 'ADMIN'
+            : 'PLAYER';
       const color = p.self
         ? RELATIONSHIP_COLORS[RELATIONSHIP.SELF]
         : relationshipColor(
@@ -340,7 +349,8 @@ export function installLobbySystem({
           'data-bot-delta': delta,
           'data-controller-key': `lobby-bots:${team}:${delta < 0 ? 'down' : 'up'}`,
         });
-        btn.disabled = delta < 0 ? count <= 0 : count >= (team === 'ffa' ? MAX_MATCH_BOTS : MAX_BOTS_PER_TEAM);
+        btn.disabled =
+          delta < 0 ? count <= 0 : count >= (team === 'ffa' ? MAX_MATCH_BOTS : MAX_BOTS_PER_TEAM);
         btn.addEventListener('click', () => adjustLobbyBotDraft(team, delta));
         if (delta > 0) n.append(widgetsSystem.uiNode('b', count));
         n.append(btn);
@@ -789,7 +799,8 @@ export function installLobbySystem({
       draft = lobbySystem.lobbyMatchDraft || committedLobbyMatchDraft(),
       draftSpec = gameModeSpec(draft.mode),
       draftLoadout =
-        lobbySystem.lobbyLoadoutDraft || loadoutSystem.normalizeLoadoutChoice(loadoutSystem.selectedLoadout());
+        lobbySystem.lobbyLoadoutDraft ||
+        loadoutSystem.normalizeLoadoutChoice(loadoutSystem.selectedLoadout());
     loadoutSystem.renderLoadoutClassStrip('lobby');
     loadoutSystem.renderAttachmentEditors('lobby', draftLoadout);
     renderLobbyKillstreakSetup();
@@ -910,6 +921,17 @@ export function installLobbySystem({
     }
     lifecycleSystem.shell.enterLobby();
     refreshLobbyDraftOwnership();
+    if (sessionSystem.isMatchAdmin && connectionSystem.initialConnectionAttempt?.practice) {
+      // A bot match is an ordinary editable lobby. Friends can use its normal invite.
+      Object.assign(lobbySystem.lobbyMatchDraft, {
+        mode: 'ffa',
+        mod: 'normal',
+        ffaBots: 1,
+        scoreLimit: 5,
+        timeLimit: 2,
+      });
+      lobbySystem.lobbyMatchDirty = true;
+    }
     syncLobby();
     connectionSystem.finishInitialConnectionAttempt();
     const url = new URL(location.href);
@@ -951,13 +973,19 @@ export function installLobbySystem({
           ? lobbySystem.lobbyMatchDraft.timeLimit
           : Math.max(
               2,
-              Math.min(30, Math.round(Number(widgetsSystem.lobbyTimeLimit.value) || spec.timeLimitMs / 60000)),
+              Math.min(
+                30,
+                Math.round(Number(widgetsSystem.lobbyTimeLimit.value) || spec.timeLimitMs / 60000),
+              ),
             ),
       minimap: ['standard', 'all', 'directional'].includes(widgetsSystem.lobbyMinimapMode.value)
         ? widgetsSystem.lobbyMinimapMode.value
         : 'standard',
     };
-    lobbySystem.lobbyMatchDirty = !sameLobbyMatchDraft(lobbySystem.lobbyMatchDraft, committedLobbyMatchDraft());
+    lobbySystem.lobbyMatchDirty = !sameLobbyMatchDraft(
+      lobbySystem.lobbyMatchDraft,
+      committedLobbyMatchDraft(),
+    );
     renderLobbyShell();
     renderLobbySetupControls();
     renderLobbyRoster(lobbyDisplayMode());
@@ -975,7 +1003,10 @@ export function installLobbySystem({
     };
     if (mode === 'moon') lobbySystem.lobbyMapDraft = 'moon';
     else if (lobbySystem.lobbyMapDraft === 'moon') lobbySystem.lobbyMapDraft = DEFAULT_MAP_ID;
-    lobbySystem.lobbyMatchDirty = !sameLobbyMatchDraft(lobbySystem.lobbyMatchDraft, committedLobbyMatchDraft());
+    lobbySystem.lobbyMatchDirty = !sameLobbyMatchDraft(
+      lobbySystem.lobbyMatchDraft,
+      committedLobbyMatchDraft(),
+    );
     syncLobby();
   }
   function updateCustomMapLobbyUi() {
@@ -999,7 +1030,8 @@ export function installLobbySystem({
     lobbySystem.lobbyMapDraft = next;
     lobbySystem.lobbyMapDirty =
       lobbySystem.lobbyMapDraft !== normalizeMapId(mapsSystem.currentMapId) ||
-      (next === 'custom-map' && mapsSystem.customMapFingerprintValue !== mapsSystem.activeCustomMapFingerprint);
+      (next === 'custom-map' &&
+        mapsSystem.customMapFingerprintValue !== mapsSystem.activeCustomMapFingerprint);
     renderLobbySetupControls();
     setLobbyActionState();
   }
@@ -1118,7 +1150,8 @@ export function installLobbySystem({
       });
       loadoutSystem.renderAttachmentEditors(
         'lobby',
-        lobbySystem.lobbyLoadoutDraft || loadoutSystem.normalizeLoadoutChoice(loadoutSystem.selectedLoadout()),
+        lobbySystem.lobbyLoadoutDraft ||
+          loadoutSystem.normalizeLoadoutChoice(loadoutSystem.selectedLoadout()),
       );
     }
     if (next === 'killstreaks') {

@@ -62,7 +62,6 @@ export function createSessionShell({
   canvas,
   platform = detectInputPlatform(),
   elements = {},
-  resumeMenu = false,
   ownerDocument = root?.ownerDocument || canvas?.ownerDocument || globalThis.document,
   eventTarget = globalThis,
   viewportElement = stage?.ownerDocument?.subscribe ? canvas : stage,
@@ -99,7 +98,7 @@ export function createSessionShell({
   sizeSurface();
   let viewport = measure(viewportElement, eventTarget);
   let lastCanPlay = false;
-  let entered = resumeMenu || platform.standalone || !platform.touchControls;
+  let entered = platform.standalone || !platform.touchControls;
   let focused = ownerDocument.hasFocus?.() !== false;
   let destroyed = false,
     revision = 0;

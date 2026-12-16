@@ -1,6 +1,6 @@
-import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.0.0';
-import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.0.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.0.0';
+import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.1.0';
+import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.1.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.0';
 export function installConnectionSystem({
   widgetsSystem,
   builderSystem,
@@ -77,8 +77,7 @@ export function installConnectionSystem({
       playerSystem.resetViewVertical();
       // Keep the monotonic sequence. Delayed corrections for a pre-gap
       // prediction must never be applied to the restored pose.
-      predictionSystem.localPredictionHistory.length = 0;
-      predictionSystem.lastCorrectionSeq = predictionSystem.stateSeq;
+      predictionSystem.discardMotion();
       connectionSystem.lastStateSent = 0;
     }
     metricsSystem.netDiagEvent('prediction_resumed', info);

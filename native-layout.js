@@ -8,8 +8,8 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.0.0';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.0.0';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.1.0';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.1.0';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -63,7 +63,8 @@ const text = (n) =>
   String(n?.textContent || '')
     .replace(/\s+/g, ' ')
     .trim();
-const shown = (n) => !!n && !n.hidden && !cls(n, 'hide') && n.visible !== false && n.style?.display !== 'none';
+const shown = (n) =>
+  !!n && !n.hidden && !cls(n, 'hide') && n.visible !== false && n.style?.display !== 'none';
 const enabled = (n) => shown(n) && !n.disabled && attr(n, 'aria-disabled') !== 'true';
 const control = (n) => !!n?.dataset?.gameControl;
 const interactive = (n) =>
@@ -168,7 +169,13 @@ export function createNativeRenderer({
     n.setRect?.(r);
     if (!n.setRect) n._rect = r;
     n.layoutClip = clip ? { ...clip } : viewRect();
-    n.layoutStyle = { display: 'block', visibility: 'visible', fontSize: '14px', lineHeight: '20px', ...style };
+    n.layoutStyle = {
+      display: 'block',
+      visibility: 'visible',
+      fontSize: '14px',
+      lineHeight: '20px',
+      ...style,
+    };
     painted.push(n);
   }
   function zero(n) {
@@ -463,7 +470,15 @@ export function createNativeRenderer({
       state.next.disabled = state.page === count - 1;
       button(state.prev, rect(r.right - 100, r.bottom - 44, 44, 44), { center: true, fontSize: 20 });
       button(state.next, rect(r.right - 44, r.bottom - 44, 44, 44), { center: true, fontSize: 20 });
-      txt(`${state.page + 1} / ${count}`, r.left, r.bottom - 28, Math.max(30, r.width - 112), 10, C.muted, 600);
+      txt(
+        `${state.page + 1} / ${count}`,
+        r.left,
+        r.bottom - 28,
+        Math.max(30, r.width - 112),
+        10,
+        C.muted,
+        600,
+      );
     }
     return { start: state.page * capacity, end: Math.min(total, (state.page + 1) * capacity), count };
   }
@@ -580,8 +595,16 @@ export function createNativeRenderer({
       fontSize: 11,
     });
     if (!editor) {
-      button(get('chatChannel-team'), rect(x + 82, top, 64, 44), { label: 'TEAM', center: true, fontSize: 11 });
-      button(get('chatChannel-all'), rect(x + 150, top, 60, 44), { label: 'ALL', center: true, fontSize: 11 });
+      button(get('chatChannel-team'), rect(x + 82, top, 64, 44), {
+        label: 'TEAM',
+        center: true,
+        fontSize: 11,
+      });
+      button(get('chatChannel-all'), rect(x + 150, top, 60, 44), {
+        label: 'ALL',
+        center: true,
+        fontSize: 11,
+      });
       const history = get('nativeChatHistory');
       txt('COMMS', baseX, top + 9, historyWidth, 13, C.muted, 700);
       line(baseX, top + 42, baseX + historyWidth, top + 42, '#354234');
@@ -627,13 +650,17 @@ export function createNativeRenderer({
         }),
       );
     if (editor && kb.classList.contains('code-mode')) {
-      const pitch = keyH + gap, step = unit + gap;
-      row('1234567890', ky);
-      row('qwertyuiop', ky + pitch);
+      const pitch = keyH + gap,
+        step = unit + gap;
+      row('23456789', ky, step);
+      row('qwertyup', ky + pitch, step);
       row('asdfghjkl', ky + 2 * pitch, step / 2);
       row('zxcvbnm', ky + 3 * pitch, step / 2);
-      button(action('backspace'), rect(x + 7.5 * step, ky + 3 * pitch, 2 * step - gap, keyH),
-        { label: '⌫', center: true, fontSize: 22 });
+      button(action('backspace'), rect(x + 7.5 * step, ky + 3 * pitch, 2 * step - gap, keyH), {
+        label: '⌫',
+        center: true,
+        fontSize: 22,
+      });
       return;
     }
     row(symbols ? '1234567890' : 'qwertyuiop', ky);
@@ -683,9 +710,18 @@ export function createNativeRenderer({
     const range = pageRange(n, r, chunks.length, capacity);
     chunks.slice(range.start, range.end).forEach((item, i) => {
       const y = r.top + i * 79;
-      txt(text(item.name) + (item.continued ? ' …' : ''), r.left, y, r.width, 10, item.row.dataset.color, 700, {
-        maxLines: 1,
-      });
+      txt(
+        text(item.name) + (item.continued ? ' …' : ''),
+        r.left,
+        y,
+        r.width,
+        10,
+        item.row.dataset.color,
+        700,
+        {
+          maxLines: 1,
+        },
+      );
       item.lines.forEach((line, j) => txt(line, r.left, y + 19 + j * 16, r.width, 12, C.text, 500));
     });
     if (!chunks.length) {
@@ -1144,7 +1180,9 @@ export function createNativeRenderer({
     if (disposed) return;
     if (
       menuScene &&
-      ['menu', 'lobbyScreen', 'pause', 'loadoutPanel', 'settingsPanel', 'adminPanel'].includes(activeScreen?.id)
+      ['menu', 'lobbyScreen', 'pause', 'loadoutPanel', 'settingsPanel', 'adminPanel'].includes(
+        activeScreen?.id,
+      )
     ) {
       const now = performance.now();
       if (now - lastMenuFrame < 32) return;
@@ -1170,7 +1208,8 @@ export function createNativeRenderer({
       if ('offset' in s || !s.node.contains?.(n)) continue;
       const r = n._rect;
       if (!r?.height) continue;
-      if (r.top < s.rect.top) s.node.scrollTop = Math.max(0, num(s.node.scrollTop) - (s.rect.top - r.top) - 8);
+      if (r.top < s.rect.top)
+        s.node.scrollTop = Math.max(0, num(s.node.scrollTop) - (s.rect.top - r.top) - 8);
       else if (r.bottom > s.rect.bottom)
         s.node.scrollTop = Math.min(s.max, num(s.node.scrollTop) + r.bottom - s.rect.bottom + 8);
       dirty = true;

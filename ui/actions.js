@@ -1,6 +1,6 @@
-import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.0.0';
-import { otherTeam } from '../team-model.js?v=4.0.0';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.0.0';
+import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.1.0';
+import { otherTeam } from '../team-model.js?v=4.1.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.1.0';
 export function installActionsSystem({
   widgetsSystem,
   builderSystem,
@@ -39,14 +39,7 @@ export function installActionsSystem({
           : otherTeam(sessionSystem.myTeam),
     );
   }
-  function duel(mode) {
-    const url = new URL('./', location.href);
-    url.searchParams.set('duel', mode);
-    location.assign(url);
-  }
   function joinByCode() {
-    const code = widgetsSystem.codeInput.value;
-    if (/^[A-Z0-9]{5}$/.test(code)) return duel(code);
     return roomsSystem.joinMatch(roomsSystem.normalizeCode(widgetsSystem.codeInput.value));
   }
   function editName() {
@@ -112,7 +105,6 @@ export function installActionsSystem({
     openBuilder,
     refreshRooms,
     switchTeam,
-    duel,
     joinByCode,
     editName,
     enterCode,

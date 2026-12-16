@@ -1,4 +1,4 @@
-import { WEAPON_ORDER, equipmentForLoadout, MOVEMENT_FEEL } from '../game-config.js?v=4.0.0';
+import { WEAPON_ORDER, equipmentForLoadout, MOVEMENT_FEEL } from '../game-config.js?v=4.1.0';
 export function installTuningSystem({ tuningSystem, loadoutSystem }) {
   let HUD_MUTED;
   tuningSystem.MOBILE_MOVE_ZONE_RATIO = 0.35;
@@ -19,8 +19,6 @@ export function installTuningSystem({ tuningSystem, loadoutSystem }) {
   tuningSystem.CHAT_MAX_MESSAGES = 28;
   tuningSystem.ACTIVE_STATE_INTERVAL = 33;
   tuningSystem.IDLE_STATE_INTERVAL = 250;
-  tuningSystem.LOCAL_PREDICTION_HISTORY_MS = 5000;
-  tuningSystem.LOCAL_PREDICTION_MAX_SAMPLES = 192;
   tuningSystem.REMOTE_INTERPOLATION_MS = 85;
   tuningSystem.REMOTE_INTERPOLATION_MIN_MS = 70;
   tuningSystem.REMOTE_INTERPOLATION_MAX_MS = 220;
@@ -45,9 +43,6 @@ export function installTuningSystem({ tuningSystem, loadoutSystem }) {
     return equipmentForLoadout(tactical, lethal);
   }
   tuningSystem.CLIENT_FIXED_STEP_SEC = 1 / 60;
-  tuningSystem.GROUND_ACCELERATION = MOVEMENT_FEEL.groundAcceleration;
-  tuningSystem.GROUND_BRAKING = MOVEMENT_FEEL.groundBraking;
-  tuningSystem.AIR_ACCELERATION = MOVEMENT_FEEL.airAcceleration;
   tuningSystem.SPRINT_SPEED_MULTIPLIER = MOVEMENT_FEEL.sprintSpeedMultiplier;
   tuningSystem.SPRINT_MIN_FORWARD = MOVEMENT_FEEL.sprintMinForward;
   tuningSystem.SPRINT_MIN_INPUT = MOVEMENT_FEEL.sprintMinInput;

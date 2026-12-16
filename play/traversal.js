@@ -5,7 +5,7 @@ import {
   ladderTopExitPoint,
   findLadderEntry,
   ladderClimbStep,
-} from '../movement-model.js?v=4.0.0';
+} from '../movement-model.js?v=4.1.0';
 export function installTraversalSystem({
   builderSystem,
   mapsSystem,
@@ -149,11 +149,7 @@ export function installTraversalSystem({
     );
   }
   function markLadderHandoff() {
-    predictionSystem.localPredictionHistory.length = 0;
-    predictionSystem.lastCorrectionSeq = Math.max(
-      predictionSystem.lastCorrectionSeq,
-      predictionSystem.stateSeq,
-    );
+    predictionSystem.discardMotion();
   }
   function tryAttachLadder() {
     if (

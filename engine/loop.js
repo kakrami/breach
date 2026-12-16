@@ -1,7 +1,8 @@
-import { advanceDrive } from '../locomotion.js?v=4.0.0';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.0.0';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.0.0';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.0.0';
+import { movementClock } from '../character-motion.js?v=4.1.0';
+import { advanceDrive } from '../locomotion.js?v=4.1.0';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.1.0';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.1.0';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.1.0';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -58,6 +59,7 @@ export function installLoopSystem({
   }
   // A single clock drives menus, input, the editor, live play and replay.
   // Queue the next tick first so an exception cannot stop the clock.
+  const clock = movementClock();
   let previous = null,
     started = false;
   function frame(now) {
@@ -77,6 +79,7 @@ export function installLoopSystem({
     requestAnimationFrame(frame);
   }
   function resetClock() {
+    clock.reset();
     previous = null;
   }
   function runGameFrame(rawFrameDt) {
@@ -130,22 +133,12 @@ export function installLoopSystem({
       return;
     }
     if (lifecycleSystem.shell.canPlay) {
-      // Keep prediction caught up without a fixed-step backlog. A render hitch used
-      // to trigger as many as 18 collision/physics passes in the very next frame,
-      // which turned one missed frame into a repeating hitch. Normal elapsed time
-      // is now divided into at most four bounded substeps; only extreme suspended
-      // frames are clipped and the server correction path handles that recovery.
-      const steps = Math.max(
-        1,
-        Math.min(
-          tuningSystem.CLIENT_MAX_SIM_STEPS,
-          Math.ceil(frameDt / (tuningSystem.CLIENT_FIXED_STEP_SEC * 1.35)),
-        ),
-      );
-      const stepDt = Math.min(MAX_PLAYER_PHYSICS_STEP_SEC, frameDt / steps);
-      for (let i = 0; i < steps; i++) updateGameSimulation(stepDt);
+      clock.advance(frameDt, updateGameSimulation);
       updateGameFrame(Math.min(frameDt, MAX_PLAYER_PHYSICS_STEP_SEC), Math.min(frameDt, 0.1));
-    } else connectionSystem.updatePausedNetwork();
+    } else {
+      clock.reset();
+      connectionSystem.updatePausedNetwork();
+    }
     const visualDt = Math.min(frameDt, 0.1);
     avatarsSystem.updateAim(visualDt);
     avatarsSystem.updateRemoteVisuals(visualDt);
@@ -266,7 +259,10 @@ export function installLoopSystem({
     const now = performance.now();
     equipmentSystem.updateCombatAction(now);
     if (playerSystem.hp > 0) {
-      if (rewardsSystem.killstreakTargeting || matchSystem.serverNow() < rewardsSystem.killstreakControlUntil) {
+      if (
+        rewardsSystem.killstreakTargeting ||
+        matchSystem.serverNow() < rewardsSystem.killstreakControlUntil
+      ) {
         playerSystem.moveVelocityX = playerSystem.moveVelocityZ = 0;
         combatSystem.clearFireInput();
         movementSystem.cancelSprint();
