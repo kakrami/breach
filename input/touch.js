@@ -1,7 +1,8 @@
-import { dragStick } from './stick.js?v=4.4.0';
-import { touchStick } from '../game-feel.js?v=4.4.0';
-import { normalizeKillstreakSelection } from '../game-config.js?v=4.4.0';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.4.0';
+import { dragAim } from '../touch-layout.js?v=4.5.0';
+import { dragStick } from './stick.js?v=4.5.0';
+import { touchStick } from '../game-feel.js?v=4.5.0';
+import { normalizeKillstreakSelection } from '../game-config.js?v=4.5.0';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.5.0';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -301,6 +302,7 @@ export function installTouchSystem({
       ) {
         devicesSystem.touchRoles.set(e.pointerId, 'aimtoggle');
         equipmentSystem.toggleAim();
+        if (settingsSystem.playerSettings.dragFire !== false) gesture.aim = { ...p };
         return;
       }
       if (
@@ -336,7 +338,11 @@ export function installTouchSystem({
           devicesSystem.touchRoles.set(e.pointerId, 'equipment');
         return;
       }
-      if (!infectionSystem.localInfected && pointInCircle(p.x, p.y, layout.sticky)) {
+      if (
+        !infectionSystem.localInfected &&
+        rulesSystem.currentGameMode() !== 'infection' &&
+        pointInCircle(p.x, p.y, layout.sticky)
+      ) {
         devicesSystem.touchVisual.stickyUntil = performance.now() + 160;
         if (
           !devicesSystem.touchRoleActive('equipment') &&
@@ -349,6 +355,7 @@ export function installTouchSystem({
         devicesSystem.touchVisual.fireUntil = performance.now() + 150;
         hudSystem.invalidate();
         combatSystem.pressTouchFire(e.pointerId);
+        if (settingsSystem.playerSettings.dragFire !== false) gesture.aim = { ...p };
         return;
       }
       if (!infectionSystem.localInfected && pointInCircle(p.x, p.y, layout.reload)) {
@@ -428,7 +435,7 @@ export function installTouchSystem({
   }
   function onCanvasPointerMove(e) {
     if (overlaysSystem.matchCanvasPointerMove(e)) return;
-    devicesSystem.gameplayPointers.move(e);
+    const gesture = devicesSystem.gameplayPointers.move(e);
     if (!lifecycleSystem.playerMovementActive()) return;
     if (rewardsSystem.killstreakTargeting) return;
     const role = devicesSystem.touchRoles.get(e.pointerId);
@@ -458,11 +465,18 @@ export function installTouchSystem({
       });
       return;
     }
-    if (role === 'look' && playerSystem.hp > 0) {
-      const dx = p.x - devicesSystem.look.x,
+    if ((role === 'look' || gesture?.aim) && playerSystem.hp > 0) {
+      let dx, dy;
+      if (role === 'look') {
+        dx = p.x - devicesSystem.look.x;
         dy = p.y - devicesSystem.look.y;
-      devicesSystem.look.x = p.x;
-      devicesSystem.look.y = p.y;
+        devicesSystem.look.x = p.x;
+        devicesSystem.look.y = p.y;
+      } else {
+        const delta = dragAim(gesture, p, devicesSystem.touchRoleActive('look'));
+        if (!delta) return;
+        ({ dx, dy } = delta);
+      }
       const beforePitch = playerSystem.pitch,
         sens = controllerSystem.aimSensitivityScale() * settingsSystem.playerSettings.touchSensitivity;
       controllerSystem.applyPlayerAimDelta(-dx * 0.006 * sens, -dy * 0.0052 * sens);
@@ -570,7 +584,8 @@ export function installTouchSystem({
   function joystickSpawnAllowed(p, layout) {
     // Editor HUD consumes its visible controls before this shared movement handler.
     if (builderSystem.builderSession) return p.x <= layout.moveBoundary;
-    const buttons = [layout.leftFire, layout.flash, layout.sticky];
+    const buttons = [layout.leftFire, layout.flash];
+    if (rulesSystem.currentGameMode() !== 'infection') buttons.push(layout.sticky);
     if (playerSystem.currentWeapon === 'assault') buttons.push(layout.mode);
     if (
       p.x > layout.moveBoundary ||

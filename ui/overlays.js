@@ -1,21 +1,22 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.4.0';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.5.0';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.4.0';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.4.0';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.4.0';
+} from '../match-menu-ui.js?v=4.5.0';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.5.0';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.5.0';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.4.0';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.4.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.4.0';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.4.0';
+} from '../game-config.js?v=4.5.0';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.5.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.5.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.5.0';
 export function installOverlaysSystem({
+  settingsSystem,
   replaysSystem,
   widgetsSystem,
   mapsSystem,
@@ -600,7 +601,12 @@ export function installOverlaysSystem({
     if (identitySystem.isTouch) chatSystem.drawChatButton(c, L.chat);
     if (chatSystem.chatOpen) scoresSystem.activeAnnouncer(now);
     else scoresSystem.drawAnnouncer(c, L, now);
-    if (devicesSystem.touchGameplayControlsVisible()) reticleSystem.drawTouchControls(c, L, now);
+    if (devicesSystem.touchGameplayControlsVisible()) {
+      c.save();
+      c.globalAlpha *= settingsSystem.playerSettings.touchOpacity ?? 1;
+      reticleSystem.drawTouchControls(c, L, now);
+      c.restore();
+    }
     feedbackSystem.drawActionFeedback(c, L, now);
     if (toast) {
       c.font = '800 11px system-ui';

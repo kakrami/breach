@@ -1,5 +1,6 @@
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.4.0';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.4.0';
+import { readButtons } from '../touch-layout.js?v=4.5.0';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.5.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.5.0';
 export function installSettingsSystem({
   preferencesSystem,
   graphicsSystem,
@@ -30,6 +31,9 @@ export function installSettingsSystem({
     return {
       lookSensitivity: numeric('lookSensitivity', 0.5, 2),
       adsSensitivity: numeric('adsSensitivity', 0.35, 1.25),
+      hudButtons: readButtons(saved.hudButtons),
+      touchOpacity: numeric('touchOpacity', 0.4, 1),
+      dragFire: saved.dragFire !== false,
       touchSensitivity: numeric('touchSensitivity', 0.5, 2),
       controllerVerticalSensitivity: numeric('controllerVerticalSensitivity', 0.5, 1.5),
       controllerResponseCurve: ['dynamic', 'standard', 'linear'].includes(saved.controllerResponseCurve)
@@ -61,6 +65,9 @@ export function installSettingsSystem({
     return {
       lookSensitivity: clamp(value.lookSensitivity, 0.5, 2, DEFAULT_PLAYER_SETTINGS.lookSensitivity),
       adsSensitivity: clamp(value.adsSensitivity, 0.35, 1.25, DEFAULT_PLAYER_SETTINGS.adsSensitivity),
+      hudButtons: readButtons(value.hudButtons),
+      touchOpacity: clamp(value.touchOpacity, 0.4, 1, 1),
+      dragFire: value.dragFire !== false,
       touchSensitivity: clamp(value.touchSensitivity, 0.5, 2, DEFAULT_PLAYER_SETTINGS.touchSensitivity),
       controllerVerticalSensitivity: clamp(
         value.controllerVerticalSensitivity,
@@ -102,7 +109,7 @@ export function installSettingsSystem({
   function playerSettingsEqual(a, b) {
     const x = normalizePlayerSettingsValue(a),
       y = normalizePlayerSettingsValue(b);
-    return Object.keys(x).every((k) => x[k] === y[k]);
+    return JSON.stringify(x) === JSON.stringify(y);
   }
   function syncPlayerSettingsUI(value = settingsSystem.playerSettings) {
     const source = normalizePlayerSettingsValue(value),
@@ -145,6 +152,7 @@ export function installSettingsSystem({
     settingsSystem.playerSettings = normalizePlayerSettingsValue(next);
     savePlayerSettings();
     graphicsSystem.applyGraphicsQuality();
+    hudSystem.hudLayout = null;
     hudSystem.invalidate();
     syncPlayerSettingsUI(settingsSystem.playerSettings);
     setSettingsStatus(status, status ? 'ok' : '');
@@ -165,6 +173,7 @@ export function installSettingsSystem({
     settingsSystem.playerSettings = next;
     savePlayerSettings();
     if (graphics) graphicsSystem.applyGraphicsQuality();
+    hudSystem.hudLayout = null;
     hudSystem.invalidate();
     syncPlayerSettingsUI(settingsSystem.playerSettings);
     setSettingsStatus('');
@@ -226,6 +235,9 @@ export function installSettingsSystem({
     DEFAULT_PLAYER_SETTINGS = Object.freeze({
       lookSensitivity: 1,
       adsSensitivity: 1,
+      hudButtons: {},
+      touchOpacity: 1,
+      dragFire: true,
       touchSensitivity: 1,
       controllerVerticalSensitivity: 1,
       controllerResponseCurve: 'dynamic',

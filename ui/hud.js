@@ -1,5 +1,6 @@
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.4.0';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.4.0';
+import { fitButtons } from '../touch-layout.js?v=4.5.0';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.5.0';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.5.0';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -145,15 +146,21 @@ export function installHudSystem({
       left: n('--safe-left'),
     };
   }
-  function computeHudLayout() {
-    const safe = safeInsets(),
-      landscape = hudSystem.viewW > hudSystem.viewH,
-      compact = identitySystem.isTouch && landscape && hudSystem.viewH <= 520,
+  function computeHudLayout(preview = null) {
+    const viewW = preview?.width ?? hudSystem.viewW,
+      viewH = preview?.height ?? hudSystem.viewH;
+    const safe = preview?.safe ?? safeInsets(),
+      landscape = viewW > viewH,
+      compact = identitySystem.isTouch && landscape && viewH <= 520,
       margin = compact ? 8 : 12;
     const contentLeft = safe.left + margin,
-      contentRight = hudSystem.viewW - safe.right - margin,
+      contentRight = viewW - safe.right - margin,
       contentW = Math.max(180, contentRight - contentLeft);
-    const desiredMap = compact ? 96 : identitySystem.isTouch ? 112 : 140,
+    const desiredMap = compact
+        ? Math.min(96, viewH - safe.top - safe.bottom - 213)
+        : identitySystem.isTouch
+          ? 112
+          : 140,
       mapSize = Math.max(72, Math.min(desiredMap, contentW * 0.23));
     const menuW = identitySystem.isTouch ? 44 : 40,
       menuH = identitySystem.isTouch ? 44 : 34,
@@ -180,7 +187,7 @@ export function installHudSystem({
     const mapX = contentRight - mapSize,
       mapY = safe.top + margin,
       teamY = mapY;
-    const desiredTeamX = (hudSystem.viewW - teamW) / 2,
+    const desiredTeamX = (viewW - teamW) / 2,
       maxTeamX = mapX - teamW - 8,
       minTeamX = contentLeft;
     const teamX = Math.max(minTeamX, Math.min(desiredTeamX, maxTeamX));
@@ -189,28 +196,32 @@ export function installHudSystem({
     const killX = contentLeft,
       killY = (killBelow ? teamY + teamH + 7 : mapY) + (matchSystem.matchCustom ? 18 : 0),
       killW = Math.max(96, Math.min(baseKillW, killBelow ? mapX - contentLeft - 8 : topKillSpace));
-    const controlsY = mapY + mapSize + 6,
-      menuX = mapX,
+    const controlsY = mapY + mapSize + 4,
+      menuX = Math.min(mapX, contentRight - chatW - menuW),
       chatX = mapX + mapSize - chatW;
-    const moveBoundary = hudSystem.viewW * tuningSystem.MOBILE_MOVE_ZONE_RATIO,
+    const moveBoundary = viewW * tuningSystem.MOBILE_MOVE_ZONE_RATIO,
       defaultJoyX = Math.min(
         moveBoundary - joyR * 0.5,
         safe.left + margin + 4 * equipR + (compact ? 8 : 10) + joyR + 8,
       ),
-      defaultJoyY = hudSystem.viewH - bottom - joyR;
+      defaultJoyY = viewH - bottom - joyR - 10;
     // Restore the compact lower-left combat cluster: Fire on the upper row,
     // Tactical/Lethal directly beneath it at the bottom edge. The movement stick
     // remains dynamic and cannot spawn over these controls.
     const equipGap = compact ? 8 : 10,
       flashX = safe.left + margin + equipR,
       stickyX = flashX + equipR * 2 + equipGap;
-    const equipRowY = hudSystem.viewH - bottom - equipR - (compact ? 4 : 6),
+    const equipRowY = viewH - bottom - equipR - (compact ? 4 : 6),
       flashY = equipRowY,
       stickyY = equipRowY;
     const leftFireX = (flashX + stickyX) / 2,
       leftFireY = Math.max(safe.top + leftFireR + 52, equipRowY - equipR - leftFireR - (compact ? 8 : 10));
-    const fireX = hudSystem.viewW - safe.right - margin - fireR,
-      fireY = hudSystem.viewH - bottom - fireR,
+    const reachX = identitySystem.isTouch ? Math.min(36, Math.max(0, (contentW - 540) * 0.12)) : 0,
+      reachY = identitySystem.isTouch
+        ? Math.min(22, Math.max(0, (viewH - safe.top - safe.bottom - 320) * 0.25))
+        : 0;
+    const fireX = contentRight - fireR - reachX,
+      fireY = viewH - bottom - fireR - reachY,
       reloadX = fireX - fireR - reloadR - 9,
       reloadY = fireY,
       crouchX = reloadX - reloadR - crouchR - 9,
@@ -223,12 +234,10 @@ export function installHudSystem({
       aimX = fireX,
       aimY = topRowY;
     const modeX = contentLeft + modeR,
-      modeY = leftFireY - leftFireR - modeR - 8,
-      steadyX = leftFireX + leftFireR + modeR + (compact ? 8 : 10),
-      steadyY = leftFireY;
-    const touchControls = devicesSystem.touchGameplayControlsVisible(),
+      modeY = leftFireY - leftFireR - modeR - 8;
+    const touchControls = identitySystem.isTouch,
       ammoX = touchControls ? fireX - fireR - 8 - ammoW : contentRight - ammoW,
-      ammoY = hudSystem.viewH - bottom - ammoH;
+      ammoY = viewH - bottom - ammoH;
     // The status strip shares the three full-size reward touch slots.
     // On narrow screens the row stays inside the corridor between combat controls.
     const streakW = KILLSTREAK_SELECTION_COUNT * 44,
@@ -239,7 +248,7 @@ export function installHudSystem({
         streakLeft,
         Math.min((contentLeft + contentRight - streakW) / 2, streakRight - streakW),
       ),
-      streakY = hudSystem.viewH - bottom - streakH;
+      streakY = viewH - bottom - streakH;
     const streakSlots = Array.from(
       {
         length: KILLSTREAK_SELECTION_COUNT,
@@ -255,7 +264,7 @@ export function installHudSystem({
       announcerY = teamIndicatorY + (compact ? 24 : 28),
       noticeW = Math.max(118, Math.min(compact ? 190 : 240, contentW * 0.34)),
       noticeH = 28;
-    const noticeX = Math.max(contentLeft, Math.min((hudSystem.viewW - noticeW) / 2, contentRight - noticeW)),
+    const noticeX = Math.max(contentLeft, Math.min((viewW - noticeW) / 2, contentRight - noticeW)),
       noticeY = announcerY + (compact ? 30 : 36);
     const gapLeft = teamX + teamW + 8,
       gapRight = mapX - 8,
@@ -271,14 +280,16 @@ export function installHudSystem({
           : Infinity;
     const chatOverlapsAmmo = chatFeedRight > ammoX && chatFeedX < ammoX + ammoW,
       chatClosedBottom = mapY + mapSize,
-      chatOpenBottom = Math.min(
-        hudSystem.viewH - bottom - 8,
-        composerTop - 6,
-        chatOverlapsAmmo ? ammoY - 8 : Infinity,
-      ),
+      chatOpenBottom = Math.min(viewH - bottom - 8, composerTop - 6, chatOverlapsAmmo ? ammoY - 8 : Infinity),
       chatFeedBottom = chatSystem.chatOpen ? chatOpenBottom : chatClosedBottom,
       chatFeedH = Math.max(0, chatFeedBottom - chatFeedY);
-    return {
+    const layout = {
+      bounds: {
+        left: safe.left,
+        top: safe.top,
+        w: viewW - safe.left - safe.right,
+        h: viewH - safe.top - safe.bottom,
+      },
       compact,
       safe,
       moveBoundary,
@@ -317,7 +328,7 @@ export function installHudSystem({
         h: chatFeedH,
       },
       announcer: {
-        x: hudSystem.viewW / 2,
+        x: viewW / 2,
         y: announcerY,
       },
       chat: {
@@ -401,17 +412,19 @@ export function installHudSystem({
         r: modeR,
       },
       steady: {
-        x: steadyX,
-        y: steadyY,
+        x: modeX,
+        y: modeY,
         r: modeR,
       },
       deathLoadout: {
-        x: hudSystem.viewW / 2 - 92,
-        y: Math.min(hudSystem.viewH - safe.bottom - margin - 34, hudSystem.viewH / 2 + (compact ? 60 : 70)),
+        x: viewW / 2 - 92,
+        y: Math.min(viewH - safe.bottom - margin - 34, viewH / 2 + (compact ? 60 : 70)),
         w: 184,
         h: 34,
       },
     };
+    if (preview || !identitySystem.isTouch) return layout;
+    return fitButtons(layout, settingsSystem.playerSettings?.hudButtons || {}) || layout;
   }
   function drawNetworkDiagnostics(c, w, h) {
     if (!diagnosticsSystem.diagnosticsRecordingEnabled()) return;

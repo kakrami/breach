@@ -1,4 +1,4 @@
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.4.0';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.5.0';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -11,10 +11,12 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.4.0';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.4.0';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.4.0';
+} from '../game-config.js?v=4.5.0';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.5.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.5.0';
 export function installMenuSystem({
+  hudSystem,
+  reticleSystem,
   widgetsSystem,
   preferencesSystem,
   mapsSystem,
@@ -415,6 +417,8 @@ export function installMenuSystem({
         loadoutSystem.rememberKillstreakSelection(gearSystem.killstreakSelection);
         return true;
       },
+      hudPreview: (vp) => hudSystem.computeHudLayout(vp),
+      controlIcon: (...args) => reticleSystem.drawControlIcon(...args),
       settingPreview(key, value) {
         settingPreview.set(key, value);
       },

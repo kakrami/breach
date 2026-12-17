@@ -1,4 +1,5 @@
-import { durations, targets } from './benchmark.js?v=4.4.0';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.5.0';
+import { durations, targets } from './benchmark.js?v=4.5.0';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -17,13 +18,14 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.4.0';
-import { INFECTION } from './infection-rules.js?v=4.4.0';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.4.0';
-import { retainedMatchPresentation } from './match-results.js?v=4.4.0';
-import { relationshipFor, relationshipColor } from './team-model.js?v=4.4.0';
+} from './game-config.js?v=4.5.0';
+import { INFECTION } from './infection-rules.js?v=4.5.0';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.5.0';
+import { retainedMatchPresentation } from './match-results.js?v=4.5.0';
+import { relationshipFor, relationshipColor } from './team-model.js?v=4.5.0';
 const paths = new Map();
 const icons = {
+  aimMark: 'M12 2v6m0 8v6M2 12h6m8 0h6',
   back: 'M20 12H4m7-7-7 7 7 7',
   arrow: 'M3 12h18M13 4l8 8-8 8',
   next: 'M8 4l8 8-8 8',
@@ -390,6 +392,10 @@ export function createGameMenu({ ui, adapter, preview }) {
     return true;
   }
   function back() {
+    if (state.hud) {
+      state.hud = null;
+      return;
+    }
     if (state.resultsOpen) {
       closeResults();
       return;
@@ -1225,6 +1231,155 @@ export function createGameMenu({ ui, adapter, preview }) {
         glyph('next', x + w - 24, top + (i + 0.5) * pitch, 20, accent);
       });
     }
+    function editHud() {
+      const editor = state.hud;
+      // Layout and pointer coordinates are CSS pixels, including the safe insets.
+      scale = 1;
+      ox = oy = 0;
+      const base = adapter.hudPreview(vp),
+        bounds = base.bounds;
+      const { left, top: y, w, h } = bounds;
+      const fitted = fitButtons(base, editor.buttons);
+      const L = fitted || base;
+      const current = L[editor.id];
+      const right = left + w;
+      const set = (id, x, y, r) => {
+        const next = placeButton(base, fitted ? editor.buttons : {}, id, x, y, r);
+        if (next) editor.buttons = next;
+        editor.blocked = !next;
+        revision++;
+      };
+      box(0, 0, vp.width, vp.height, '#0b141c');
+      mark(roots.get(screen.id), r(left, y, w, h));
+      for (let i = left + ((w / 2) % 24); i < right; i += 24) line(i, y + 48, i, y + h, '#ffffff09');
+      for (let i = y + 48; i < y + h; i += 24) line(left, i, right, i, '#ffffff09');
+      box(left, y + 48, L.moveBoundary - left, h - 48, '#328aab18');
+      line(L.moveBoundary, y + 48, L.moveBoundary, y + h, '#76b3d259');
+
+      text('LOOK', L.moveBoundary + 12, y + 62, 11, muted, 76);
+      function reserve(rect, label) {
+        const a = Math.max(rect.y, y + 49);
+        box(rect.x, a, rect.w, rect.y + rect.h - a, '#ffffff0c', '#ffffff30');
+        text(label, rect.x + 7, (a + rect.y + rect.h) / 2 - 5, 10, muted, rect.w - 10);
+      }
+      reserve(L.map, 'MAP');
+      reserve(L.menu, 'MENU');
+      reserve(L.chat, 'CHAT');
+      reserve(L.streak, 'HP  /  REWARDS');
+      ctx.beginPath();
+      ctx.arc(L.joy.x, L.joy.y, L.joy.r * 0.65, 0, Math.PI * 2);
+      ctx.strokeStyle = '#76b3d279';
+      ctx.stroke();
+      text('MOVE', L.joy.x - 17, L.joy.y - 5, 11, '#93bed3', 50);
+      const mid = left + w / 2;
+      const hint = editor.blocked
+        ? 'Move to an open spot'
+        : !fitted
+          ? 'Layout needs more room'
+          : w < 620
+            ? 'Drag to move'
+            : 'Drag a button to move it';
+      const hintW = editor.blocked || !fitted ? 180 : w < 620 ? 85 : 160;
+      text(
+        hint,
+        mid - hintW / 2,
+        y + Math.min(h * 0.34, 115),
+        12,
+        editor.blocked || !fitted ? T.red : T.muted,
+        hintW,
+      );
+      glyph('aimMark', mid, y + h / 2, 24, '#ffffff70');
+      for (const [id, label] of Object.entries(touchLabels)) {
+        const q = L[id],
+          active = id === editor.id;
+        const n = node('hud-' + id, label, () => {
+          editor.id = id;
+          editor.blocked = false;
+        });
+        const rect = r(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+        mark(n, rect);
+        hit(n, rect);
+        n._place = set;
+        n._point = q;
+        if (!n._dragBound) {
+          n._dragBound = true;
+          n.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            state.hud.id = id;
+            state.hud.blocked = false;
+            n._grab = { x: e.clientX - n._point.x, y: e.clientY - n._point.y, buttons: state.hud.buttons };
+            revision++;
+          });
+          n.addEventListener('pointermove', (e) => {
+            if (n._grab && state.hud) n._place(id, e.clientX - n._grab.x, e.clientY - n._grab.y, n._point.r);
+          });
+          n.addEventListener('pointercancel', () => {
+            if (n._grab && state.hud) state.hud.buttons = n._grab.buttons;
+            n._grab = null;
+            revision++;
+          });
+          n.addEventListener('pointerup', (e) => {
+            e.preventDefault();
+            n._grab = null;
+            revision++;
+          });
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, q.r - 1, 0, 2 * Math.PI);
+        ctx.fillStyle = active ? '#344328' : '#1b2a37';
+        ctx.fill();
+        ctx.lineWidth = active ? 2 : 1;
+        ctx.strokeStyle = active ? (editor.blocked ? T.red : accent) : '#70808c';
+        ctx.stroke();
+        const color = active ? accent : T.text;
+        if (id === 'reload') text('30', q.x - 10, q.y - 8, 16, color, 30);
+        else adapter.controlIcon(ctx, q.x, q.y, q.r, id === 'leftFire' ? 'fire' : id, false, color);
+        ctx.restore();
+      }
+      box(left, y, w, 48, '#111e29');
+      b('hud-cancel', 'Cancel', left, y, 74, back, { quiet: true });
+      text(touchLabels[editor.id], left + 80, y + 16, 14, accent, w - 395);
+      const adj = right - 296;
+      for (const d of [-1, 1]) {
+        const radius = current.r + d * 2;
+        b(
+          d < 0 ? 'hud-smaller' : 'hud-larger',
+          d < 0 ? '−' : '+',
+          adj + (d < 0 ? 0 : 98),
+          y,
+          48,
+          () => set(editor.id, current.x, current.y, radius),
+          { size: 20, disabled: radius < 22 || radius > 54, ariaLabel: d < 0 ? 'Smaller' : 'Larger' },
+        );
+      }
+      text(current.r * 2 + ' px', adj + 53, y + 17, 12, T.text, 47);
+      b(
+        'hud-reset',
+        'Reset',
+        right - 146,
+        y,
+        68,
+        () => {
+          editor.buttons = {};
+          editor.blocked = false;
+        },
+        { quiet: true },
+      );
+      b(
+        'hud-save',
+        'Save',
+        right - 78,
+        y,
+        78,
+        () => {
+          adapter.setting('hudButtons', editor.buttons);
+          state.hud = null;
+        },
+        { primary: true, disabled: !fitted },
+      );
+      return true;
+    }
     function matchPause() {
       artBackground('', [
         [0, '#050a0fff'],
@@ -1293,13 +1448,13 @@ export function createGameMenu({ ui, adapter, preview }) {
     function staging() {
       const spec = gameModeSpec(S.mode),
         grouped = spec.teamBased && !spec.cooperative && S.mode !== 'infection';
-      artBackground(S.map === 'yard' ? 'yard-sunset.png' : 'world-' + S.map + '.jpg', [
+      artBackground(S.map === 'custom-map' ? 'cover.png' : 'world-' + S.map + '.jpg', [
         [0, '#03090e96'],
         [0.5, '#03090e10'],
         [1, '#03090e96'],
       ]);
       command('back', '', 'back', pad, 0, 48, back);
-      const invite = small ? 129 : 146,
+      const invite = small ? 112 : 138,
         room = W - pad - 48 - invite,
         available = room - pad - 48,
         mw = available * 0.46;
@@ -1321,16 +1476,64 @@ export function createGameMenu({ ui, adapter, preview }) {
         rows = teams.map((t) => S.roster.filter((p) => !grouped || p.team === t));
       const edit = S.host && !spec.cooperative,
         margin = small ? pad : inset,
-        wide = Math.min((W - margin * 2 - 12) / 2, Math.max(236, W * 0.295));
+        wide = Math.min((W - margin * 2 - 12) / 2, Math.max(256, W * 0.355));
       const warning = S.spawnProblem ? 30 : 0,
-        total = Math.max(...rows.map((a) => a.length)),
-        num = grouped ? total : Math.ceil(total / 2);
-      const capacity = Math.max(1, Math.floor((space - 48 - (edit ? 48 : 0) - warning) / 21)),
-        pitch = Math.min(34, (space - 48 - (edit ? 48 : 0) - warning) / Math.min(capacity, Math.max(num, 3)));
-      const count = capacity * (grouped ? 1 : 2),
-        paged = total > count;
-      const height = 48 + (edit ? 48 : 0) + pitch * Math.min(capacity, Math.max(num, 3)),
-        y = top + warning + (space - warning - height) * 0.34;
+        total = Math.max(...rows.map((a) => a.length));
+      const availableRows = space - 48 - (edit ? 48 : 0) - warning,
+        capacity = Math.max(1, Math.floor(availableRows / 24)),
+        split = !grouped && total > capacity,
+        count = capacity * (split ? 2 : 1),
+        num = Math.min(capacity, Math.max(1, Math.ceil(total / (split ? 2 : 1)))),
+        pitch = Math.min(36, availableRows / num),
+        paged = total > count,
+        height = 48 + (edit ? 48 : 0) + pitch * num,
+        y = top + warning + (space - warning - height) * 0.45,
+        quick = !grouped && !split && spec.scoreType === 'player';
+      const difficulty = () =>
+        adapter.rule('difficulty', next(['easy', 'normal', 'hard', 'elite'], S.rules.difficulty));
+      if (quick) {
+        const w = Math.min(244, wide),
+          x = W - margin - w;
+        const row = Math.max(48, Math.min(60, height / 3)),
+          yy = top + (space - row * 3) * 0.45;
+        box(x, yy, w, row * 3, '#071019db');
+        for (const [i, key, label, inc, min, max] of [
+          [0, 'scoreLimit', 'SCORE', 5, 5, 100],
+          [1, 'timeLimit', 'MINUTES', 1, 2, 30],
+        ]) {
+          const y = yy + i * row,
+            v = Number(S.rules[key]);
+          text(label, x + 12, y + row / 2 - 6, 12, muted, w - 148);
+          text(v, x + w - 84, y + row / 2 - 9, 18, T.text, 34, 'display');
+          if (S.host)
+            for (const d of [-1, 1])
+              b(
+                'quick-' + key + d,
+                d < 0 ? '−' : '+',
+                x + w - (d < 0 ? 140 : 48),
+                y + (row - 48) / 2,
+                48,
+                () => adapter.rule(key, clamp(v + d * inc, min, max)),
+                {
+                  quiet: true,
+                  size: 20,
+                  disabled: d < 0 ? v <= min : v >= max,
+                  ariaLabel: (d < 0 ? 'Decrease ' : 'Increase ') + label,
+                },
+              );
+          line(x + 10, y + row, x + w - 10, y + row, '#ffffff28');
+        }
+        text('BOT SKILL', x + 12, yy + 2.5 * row - 6, 12, muted, w - 132);
+        b(
+          'difficulty',
+          cap(S.rules.difficulty) + (S.host ? '  ›' : ''),
+          x + w - 126,
+          yy + 2.5 * row - 24,
+          126,
+          difficulty,
+          { quiet: true, disabled: !S.host },
+        );
+      }
       if (warning) wrap(S.spawnProblem, pad, top, full, 12, T.red, 2);
       const startW = small ? 119 : 184,
         loadW = small ? 119 : 144;
@@ -1338,14 +1541,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       const fx = margin + loadW,
         roomW = W - 2 * margin - startW - loadW - (paged ? 148 : 0);
       const actions = [['lobby-name', 'Edit name', '✎', () => adapter.actions.editName()]];
-      if (edit)
-        actions.push([
-          'difficulty',
-          cap(S.rules.difficulty),
-          'settings',
-          () => adapter.rule('difficulty', next(['easy', 'normal', 'hard', 'elite'], S.rules.difficulty)),
-        ]);
-      if (S.host) actions.push(['tab-cheats', 'Host', 'gear', () => go('cheats')]);
+      if (edit && !quick) actions.push(['difficulty', cap(S.rules.difficulty), 'settings', difficulty]);
+      if (S.host) actions.push(['tab-cheats', 'Host options', 'settings', () => go('cheats')]);
       if (S.lastResult) actions.push(['last-results', 'Results', 'players', openResults]);
       const start = pages('roster', total, count, W - margin - startW - 148, fy);
       if (roomW < actions.length * 48) {
@@ -1375,7 +1572,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       else text('Waiting for host', W - margin - startW, fy + 16, 13, accent, startW);
       teams.forEach((t, k) => {
         const x = k ? W - margin - wide : margin,
-          w = grouped ? wide : W - 2 * margin,
+          w = split ? W - 2 * margin : wide,
           tone = grouped ? (k ? '#ff9979' : '#82d6ff') : accent;
         box(x, y, w, height, '#071019e6');
         box(x, y, w, 3, tone);
@@ -1396,10 +1593,11 @@ export function createGameMenu({ ui, adapter, preview }) {
               ariaLabel: 'Join ' + t,
             });
         }
-        const col = grouped ? w : w / 2;
+        if (!grouped) text(total, x + w - 39, y + 14, 20, tone, 34, 'display');
+        const col = split ? w / 2 : w;
         rows[k].slice(start, start + count).forEach((p, i) => {
-          const px = x + Math.floor(i / capacity) * col,
-            py = y + 48 + (i % capacity) * pitch,
+          const px = x + Math.floor(i / num) * col,
+            py = y + 48 + (i % num) * pitch,
             mid = py + pitch / 2;
           line(px + 10, py, px + col - 10, py, '#ffffff28');
           glyph(p.bot ? 'bot' : 'user', px + 20, mid, 16, tone);
@@ -1698,16 +1896,30 @@ export function createGameMenu({ ui, adapter, preview }) {
             48,
             () => select(d),
           );
-        const gap = Math.min(23, (sw - 50) / ids.length);
-        ids.forEach((k, i) =>
-          box(
-            pad + sw / 2 + gap * (i - ids.length / 2),
-            end - 22,
-            gap - 5,
-            4,
-            k === id ? accent : '#ffffff55',
-          ),
-        );
+        const gap = sw / ids.length;
+        const specs = gear ? EQUIPMENT_SPECS : WEAPON_SPECS;
+        ids.forEach((k, i) => {
+          const x = pad + i * gap;
+          const selected = k === id;
+          b(
+            'item-' + k,
+            specs[k].short || specs[k].name,
+            x,
+            end - 48,
+            gap,
+            () => {
+              if (!selected) select(i - idx);
+            },
+            {
+              size: small ? 11 : 13,
+              active: selected,
+              quiet: !selected,
+              tab: true,
+              ariaLabel: specs[k].name,
+            },
+          );
+          if (selected) box(x + 3, end - 3, gap - 6, 3, accent);
+        });
         // Snap projected anchors apart only where touch targets would collide.
         const fallback = {
           stock: [0.12, 0.57],
@@ -1789,6 +2001,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
     }
 
+    if (settingsScreen && state.hud) return editHud();
     if (!pauseScreen) box(0, 0, vp.width, vp.height, T.bg);
     ctx.save();
     ctx.translate(ox, oy);
@@ -2423,12 +2636,51 @@ export function createGameMenu({ ui, adapter, preview }) {
           );
           y += 52;
         }
-        const fields = settingsScreen ? SETTINGS[tab] : adapter.hostFields(tab, state.weapon);
+        const mobile = settingsScreen && S.touchDevice && tab === 'Controls';
+        const touchFields = [
+          ['Touch look', 'touchSensitivity', 0.5, 2, 0.05],
+          ['Aim down sights', 'adsSensitivity', 0.35, 1.25, 0.05],
+          ['Button opacity', 'touchOpacity', 0.4, 1, 0.05],
+          ['Aim while firing', 'dragFire', [true, false]],
+        ];
+        if (mobile) {
+          const more = state.controllerOptions;
+          b(
+            'hud-edit',
+            'Customize HUD',
+            pad,
+            y,
+            full * 0.5 - 6,
+            () => {
+              state.hud = { buttons: S.settings.hudButtons || {}, id: 'fire' };
+            },
+            { active: !more },
+          );
+          b(
+            'other-controls',
+            more ? 'Touch controls  ›' : 'Controller & mouse  ›',
+            pad + full * 0.5 + 6,
+            y,
+            full * 0.5 - 6,
+            () => {
+              state.controllerOptions = !more;
+            },
+            { active: more },
+          );
+          y += 52;
+        }
+        const fields = mobile
+          ? state.controllerOptions
+            ? SETTINGS.Controls.filter((f) => f[1] !== 'touchSensitivity')
+            : touchFields
+          : settingsScreen
+            ? SETTINGS[tab]
+            : adapter.hostFields(tab, state.weapon);
         const rows = Math.max(1, Math.floor((end - y) / 50)),
           count = rows * 2;
         const start = pages(tab, fields.length, count, pad + free - 144, fy),
           cw = (full - 12) / 2;
-        const rh = Math.min(85, (end - y) / Math.ceil(Math.min(count, fields.length) / 2));
+        const rh = Math.min(mobile ? 118 : 85, (end - y) / Math.ceil(Math.min(count, fields.length) / 2));
         fields.slice(start, start + count).forEach((f, i) => {
           const x = pad + (i % 2) * (cw + 12),
             yy = y + Math.floor(i / 2) * rh;
@@ -2458,7 +2710,9 @@ export function createGameMenu({ ui, adapter, preview }) {
               );
               return;
             }
-            display = /Volume|Deadzone/.test(key) ? Math.round(v * 100) + '%' : Number(v).toFixed(2) + '×';
+            display = /Volume|Deadzone|Opacity/.test(key)
+              ? Math.round(v * 100) + '%'
+              : Number(v).toFixed(2) + '×';
             change = (n) => adapter.settingPreview(key, n);
             commit = (n) => adapter.setting(key, n);
           } else {
@@ -2557,6 +2811,8 @@ export function createGameMenu({ ui, adapter, preview }) {
     }
     for (const [key, n] of controls) if (key.startsWith(screen.id + ':')) n.hidden = true;
     if (currentScreen !== screen.id) {
+      state.hud = null;
+      state.controllerOptions = false;
       state.tools = false;
       if (screen.id === 'lobbyScreen') state.browse = false;
       state.pending = null;
@@ -2610,7 +2866,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     );
   }
   function cycle(direction) {
-    if (!visible()) return false;
+    if (!visible() || state.hud) return false;
     if (state.resultsOpen) {
       state.resultsPage = clamp(state.resultsPage + direction, 0, state.resultsPages - 1);
       revision++;

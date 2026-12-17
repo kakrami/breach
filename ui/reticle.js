@@ -1,6 +1,6 @@
-import { markerShape } from '../game-feel.js?v=4.4.0';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.4.0';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.4.0';
+import { markerShape } from '../game-feel.js?v=4.5.0';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.5.0';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.5.0';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -382,6 +382,22 @@ export function installReticleSystem({
       c.font = '900 10px system-ui';
       c.textAlign = 'center';
       c.fillText(movementSystem.sprinting ? 'SPRINT' : 'MOVE', j.x, j.y + j.r * 0.7);
+    } else if (!movementOnly && L.joy.r > 0) {
+      const j = L.joy;
+      c.translate(j.x, j.y);
+      c.strokeStyle = 'rgba(255,255,255,.35)';
+      c.lineWidth = 1.5;
+      for (let i = 0; i < 4; i++) {
+        c.beginPath();
+        c.arc(0, 0, j.r * 0.65, 0.24, 1.33);
+        c.stroke();
+        c.rotate(Math.PI / 2);
+      }
+      c.fillStyle = 'rgba(12,18,25,.26)';
+      c.beginPath();
+      c.arc(0, 0, j.r * 0.3, 0, 2 * Math.PI);
+      c.fill();
+      c.stroke();
     }
     c.restore();
     if (movementOnly === 'fly') return;
@@ -758,6 +774,7 @@ export function installReticleSystem({
     drawScopeReticle,
     drawSniperBreathMeter,
     drawTouchControls,
+    drawControlIcon,
     roundRect,
     startIntroMusic,
     stopIntroMusic,
