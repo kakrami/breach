@@ -1,1 +1,1 @@
-export { OBJECT_LIBRARY as EDITOR_ITEMS } from './object-catalog.js?v=4.1.3';
+export { OBJECT_LIBRARY as EDITOR_ITEMS } from './object-catalog.js?v=4.2.0';

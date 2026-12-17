@@ -1,6 +1,6 @@
-import { unit as clamp01 } from '../game-feel.js?v=4.1.3';
-import { createMotion } from '../view-motion.js?v=4.1.3';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.1.3';
+import { unit as clamp01 } from '../game-feel.js?v=4.2.0';
+import { createMotion } from '../view-motion.js?v=4.2.0';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.2.0';
 export function installPlayerSystem({
   rulesSystem,
   preferencesSystem,

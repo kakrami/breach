@@ -1,8 +1,8 @@
-import { movementClock } from '../character-motion.js?v=4.1.3';
-import { advanceDrive } from '../locomotion.js?v=4.1.3';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.1.3';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.1.3';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.1.3';
+import { movementClock } from '../character-motion.js?v=4.2.0';
+import { advanceDrive } from '../locomotion.js?v=4.2.0';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.2.0';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.2.0';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.2.0';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -83,6 +83,7 @@ export function installLoopSystem({
     previous = null;
   }
   function runGameFrame(rawFrameDt) {
+    soundSystem.updateAmbience(performance.now());
     const sampleAt = benchmarkSystem.benchmark.active ? performance.now() : null;
     if (sampleAt !== null) {
       if (
@@ -398,7 +399,21 @@ export function installLoopSystem({
       -1.4,
       1.4,
     );
+    const rollWeight =
+      playerSystem.hp > 0 &&
+      !avatarsSystem.reduceMotion?.matches &&
+      !traversePose &&
+      !traversalSystem.ladderState
+        ? (1 - opticsSystem.adsBlend) ** 2
+        : 0;
+    const stride = playerSystem.onGround
+      ? soundSystem.localMoveAmount * Math.sin(soundSystem.moveBobPhase)
+      : 0;
     graphicsSystem.camera.rotation.z =
+      rollWeight *
+        (-0.013 * (viewSystem.viewMotion?.lean || 0) +
+          0.006 * stride +
+          0.026 * movementSystem.slideViewBlend) +
       0.72 * deathEase +
       (playerSystem.hp > 0
         ? effectsSystem.explosionVisualRoll(now) * (avatarsSystem.reduceMotion?.matches ? 0.15 : 1)

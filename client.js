@@ -1,8 +1,9 @@
-import { createRuntime } from './runtime.js?v=4.1.3';
+import { createRuntime } from './runtime.js?v=4.2.0';
 const AUDIO_ASSET_REV = 'audio-20261008-arsenal';
 const ATTACHMENT_AUDIO_REV = 'audio-20260829-1';
 const KILLSTREAK_AUDIO_REV = 'audio-20260906-killstreaks-1';
 const SOUND_CUES = {
+  ridgeAir: { url: 'audio/ridge-air.mp3', group: 'Ambience', gain: 1, loop: true, maxVoices: 1 },
   introMusic: {
     url: `audio/intro.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Music',

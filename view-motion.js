@@ -6,7 +6,7 @@ function ease(x) {
   return x * x * (3 - 2 * x);
 }
 export function createMotion() {
-  return { yaw: NaN, pitch: NaN, turn: 0, tilt: 0, lean: 0, travel: 0, gait: 0 };
+  return { yaw: NaN, pitch: NaN, turn: 0, tilt: 0, lean: 0, travel: 0, gait: 0, drift: 0, surge: 0 };
 }
 export function stepMotion(s, dt, { yaw, pitch, side, forward, phase, gait, sprint, crouch, aim, reduced }) {
   const dy = yaw - s.yaw,
@@ -21,18 +21,31 @@ export function stepMotion(s, dt, { yaw, pitch, side, forward, phase, gait, spri
   s.tilt += ((cut ? 0 : clamp(dx / (dt * 3.2))) - s.tilt) * a;
   s.lean += (clamp(side) - s.lean) * b;
   s.travel += (clamp(forward) - s.travel) * b;
+  // The fast and slow followers agree at cruise but diverge during acceleration.
+  // This gives push-off and braking opposite impulses without differentiating noisy input.
+  if (cut) {
+    s.drift = s.lean;
+    s.surge = s.travel;
+  }
+  const inertia = -Math.expm1(-6.5 * Math.max(0, dt));
+  s.drift += (s.lean - s.drift) * inertia;
+  s.surge += (s.travel - s.surge) * inertia;
+  const brake = s.travel - s.surge,
+    shift = s.lean - s.drift;
   s.gait += (clamp(gait, 0, 1) - s.gait) * a;
   const weight = (1 - aim) * (reduced ? 0.15 : 1);
   const stride = s.gait * (1 + 0.48 * sprint) * (1 - 0.46 * crouch);
-  const lateral = Math.sin(phase) * stride,
-    step = Math.cos(2 * phase) * stride;
+  const lateral = Math.sin(phase - 0.32) * stride,
+    step = (Math.cos(2 * phase) + 0.22 * Math.cos(4 * phase - 0.4)) * stride;
+  const pump = sprint * stride * Math.sin(phase + 0.54);
+
   return {
-    x: weight * (0.014 * lateral + 0.024 * s.turn - 0.018 * s.lean),
-    y: weight * (-0.01 * step - 0.014 * s.tilt - 0.007 * Math.abs(s.lean)),
-    z: weight * (0.013 * s.travel + 0.005 * step),
-    rx: weight * (-0.032 * s.tilt - 0.01 * step),
-    ry: weight * (-0.045 * s.turn + 0.014 * s.lean),
-    rz: weight * (0.018 * lateral + 0.035 * s.turn - 0.057 * s.lean),
+    x: weight * (0.015 * lateral + 0.027 * s.turn - 0.016 * s.lean - 0.052 * shift),
+    y: weight * (-0.012 * step - 0.015 * s.tilt - 0.008 * Math.abs(s.lean) - 0.024 * brake),
+    z: weight * (0.013 * s.travel + 0.005 * step + 0.05 * brake + 0.014 * pump),
+    rx: weight * (-0.032 * s.tilt - 0.012 * step - 0.067 * brake),
+    ry: weight * (-0.045 * s.turn + 0.014 * s.lean - 0.021 * pump),
+    rz: weight * (0.022 * lateral + 0.035 * s.turn - 0.057 * s.lean - 0.09 * shift),
   };
 }
 export function exchangePose(progress) {

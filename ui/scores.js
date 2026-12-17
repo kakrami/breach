@@ -1,18 +1,18 @@
-import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.1.3';
+import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.2.0';
 import {
   infectionBuildSite,
   infectionClass,
   INFECTION_SHOP as INFECTION_CATALOG,
-} from '../infection-rules.js?v=4.1.3';
-import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS } from '../game-config.js?v=4.1.3';
+} from '../infection-rules.js?v=4.2.0';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS } from '../game-config.js?v=4.2.0';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.1.3';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.3';
+} from '../team-model.js?v=4.2.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.2.0';
 export function installScoresSystem({
   widgetsSystem,
   tuningSystem,
@@ -54,7 +54,8 @@ export function installScoresSystem({
         returnIn = Math.max(
           0,
           Math.ceil(
-            ((Number(matchSystem.matchState.restartAt) || matchSystem.serverNow()) - matchSystem.serverNow()) /
+            ((Number(matchSystem.matchState.restartAt) || matchSystem.serverNow()) -
+              matchSystem.serverNow()) /
               1000,
           ),
         );
@@ -72,7 +73,10 @@ export function installScoresSystem({
       });
       return;
     }
-    if (rulesSystem.currentGameMode() === 'infection' && matchSystem.matchState.infectionPhase === 'waiting') {
+    if (
+      rulesSystem.currentGameMode() === 'infection' &&
+      matchSystem.matchState.infectionPhase === 'waiting'
+    ) {
       const players = matchSystem.matchState.infectionWaitReason !== 'safe_spawns';
       drawMatchNotice(c, {
         ...overlaysSystem.matchCanvasOptions(),
@@ -91,7 +95,10 @@ export function installScoresSystem({
       });
       return;
     }
-    if (rulesSystem.currentGameMode() === 'infection' && matchSystem.matchState.infectionPhase === 'roundEnd') {
+    if (
+      rulesSystem.currentGameMode() === 'infection' &&
+      matchSystem.matchState.infectionPhase === 'roundEnd'
+    ) {
       const seconds = Math.max(
           0,
           Math.ceil((matchSystem.matchState.infectionPhaseEndsAt - matchSystem.serverNow()) / 1000),
@@ -234,7 +241,15 @@ export function installScoresSystem({
           x = (w - bw) / 2,
           y = 65;
         reticleSystem.roundRect(c, x, y, bw, 7, 3, '#332022', '#614448');
-        reticleSystem.roundRect(c, x, y, bw * Math.max(0, Math.min(1, boss.hp / boss.maxHp)), 7, 3, '#c36153');
+        reticleSystem.roundRect(
+          c,
+          x,
+          y,
+          bw * Math.max(0, Math.min(1, boss.hp / boss.maxHp)),
+          7,
+          3,
+          '#c36153',
+        );
         c.fillStyle = '#f1bd9d';
         c.textAlign = 'center';
         c.font = '900 10px system-ui';
@@ -442,8 +457,9 @@ export function installScoresSystem({
     const spec = rulesSystem.currentModeSpec(),
       mid = r.x + r.w / 2,
       clock = matchSystem.matchClockText();
-    reticleSystem.roundRect(c, r.x, r.y, r.w, r.h, 8, tuningSystem.HUD_SURFACE, tuningSystem.HUD_LINE);
     c.textBaseline = 'middle';
+    if (rulesSystem.currentGameMode() === 'infection' || spec.cooperative)
+      reticleSystem.roundRect(c, r.x, r.y, r.w, r.h, 6, tuningSystem.HUD_SURFACE, tuningSystem.HUD_LINE);
     if (rulesSystem.currentGameMode() === 'infection') {
       const seconds = Math.max(
           0,
@@ -483,96 +499,69 @@ export function installScoresSystem({
       c.fillText(`${matchSystem.matchState.waveRemaining} LEFT`, r.x + r.w - 10, r.y + r.h / 2);
       return;
     }
-    if (spec.scoreType === 'player') {
-      const rows = allCombatStats(),
-        leader = rows[0];
-      c.fillStyle = tuningSystem.HUD_ACCENT;
-      c.fillRect(r.x, r.y, 3, r.h);
-      c.fillStyle = relationshipColor(RELATIONSHIP.ENEMY);
-      c.fillRect(r.x + r.w - 3, r.y, 3, r.h);
-      c.textAlign = 'left';
-      c.font = `900 ${r.h <= 32 ? 10 : 11}px system-ui`;
-      c.fillStyle = '#dfe8ee';
-      c.fillText('YOU', r.x + 10, r.y + r.h / 2);
-      c.font = `1000 ${r.h <= 32 ? 14 : 16}px system-ui`;
-      c.fillStyle = '#fff';
-      c.fillText(
-        String(scoresSystem.myStats.kills || 0),
-        r.x + 37,
-        r.y + r.h / 2,
-        Math.max(8, r.w * 0.375 - 45),
-      );
+    const individual = spec.scoreType === 'player',
+      sandbox = spec.scoreType === 'none',
+      rows = allCombatStats(),
+      scores = teamScores(),
+      left = individual
+        ? scoresSystem.myStats.kills || 0
+        : sandbox
+          ? rows.filter((p) => p.team === 'blue').length
+          : scores.blue,
+      right = individual
+        ? rows[0]?.kills || 0
+        : sandbox
+          ? rows.filter((p) => p.team === 'red').length
+          : scores.red,
+      limit = matchSystem.matchState.scoreLimit;
+    c.save();
+    c.translate(mid, r.y);
+    const half = r.w * 0.5;
+    c.beginPath();
+    c.moveTo(-half, 0);
+    c.lineTo(half, 0);
+    c.lineTo(half - 8, r.h);
+    c.lineTo(-half + 8, r.h);
+    c.closePath();
+    c.fillStyle = 'rgba(7,14,20,.86)';
+    c.fill();
+    c.clip();
+    for (const sign of [-1, 1]) {
+      const blue = sign < 0,
+        value = blue ? left : right;
+      const friendly = individual ? blue : blue === (sessionSystem.myTeam === 'blue');
+      const tone = friendly ? tuningSystem.HUD_ACCENT : relationshipColor(RELATIONSHIP.ENEMY);
+      c.fillStyle = tone;
+      const span = half - 31;
+      c.globalAlpha = 0.19;
+      c.fillRect(31 * sign, 0, span * sign, r.h);
+      c.globalAlpha = 1;
+      c.fillRect(half * sign, 0, -sign * 5, r.h);
+      if (limit > 0) c.fillRect(31 * sign, r.h - 3, sign * (span - 8) * Math.min(1, value / limit), 3);
+      c.font = '900 10px system-ui';
       c.textAlign = 'center';
-      c.font = '1000 11px system-ui';
-      c.fillStyle = matchSystem.matchState.status === 'ended' ? tuningSystem.HUD_ACCENT : '#dbe4ea';
-      c.fillText(clock, mid, r.y + r.h / 2, Math.max(24, r.w * 0.25));
-      c.textAlign = 'right';
-      c.font = `900 ${r.h <= 32 ? 10 : 11}px system-ui`;
-      const leadRight = r.x + r.w - 10,
-        leadWidth = c.measureText('LEAD').width;
-      c.fillStyle = '#ff9ca4';
-      c.fillText('LEAD', leadRight, r.y + r.h / 2);
-      c.font = `1000 ${r.h <= 32 ? 14 : 16}px system-ui`;
-      c.fillStyle = '#fff';
       c.fillText(
-        String(leader?.kills || 0),
-        leadRight - leadWidth - 8,
-        r.y + r.h / 2,
-        Math.max(8, r.w * 0.375 - leadWidth - 26),
+        individual ? (blue ? 'YOU' : 'LEAD') : blue ? 'ALPHA' : 'BRAVO',
+        sign * (half - 25),
+        r.h * 0.5,
+        31,
       );
-      return;
+      c.fillStyle = '#fff';
+      c.font = '900 17px system-ui';
+      c.fillText(String(value), sign * 45, r.h * 0.5, 25);
     }
-    const teamTone = (team) =>
-      relationshipColor(
-        relationshipFor({
-          viewerTeam: sessionSystem.myTeam,
-          actorTeam: team,
-          teamBased: spec.teamBased,
-        }),
-      );
-    const rows = allCombatStats(),
-      bluePlayers = rows.filter((p) => p.team === 'blue').length,
-      redPlayers = rows.filter((p) => p.team === 'red').length,
-      t = teamScores();
-    c.fillStyle = teamTone('blue');
-    c.fillRect(r.x, r.y, 3, r.h);
-    c.fillStyle = teamTone('red');
-    c.fillRect(r.x + r.w - 3, r.y, 3, r.h);
-    c.textAlign = 'left';
-    c.font = `900 ${r.h <= 32 ? 10 : 11}px system-ui`;
-    c.fillStyle = teamTone('blue');
-    c.fillText('ALPHA', r.x + 10, r.y + r.h / 2);
-    c.textAlign = 'right';
-    c.font = `1000 ${r.h <= 32 ? 14 : 16}px system-ui`;
     c.fillStyle = '#fff';
-    c.fillText(String(spec.scoreType === 'none' ? bluePlayers : t.blue), mid - 40, r.y + r.h / 2);
-    c.textAlign = 'center';
-    c.font = '1000 11px system-ui';
-    c.fillStyle = matchSystem.matchState.status === 'ended' ? tuningSystem.HUD_ACCENT : '#dbe4ea';
-    c.fillText(clock, mid, r.y + r.h / 2);
-    c.textAlign = 'left';
-    c.font = `1000 ${r.h <= 32 ? 14 : 16}px system-ui`;
-    c.fillStyle = '#fff';
-    c.fillText(String(spec.scoreType === 'none' ? redPlayers : t.red), mid + 40, r.y + r.h / 2);
-    c.textAlign = 'right';
-    c.font = `900 ${r.h <= 32 ? 10 : 11}px system-ui`;
-    c.fillStyle = teamTone('red');
-    c.fillText('BRAVO', r.x + r.w - 10, r.y + r.h / 2);
+    c.font = '800 14px system-ui';
+    c.fillText(clock, 0, r.h * 0.51, 54);
+    c.restore();
   }
   function drawTeamIndicator(c, p) {
-    if (!p || !rulesSystem.currentModeSpec().teamBased || rulesSystem.currentGameMode() === 'infection') return;
-    const team = normalizeTeam(sessionSystem.myTeam),
-      color = relationshipColor(RELATIONSHIP.SELF),
-      label = rulesSystem.currentModeSpec().cooperative ? 'SURVIVOR' : teamLabel(team);
+    if (!p || !rulesSystem.currentModeSpec().cooperative) return;
     c.save();
     c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = '900 9px system-ui';
-    c.shadowColor = 'rgba(0,0,0,.86)';
-    c.shadowBlur = 3;
-    c.fillStyle = color;
-    c.globalAlpha = 0.88;
-    c.fillText(`◆ ${label}`, p.x, p.y);
+    c.font = '900 10px system-ui';
+    c.fillStyle = tuningSystem.HUD_ACCENT;
+    c.fillText('SURVIVOR', p.x, p.y);
     c.restore();
   }
   // Rasterize fixed controls once per layout at the HUD's physical pixel scale.
@@ -656,7 +645,8 @@ export function installScoresSystem({
       };
     if (!item.title) return;
     if (
-      (feedbackSystem.announcerCurrent?.title === item.title && now < feedbackSystem.announcerCurrent.until) ||
+      (feedbackSystem.announcerCurrent?.title === item.title &&
+        now < feedbackSystem.announcerCurrent.until) ||
       feedbackSystem.announcerQueue.some((a) => a.title === item.title)
     )
       return;
@@ -776,6 +766,7 @@ export function installScoresSystem({
       );
       c.restore();
     }
+    if (devicesSystem.touchGameplayControlsVisible()) return;
     const count = Math.max(0, Math.floor(playerSystem.ammo[playerSystem.currentWeapon] || 0)),
       unlimited = !!sessionSystem.godMode;
     const current = unlimited ? '∞' : String(count),

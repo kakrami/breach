@@ -1,7 +1,32 @@
-import { WEAPON_ORDER, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.1.3';
-import { createAudioEngine } from '../audio-engine.js?v=4.1.3';
+import { WEAPON_ORDER, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.2.0';
+import { createAudioEngine } from '../audio-engine.js?v=4.2.0';
+// Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
+export function listenerMix(dx, dy, dz, yaw, range) {
+  const distance = Math.hypot(dx, dy, dz);
+  if (!Number.isFinite(distance + yaw + range)) return { volume: 0, pan: 0, lowpassHz: 2600 };
+  const ratio = Math.min(1, distance / Math.max(1, range)),
+    d = Math.max(0.001, distance);
+  const cos = Math.cos(yaw),
+    sin = Math.sin(yaw);
+  const pan = Math.max(-0.92, Math.min(0.92, (dx * cos - dz * sin) / d));
+  const behind = Math.max(0, (dx * sin + dz * cos) / d);
+  return {
+    pan,
+    volume: (1 - ratio) ** 1.7 * (1 - 0.14 * behind),
+    lowpassHz: (19000 - 16400 * ratio ** 1.08) * (1 - 0.57 * behind),
+  };
+}
+const steps = {
+  earth: { hz: 3900, rate: 0.92 },
+  wood: { hz: 6600, rate: 0.97 },
+  stone: { hz: 13400, rate: 1.06 },
+  metal: { hz: 18500, rate: 1.16 },
+};
 export function installSoundSystem({
   widgetsSystem,
+  mapsSystem,
+  trajectorySystem,
+  effectsSystem,
   preferencesSystem,
   graphicsSystem,
   rulesSystem,
@@ -107,41 +132,39 @@ export function installSoundSystem({
     return soundSystem.gameAudio.play(cueId, volume, override);
   }
   function spatialAudioParams(x, y, z, maxDistance = 60) {
-    if (!movementSystem.position)
-      return {
-        volume: 0.08,
-        pan: 0,
-        distanceRatio: 1,
-        lowpassHz: 3200,
-      };
-    const dx = Number(x || 0) - movementSystem.position.x,
-      dy = Number(y || 0) - (movementSystem.position.y + 1),
-      dz = Number(z || 0) - movementSystem.position.z,
-      d = Math.hypot(dx, dy, dz),
-      range = Math.max(1, maxDistance),
-      distanceRatio = graphicsSystem.THREE.MathUtils.clamp(d / range, 0, 1);
-    const volume = Math.pow(Math.max(0, 1 - distanceRatio), 1.7);
-    if (d < 0.001)
-      return {
-        volume,
-        pan: 0,
-        distanceRatio: 0,
-        lowpassHz: 20000,
-      };
-    const rightX = -Math.cos(playerSystem.yaw),
-      rightZ = Math.sin(playerSystem.yaw),
-      pan = graphicsSystem.THREE.MathUtils.clamp((dx * rightX + dz * rightZ) / d, -0.92, 0.92),
-      lowpassHz = graphicsSystem.THREE.MathUtils.lerp(19000, 2600, Math.pow(distanceRatio, 1.08));
-    return {
-      volume,
-      pan,
-      distanceRatio,
-      lowpassHz,
-    };
+    const camera = graphicsSystem.camera;
+    if (!camera?.position) return { volume: 0, pan: 0, lowpassHz: 3200 };
+    const origin = camera.position;
+    const dx = x - origin.x,
+      dy = y - origin.y,
+      dz = z - origin.z;
+    const mix = listenerMix(dx, dy, dz, camera.rotation.y, maxDistance);
+    if (mix.volume > 0.004 && Math.hypot(dx, dy, dz) > 1.2) {
+      const obstruction = trajectorySystem.trajectoryCollision?.firstHitT(
+        origin.x,
+        origin.y,
+        origin.z,
+        x,
+        y + 0.08,
+        z,
+        0,
+        true,
+      );
+      if (obstruction != null && obstruction < 0.99) {
+        mix.lowpassHz = Math.min(1700, mix.lowpassHz);
+        mix.volume *= 0.57;
+      }
+    }
+    return mix;
   }
   function playSpatialCue(cueId, x, y, z, maxDistance = 60, volume = 1, override = {}) {
     const p = spatialAudioParams(x, y, z, maxDistance);
     if (p.volume <= 0.004) return null;
+    if (cueId === 'footstepLeft' || cueId === 'footstepRight') {
+      const surface = stepSurface(x, y, z);
+      p.lowpassHz = Math.min(p.lowpassHz, surface.hz);
+      override = { playbackRate: surface.rate, ...override };
+    }
     return playSoundCue(cueId, p.volume * volume, {
       ...override,
       pan: p.pan,
@@ -219,7 +242,8 @@ export function installSoundSystem({
       suppressed = weaponHasAttachment(weapon, mods, 'suppressor'),
       pan = weapon === 'akimbo1887' ? (hand === 'left' ? -0.42 : 0.42) : 0;
     playSoundCue(reticleSystem.weaponShotSoundId(weapon, suppressed), v.volume * soundScale * tone.volume, {
-      playbackRate: v.playbackRate * (weapon === 'akimbo1887' ? 1.04 : 1) * (suppressed ? 0.99 : 1) * tone.rate,
+      playbackRate:
+        v.playbackRate * (weapon === 'akimbo1887' ? 1.04 : 1) * (suppressed ? 0.99 : 1) * tone.rate,
       pan,
       priority: 4,
     });
@@ -289,9 +313,50 @@ export function installSoundSystem({
   function soundJump() {
     playSoundCue('jump');
   }
+  function stepSurface(x, y, z) {
+    const surface = effectsSystem.surfaceAt?.(x, y, z)?.kind;
+    return steps[surface] || steps.stone;
+  }
+  let air = null,
+    nextAir = 0;
+  function updateAmbience(now) {
+    const shell = lifecycleSystem.shell,
+      prefs = settingsSystem.playerSettings;
+    const audible =
+      shell.inMatch &&
+      !widgetsSystem.tree.hidden &&
+      !settingsSystem.masterMuted &&
+      mapsSystem.currentMapId !== 'moon' &&
+      prefs.masterVolume * prefs.sfxVolume > 0;
+    if (!audible) {
+      if (air) {
+        air.stop();
+        air = null;
+        nextAir = 0;
+      }
+      return;
+    }
+    if (now < nextAir) return;
+    nextAir = now + 180;
+    const p = graphicsSystem.camera.position;
+    const covered =
+      trajectorySystem.trajectoryCollision?.firstHitT(p.x, p.y, p.z, p.x, p.y + 9, p.z, 0, true) != null;
+    const gain =
+      (covered ? 0.041 : 0.11) * (shell.canPlay ? 1 : 0.38) * (1 + 0.62 * movementSystem.sprintViewBlend);
+    if (!air)
+      air = playSoundCue('ridgeAir', gain, {
+        priority: 0,
+        playbackRate: mapsSystem.currentMapId === 'rig' ? 0.76 : 1,
+      });
+    else air.setVolume(gain * prefs.masterVolume * prefs.sfxVolume);
+  }
   function soundFootstep(side = 0, volume = 1) {
+    const p = movementSystem.position,
+      surface = stepSurface(p.x, p.y, p.z);
     playSoundCue(side ? 'footstepRight' : 'footstepLeft', volume * (0.96 + Math.random() * 0.08), {
-      playbackRate: 0.96 + Math.random() * 0.08,
+      pan: side ? 0.115 : -0.115,
+      lowpassHz: surface.hz,
+      playbackRate: surface.rate * (0.96 + Math.random() * 0.08),
     });
   }
   function soundLanding(volume = 1) {
@@ -349,7 +414,13 @@ export function installSoundSystem({
               ? 'rpgExplosion'
               : 'grenadeExplosion',
       distance =
-        kind === 'rpg' ? 104 : kind === 'grenadeLauncher' ? 88 : kind === 'sticky' || kind === 'frag' ? 82 : 62,
+        kind === 'rpg'
+          ? 104
+          : kind === 'grenadeLauncher'
+            ? 88
+            : kind === 'sticky' || kind === 'frag'
+              ? 82
+              : 62,
       rate = Math.max(0.6, Number(playbackRate) || 1);
     playSpatialCue(cue, Number(m.x) || 0, Number(m.y) || 0, Number(m.z) || 0, distance, 1, {
       playbackRate: (0.985 + Math.random() * 0.03) * rate,
@@ -420,6 +491,7 @@ export function installSoundSystem({
     });
   }
   Object.assign(soundSystem, {
+    updateAmbience,
     syncMusicUI,
     setMasterMuted,
     toggleMasterMute,

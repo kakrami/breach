@@ -7,14 +7,14 @@ import {
   REPLAY_FINAL_SLOW_RATE,
   WEAPON_SPECS,
   CROUCH_HEIGHT,
-} from '../game-config.js?v=4.1.3';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.1.3';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.1.3';
-import { poseWeaponModel } from '../weapon-models.js?v=4.1.3';
-import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.1.3';
-import { actorScale } from '../actor-rules.js?v=4.1.3';
-import { normalizeTeam } from '../team-model.js?v=4.1.3';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.1.3';
+} from '../game-config.js?v=4.2.0';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.2.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.2.0';
+import { poseWeaponModel } from '../weapon-models.js?v=4.2.0';
+import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.2.0';
+import { actorScale } from '../actor-rules.js?v=4.2.0';
+import { normalizeTeam } from '../team-model.js?v=4.2.0';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.2.0';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {

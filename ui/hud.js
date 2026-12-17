@@ -1,5 +1,5 @@
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.1.3';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.1.3';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.2.0';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.2.0';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -63,7 +63,8 @@ export function installHudSystem({
     const aspect = hudSystem.viewW / hudSystem.viewH;
     graphicsSystem.camera.aspect = aspect;
     const maxHorizontalFov = (104 * Math.PI) / 180;
-    const landscapeVFov = (2 * Math.atan(Math.tan(maxHorizontalFov / 2) / Math.max(1, aspect)) * 180) / Math.PI;
+    const landscapeVFov =
+      (2 * Math.atan(Math.tan(maxHorizontalFov / 2) / Math.max(1, aspect)) * 180) / Math.PI;
     opticsSystem.baseFov = graphicsSystem.THREE.MathUtils.clamp(landscapeVFov, 58, 72);
     if (opticsSystem.adsBlend < 0.01) graphicsSystem.camera.fov = opticsSystem.baseFov;
     graphicsSystem.camera.updateProjectionMatrix();
@@ -110,7 +111,11 @@ export function installHudSystem({
       height = Math.max(2, Math.round(hudSystem.viewH * hudSystem.hudScale));
     // Uploaded texture dimensions are immutable. Replace the GPU resource when
     // viewport/DPR/quality changes, then bind it to the existing overlay material.
-    if (!hudSystem.hudTexture || hudSystem.hudCanvas.width !== width || hudSystem.hudCanvas.height !== height) {
+    if (
+      !hudSystem.hudTexture ||
+      hudSystem.hudCanvas.width !== width ||
+      hudSystem.hudCanvas.height !== height
+    ) {
       hudSystem.hudTexture?.dispose();
       hudSystem.hudCanvas.width = width;
       hudSystem.hudCanvas.height = height;
@@ -162,7 +167,7 @@ export function installHudSystem({
       leftFireR = compact ? 32 : 37,
       aimR = compact ? 27 : 31,
       jumpR = compact ? 29 : 33,
-      reloadR = compact ? 21 : 24,
+      reloadR = compact ? 24 : 27,
       swapR = compact ? 23 : 26,
       modeR = swapR,
       equipR = compact ? 23 : 27,
@@ -224,7 +229,7 @@ export function installHudSystem({
     const touchControls = devicesSystem.touchGameplayControlsVisible(),
       ammoX = touchControls ? fireX - fireR - 8 - ammoW : contentRight - ammoW,
       ammoY = hudSystem.viewH - bottom - ammoH;
-    // Reserve full-size touch slots while drawing only a small label at the bottom.
+    // The status strip shares the three full-size reward touch slots.
     // On narrow screens the row stays inside the corridor between combat controls.
     const streakW = KILLSTREAK_SELECTION_COUNT * 44,
       streakH = 44;

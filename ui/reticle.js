@@ -1,8 +1,9 @@
-import { markerShape } from '../game-feel.js?v=4.1.3';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.1.3';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.1.3';
+import { markerShape } from '../game-feel.js?v=4.2.0';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.2.0';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.2.0';
 export function installReticleSystem({
   graphicsSystem,
+  loadoutSystem,
   tuningSystem,
   rulesSystem,
   infectionSystem,
@@ -29,7 +30,7 @@ export function installReticleSystem({
     scoresSystem.drawCachedButton(c, r, paintMenuButton);
   }
   function paintMenuButton(c, r) {
-    roundRect(c, r.x, r.y, r.w, r.h, 8, tuningSystem.HUD_SURFACE, tuningSystem.HUD_LINE);
+    roundRect(c, r.x + 4, r.y + 4, r.w - 8, r.h - 8, 10, 'rgba(7,14,20,.64)', tuningSystem.HUD_LINE);
     const cx = r.x + r.w / 2,
       cy = r.y + r.h / 2;
     c.save();
@@ -416,8 +417,9 @@ export function installReticleSystem({
       );
       return;
     }
-    const weaponLocked = !combatSystem.combatWeaponAvailable(now) || !matchAllowsCombat(matchSystem.matchState);
-    drawRoundControl(c, L.leftFire, now < devicesSystem.touchVisual.fireUntil, 'fire', weaponLocked);
+    const weaponLocked =
+      !combatSystem.combatWeaponAvailable(now) || !matchAllowsCombat(matchSystem.matchState);
+    drawRoundControl(c, L.leftFire, now < devicesSystem.touchVisual.leftFireUntil, 'fire', weaponLocked);
     drawRoundControl(c, L.crouch, movementSystem.crouched, 'crouch');
     drawRoundControl(
       c,
@@ -469,153 +471,142 @@ export function installReticleSystem({
   }
   function drawRoundControl(c, b, active, type, disabled = false) {
     c.save();
-    if (disabled) c.globalAlpha = 0.34;
-    c.beginPath();
-    c.arc(b.x, b.y, b.r, 0, Math.PI * 2);
     const hot = type === 'fire',
-      aim = type === 'aim';
-    c.fillStyle = active
-      ? aim
-        ? 'rgba(215,255,88,.30)'
-        : hot
-          ? 'rgba(255,95,103,.48)'
-          : 'rgba(215,255,88,.22)'
-      : hot
-        ? 'rgba(60,22,25,.56)'
-        : 'rgba(9,11,13,.62)';
+      toggle = type === 'mode',
+      ammo = type === 'reload';
+    const caption =
+      ['flash', 'sticky', 'steady', 'mode'].includes(type) ||
+      (type === 'aim' && (playerSystem.currentWeapon === 'sniper' || opticsSystem.thermalOpticMode())) ||
+      (type === 'jump' && (traversalSystem.ladderState || traversalSystem.traversal)) ||
+      (type === 'fire' && infectionSystem.localInfected);
+    if (disabled && !ammo) c.globalAlpha *= 0.44;
+    const radius = b.r - (hot ? 2 : 1);
+    c.translate(b.x, b.y);
+    if (active && !toggle && !ammo) c.scale(0.93, 0.93);
+    c.beginPath();
+    c.arc(0, 0, radius, 0, 2 * Math.PI);
+    c.fillStyle =
+      active && !toggle ? 'rgba(202,253,49,.89)' : hot ? 'rgba(16,22,27,.48)' : 'rgba(9,16,22,.52)';
     c.fill();
-    c.strokeStyle = active
-      ? aim
-        ? tuningSystem.HUD_ACCENT
-        : hot
-          ? 'rgba(255,132,139,.86)'
-          : tuningSystem.HUD_ACCENT
-      : hot
-        ? 'rgba(255,115,123,.52)'
-        : 'rgba(255,255,255,.22)';
-    c.lineWidth = active ? 2 : 1.4;
+    c.strokeStyle = hot ? 'rgba(255,255,255,.7)' : 'rgba(237,244,255,.34)';
+    c.lineWidth = 1;
     c.stroke();
-    drawControlIcon(c, b.x, b.y - b.r * 0.08, b.r, type, active);
-    const label =
-      type === 'fire'
-        ? infectionSystem.localInfected
-          ? 'CLAWS'
-          : 'FIRE'
-        : type === 'flash' && rulesSystem.currentGameMode() === 'infection'
-          ? infectionSystem.localInfected
-            ? matchSystem.serverNow() < infectionSystem.localInfection.abilityReadyAt
-              ? Math.ceil((infectionSystem.localInfection.abilityReadyAt - matchSystem.serverNow()) / 1000) +
-                's'
-              : infectionClass(infectionSystem.localInfection.infectionClass).ability
-            : `FROST ${infectionSystem.localInfection.infectionGrenades?.frost || 0}`
-          : type === 'aim'
-            ? playerSystem.currentWeapon === 'sniper' || opticsSystem.thermalOpticMode()
-              ? opticsSystem.adsWanted
-                ? 'EXIT'
-                : opticsSystem.activeScopeZoomLabel()
-              : 'ADS'
-            : type === 'steady'
-              ? 'HOLD'
-              : type === 'jump'
-                ? traversalSystem.ladderState
-                  ? 'JUMP OFF'
-                  : traversalSystem.traversal
-                    ? 'CLIMB'
-                    : 'JUMP'
-                : type === 'crouch'
-                  ? movementSystem.sliding
-                    ? 'SLIDE'
-                    : movementSystem.crouched
-                      ? 'STAND'
-                      : 'CROUCH'
-                  : type === 'reload'
-                    ? 'RELOAD'
-                    : type === 'swap'
-                      ? 'SWAP'
-                      : type === 'mode'
-                        ? playerSystem.assaultFireMode.toUpperCase()
-                        : type === 'flash'
-                          ? combatSystem.equipmentAimKind() === gearSystem.tacticalEquipment
-                            ? 'THROW'
-                            : `${gearSystem.tacticalEquipment === 'flash' ? 'FLASH' : 'SMOKE'} ${sessionSystem.godMode ? '∞' : playerSystem.equipment[gearSystem.tacticalEquipment] || 0}`
-                          : type === 'sticky'
-                            ? combatSystem.equipmentAimKind() === gearSystem.lethalEquipment
-                              ? 'THROW'
-                              : `${gearSystem.lethalEquipment === 'sticky' ? 'SEMTEX' : 'FRAG'} ${sessionSystem.godMode ? '∞' : playerSystem.equipment[gearSystem.lethalEquipment] || 0}`
-                            : '';
+    if (hot || active || ammo) {
+      const cap = ammo ? Math.max(1, loadoutSystem.effectiveWeaponSpec(playerSystem.currentWeapon).mag) : 1;
+      const n = ammo ? Math.max(0, Math.floor(playerSystem.ammo[playerSystem.currentWeapon] || 0)) : 0;
+      const reloading = ammo && !!playerSystem.reloadUntil;
+      const fraction = reloading
+        ? 1 -
+          (playerSystem.reloadUntil - matchSystem.serverNow()) /
+            Math.max(1, playerSystem.reloadUntil - playerSystem.reloadStartedAt)
+        : ammo && !sessionSystem.godMode
+          ? n / cap
+          : 1;
+      c.strokeStyle = ammo && fraction < 0.25 && !reloading ? '#ff8368' : tuningSystem.HUD_ACCENT;
+      if (reloading) c.strokeStyle = '#15202a';
+      c.lineWidth = reloading ? 3 : hot ? 2.5 : 2;
+      const start = hot ? 0.14 : -Math.PI / 2;
+      for (let i = 0; i < (hot ? 2 : 1); i++) {
+        c.beginPath();
+        c.arc(
+          0,
+          0,
+          radius - 1.5,
+          start + i * Math.PI,
+          start + i * Math.PI + (hot ? Math.PI - 0.28 : 2 * Math.PI * Math.max(0, Math.min(1, fraction))),
+        );
+        c.stroke();
+      }
+      if (ammo) {
+        c.fillStyle = active ? '#0f181d' : 'white';
+        c.textBaseline = 'middle';
+        c.textAlign = 'center';
+        c.font = '900 16px system-ui';
+        c.fillText(sessionSystem.godMode ? '∞' : String(n), 0, -3, radius * 1.65);
+        c.font = '800 8px system-ui';
+        c.fillText(reloading ? 'RELOAD' : '↻ ' + cap, 0, 9, radius * 1.43);
+        c.restore();
+        return;
+      }
+    }
+    const ink = active && !toggle ? '#0d161c' : '#fff';
+    drawControlIcon(c, 0, caption ? -b.r * 0.17 : 0, b.r * (caption ? 1 : 1.26), type, active, ink);
+    if (!caption) {
+      c.restore();
+      return;
+    }
+    let label = '';
+    if (type === 'fire') label = 'CLAWS';
+    else if (type === 'mode') label = playerSystem.assaultFireMode.toUpperCase();
+    else if (type === 'aim') label = opticsSystem.adsWanted ? 'EXIT' : opticsSystem.activeScopeZoomLabel();
+    else if (type === 'steady') label = 'HOLD';
+    else if (type === 'jump') label = traversalSystem.ladderState ? 'JUMP OFF' : 'CLIMB';
+    else if (type === 'flash' && rulesSystem.currentGameMode() === 'infection') {
+      const local = infectionSystem.localInfection;
+      const cooldown = Math.ceil((local.abilityReadyAt - matchSystem.serverNow()) / 1000);
+      label = infectionSystem.localInfected
+        ? cooldown > 0
+          ? cooldown + 's'
+          : infectionClass(local.infectionClass).ability
+        : 'FROST ' + (local.infectionGrenades?.frost || 0);
+    } else {
+      const kind = type === 'flash' ? gearSystem.tacticalEquipment : gearSystem.lethalEquipment;
+      const name = kind === 'sticky' ? 'SEMTEX' : kind.toUpperCase();
+      label =
+        combatSystem.equipmentAimKind() === kind
+          ? 'THROW'
+          : name + ' ' + (sessionSystem.godMode ? '∞' : playerSystem.equipment[kind] || 0);
+    }
     c.textAlign = 'center';
-    c.fillStyle = active ? '#fff' : 'rgba(230,243,249,.68)';
-    c.font = `900 ${Math.max(8, Math.min(10, b.r * 0.26))}px system-ui`;
-    c.fillText(label, b.x, b.y + b.r * 0.56, Math.max(26, b.r * 1.55));
+    c.fillStyle = toggle && active ? tuningSystem.HUD_ACCENT : ink;
+    c.font = '800 9px system-ui';
+    c.fillText(label, 0, b.r * 0.44, Math.max(28, b.r * 1.55));
     c.restore();
   }
-  function drawControlIcon(c, x, y, r, type, active) {
-    const q = Math.max(8, r * 0.44),
-      ink = active ? '#fff' : 'rgba(241,250,255,.92)';
+  function drawControlIcon(c, x, y, r, type, active, ink = '#fff') {
+    const q = Math.max(9, r * 0.5);
     c.save();
     c.strokeStyle = ink;
     c.fillStyle = ink;
-    c.lineWidth = Math.max(1.35, r * 0.055);
+    c.lineWidth = Math.max(1.6, r * 0.052);
     c.lineCap = 'round';
     c.lineJoin = 'round';
     if (type === 'fire') {
-      const a = q * 0.63,
-        g = q * 0.24;
-      c.beginPath();
-      c.moveTo(x - a, y - g);
-      c.lineTo(x - a, y - a);
-      c.lineTo(x - g, y - a);
-      c.moveTo(x + g, y - a);
-      c.lineTo(x + a, y - a);
-      c.lineTo(x + a, y - g);
-      c.moveTo(x + a, y + g);
-      c.lineTo(x + a, y + a);
-      c.lineTo(x + g, y + a);
-      c.moveTo(x - g, y + a);
-      c.lineTo(x - a, y + a);
-      c.lineTo(x - a, y + g);
-      c.stroke();
-      c.beginPath();
-      c.arc(x, y, q * 0.105, 0, Math.PI * 2);
-      c.fill();
+      c.translate(x, y);
+      c.rotate(0.64);
+      for (const i of [-1, 0, 1]) {
+        const x0 = i * q * 0.38,
+          y0 = Math.abs(i) * q * 0.18;
+        c.beginPath();
+        c.moveTo(x0 - q * 0.126, y0 + q * 0.32);
+        c.lineTo(x0 - q * 0.126, y0 - q * 0.29);
+        c.lineTo(x0, y0 - q * 0.59);
+        c.lineTo(x0 + q * 0.126, y0 - q * 0.29);
+        c.lineTo(x0 + q * 0.126, y0 + q * 0.32);
+        c.fill();
+        c.fillRect(x0 - q * 0.126, y0 + q * 0.39, q * 0.252, q * 0.1);
+      }
     } else if (type === 'aim') {
-      const a = q * 0.68,
-        g = q * 0.22;
       c.beginPath();
-      c.moveTo(x - a, y - g);
-      c.lineTo(x - a, y - a);
-      c.lineTo(x - g, y - a);
-      c.moveTo(x + g, y - a);
-      c.lineTo(x + a, y - a);
-      c.lineTo(x + a, y - g);
-      c.moveTo(x + a, y + g);
-      c.lineTo(x + a, y + a);
-      c.lineTo(x + g, y + a);
-      c.moveTo(x - g, y + a);
-      c.lineTo(x - a, y + a);
-      c.lineTo(x - a, y + g);
+      c.arc(x, y, q * 0.59, 0, 2 * Math.PI);
       c.stroke();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        c.beginPath();
+        c.moveTo(x + Math.cos(a) * q * 0.36, y + Math.sin(a) * q * 0.36);
+        c.lineTo(x + Math.cos(a) * q * 0.82, y + Math.sin(a) * q * 0.82);
+        c.stroke();
+      }
       c.beginPath();
-      c.arc(x, y, q * 0.18, 0, Math.PI * 2);
-      c.stroke();
+      c.arc(x, y, 1.55, 0, Math.PI * 2);
+      c.fill();
     } else if (type === 'jump') {
       c.beginPath();
-      c.moveTo(x - q * 0.55, y + q * 0.25);
-      c.lineTo(x, y - q * 0.48);
-      c.lineTo(x + q * 0.55, y + q * 0.25);
-      c.stroke();
-      c.beginPath();
-      c.moveTo(x - q * 0.52, y + q * 0.56);
-      c.lineTo(x + q * 0.52, y + q * 0.56);
-      c.stroke();
-    } else if (type === 'reload') {
-      c.beginPath();
-      c.arc(x, y, q * 0.56, -0.7, Math.PI * 1.45);
-      c.stroke();
-      c.beginPath();
-      c.moveTo(x + q * 0.42, y - q * 0.46);
-      c.lineTo(x + q * 0.72, y - q * 0.42);
-      c.lineTo(x + q * 0.58, y - q * 0.14);
+      for (const dy of [-0.24, 0.25]) {
+        c.moveTo(x - q * 0.53, y + q * (dy + 0.22));
+        c.lineTo(x, y + q * (dy - 0.24));
+        c.lineTo(x + q * 0.53, y + q * (dy + 0.22));
+      }
       c.stroke();
     } else if (type === 'swap') {
       c.beginPath();
@@ -657,16 +648,20 @@ export function installReticleSystem({
       c.stroke();
     } else if (type === 'crouch') {
       c.beginPath();
-      c.arc(x - q * 0.28, y - q * 0.32, q * 0.18, 0, Math.PI * 2);
-      c.stroke();
+      c.arc(x + q * 0.15, y - q * 0.56, q * 0.205, 0, Math.PI * 2);
+      c.fill();
       c.beginPath();
-      c.moveTo(x - q * 0.13, y - q * 0.18);
-      c.lineTo(x + q * 0.12, y + q * 0.04);
-      c.lineTo(x + q * 0.48, y + q * 0.04);
-      c.moveTo(x + q * 0.12, y + q * 0.04);
-      c.lineTo(x - q * 0.1, y + q * 0.36);
-      c.moveTo(x + q * 0.1, y + q * 0.05);
-      c.lineTo(x + q * 0.34, y + q * 0.35);
+      c.moveTo(x + q * 0.02, y - q * 0.24);
+      c.lineTo(x - q * 0.37, y + q * 0.13);
+      c.lineTo(x + q * 0.36, y + q * 0.17);
+      c.lineTo(x + q * 0.57, y + q * 0.61);
+      c.moveTo(x - q * 0.37, y + q * 0.13);
+      c.lineTo(x - q * 0.08, y + q * 0.57);
+      c.lineTo(x - q * 0.62, y + q * 0.57);
+      c.moveTo(x, y - q * 0.19);
+      c.lineTo(x + q * 0.34, y - q * 0.04);
+      c.lineTo(x + q * 0.69, y - q * 0.18);
+      c.lineWidth = q * 0.19;
       c.stroke();
     } else if (type === 'steady') {
       c.beginPath();

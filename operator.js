@@ -1,4 +1,4 @@
-import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=4.1.3';
+import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=4.2.0';
 // One indexed skin per operator. Cloth blends across the joints. All
 // operators using the same uniform and detail tier share immutable buffers.
 const cache = new Map();
@@ -37,10 +37,15 @@ function tailor(T, offsets, uniform, infected, far) {
     twill: [uniform.base, TILE.cloth, 0.91, 0.01],
     reinforced: [uniform.dark, TILE.cloth, 0.83, 0.03],
     helmet: [uniform.dark, TILE.plain, 0.58, 0.22],
-    lens: [infected ? 0xff7130 : 0x579bb3, infected ? TILE.plain : TILE.glass, 0.16, 0.34],
+    lens: [infected ? 0xff7130 : 0x73c4e0, infected ? TILE.plain : TILE.glass, 0.16, 0.34],
     carbon: [0x232c32, TILE.pad, 0.72, 0.08],
     inset: [0x121a21, TILE.hide, 0.89, 0.03],
-    badge: [infected ? 0xff7d47 : uniform.pattern === 'woodland' ? 0xbcdb7a : 0xf3b054, TILE.plain, 0.54, 0.12],
+    badge: [
+      infected ? 0xff7d47 : uniform.pattern === 'woodland' ? 0xbcdb7a : 0xf3b054,
+      TILE.plain,
+      0.54,
+      0.12,
+    ],
     fabric: [uniform.base, TILE.cloth, 0.88, 0.01],
     shade: [uniform.dark, TILE.web, 0.81, 0.02],
     strap: [0x465051, TILE.web, 0.74, 0.05],
@@ -53,7 +58,12 @@ function tailor(T, offsets, uniform, infected, far) {
     sleeve: [0x888883, TILE.cloth, 0.92, 0.01],
     guard: [uniform.dark, TILE.plain, 0.61, 0.28],
     boot: [0x282d30, TILE.hide, 0.87, 0.06],
-    band: [infected ? 0xff6934 : uniform.pattern === 'woodland' ? 0xb0d774 : 0xe9ac57, TILE.plain, 0.53, 0.18],
+    band: [
+      infected ? 0xff6934 : uniform.pattern === 'woodland' ? 0xb0d774 : 0xe9ac57,
+      TILE.plain,
+      0.53,
+      0.18,
+    ],
     insignia: [0xb8bec1, TILE.patch, 0.83, 0.04],
   };
   const base = new T.Color(uniform.base);
@@ -69,7 +79,8 @@ function tailor(T, offsets, uniform, infected, far) {
     if (far && bend) {
       const mid = rings.findIndex((r) => r[0] === bend[2]);
       rings = [rings[0], rings[mid - 2], rings[mid], rings[mid + 2], rings.at(-1)];
-    } else if (far && rings.length > 4) rings = [rings[0], rings[Math.floor(rings.length * 0.5)], rings.at(-1)];
+    } else if (far && rings.length > 4)
+      rings = [rings[0], rings[Math.floor(rings.length * 0.5)], rings.at(-1)];
     const min = rings[0][0],
       span = rings.at(-1)[0] - min;
     const shape = (q) => Math.sign(q) * Math.pow(Math.abs(q), roundness);
@@ -125,7 +136,8 @@ function tailor(T, offsets, uniform, infected, far) {
           b = row + ((i + 1) % n);
         indices.push(a, b, b + n, a, b + n, a + n);
       }
-    for (let i = 1; i < n - 1; i++) indices.push(start, start + i + 1, start + i, last, last + i, last + i + 1);
+    for (let i = 1; i < n - 1; i++)
+      indices.push(start, start + i + 1, start + i, last, last + i, last + i + 1);
   }
   function panel(j, x, y, z, w, h, d, paint) {
     // Thin tabs need only four corners per face.
@@ -258,6 +270,8 @@ function skin(T, uniform, infected, far) {
   );
   panel(0, 0, 0.044, -0.161, 0.09, 0.056, 0.022, 'shell');
   panel(1, 0, 0.346, -0.198, 0.143, 0.043, 0.013, far ? 'badge' : 'insignia');
+  // Three chevrons across the back identify the operator at both detail tiers.
+  for (let i = -1; i <= 1; i++) panel(1, i * 0.044, 0.292, 0.269, 0.024, 0.067, 0.009, 'badge');
   if (!far) {
     panel(0, 0, 0.043, -0.174, 0.048, 0.029, 0.008, 'steel');
     // Rear yoke, handle, bound pocket edges, stitched identity patch.
@@ -750,7 +764,13 @@ function skin(T, uniform, infected, far) {
 
 // Compact color-coded game token. Rings and inlays share the glove atlas.
 export function createEquipmentToken(T) {
-  const body = tailor(T, [new T.Vector3()], { base: 0xffffff, dark: 0x424a50, light: 0xced4cc }, false, false);
+  const body = tailor(
+    T,
+    [new T.Vector3()],
+    { base: 0xffffff, dark: 0x424a50, light: 0xced4cc },
+    false,
+    false,
+  );
   body.loft(
     0,
     0,
@@ -1053,16 +1073,26 @@ export function poseOperator(
   const depth = 0.153 * squat + 0.03 * landing - 0.03 * forward * weight;
   const base =
     0.876 - 0.474 * squat - (0.057 * weight + 0.049 * pace + 0.111 * landing) * (1 - 0.88 * squat) + lift;
-  const height = Math.min(base, reachHeight(l, shift - 0.122, depth), reachHeight(rFoot, shift + 0.122, depth));
+  const height = Math.min(
+    base,
+    reachHeight(l, shift - 0.122, depth),
+    reachHeight(rFoot, shift + 0.122, depth),
+  );
   b.hips.position.set(shift, height, depth);
   const breath = Math.sin(now * 0.0024 + b.phaseOffset) * 0.012 * (1 - speed) * grounded;
   const lean = r.boss
     ? 0
     : -0.078 - 0.514 * squat - 0.103 * run - 0.083 * forward * weight - 0.19 * landing + breath;
-  const bank = -0.11 * side * weight + 0.059 * turn - 0.025 * plant;
-  const twist = 0.096 * stride * forward + 0.135 * side * weight - 0.153 * turn;
+  // Counterbalance a planted outside foot and absorb landing through the shoulders.
+  const bank = -0.16 * side * weight + 0.074 * turn - (0.026 + 0.024 * pace) * plant;
+  b.body.position.y = 0.06 - 0.025 * landing - 0.012 * weight * Math.cos(2 * clock);
+  const twist = (0.096 + 0.053 * pace) * stride * forward + 0.14 * side * weight - 0.17 * turn;
   b.body.rotation.set(lean + (special ? -0.2 : 0), twist, bank);
-  b.head.rotation.set(-lean * 0.73 + Math.max(-0.64, Math.min(0.64, pitch)) * 0.72, -twist * 0.8, -bank * 0.75);
+  b.head.rotation.set(
+    -lean * 0.73 + Math.max(-0.64, Math.min(0.64, pitch)) * 0.72,
+    -twist * 0.8,
+    -bank * 0.75,
+  );
   const feetYaw = turn * 0.2 - side * 0.18 * weight;
   solveLeg(
     b.legL,

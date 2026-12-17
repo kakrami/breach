@@ -1,6 +1,6 @@
-import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.1.3';
-import { relationshipFor, relationshipColor } from '../team-model.js?v=4.1.3';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.3';
+import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.2.0';
+import { relationshipFor, relationshipColor } from '../team-model.js?v=4.2.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.2.0';
 export function installChatSystem({
   widgetsSystem,
   tuningSystem,
@@ -557,21 +557,32 @@ export function installChatSystem({
   function drawChatButton(c, r) {
     if (!r) return;
     const active = chatSystem.chatOpen;
+    c.save();
     reticleSystem.roundRect(
       c,
-      r.x,
-      r.y,
-      r.w,
-      r.h,
-      7,
-      active ? 'rgba(215,255,88,.18)' : tuningSystem.HUD_SURFACE,
-      active ? 'rgba(215,255,88,.55)' : tuningSystem.HUD_LINE,
+      r.x + 4,
+      r.y + 4,
+      r.w - 8,
+      r.h - 8,
+      10,
+      'rgba(7,14,20,.64)',
+      tuningSystem.HUD_LINE,
     );
-    c.save();
-    c.textAlign = 'center';
-    c.fillStyle = active ? tuningSystem.HUD_ACCENT : '#dbe4ea';
-    c.font = '1000 10px system-ui';
-    c.fillText('CHAT', r.x + r.w / 2, r.y + r.h / 2);
+    c.translate(r.x + r.w / 2, r.y + r.h / 2);
+    c.strokeStyle = c.fillStyle = active ? tuningSystem.HUD_ACCENT : '#fff';
+    c.lineWidth = 1.7;
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(-5, 6);
+    c.lineTo(-9, 6);
+    c.lineTo(-9, -7);
+    c.lineTo(9, -7);
+    c.lineTo(9, 6);
+    c.lineTo(0, 6);
+    c.lineTo(-5, 10);
+    c.closePath();
+    c.stroke();
+    for (const x of [-4, 0, 4]) c.fillRect(x - 1, -1.5, 2, 2);
     c.restore();
   }
   function isEditableTarget(target) {

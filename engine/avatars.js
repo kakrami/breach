@@ -1,15 +1,16 @@
-import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.1.3';
-import { advanceDrive } from '../locomotion.js?v=4.1.3';
-import { poseOperator } from '../operator.js?v=4.1.3';
-import { gaitStep } from '../game-feel.js?v=4.1.3';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.1.3';
-import { poseWeaponModel } from '../weapon-models.js?v=4.1.3';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.1.3';
-import { actorScale } from '../actor-rules.js?v=4.1.3';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.1.3';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.3';
-import { traversalPose } from '../movement-model.js?v=4.1.3';
+import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.2.0';
+import { advanceDrive } from '../locomotion.js?v=4.2.0';
+import { poseOperator } from '../operator.js?v=4.2.0';
+import { gaitStep } from '../game-feel.js?v=4.2.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.2.0';
+import { poseWeaponModel } from '../weapon-models.js?v=4.2.0';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.2.0';
+import { actorScale } from '../actor-rules.js?v=4.2.0';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.2.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.2.0';
+import { traversalPose } from '../movement-model.js?v=4.2.0';
 export function installAvatarsSystem({
+  movementSystem,
   mapsSystem,
   graphicsSystem,
   tuningSystem,
@@ -237,7 +238,9 @@ export function installAvatarsSystem({
           dt > 0 &&
           distance > 0.16 * dt &&
           distance < Math.max(0.6, dt * 22);
-        const speed = walking ? Math.min(1, distance / (dt * rulesSystem.movementSettings.runSpeed * 0.75)) : 0;
+        const speed = walking
+          ? Math.min(1, distance / (dt * rulesSystem.movementSettings.runSpeed * 0.75))
+          : 0;
         const move = (r.gaitBlend = playerSystem.expFollow(r.gaitBlend || 0, speed, 16, dt));
         const running = move > 0.04,
           previousPhase = r.animPhase;
@@ -329,7 +332,8 @@ export function installAvatarsSystem({
         }
         const remoteReloadWeapon = r.reloadWeapon || r.weapon,
           remoteMods = remoteReloadWeapon === r.primaryWeapon ? r.primaryAttachments : r.secondaryAttachments,
-          total = resolveWeaponRules(rulesSystem.worldSettings, remoteReloadWeapon, remoteMods).reloadMs || 650,
+          total =
+            resolveWeaponRules(rulesSystem.worldSettings, remoteReloadWeapon, remoteMods).reloadMs || 650,
           reloadP = reloadActive
             ? graphicsSystem.THREE.MathUtils.clamp(
                 (srv - (r.reloadStartedAt || srv)) / Math.max(1, total),
@@ -480,9 +484,17 @@ export function installAvatarsSystem({
       opticsSystem.adsBlend += (target - opticsSystem.adsBlend) * follow;
       if (Math.abs(target - opticsSystem.adsBlend) < 0.002) opticsSystem.adsBlend = target;
     }
+    // Preserve the optical center and all zoom endpoints. FOV follows actual
+    // travel, so sprint held against a wall does not imply forward speed.
+    const openFov =
+      opticsSystem.baseFov +
+      (avatarsSystem.reduceMotion?.matches || playerSystem.hp <= 0
+        ? 0
+        : (movementSystem.sprintViewBlend * 3.6 + movementSystem.slideViewBlend * 2.1) *
+          soundSystem.localMoveAmount);
     if (playerSystem.currentWeapon === 'sniper') {
       const desiredFov = graphicsSystem.THREE.MathUtils.lerp(
-          opticsSystem.baseFov,
+          openFov,
           opticsSystem.sniperTargetFov(),
           opticsSystem.sniperZoomAmount(),
         ),
@@ -494,7 +506,7 @@ export function installAvatarsSystem({
       }
     } else {
       const eased = opticsSystem.adsBlend * opticsSystem.adsBlend * (3 - 2 * opticsSystem.adsBlend),
-        fov = graphicsSystem.THREE.MathUtils.lerp(opticsSystem.baseFov, spec.adsFov, eased);
+        fov = graphicsSystem.THREE.MathUtils.lerp(openFov, spec.adsFov, eased);
       if (Math.abs(graphicsSystem.camera.fov - fov) > 0.03) {
         graphicsSystem.camera.fov = fov;
         graphicsSystem.camera.updateProjectionMatrix();

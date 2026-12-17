@@ -1,7 +1,7 @@
-import { dragStick } from './stick.js?v=4.1.3';
-import { touchStick } from '../game-feel.js?v=4.1.3';
-import { normalizeKillstreakSelection } from '../game-config.js?v=4.1.3';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.1.3';
+import { dragStick } from './stick.js?v=4.2.0';
+import { touchStick } from '../game-feel.js?v=4.2.0';
+import { normalizeKillstreakSelection } from '../game-config.js?v=4.2.0';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.2.0';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -140,7 +140,10 @@ export function installTouchSystem({
       }
       e.preventDefault();
       const layout = hudSystem.hudLayout || hudSystem.computeHudLayout();
-      if (builderSystem.builderSession.editor.state.phase === 'test' && pointInCircle(p.x, p.y, layout.jump)) {
+      if (
+        builderSystem.builderSession.editor.state.phase === 'test' &&
+        pointInCircle(p.x, p.y, layout.jump)
+      ) {
         devicesSystem.touchRoles.set(e.pointerId, 'jump');
         devicesSystem.touchVisual.jumpUntil = performance.now() + 150;
         movementSystem.tryJump();
@@ -311,7 +314,8 @@ export function installTouchSystem({
         return;
       }
       if (pointInCircle(p.x, p.y, layout.leftFire)) {
-        devicesSystem.touchVisual.fireUntil = performance.now() + 150;
+        devicesSystem.touchVisual.leftFireUntil = performance.now() + 150;
+        hudSystem.invalidate();
         combatSystem.pressTouchFire(
           e.pointerId,
           playerSystem.currentWeapon === 'akimbo1887' ? 'left' : 'right',
@@ -343,6 +347,7 @@ export function installTouchSystem({
       }
       if (pointInCircle(p.x, p.y, layout.fire)) {
         devicesSystem.touchVisual.fireUntil = performance.now() + 150;
+        hudSystem.invalidate();
         combatSystem.pressTouchFire(e.pointerId);
         return;
       }

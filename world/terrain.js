@@ -1,7 +1,8 @@
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.1.3';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.1.3';
-import { authoredYaw } from '../geometry-contract.js?v=4.1.3';
-import { ladderFrame } from '../movement-model.js?v=4.1.3';
+import { finishWalls } from './finish.js?v=4.2.0';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.2.0';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.2.0';
+import { authoredYaw } from '../geometry-contract.js?v=4.2.0';
+import { ladderFrame } from '../movement-model.js?v=4.2.0';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -193,7 +194,8 @@ export function installTerrainSystem({
       bush: [],
       rock: [],
     };
-    for (const o of objects) for (const part of naturalParts(o, baseHeight(o))) batches[part.shape].push(part);
+    for (const o of objects)
+      for (const part of naturalParts(o, baseHeight(o))) batches[part.shape].push(part);
     return [batches.trunk, batches.crown, batches.bush, batches.rock];
   }
   function naturalVisualGeometries() {
@@ -314,8 +316,13 @@ export function installTerrainSystem({
           ry: authoredYaw(part.rot),
         });
       }
-      for (const key of ['wall', 'trim', 'floor'])
-        scenerySystem.addStaticInstancedMesh(unitBox, materials[key], groups[key]);
+      for (const key of ['wall', 'trim', 'floor']) {
+        const batch = scenerySystem.addStaticInstancedMesh(unitBox, materials[key], groups[key]);
+        if (batch && key === 'wall' && !['moon', 'custom-map'].includes(mapsSystem.currentMapId)) {
+          const base = Math.min(...geometry.parts.filter((p) => p.role === 'wall').map((p) => p.bottomY));
+          finishWalls(graphicsSystem.THREE, batch.material, index, base, b.floorH || 3.2);
+        }
+      }
       trajectorySystem.mapObstacles.push({
         type: 'box',
         x: b.x,

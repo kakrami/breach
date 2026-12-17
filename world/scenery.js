@@ -1,14 +1,15 @@
-import { createLabelPicker } from '../presentation.js?v=4.1.3';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.1.3';
-import { sunlight } from '../lighting.js?v=4.1.3';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.1.3';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.1.3';
-import { createMoonSky } from '../mod-environment.js?v=4.1.3';
-import { gameModSpec } from '../game-config.js?v=4.1.3';
+import { addMeadow } from './finish.js?v=4.2.0';
+import { createLabelPicker } from '../presentation.js?v=4.2.0';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.2.0';
+import { sunlight } from '../lighting.js?v=4.2.0';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.2.0';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.2.0';
+import { createMoonSky } from '../mod-environment.js?v=4.2.0';
+import { gameModSpec } from '../game-config.js?v=4.2.0';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.1.3';
+} from '../authored-world-geometry.js?v=4.2.0';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -32,7 +33,16 @@ export function installScenerySystem({
   terrainSystem,
   rewardEffectsSystem,
 }) {
-  let worldTextureLoader, groundLight, sunField;
+  let worldTextureLoader, groundLight, sunField, panorama, scree;
+  function landscapeTexture(file, wrap) {
+    worldTextureLoader ||= new graphicsSystem.THREE.TextureLoader();
+    const t = worldTextureLoader.load('textures/' + file);
+    t.colorSpace = graphicsSystem.THREE.SRGBColorSpace;
+    t.wrapS = graphicsSystem.THREE.RepeatWrapping;
+    if (wrap) t.wrapT = t.wrapS;
+    t.userData.preserveWorldTexture = true;
+    return t;
+  }
   worldTextureLoader = null;
   scenerySystem.modSkyRoot = null;
   groundLight = null;
@@ -156,16 +166,15 @@ export function installScenerySystem({
       sunColor = moon ? 0xd3e2ff : 0xffffff;
     graphicsSystem.worldSunLight.position.set(26, 38, 18);
     if (!moon && !custom) {
-      sky = rig ? 0xf0c897 : 0xc5d9de;
-      hemiColor = 0xd7eaff;
-      groundColor = 0xa69a85;
-      hemiIntensity = 2.3;
-      sunIntensity = 3.32;
-      sunColor = 0xffe4c8;
-      groundColor = rig ? 0xb99477 : 0x9a978e;
-      fogNear = yard ? 13 : rig ? 20 : 30;
-      fogFar = yard ? 123 : rig ? 167 : 238;
-      graphicsSystem.worldSunLight.position.set(-39, 35, 24);
+      sky = rig ? 0xeec398 : 0xafa6a6;
+      hemiColor = 0xb8d6ff;
+      groundColor = 0xad9479;
+      hemiIntensity = 2.28;
+      sunIntensity = 4.48;
+      sunColor = 0xffc38b;
+      fogNear = yard ? 14 : rig ? 22 : 24;
+      fogFar = yard ? 125 : rig ? 173 : 232;
+      graphicsSystem.worldSunLight.position.set(32, 20, 49);
     }
     if (custom && !moon) {
       const e = mapsSystem.authoredEnvironment,
@@ -230,6 +239,7 @@ export function installScenerySystem({
           graphicsSystem.worldSunLight.position,
           custom ? Number(mapsSystem.authoredEnvironment.cloudAmount ?? 0.45) : 0.46,
           dark,
+          custom ? null : (panorama ??= landscapeTexture('divide.webp', false)),
         );
     graphicsSystem.scene.add(scenerySystem.modSkyRoot);
     const lightDirection = graphicsSystem.worldSunLight.position.clone();
@@ -276,6 +286,14 @@ export function installScenerySystem({
     groundLight = null;
     applyWorldEnvironment();
     addTerrain();
+    if (mapsSystem.currentMapId === 'highlands' && settingsSystem.playerSettings.graphics !== 'low')
+      addMeadow(
+        graphicsSystem.THREE,
+        graphicsSystem.worldRoot,
+        mapsSystem.terrainHeight,
+        mapsSystem.TERRAIN_SIZE * 0.49,
+        groundLight,
+      );
     addRoadsBatch();
     const wallMat = worldMat(
       rig ? 0x6d5d49 : yard ? 0x454c50 : depot ? 0x626a6e : 0xd8d4cc,
@@ -373,7 +391,8 @@ export function installScenerySystem({
           color.multiplyScalar(noise * (1 - wet * 0.18));
         } else {
           color = new graphicsSystem.THREE.Color();
-          if (h < 1.5) color.lerpColors(low, mid, graphicsSystem.THREE.MathUtils.clamp((h + 2.4) / 3.9, 0, 1));
+          if (h < 1.5)
+            color.lerpColors(low, mid, graphicsSystem.THREE.MathUtils.clamp((h + 2.4) / 3.9, 0, 1));
           else if (h < 7) color.lerpColors(mid, high, (h - 1.5) / 5.5);
           else color.lerpColors(high, peak, graphicsSystem.THREE.MathUtils.clamp((h - 7) / 6.8, 0, 1));
         }
@@ -382,6 +401,18 @@ export function installScenerySystem({
         if (h < 1.5) color.lerpColors(low, mid, graphicsSystem.THREE.MathUtils.clamp((h + 2.4) / 3.9, 0, 1));
         else if (h < 7) color.lerpColors(mid, high, (h - 1.5) / 5.5);
         else color.lerpColors(high, peak, graphicsSystem.THREE.MathUtils.clamp((h - 7) / 6.8, 0, 1));
+      }
+      if (!moon && mapsSystem.currentMapId !== 'custom-map') {
+        const zone =
+          Math.sin(0.24 * x + Math.cos(0.27 * z) * 1.1) +
+          0.71 * Math.sin(0.19 * z - 0.13 * x) +
+          0.4 * Math.cos(0.59 * x + 0.44 * z);
+        if (!depot && !rig && !yard) {
+          color.r *= 1.15;
+          color.g *= 0.86;
+          color.b *= 0.78;
+        }
+        color.multiplyScalar(1.07 + zone * 0.15);
       }
       colors.push(color.r, color.g, color.b);
     }
@@ -396,7 +427,12 @@ export function installScenerySystem({
       }),
       ground = new graphicsSystem.THREE.Mesh(geo, mat);
     ground.rotation.x = -Math.PI / 2;
-    groundLight.apply(mat);
+    groundLight.apply(
+      mat,
+      !moon && mapsSystem.currentMapId !== 'custom-map'
+        ? (scree ??= landscapeTexture('scree.webp', true))
+        : null,
+    );
     ground.receiveShadow = !identitySystem.isTouch;
     graphicsSystem.worldRoot.add(ground);
     hudSystem.labelPicker ??= createLabelPicker(graphicsSystem.THREE);
@@ -501,6 +537,19 @@ export function installScenerySystem({
           r = 0.35 + rand() * 1.2;
         x.fillRect(px, py, r, r);
       }
+    } else if (!depot && !customMaterials && mapsSystem.currentMapId !== 'custom-map') {
+      // Fine broken, wind-aligned tufts in the albedo only; no collision silhouettes.
+      for (let i = 0; i < 8300; i++) {
+        const x0 = rand() * size,
+          y0 = rand() * size;
+        x.globalAlpha = 0.1 + rand() * 0.48;
+        x.strokeStyle = rand() > 0.45 ? '#82735d' : '#f8e7b4';
+        x.lineWidth = 0.4 + rand() * 1.3;
+        x.beginPath();
+        x.moveTo(x0, y0);
+        x.lineTo(x0 + rand() * 3 - 1, y0 + rand() * 3);
+        x.stroke();
+      }
     } else {
       x.globalAlpha = depot ? 0.28 : 0.22;
       x.strokeStyle = depot ? '#575d5b' : '#758064';
@@ -563,6 +612,15 @@ export function installScenerySystem({
         const y = pos.getY(i) + 0.5,
           shade = 0.49 + 0.62 * y;
         rgb.push(shade, shade + 0.03 * (1 - y), shade + 0.1 * (1 - y));
+      }
+      geometry.setAttribute('color', new graphicsSystem.THREE.Float32BufferAttribute(rgb, 3));
+    }
+    if (!geometry.getAttribute('color') && geometry.type === 'ConeGeometry') {
+      const pos = geometry.getAttribute('position'),
+        rgb = [];
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i) + 0.5;
+        rgb.push(0.42 + y * 1.58, 0.54 + y * 1.1, 0.79 + y * 0.59);
       }
       geometry.setAttribute('color', new graphicsSystem.THREE.Float32BufferAttribute(rgb, 3));
     }

@@ -1,7 +1,7 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.3';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.1.3';
-import { GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=4.1.3';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.1.3';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.2.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.2.0';
+import { GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=4.2.0';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.2.0';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -118,7 +118,8 @@ export function installDevicesSystem({
     if (rewardsSystem.killstreakTargeting) rewardsSystem.closeKillstreakTargeting();
     devicesSystem.gamepadInput.reset();
     widgetsSystem.uiGestures.cancel();
-    for (const key of [...loadoutSystem.loadoutPreviewAdsKeys]) loadoutSystem.setLoadoutAdsPreview(key, false);
+    for (const key of [...loadoutSystem.loadoutPreviewAdsKeys])
+      loadoutSystem.setLoadoutAdsPreview(key, false);
     movementSystem.stopSlide();
     movementSystem.cancelSprint();
     touchSystem.resetTouchInput();
@@ -358,7 +359,11 @@ export function installDevicesSystem({
       chatSystem.openChat();
       return;
     }
-    if (playerSystem.hp > 0 && pressed[GAMEPAD_BUTTON.DPAD_LEFT] && playerSystem.currentWeapon === 'assault') {
+    if (
+      playerSystem.hp > 0 &&
+      pressed[GAMEPAD_BUTTON.DPAD_LEFT] &&
+      playerSystem.currentWeapon === 'assault'
+    ) {
       equipmentSystem.toggleFireMode();
       return;
     }
@@ -457,6 +462,7 @@ export function installDevicesSystem({
     devicesSystem.touchVisual = {
       jumpUntil: 0,
       fireUntil: 0,
+      leftFireUntil: 0,
       reloadUntil: 0,
       swapUntil: 0,
       modeUntil: 0,

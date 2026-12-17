@@ -1,5 +1,5 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.1.3';
-import { RELATIONSHIP, relationshipFor, relationshipColor } from '../team-model.js?v=4.1.3';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.2.0';
+import { RELATIONSHIP, relationshipFor, relationshipColor } from '../team-model.js?v=4.2.0';
 export function installMinimapSystem({
   widgetsSystem,
   mapsSystem,
@@ -389,7 +389,8 @@ export function installMinimapSystem({
     if (rulesSystem.currentGameMode() === 'moon') {
       const markers = [
         ...moonSystem.moonSupplyData.pickups.filter((item) => item.expiresAt > matchSystem.serverNow()),
-        ...(moonSystem.moonSupplyData.flyby && moonSystem.moonSupplyData.flyby.dropAt > matchSystem.serverNow()
+        ...(moonSystem.moonSupplyData.flyby &&
+        moonSystem.moonSupplyData.flyby.dropAt > matchSystem.serverNow()
           ? [
               {
                 ...moonSystem.moonSupplyData.flyby,
@@ -468,22 +469,14 @@ export function installMinimapSystem({
         sy = headingUp ? dx * sinR + dz * cosR : dz;
       c.fillText(label, cx + sx * cardinalRadius, cy + sy * cardinalRadius);
     }
-    const bottomFade = c.createLinearGradient(0, iy + ih - 25, 0, iy + ih);
-    bottomFade.addColorStop(0, 'rgba(5,9,12,0)');
-    bottomFade.addColorStop(1, 'rgba(5,9,12,.76)');
-    c.fillStyle = bottomFade;
-    c.fillRect(ix, iy + ih - 25, iw, 25);
     c.restore();
-    c.textBaseline = 'middle';
-    c.font = `900 ${r.w < 110 ? 9.5 : 10.5}px system-ui`;
-    c.textAlign = 'left';
-    c.fillStyle = 'rgba(255,255,255,.88)';
-    c.fillText(sessionSystem.currentRoom || '----', r.x + 6, r.y + r.h - 7);
-    c.textAlign = 'right';
-    c.fillStyle = 'rgba(211,222,230,.82)';
-    const humanCount = [...actorsSystem.remotes.values()].filter((v) => !v.bot).length + 1,
-      botTotal = [...actorsSystem.remotes.values()].filter((v) => v.bot).length;
-    c.fillText(`${humanCount}P · ${botTotal}B`, r.x + r.w - 6, r.y + r.h - 7);
+    c.save();
+    c.strokeStyle = 'rgba(255,255,255,.48)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.roundRect(ix + 0.5, iy + 0.5, iw - 1, ih - 1, 7);
+    c.stroke();
+    c.restore();
   }
   function drawKillFeed(c, r, now) {
     while (
@@ -498,7 +491,8 @@ export function installMinimapSystem({
     let y = r.y;
     for (const item of feedbackSystem.killFeed) {
       const h = 23,
-        localKill = item.attacker.id === identitySystem.clientId && item.victim.id !== identitySystem.clientId,
+        localKill =
+          item.attacker.id === identitySystem.clientId && item.victim.id !== identitySystem.clientId,
         localDeath = item.victim.id === identitySystem.clientId,
         weapon = `${
           WEAPON_SPECS[item.weapon]?.short ||
@@ -549,7 +543,11 @@ export function installMinimapSystem({
       c.fillStyle = victimColor;
       c.font = `${localDeath ? '1000' : '900'} 11px system-ui`;
       const victimX = r.x + 13 + aw + ww,
-        victim = chatSystem.clipHudText(c, item.victim.name || 'Player', Math.max(24, r.x + r.w - 7 - victimX));
+        victim = chatSystem.clipHudText(
+          c,
+          item.victim.name || 'Player',
+          Math.max(24, r.x + r.w - 7 - victimX),
+        );
       c.fillText(victim, victimX, y + h / 2);
       y += h + 4;
     }

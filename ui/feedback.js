@@ -1,6 +1,6 @@
-import { confirmEvent } from '../game-feel.js?v=4.1.3';
-import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=4.1.3';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.1.3';
+import { confirmEvent } from '../game-feel.js?v=4.2.0';
+import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=4.2.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.2.0';
 export function installFeedbackSystem({
   replaysSystem,
   widgetsSystem,
@@ -143,12 +143,14 @@ export function installFeedbackSystem({
   function showHitmarker(kind = 'hit') {
     const pulse = confirmEvent(feedbackSystem.hitPulse, kind, performance.now());
     if (pulse === feedbackSystem.hitPulse) return false;
+    hudSystem.invalidate();
     feedbackSystem.hitPulse = pulse;
     feedbackSystem.hitUntil = pulse.until;
     feedbackSystem.headshotUntil = kind === 'critical' ? pulse.until : 0;
     return true;
   }
   function showHurt() {
+    hudSystem.invalidate();
     feedbackSystem.hurtUntil = performance.now() + 650;
   }
   function showActionFeedback(text, control) {

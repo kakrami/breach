@@ -1,5 +1,5 @@
-import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.1.3';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.1.3';
+import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.2.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.2.0';
 export function installLibrarySystem({
   widgetsSystem,
   mapsSystem,

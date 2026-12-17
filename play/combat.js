@@ -1,4 +1,4 @@
-import { INFECTION } from '../infection-rules.js?v=4.1.3';
+import { INFECTION } from '../infection-rules.js?v=4.2.0';
 import {
   WEAPON_ORDER,
   WEAPON_SPECS,
@@ -6,9 +6,9 @@ import {
   weaponHasAttachment,
   weaponHeatAfterDelay,
   weaponHeatAfterShot,
-} from '../game-config.js?v=4.1.3';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.1.3';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.1.3';
+} from '../game-config.js?v=4.2.0';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.2.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.2.0';
 export function installCombatSystem({
   graphicsSystem,
   rulesSystem,

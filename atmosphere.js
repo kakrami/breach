@@ -35,12 +35,14 @@ function noiseTexture(T) {
   clouds.needsUpdate = true;
   return clouds;
 }
-export function createSky(T, color, sun, amount = 0.45, dark = false) {
+export function createSky(T, color, sun, amount = 0.45, dark = false, panorama = null) {
   const mat = new T.ShaderMaterial({
     side: T.BackSide,
+    defines: panorama ? { RIDGELINE: 1 } : {},
     depthWrite: false,
     toneMapped: false,
     uniforms: {
+      ridges: { value: panorama },
       haze: { value: new T.Color(color) },
       keyDir: { value: sun.clone().normalize() },
       cloudOffset: { value: 0 },
@@ -57,7 +59,7 @@ export function createSky(T, color, sun, amount = 0.45, dark = false) {
     fragmentShader: `varying vec3 ray;
       uniform vec3 haze,keyDir;
       uniform float coverage,daylight,cloudOffset;
-      uniform sampler2D cloudField;
+      uniform sampler2D cloudField, ridges;
       void main(){
         vec3 d=normalize(ray);
         float h=max(.0,d.y);
@@ -73,6 +75,25 @@ export function createSky(T, color, sun, amount = 0.45, dark = false) {
         shade*=mix(vec3(1.),vec3(.68,.77,.86),smoothstep(.50,.78,n)*daylight);
         shade+=sunlight*pow(facing,5.)*(1.-density)*.65;
         rgb=mix(rgb,shade,density*.87);
+        #ifdef RIDGELINE
+          float az=atan(d.z,d.x)/6.2831853+.5;
+          float elevation=atan(d.y,length(d.xz));
+          float halo=pow(facing,8.);
+          vec3 dry=mix(vec3(.81,.46,.32),vec3(.075,.165,.275),smoothstep(.05,.68,h));
+          dry=mix(dry,vec3(.017,.064,.145),smoothstep(.63,1.,h));
+          float cloud=texture2D(cloudField,uv*vec2(1.1,2.2)+.18).r;
+          float cloudBody=smoothstep(.42,.68,.6*n+.4*cloud)*smoothstep(.02,.24,h);
+          vec3 bank=mix(vec3(.88,.57,.42),vec3(.19,.215,.30),smoothstep(.51,.65,n));
+          bank+=vec3(1.,.37,.095)*halo*.78;
+          vec3 sunset=mix(dry,bank,cloudBody*.95);
+          sunset+=vec3(1.,.48,.14)*(.4*halo+.85*pow(facing,52.)+.8*pow(facing,600.));
+          sunset+=vec3(1.,.88,.6)*2.*smoothstep(.99952,.99967,facing);
+          rgb=mix(rgb,sunset,daylight);
+          vec4 rangeColor=texture2D(ridges,vec2(az,clamp((elevation+.052)*1.56,.002,.998)));
+          vec3 relief=rangeColor.rgb*mix(vec3(.14,.23,.34),vec3(1.),daylight);
+          relief+=vec3(.29,.102,.032)*pow(facing,22.)*daylight;
+          rgb=mix(rgb,relief,rangeColor.a);
+        #endif
         gl_FragColor=vec4(rgb,1.);
         #include <colorspace_fragment>
       }`,
@@ -168,8 +189,24 @@ export function createGroundLight(T, size, colliders, height, sun) {
   return {
     map,
     strength,
-    apply(mat) {
+    apply(mat, detail = null) {
       mat.onBeforeCompile = (shader) => {
+        if (detail) {
+          shader.uniforms.grit = { value: detail };
+          shader.fragmentShader =
+            'uniform sampler2D grit;\n' +
+            shader.fragmentShader.replace(
+              '#include <map_fragment>',
+              `#include <map_fragment>
+            vec2 field = floorPos * 6.7;
+            vec3 stone = texture2D(grit,field).rgb;
+            float grain = texture2D(grit,mat2(.81,.59,-.59,.81)*field*8.7).r;
+            float bed = texture2D(grit,field*.37).g;
+            float ochre = smoothstep(.32,.62,stone.r*.57+bed*.43+(grain-.5)*.18);
+            diffuseColor.rgb*=mix(vec3(.35,.55,.66),vec3(1.38,1.02,.78),ochre)*(.34+grain*1.32);
+            `,
+            );
+        }
         shader.uniforms.floorMask = { value: map };
         shader.uniforms.floorStrength = strength;
         shader.uniforms.floorWidth = { value: size };
@@ -186,7 +223,7 @@ export function createGroundLight(T, size, colliders, height, sun) {
             '#include <map_fragment>\ndiffuseColor.rgb*=1.-vec3(1.,.90,.72)*floorStrength*(1.-texture2D(floorMask,floorPos).r);',
           );
       };
-      mat.customProgramCacheKey = () => 'breach-floor-1';
+      mat.customProgramCacheKey = () => (detail ? 'breach-scree' : 'breach-floor-1');
     },
   };
 }

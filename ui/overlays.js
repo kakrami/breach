@@ -1,16 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.1.3';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.2.0';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.1.3';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.1.3';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.1.3';
-import { loadoutClassById, KILLSTREAK_SPECS, normalizeKillstreakSelection } from '../game-config.js?v=4.1.3';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.1.3';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.1.3';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.1.3';
+} from '../match-menu-ui.js?v=4.2.0';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.2.0';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.2.0';
+import {
+  loadoutClassById,
+  KILLSTREAK_SPECS,
+  normalizeKillstreakSelection,
+} from '../game-config.js?v=4.2.0';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.2.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.2.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.2.0';
 export function installOverlaysSystem({
   replaysSystem,
   widgetsSystem,
@@ -292,9 +296,23 @@ export function installOverlaysSystem({
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = '800 11px system-ui';
-    c.shadowColor = 'rgba(0,0,0,.85)';
-    c.shadowBlur = 3;
+    const hp = Math.max(0, Math.min(100, Math.ceil(playerSystem.hp)));
+    const tone = hp < 30 ? '#ff7769' : hp < 60 ? '#ffcb73' : tuningSystem.HUD_ACCENT;
+    reticleSystem.roundRect(c, r.x, r.y + 2, r.w, r.h - 2, 6, 'rgba(9,16,22,.72)', 'rgba(240,245,255,.2)');
+    c.font = '900 11px system-ui';
+    c.fillStyle = '#fff';
+    c.fillText(hp, r.x + 27, r.y + 13);
+    c.fillStyle = tone;
+    c.fillRect(r.x + 6, r.y + 12, 8, 2);
+    c.fillRect(r.x + 9, r.y + 9, 2, 8);
+    const width = (r.w - 48) / 5;
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = 'rgba(255,255,255,.19)';
+      c.fillRect(r.x + 42 + i * width, r.y + 10, width - 2, 5);
+      c.fillStyle = tone;
+      c.fillRect(r.x + 42 + i * width, r.y + 10, (width - 2) * Math.max(0, Math.min(1, hp / 20 - i)), 5);
+    }
+    c.font = '800 10px system-ui';
     equipped.forEach((kind, index) => {
       const slot = r.slots[index],
         ready = rewardsSystem.killstreakStatus.available.includes(kind),
@@ -311,12 +329,22 @@ export function installOverlaysSystem({
                 : KILLSTREAK_SPECS[kind].short;
       const x = slot.x + slot.w / 2,
         bottom = slot.y + slot.h;
-      c.fillStyle = ready ? tuningSystem.HUD_ACCENT : '#8c99a3';
-      c.fillText(label, x, bottom - 10);
-      if (selected) {
+      const progress = Math.min(
+        1,
+        (rewardsSystem.killstreakStatus.streak || 0) / KILLSTREAK_SPECS[kind].kills,
+      );
+      if (ready) {
         c.fillStyle = tuningSystem.HUD_ACCENT;
-        c.fillRect(x - 10, bottom - 3, 20, 2);
+        c.fillRect(x - 19, bottom - 22, 38, 19);
+      } else {
+        c.fillStyle = 'rgba(255,255,255,.16)';
+        c.fillRect(x - 16, bottom - 6, 32, 2);
+        c.fillStyle = tuningSystem.HUD_ACCENT;
+        c.fillRect(x - 16, bottom - 6, 32 * progress, 2);
       }
+      c.fillStyle = ready ? '#111820' : '#d2d8de';
+      c.fillText(label, x, bottom - 13, 35);
+      if (selected) c.fillRect(x - 10, bottom - 6, 20, 2);
     });
     c.restore();
   }
@@ -500,7 +528,14 @@ export function installOverlaysSystem({
       hurtPulse = now < feedbackSystem.hurtUntil ? Math.max(0, (feedbackSystem.hurtUntil - now) / 700) : 0,
       damageAlpha = Math.min(0.82, missingHealth * 0.58 + hurtPulse * 0.38);
     if (damageAlpha > 0.01) {
-      const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.1, w / 2, h / 2, Math.max(w, h) * 0.72);
+      const g = c.createRadialGradient(
+        w / 2,
+        h / 2,
+        Math.min(w, h) * 0.1,
+        w / 2,
+        h / 2,
+        Math.max(w, h) * 0.72,
+      );
       g.addColorStop(0, 'rgba(255,18,40,0)');
       g.addColorStop(0.58, `rgba(255,18,40,${damageAlpha * 0.12})`);
       g.addColorStop(0.82, `rgba(185,0,22,${damageAlpha * 0.42})`);
