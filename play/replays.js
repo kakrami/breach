@@ -1,3 +1,4 @@
+import { recoil } from '../carry.js?v=4.3.0';
 import {
   resolveWeaponRules,
   REPLAY_PRE_MS,
@@ -7,14 +8,14 @@ import {
   REPLAY_FINAL_SLOW_RATE,
   WEAPON_SPECS,
   CROUCH_HEIGHT,
-} from '../game-config.js?v=4.2.0';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.2.0';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.2.0';
-import { poseWeaponModel } from '../weapon-models.js?v=4.2.0';
-import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.2.0';
-import { actorScale } from '../actor-rules.js?v=4.2.0';
-import { normalizeTeam } from '../team-model.js?v=4.2.0';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.2.0';
+} from '../game-config.js?v=4.3.0';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.3.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.3.0';
+import { poseWeaponModel } from '../weapon-models.js?v=4.3.0';
+import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.3.0';
+import { actorScale } from '../actor-rules.js?v=4.3.0';
+import { normalizeTeam } from '../team-model.js?v=4.3.0';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.3.0';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {
@@ -171,6 +172,7 @@ export function installReplaysSystem({
       dead: playerSystem.hp <= 0,
       weapon: WEAPON_SPECS[playerSystem.currentWeapon] ? playerSystem.currentWeapon : 'pistol',
       ads: !!opticsSystem.adsWanted,
+      aimBlend: opticsSystem.adsBlend,
       crouched: !!movementSystem.crouched,
       sprinting: !!movementSystem.sprinting,
       sliding: !!movementSystem.sliding,
@@ -198,6 +200,7 @@ export function installReplaysSystem({
       slideBlend: r.slideBlend,
       sprintBlend: r.sprintBlend,
       poseLower: r.poseLower || 0,
+      aimBlend: r.aimBlend ?? +!!r.ads,
       x: Number(r.group?.position?.x) || 0,
       y: Number(r.group?.position?.y) || 0,
       z: Number(r.group?.position?.z) || 0,
@@ -376,6 +379,7 @@ export function installReplaysSystem({
         drive: mixDrive(av.drive, bv.drive, t),
         gait: mixPose('gait'),
         poseLower: mixPose('poseLower'),
+        aimBlend: mixPose('aimBlend', 'ads'),
         crouchBlend: mixPose('crouchBlend', 'crouched'),
         slideBlend: mixPose('slideBlend', 'sliding'),
         sprintBlend: mixPose('sprintBlend', 'sprinting'),
@@ -473,9 +477,9 @@ export function installReplaysSystem({
     avatarsSystem.applyDeathPose(r, actor.dead, elapsed, 0);
     r.model.scale.y = actorScale(r);
     const view = r.weaponViews[actor.weapon];
+    const pose = view ? replayWeaponPose(actor) : null;
     if (view) {
-      const gun = r[actor.weapon],
-        pose = replayWeaponPose(actor);
+      const gun = r[actor.weapon];
       gun.rotation.set(0, 0, 0);
       poseWeaponModel(view, pose);
       if (actor.weapon === 'akimbo1887')
@@ -497,7 +501,12 @@ export function installReplaysSystem({
           component.lever.rotation.x = -cycle.lever;
         }
     }
-    avatarsSystem.updateOperatorPose(r, replaysSystem.replayPlayback?.playAt ?? performance.now(), actor);
+    avatarsSystem.updateOperatorPose(
+      r,
+      replaysSystem.replayPlayback?.playAt ?? performance.now(),
+      actor,
+      pose,
+    );
   }
   function restoreRemoteAfterReplay(r) {
     if (!r?.group) return;
@@ -729,7 +738,7 @@ export function installReplaysSystem({
       age = event?.weapon === weapon ? at - event.at : Infinity,
       total = rules.reloadMs,
       reload =
-        actor.reloadAt > at
+        actor.reloadAt > at && (!actor.reloadWeapon || actor.reloadWeapon === weapon)
           ? graphicsSystem.THREE.MathUtils.clamp(
               (at - (actor.reloadStartedAt || actor.reloadAt - total)) / total,
               0,
@@ -755,6 +764,7 @@ export function installReplaysSystem({
         : null;
     return {
       shot,
+      kick: recoil(age),
       reload,
       empty: actor.ammoCount === 0,
       loaded: actor.ammoCount !== 0,

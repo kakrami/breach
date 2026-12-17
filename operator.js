@@ -1,4 +1,6 @@
-import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=4.2.0';
+import { headgear, fieldKit } from './operator-kit.js?v=4.3.0';
+import { handTransfer, placeWeapon } from './carry.js?v=4.3.0';
+import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=4.3.0';
 // One indexed skin per operator. Cloth blends across the joints. All
 // operators using the same uniform and detail tier share immutable buffers.
 const cache = new Map();
@@ -34,10 +36,16 @@ function tailor(T, offsets, uniform, infected, far) {
     finish = [];
   const character = offsets.length > 1;
   const palette = {
+    hood: [uniform.base, TILE.cloth, 0.93, 0.01],
     twill: [uniform.base, TILE.cloth, 0.91, 0.01],
     reinforced: [uniform.dark, TILE.cloth, 0.83, 0.03],
     helmet: [uniform.dark, TILE.plain, 0.58, 0.22],
-    lens: [infected ? 0xff7130 : 0x73c4e0, infected ? TILE.plain : TILE.glass, 0.16, 0.34],
+    lens: [
+      infected ? 0xff7130 : uniform.pattern === 'woodland' ? 0x4f8c93 : 0xe7a251,
+      infected ? TILE.plain : TILE.glass,
+      0.16,
+      0.34,
+    ],
     carbon: [0x232c32, TILE.pad, 0.72, 0.08],
     inset: [0x121a21, TILE.hide, 0.89, 0.03],
     badge: [
@@ -75,8 +83,10 @@ function tailor(T, offsets, uniform, infected, far) {
     const [tone, tile, r, m] = palette[paint],
       origin = offsets[j],
       start = positions.length / 3;
-    const n = far ? 6 : segments || (roundness === 1 ? 12 : 8);
-    if (far && bend) {
+    const hood = paint === 'hood';
+    const n = far ? (hood ? 12 : 6) : segments || (roundness === 1 ? 12 : 8);
+    if (far && hood) rings = [rings[0], rings[2], rings[5], rings[7], rings.at(-1)];
+    else if (far && bend) {
       const mid = rings.findIndex((r) => r[0] === bend[2]);
       rings = [rings[0], rings[mid - 2], rings[mid], rings[mid + 2], rings.at(-1)];
     } else if (far && rings.length > 4)
@@ -110,13 +120,18 @@ function tailor(T, offsets, uniform, infected, far) {
             : 0;
         if (character && !far) {
           fold += crease * (0.64 * a + 0.28 * b + 0.28 * Math.sin(angle * 3 + j));
-          if (paint === 'lens') fold += 0.013 * a * a - 0.003 * Math.abs(b);
+          if (paint === 'lens') fold += 0.005 * a * a - 0.003 * Math.abs(b);
+        }
+        if (hood) {
+          const u = Math.max(0, Math.min(1, (-b - 0.42) * 2.55));
+          const hem = u * u * (3 - 2 * u);
+          fold = fold * (1 - hem) + 0.238 * hem * (1 - v);
         }
         positions.push(origin.x + x + dx + a * w * 0.5, origin.y + y + fold, origin.z + z + dz + b * d * 0.5);
         let occlusion = (0.76 + 0.24 * Math.sin(0.38 + v * 2.2)) * shade;
-        if (character && paint === 'twill') occlusion *= 0.93 + 0.07 * Math.cos(3 * angle + k * 0.5);
+        if (character && paint === 'twill') occlusion *= 0.86 + 0.14 * Math.cos(3 * angle + k * 0.5);
         colors.push(tone[0] * occlusion, tone[1] * occlusion, tone[2] * occlusion);
-        const cloth = paint === 'twill' || paint === 'reinforced';
+        const cloth = hood || paint === 'twill' || paint === 'reinforced';
         const u = cloth
           ? Math.acos(Math.cos(angle - 0.58)) / Math.PI
           : paint === 'sleeve'
@@ -136,8 +151,10 @@ function tailor(T, offsets, uniform, infected, far) {
           b = row + ((i + 1) % n);
         indices.push(a, b, b + n, a, b + n, a + n);
       }
-    for (let i = 1; i < n - 1; i++)
-      indices.push(start, start + i + 1, start + i, last, last + i, last + i + 1);
+    for (let i = 1; i < n - 1; i++) {
+      if (!hood) indices.push(start, start + i + 1, start + i);
+      indices.push(last, last + i, last + i + 1);
+    }
   }
   function panel(j, x, y, z, w, h, d, paint) {
     // Thin tabs need only four corners per face.
@@ -270,8 +287,8 @@ function skin(T, uniform, infected, far) {
   );
   panel(0, 0, 0.044, -0.161, 0.09, 0.056, 0.022, 'shell');
   panel(1, 0, 0.346, -0.198, 0.143, 0.043, 0.013, far ? 'badge' : 'insignia');
-  // Three chevrons across the back identify the operator at both detail tiers.
-  for (let i = -1; i <= 1; i++) panel(1, i * 0.044, 0.292, 0.269, 0.024, 0.067, 0.009, 'badge');
+  fieldKit(loft, panel, uniform.pattern === 'woodland', far);
+  if (far) panel(1, 0, 0.294, 0.232, 0.152, 0.042, 0.012, 'badge');
   if (!far) {
     panel(0, 0, 0.043, -0.174, 0.048, 0.029, 0.008, 'steel');
     // Rear yoke, handle, bound pocket edges, stitched identity patch.
@@ -290,7 +307,7 @@ function skin(T, uniform, infected, far) {
       0.32,
       10,
     );
-    panel(1, 0, 0.295, 0.265, 0.174, 0.053, 0.009, 'insignia');
+
     panel(1, 0, 0.232, 0.266, 0.26, 0.012, 0.011, 'seal');
     panel(1, 0, 0.102, 0.228, 0.246, 0.021, 0.017, 'web');
     for (let i = 0; i < 3; i++) {
@@ -316,7 +333,7 @@ function skin(T, uniform, infected, far) {
     for (const s of [-1, 1]) {
       loft(
         1,
-        s * 0.15,
+        s * 0.131,
         -0.122,
         'reinforced',
         [
@@ -350,189 +367,12 @@ function skin(T, uniform, infected, far) {
     }
   }
 
-  // Cloth collar, balaclava and contoured visor below the brow.
-  loft(1, 0, 0, 'inset', [
-    [0.441, 0.171, 0.166],
-    [0.49, 0.2, 0.18],
-    [0.542, 0.169, 0.159],
-    [0.6, 0.151, 0.153],
-  ]);
-  loft(
-    1,
-    0,
-    0,
-    'reinforced',
-    [
-      [0.425, 0.256, 0.243],
-      [0.46, 0.278, 0.263],
-      [0.483, 0.255, 0.239],
-      [0.501, 0.25, 0.231],
-      [0.532, 0.206, 0.201],
-    ],
-    0.82,
-  );
-  loft(
-    2,
-    0,
-    -0.018,
-    'inset',
-    [
-      [-0.074, 0.112, 0.126, -0.022],
-      [-0.032, 0.154, 0.181, -0.019],
-      [0.027, 0.193, 0.213],
-      [0.093, 0.212, 0.225],
-      [0.165, 0.197, 0.215],
-    ],
-    1,
-    12,
-  );
-  loft(
-    2,
-    0,
-    -0.059,
-    'seal',
-    [
-      [0.023, 0.133, 0.154],
-      [0.039, 0.201, 0.183],
-      [0.09, 0.232, 0.183],
-      [0.118, 0.221, 0.169],
-    ],
-    0.77,
-    12,
-  );
-  loft(
-    2,
-    0,
-    -0.086,
-    'lens',
-    [
-      [0.045, 0.145, 0.17],
-      [0.055, 0.212, 0.184],
-      [0.077, 0.231, 0.193],
-      [0.092, 0.231, 0.193],
-      [0.108, 0.218, 0.184],
-    ],
-    0.76,
-    16,
-  );
-  loft(
-    2,
-    0,
-    -0.099,
-    'rubber',
-    [
-      [-0.061, 0.091, 0.086, -0.005],
-      [-0.029, 0.146, 0.112, -0.003],
-      [0.013, 0.167, 0.117],
-      [0.041, 0.116, 0.127],
-      [0.066, 0.041, 0.093, -0.014],
-    ],
-    0.66,
-    12,
-  );
-  // Rounded shell with a lowered nape and a projecting brow.
-  loft(
-    2,
-    0,
-    0.002,
-    'helmet',
-    [
-      [0.079, 0.186, 0.217, 0.017],
-      [0.106, 0.238, 0.275],
-      [0.131, 0.228, 0.269, -0.005],
-    ],
-    0.89,
-    12,
-  );
-  loft(
-    2,
-    0,
-    0,
-    'twill',
-    [
-      [0.114, 0.251, 0.299, -0.006],
-      [0.141, 0.26, 0.31, -0.007],
-      [0.173, 0.249, 0.287],
-      [0.204, 0.207, 0.25],
-      [0.231, 0.153, 0.185],
-      [0.246, 0.091, 0.117],
-      [0.251, 0.035, 0.049],
-    ],
-    0.94,
-    16,
-  );
-  if (!far) {
-    loft(
-      2,
-      0,
-      -0.016,
-      'shell',
-      [
-        [0.106, 0.244, 0.294],
-        [0.115, 0.26, 0.325],
-        [0.124, 0.256, 0.32],
-      ],
-      0.78,
-      12,
-    );
-    loft(
-      2,
-      0,
-      -0.154,
-      'shell',
-      [
-        [0.116, 0.068, 0.037],
-        [0.141, 0.068, 0.038],
-        [0.186, 0.048, 0.027, 0.021],
-      ],
-      0.42,
-    );
-    panel(2, 0, 0.143, -0.173, 0.034, 0.033, 0.011, 'seal');
-    panel(2, 0, 0.149, -0.18, 0.022, 0.004, 0.005, 'steel');
-    panel(2, 0, 0.137, 0.15, 0.115, 0.043, 0.021, 'web');
-    panel(2, 0, 0.137, 0.161, 0.044, 0.009, 0.006, 'badge');
-    loft(
-      2,
-      0,
-      -0.148,
-      'carbon',
-      [
-        [-0.048, 0.051, 0.015],
-        [-0.026, 0.086, 0.027],
-        [0.011, 0.077, 0.032],
-        [0.03, 0.036, 0.023],
-      ],
-      0.55,
-    );
-    for (let k = 0; k < 3; k++) panel(2, 0, -0.026 + k * 0.012, -0.166, 0.053, 0.004, 0.005, 'seal');
-  }
+  headgear(loft, panel, uniform.pattern, far);
   for (const s of [-1, 1]) {
     const arm = s < 0 ? 3 : 5,
       leg = s < 0 ? 7 : 10,
       elbow = s < 0 ? 13 : 14,
       knee = s < 0 ? 15 : 16;
-    loft(
-      2,
-      s * 0.113,
-      0.001,
-      'shell',
-      [
-        [0.002, 0.026, 0.05],
-        [0.018, 0.05, 0.083],
-        [0.077, 0.054, 0.092],
-        [0.102, 0.035, 0.067],
-      ],
-      0.77,
-      10,
-    );
-    if (!far) {
-      panel(2, s * 0.138, 0.051, 0, 0.012, 0.047, 0.06, 'helmet');
-      panel(2, s * 0.125, 0.127, 0.002, 0.018, 0.034, 0.144, 'shell');
-      panel(2, s * 0.135, 0.127, 0.01, 0.005, 0.009, 0.079, 'strap');
-      panel(2, s * 0.145, 0.056, 0.003, 0.005, 0.01, 0.032, 'badge');
-      panel(2, s * 0.085, 0.017, -0.092, 0.021, 0.026, 0.043, 'web');
-      panel(2, s * 0.112, 0.087, -0.036, 0.012, 0.032, 0.109, 'strap');
-    }
     // Seamless cuffs run from the wrist through the elbow to the shoulder.
     loft(
       arm,
@@ -563,7 +403,7 @@ function skin(T, uniform, infected, far) {
     );
     loft(
       arm,
-      s * 0.011,
+      s * 0.009,
       0,
       'reinforced',
       [
@@ -572,18 +412,19 @@ function skin(T, uniform, infected, far) {
         [-0.033, 0.188, 0.201],
         [0.015, 0.181, 0.185],
         [0.059, 0.143, 0.152],
-        [0.078, 0.084, 0.092],
+        [0.078, 0.084, 0.092, 0, -s * 0.021],
       ],
       0.89,
       10,
     );
+    // Rounded deltoid stays on the sleeve as the arm reaches across the chest.
     loft(
       arm,
       0,
       0,
       'web',
       [
-        [-0.168, 0.167, 0.181],
+        [-0.168, 0.172, 0.187],
         [-0.14, 0.17, 0.188],
       ],
       1,
@@ -682,7 +523,9 @@ function skin(T, uniform, infected, far) {
       panel(arm, s * 0.096, -0.053, 0, 0.017, 0.099, 0.117, 'shell');
       panel(arm, s * 0.106, -0.054, 0, 0.006, 0.078, 0.098, 'rubber');
       for (let k = -1; k <= 1; k++) panel(arm, s * 0.11, -0.054, k * 0.022, 0.006, 0.043, 0.012, 'badge');
-      panel(arm + 1, s * 0.059, -0.245, 0, 0.024, 0.037, 0.056, 'steel');
+      panel(arm + 1, s * 0.056, -0.242, 0, 0.024, 0.047, 0.068, 'shell');
+      panel(arm + 1, s * 0.069, -0.242, 0, 0.006, 0.036, 0.054, 'inset');
+      panel(arm + 1, s * 0.073, -0.24, 0, 0.004, 0.009, 0.034, 'badge');
       loft(
         elbow,
         0,
@@ -697,8 +540,23 @@ function skin(T, uniform, infected, far) {
         0.76,
         6,
       );
-      for (let k = 0; k < 4; k++)
-        panel(arm + 1, s * 0.036, -0.344 + k * 0.021, -0.007, 0.039, 0.019, 0.092, 'boot');
+      for (let k = 0; k < 4; k++) {
+        const y = -0.343 + k * 0.021;
+        loft(
+          arm + 1,
+          s * 0.036,
+          -0.01,
+          'boot',
+          [
+            [y - 0.01, 0.028, 0.066],
+            [y - 0.006, 0.043, 0.094],
+            [y + 0.006, 0.043, 0.092],
+            [y + 0.01, 0.028, 0.073],
+          ],
+          0.46,
+          6,
+        );
+      }
       panel(arm + 1, -s * 0.04, -0.302, -0.034, 0.038, 0.065, 0.045, 'rubber');
       loft(leg, 0, 0, 'web', [
         [-0.299, 0.19, 0.211, -0.006],
@@ -845,17 +703,28 @@ export function createHands(T, side) {
     [0.31, 0.091, 0.094],
     [0.45, 0.092, 0.094],
   ]);
+  // Bound wrist cuff. Bevel the edges so light catches the fold during reload.
+  sleeve.loft(0, 0, 0, 'reinforced', [
+    [0.215, 0.108, 0.116],
+    [0.248, 0.117, 0.119],
+    [0.264, 0.103, 0.11],
+    [0.289, 0.105, 0.109],
+  ]);
   sleeve.loft(0, 0, 0, 'web', [
-    [0.269, 0.105, 0.102],
-    [0.364, 0.104, 0.104],
+    [0.269, 0.108, 0.11],
+    [0.276, 0.117, 0.115],
+    [0.29, 0.11, 0.113],
+    [0.347, 0.108, 0.112],
+    [0.36, 0.114, 0.116],
+    [0.371, 0.095, 0.099],
   ]);
   sleeve.loft(0, 0, 0, 'rubber', [
     [0.366, 0.091, 0.094],
     [0.496, 0.088, 0.087],
   ]);
   sleeve.loft(0, 0, 0, 'band', [
-    [0.293, 0.106, 0.105],
-    [0.311, 0.106, 0.105],
+    [0.293, 0.111, 0.116],
+    [0.311, 0.111, 0.116],
   ]);
   sleeve.loft(0, 0, 0, 'strap', [
     [-0.19, 0.134, 0.135],
@@ -867,6 +736,11 @@ export function createHands(T, side) {
   ]);
   sleeve.panel(0, 0, 0.033, -0.052, 0.082, 0.345, 0.026, 'guard');
   sleeve.panel(0, 0, 0.042, -0.066, 0.062, 0.204, 0.008, 'strap');
+  // The forearm axis points along +Y, with the outside of the wrist toward +Z.
+  sleeve.panel(0, 0, 0.31, 0.05, 0.078, 0.106, 0.024, 'inset');
+  sleeve.panel(0, 0, 0.31, 0.065, 0.066, 0.087, 0.012, 'shell');
+  sleeve.panel(0, 0, 0.31, 0.072, 0.057, 0.066, 0.006, 'seal');
+  for (const k of [-1, 0, 1]) sleeve.panel(0, k * 0.014, 0.31, 0.076, 0.007, 0.04, 0.003, 'band');
   hand.loft(
     0,
     0,
@@ -1008,12 +882,23 @@ function reachHeight(f, offset, depth) {
 }
 // Two-link reach in torso space. The first-person art already has hand
 // anchors. Reuse them for the remote skin, including moving child nodes.
-function reachGrip(b, arm, elbow, anchor, model, side, held) {
+function anchorPoint(out, anchor, model) {
+  out.set(0, 0, 0);
+  for (let node = anchor; node && node !== model; node = node.parent)
+    out.multiply(node.scale).applyQuaternion(node.quaternion).add(node.position);
+  return out;
+}
+function reachGrip(b, arm, elbow, anchor, model, side, held, transfer) {
   if (!anchor) return;
   const { goal, axis, pole, upper, down, inverse } = b;
-  goal.set(0, 0, 0);
-  for (let node = anchor; node && node !== model; node = node.parent)
-    goal.multiply(node.scale).applyQuaternion(node.quaternion).add(node.position);
+  anchorPoint(goal, anchor, model);
+  const target = side < 0 ? held.userData.fpReloadLeft : held.userData.fpReloadRight;
+  if (target && transfer) {
+    goal.lerp(anchorPoint(axis, target, model), transfer);
+    const arc = 4 * transfer * (1 - transfer);
+    goal.x += side * 0.051 * arc;
+    goal.y -= 0.034 * arc;
+  }
   goal
     .sub(b.hips.position)
     .sub(b.body.position)
@@ -1022,12 +907,13 @@ function reachGrip(b, arm, elbow, anchor, model, side, held) {
     .sub(arm.position);
   // Solve along the prop axis in torso space so a leaning character
   // can draw the supporting hand closer without lifting it off the prop.
-  const reach = 0.592;
+  const reach = 0.613;
   if (side < 0 && goal.lengthSq() > reach * reach) {
     axis.set(0, 0, 1).applyQuaternion(held.quaternion).applyQuaternion(inverse).normalize();
     const along = goal.dot(axis);
     const disc = along * along + reach * reach - goal.lengthSq();
-    if (along < 0) goal.addScaledVector(axis, Math.min(0.36, -along - Math.sqrt(Math.max(0, disc))));
+    if (along < 0)
+      goal.addScaledVector(axis, Math.min(0.36, -along - Math.sqrt(Math.max(0, disc))) * (1 - transfer));
   }
   if (goal.lengthSq() < 1e-6) return;
   axis.copy(goal).normalize();
@@ -1047,13 +933,36 @@ function reachGrip(b, arm, elbow, anchor, model, side, held) {
 export function poseOperator(
   r,
   now,
-  { crouch, slide, run, speed, phase, action, air, special, pitch, zombie, dead, weapon, aim, drive },
+  {
+    crouch,
+    slide,
+    run,
+    speed,
+    phase,
+    action,
+    air,
+    special,
+    pitch,
+    zombie,
+    dead,
+    weapon,
+    aim,
+    drive,
+    reload = 0,
+    kick = 0,
+    empty = false,
+  },
 ) {
   const b = r.rig;
   if (dead) speed = 0;
   const climbL = special ? b.legL.rotation.x : 0,
     climbR = special ? b.legR.rotation.x : 0;
   const gait = dead || special ? null : drive;
+  const armed = !(dead || special || zombie);
+  const loading = Math.sin(Math.PI * reload);
+  const ads = armed ? Number(aim || 0) * (1 - loading) * (1 - Math.min(1, action * 4)) : 0;
+  const carry = armed ? run * (1 - ads) * (1 - loading) : 0;
+  const elevation = Math.max(-1.12, Math.min(1.12, pitch));
   const squat = Math.max(crouch, slide);
   const clock = gait ? gait.cycle * Math.PI * 2 : phase;
   const grounded = gait ? 1 - gait.air : air ? 0 : 1;
@@ -1069,10 +978,15 @@ export function poseOperator(
   // Static and special poses are also valid before the first network sample.
   const l = gait?.left || { x: -0.15, z: air ? -0.2 : -0.06, h: air ? 0.2 : 0, toe: 0 };
   const rFoot = gait?.right || { x: 0.15, z: air ? 0.15 : 0.06, h: air ? 0.13 : 0, toe: 0 };
-  const shift = -0.033 * plant + side * weight * 0.037;
+  const settle = armed ? (1 - weight) * grounded * (1 - squat) : 0;
+  const shift = -0.033 * plant + side * weight * 0.037 + 0.026 * settle;
   const depth = 0.153 * squat + 0.03 * landing - 0.03 * forward * weight;
   const base =
-    0.876 - 0.474 * squat - (0.057 * weight + 0.049 * pace + 0.111 * landing) * (1 - 0.88 * squat) + lift;
+    0.876 -
+    0.022 * settle -
+    0.474 * squat -
+    (0.057 * weight + 0.049 * pace + 0.111 * landing) * (1 - 0.88 * squat) +
+    lift;
   const height = Math.min(
     base,
     reachHeight(l, shift - 0.122, depth),
@@ -1082,26 +996,43 @@ export function poseOperator(
   const breath = Math.sin(now * 0.0024 + b.phaseOffset) * 0.012 * (1 - speed) * grounded;
   const lean = r.boss
     ? 0
-    : -0.078 - 0.514 * squat - 0.103 * run - 0.083 * forward * weight - 0.19 * landing + breath;
+    : -0.14 -
+      0.396 * squat -
+      0.18 * carry -
+      0.074 * forward * weight -
+      0.19 * landing +
+      breath +
+      0.035 * kick -
+      0.07 * ads +
+      0.19 * elevation +
+      0.235 * slide;
   // Counterbalance a planted outside foot and absorb landing through the shoulders.
   const bank = -0.16 * side * weight + 0.074 * turn - (0.026 + 0.024 * pace) * plant;
   b.body.position.y = 0.06 - 0.025 * landing - 0.012 * weight * Math.cos(2 * clock);
-  const twist = (0.096 + 0.053 * pace) * stride * forward + 0.14 * side * weight - 0.17 * turn;
-  b.body.rotation.set(lean + (special ? -0.2 : 0), twist, bank);
+  const twist =
+    (armed ? -0.294 - 0.078 * ads + 0.175 * loading : 0) +
+    (1 - 0.64 * ads) * ((0.113 + 0.084 * pace) * stride * forward + 0.14 * side * weight - 0.17 * turn);
+  // Slide the clavicles rather than rotating both shoulders around a fixed point.
+  b.armL.position.set(-0.231, 0.402 + 0.018 * ads, armed ? -0.043 - 0.036 * ads - 0.023 * loading : 0);
+  b.armR.position.set(0.231, 0.402 + 0.022 * ads, armed ? -0.019 + 0.022 * kick : 0);
+  b.head.position.set(0.034 * ads, 0.57 - 0.024 * ads - 0.01 * loading, -0.04 * ads - 0.014 * loading);
+  b.body.rotation.set(lean + (special ? -0.2 : 0), twist, bank, 'ZXY');
   b.head.rotation.set(
-    -lean * 0.73 + Math.max(-0.64, Math.min(0.64, pitch)) * 0.72,
-    -twist * 0.8,
-    -bank * 0.75,
+    0.87 * elevation - 0.032 - 0.35 * loading - 0.032 * landing,
+    0.035 * turn,
+    -0.137 * ads + bank * 0.18,
+    'YXZ',
   );
+  b.head.quaternion.premultiply(b.inverse.copy(b.body.quaternion).invert());
   const feetYaw = turn * 0.2 - side * 0.18 * weight;
   solveLeg(
     b.legL,
     b.kneeL,
     b.footL,
     l.x + 0.122 - shift,
-    height - 0.076 - l.h,
-    depth - l.z,
-    l.toe,
+    height - 0.076 - l.h - 0.033 * slide,
+    depth - l.z + (0.735 - depth + l.z) * slide + 0.078 * settle,
+    l.toe + (0.77 - l.toe) * slide,
     feetYaw + 0.105,
   );
   solveLeg(
@@ -1110,7 +1041,7 @@ export function poseOperator(
     b.footR,
     rFoot.x - 0.122 - shift,
     height - 0.076 - rFoot.h,
-    depth - rFoot.z,
+    depth - rFoot.z - 0.053 * settle,
     rFoot.toe,
     feetYaw - 0.105,
   );
@@ -1122,11 +1053,6 @@ export function poseOperator(
     b.footL.rotation.set(0.22, 0.12, 0);
     b.footR.rotation.set(0.22, -0.12, 0);
   }
-  if (slide > 0.01) {
-    b.legL.rotation.x += (1.26 - b.legL.rotation.x) * slide;
-    b.kneeL.rotation.x += (-0.22 - b.kneeL.rotation.x) * slide;
-    b.footL.rotation.x += (-0.64 - b.footL.rotation.x) * slide;
-  }
   // The half rotations follow the shortest arc, even with a twisted sleeve.
   if (b.capL) {
     b.capL.quaternion.identity().slerp(b.kneeL.quaternion, 0.5);
@@ -1134,7 +1060,7 @@ export function poseOperator(
   }
   const held = r[weapon],
     dual = weapon === 'akimbo1887';
-  if (zombie || special || dead) {
+  if (!armed) {
     for (const [arm, elbow, s] of [
       [b.armL, b.elbowL, -1],
       [b.armR, b.elbowR, 1],
@@ -1145,37 +1071,45 @@ export function poseOperator(
     if (held) held.visible = !special && !zombie && !dead;
   } else {
     if (held) held.visible = true;
-    const liftAim = aim ? 0.11 : 0,
-      drop = run * 0.16 + slide * 0.045;
-
-    const shoulderY = height + 0.48;
-    const centerY =
-      shoulderY -
-      0.095 +
-      liftAim -
-      drop -
-      action +
-      0.006 * Math.sin(now * 0.0024 + b.phaseOffset) * (1 - speed) +
-      lift * 0.31;
-    const front = -0.315 - squat * 0.23 - run * 0.06;
-    if (held) {
-      if (dual) held.position.set(0, centerY - 1.08, front - 0.2);
-      else
-        held.position.set(
-          0.094,
-          centerY + (weapon === 'rpg' ? 0.12 : 0),
-          front - (weapon === 'pistol' ? 0.18 : 0),
-        );
-      const angle = Math.max(-0.76, Math.min(0.76, pitch)) - 0.085 - run * 0.27;
-      if (dual) {
-        held.rotation.x = 0;
-        if (!r.akimboCycleStartedAt) r.akimboLeft.rotation.x = r.akimboRight.rotation.x = angle;
-      } else held.rotation.x = angle;
-    }
+    const view = r.weaponViews?.[weapon];
+    if (held)
+      placeWeapon(
+        b,
+        held,
+        weapon,
+        held.userData.aimHeight || view?.sight?.sightY || 0.172,
+        elevation,
+        ads,
+        carry,
+        slide,
+        action,
+        loading,
+        kick,
+        stride,
+        lift,
+      );
     const left = dual ? r.akimboLeft : held,
       right = dual ? r.akimboRight : held;
-    reachGrip(b, b.armL, b.elbowL, left?.userData.fpLeftGrip, r.model, -1, left);
-    reachGrip(b, b.armR, b.elbowR, right?.userData.fpRightGrip, r.model, 1, right);
+    reachGrip(
+      b,
+      b.armL,
+      b.elbowL,
+      left?.userData.fpLeftGrip,
+      r.model,
+      -1,
+      left,
+      handTransfer(weapon, reload, -1),
+    );
+    reachGrip(
+      b,
+      b.armR,
+      b.elbowR,
+      right?.userData.fpRightGrip,
+      r.model,
+      1,
+      right,
+      handTransfer(weapon, reload, 1, empty, view?.cycle?.hand),
+    );
   }
   if (b.cuffL) {
     b.cuffL.quaternion.identity().slerp(b.elbowL.quaternion, 0.5);

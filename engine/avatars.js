@@ -1,14 +1,15 @@
-import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.2.0';
-import { advanceDrive } from '../locomotion.js?v=4.2.0';
-import { poseOperator } from '../operator.js?v=4.2.0';
-import { gaitStep } from '../game-feel.js?v=4.2.0';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.2.0';
-import { poseWeaponModel } from '../weapon-models.js?v=4.2.0';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.2.0';
-import { actorScale } from '../actor-rules.js?v=4.2.0';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.2.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.2.0';
-import { traversalPose } from '../movement-model.js?v=4.2.0';
+import { recoil } from '../carry.js?v=4.3.0';
+import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.3.0';
+import { advanceDrive } from '../locomotion.js?v=4.3.0';
+import { poseOperator } from '../operator.js?v=4.3.0';
+import { gaitStep } from '../game-feel.js?v=4.3.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.3.0';
+import { poseWeaponModel } from '../weapon-models.js?v=4.3.0';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.3.0';
+import { actorScale } from '../actor-rules.js?v=4.3.0';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.3.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.3.0';
+import { traversalPose } from '../movement-model.js?v=4.3.0';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,
@@ -56,7 +57,7 @@ export function installAvatarsSystem({
     mat.emissive.set(flashing ? 0xd8d1c0 : 0);
     mat.emissiveIntensity = flashing ? 0.34 : 1;
   }
-  function updateOperatorPose(r, now, actor = null) {
+  function updateOperatorPose(r, now, actor = null, pose = null) {
     const air = actor ? !!actor.airborne : r.airborne;
     r.rig.air = air;
     poseOperator(r, now, {
@@ -66,14 +67,17 @@ export function installAvatarsSystem({
       speed: actor?.gait ?? r.gaitBlend ?? 0,
       drive: actor ? actor.drive : r.drive,
       phase: actor?.phase ?? r.animPhase ?? 0,
-      action: actor?.poseLower ?? r.poseLower ?? 0,
+      action: actor ? actor.poseLower || 0 : r.poseLower || 0,
+      kick: actor ? pose?.kick || 0 : recoil(now - (r.shotAt || -Infinity)),
+      reload: actor ? pose?.reload || 0 : r.reloadProgress || 0,
+      empty: actor ? pose?.empty : r.ammo[r.weapon] === 0,
       air,
       special: !actor && !!(r.traversal || r.ladder),
       pitch: actor?.pitch ?? r.renderPitch ?? 0,
       zombie: actor ? !!actor.zombie : r.zombie,
       dead: actor ? actor.dead : r.hp <= 0,
       weapon: actor?.weapon || r.weapon,
-      aim: actor?.ads ?? r.ads,
+      aim: actor ? (actor.aimBlend ?? actor.ads) : (r.aimBlend ?? r.ads),
     });
   }
   function disposeRemoteTag(r) {
@@ -196,14 +200,14 @@ export function installAvatarsSystem({
       const dead = r.hp <= 0;
       if (dead || traversing || laddering) r.drive = null;
       if (dead && r.bossView) r.bossView.tell.visible = false;
-      const dp = applyDeathPose(r, dead, dt);
+      applyDeathPose(r, dead, dt);
       updateRemoteNameTagPresentation(r);
       if (!dead) {
         r.crouchBlend = playerSystem.expFollow(r.crouchBlend || 0, r.crouched ? 1 : 0, 13, dt);
         r.sprintBlend = playerSystem.expFollow(r.sprintBlend || 0, r.sprinting ? 1 : 0, 16, dt);
         r.slideBlend = playerSystem.expFollow(r.slideBlend || 0, r.sliding ? 1 : 0, 18, dt);
         r.model.scale.y = actorScale(r);
-        r.model.rotation.x = 0.1 * dp + r.slideBlend * 0.17;
+        r.aimBlend = playerSystem.expFollow(r.aimBlend ?? +!!r.ads, +!!r.ads, 18, dt);
         if (r.tag)
           r.tag.position.y =
             (r.boss ? r.bossScale : 1) * graphicsSystem.THREE.MathUtils.lerp(2.18, 1.48, r.crouchBlend);
@@ -241,12 +245,10 @@ export function installAvatarsSystem({
         const speed = walking
           ? Math.min(1, distance / (dt * rulesSystem.movementSettings.runSpeed * 0.75))
           : 0;
-        const move = (r.gaitBlend = playerSystem.expFollow(r.gaitBlend || 0, speed, 16, dt));
-        const running = move > 0.04,
-          previousPhase = r.animPhase;
+        r.gaitBlend = playerSystem.expFollow(r.gaitBlend || 0, speed, 16, dt);
+        const previousPhase = r.animPhase;
         if (walking)
           r.animPhase = gaitStep(previousPhase, distance, rulesSystem.movementSettings.runSpeed, r.crouched);
-        const swing = Math.sin(r.animPhase) * 0.68 * move * (1 + r.sprintBlend * 0.18);
         if (walking && r.drive?.contact && now >= r.nextFootstepAt) {
           r.footstepSide = +(r.drive.contact > 0);
           soundSystem.playSpatialCue(
@@ -281,18 +283,6 @@ export function installAvatarsSystem({
           }
           r.nextFootstepAt = now + 120;
         }
-        r.legL.rotation.x = r.airborne ? -0.34 : swing;
-        r.legR.rotation.x = r.airborne ? 0.34 : -swing;
-        r.armL.rotation.x = r.airborne ? 0.28 : -swing * 0.72;
-        r.armR.rotation.x = r.airborne ? -0.2 : swing * 0.52;
-        r.armL.rotation.z = -0.12;
-        r.armR.rotation.z = 0.12;
-        if (r.weapon === 'akimbo1887') {
-          r.armL.rotation.x = -1.05;
-          r.armR.rotation.x = -1.05;
-          r.armL.rotation.z = -0.2;
-          r.armR.rotation.z = 0.2;
-        }
         if (traversing) {
           const p = traversalPoseNow.progress,
             wave = Math.sin(Math.PI * p);
@@ -302,8 +292,6 @@ export function installAvatarsSystem({
           r.armR.rotation.z = 0.24;
           r.legL.rotation.x = 0.48 * wave;
           r.legR.rotation.x = -0.3 * wave;
-          r.body.rotation.x = -0.18 * wave;
-          r.head.rotation.x = 0.08 * wave;
         }
         if (laddering) {
           const phase = (now * 0.01) % (Math.PI * 2),
@@ -314,8 +302,6 @@ export function installAvatarsSystem({
           r.armR.rotation.z = 0.2;
           r.legL.rotation.x = -wave * 0.42;
           r.legR.rotation.x = wave * 0.42;
-          r.body.rotation.x = -0.08;
-          r.head.rotation.x = 0.03;
         }
         const reloadActive = r.reloadUntil > srv;
         if (!reloadActive) {
@@ -334,14 +320,15 @@ export function installAvatarsSystem({
           remoteMods = remoteReloadWeapon === r.primaryWeapon ? r.primaryAttachments : r.secondaryAttachments,
           total =
             resolveWeaponRules(rulesSystem.worldSettings, remoteReloadWeapon, remoteMods).reloadMs || 650,
-          reloadP = reloadActive
-            ? graphicsSystem.THREE.MathUtils.clamp(
-                (srv - (r.reloadStartedAt || srv)) / Math.max(1, total),
-                0,
-                1,
-              )
-            : 0,
-          reloadCurve = Math.sin(Math.PI * reloadP);
+          reloadP =
+            reloadActive && remoteReloadWeapon === r.weapon
+              ? graphicsSystem.THREE.MathUtils.clamp(
+                  (srv - (r.reloadStartedAt || srv)) / Math.max(1, total),
+                  0,
+                  1,
+                )
+              : 0;
+        r.reloadProgress = reloadP;
         const swapP = r.swapStartedAt
             ? graphicsSystem.THREE.MathUtils.clamp(
                 (now - r.swapStartedAt) / Math.max(1, WEAPON_SWITCH_MS),
@@ -351,19 +338,13 @@ export function installAvatarsSystem({
             : 1,
           swapCurve = swapP < 1 ? Math.sin(Math.PI * swapP) : 0;
         if (swapP >= 1) r.swapStartedAt = 0;
-        const kick =
-          now < r.fireKickUntil
-            ? Math.sin(Math.PI * graphicsSystem.THREE.MathUtils.clamp((r.fireKickUntil - now) / 170, 0, 1)) *
-              0.31
-            : 0;
-        r.poseLower = reloadCurve * 0.22 + swapCurve * 0.26 - kick * 0.05;
+        r.poseLower = swapCurve * 0.26;
         if (r.weapon === 'akimbo1887' && r.akimboCycleStartedAt) {
           const lc = akimbo1887CycleState(r.akimboCycleStartedAt.left, now, 'left'),
             rc = akimbo1887CycleState(r.akimboCycleStartedAt.right, now, 'right');
           r.akimboLeft.rotation.set(-0.08 + lc.spin, 0.14, -0.03);
           r.akimboRight.rotation.set(-0.08 + rc.spin, -0.14, 0.03);
         }
-        if (r[r.weapon]) r[r.weapon].rotation.z = -reloadCurve * 0.35 - swapCurve * 0.35 + kick * 0.08;
         for (const view of Object.values(r.weaponViews || {})) {
           const active = view.id === r.weapon,
             age = now - (r.shotAt || 0),
@@ -409,14 +390,6 @@ export function installAvatarsSystem({
           r.armR.rotation.x = -1.25 - strike * 0.6;
           r.armL.rotation.z = -0.16;
           r.armR.rotation.z = 0.16;
-        }
-        if (!traversing && !laddering) {
-          r.body.rotation.x = r.airborne
-            ? -0.08
-            : running
-              ? Math.sin(r.animPhase * 2) * 0.025 * move
-              : Math.sin(now * 0.0018) * 0.009;
-          r.head.rotation.x = r.ads ? -0.045 : 0;
         }
       }
       if (r.zombie && !r.traversal && !r.ladder) {

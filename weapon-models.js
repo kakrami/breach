@@ -1,8 +1,8 @@
 // Shared physical models. Coordinates, component replacements and action poses
 // are identical in the armory, first person, remote players and replay.
-import { installWeaponIronSights } from './iron-sights.js?v=4.2.0';
-import { WEAPON_SPECS } from './game-config.js?v=4.2.0';
-import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.2.0';
+import { installWeaponIronSights } from './iron-sights.js?v=4.3.0';
+import { WEAPON_SPECS } from './game-config.js?v=4.3.0';
+import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.3.0';
 
 const smooth = (p, a, b) => {
   const t = Math.max(0, Math.min(1, (p - a) / (b - a)));
@@ -593,7 +593,7 @@ export function createWeaponModel(T, id) {
       magazine([-0.045, -0.19, -0.18], 0.225, 0.26, 0.245, { mat: m.olive, boxFed: true });
       v.cover = part('feed-cover', [0, 0.113, -0.43]);
       box('feed-cover-lid', [0.18, 0.028, 0.39], [0, 0, 0.195], m.dark, v.cover);
-      ribs(v.cover, 0.03, 0.33, 0.02, 0.075, 10);
+      ribs(v.cover, 0.03, 0.33, 0.017, 0.075, 10);
       v.belt = part('feed-belt', [-0.13, -0.025, -0.18]);
       for (let i = 0; i < 5; i++) {
         tube('belt-round', 0.01, 0.073, [-0.005 - i * 0.016, -i * 0.01, 0], m.brass, v.belt);

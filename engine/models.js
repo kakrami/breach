@@ -1,12 +1,12 @@
-import { deferHidden, shareDecorations } from '../presentation.js?v=4.2.0';
-import { dressProp } from '../prop-art.js?v=4.2.0';
-import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.2.0';
+import { deferHidden, shareDecorations } from '../presentation.js?v=4.3.0';
+import { dressProp } from '../prop-art.js?v=4.3.0';
+import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.3.0';
 import {
   WEAPON_ORDER,
   normalizeWeaponAttachments,
   attachmentOptionsForWeapon,
   weaponHasAttachment,
-} from '../game-config.js?v=4.2.0';
+} from '../game-config.js?v=4.3.0';
 export function installModelsSystem({
   replaysSystem,
   graphicsSystem,
@@ -355,7 +355,10 @@ export function installModelsSystem({
     right.position.set(windowW * 0.5, sightY, z - 0.02);
     top.position.set(0, sightY + windowH * 0.5, z - 0.02);
     chin.position.set(0, sightY - windowH * 0.48, z - 0.02);
-    const guardL = new graphicsSystem.THREE.Mesh(new graphicsSystem.THREE.BoxGeometry(0.01, 0.044, 0.074), mat),
+    const guardL = new graphicsSystem.THREE.Mesh(
+        new graphicsSystem.THREE.BoxGeometry(0.01, 0.044, 0.074),
+        mat,
+      ),
       guardR = guardL.clone();
     guardL.position.set(-0.05, mountY + 0.038, z + 0.006);
     guardR.position.set(0.05, mountY + 0.038, z + 0.006);
@@ -370,7 +373,10 @@ export function installModelsSystem({
         new graphicsSystem.THREE.RingGeometry(0.009, 0.0118, 32),
         ret.glow,
       ),
-      ring = new graphicsSystem.THREE.Mesh(new graphicsSystem.THREE.RingGeometry(0.0086, 0.0102, 32), ret.core),
+      ring = new graphicsSystem.THREE.Mesh(
+        new graphicsSystem.THREE.RingGeometry(0.0086, 0.0102, 32),
+        ret.core,
+      ),
       dot = new graphicsSystem.THREE.Mesh(new graphicsSystem.THREE.CircleGeometry(0.0021, 18), ret.core);
     for (const obj of [ringGlow, ring, dot]) obj.position.set(0, sightY, z - 0.024);
     ringGlow.renderOrder = 8;
@@ -487,7 +493,10 @@ export function installModelsSystem({
         new graphicsSystem.THREE.CircleGeometry(radius * 0.78, 24),
         lensMat,
       ),
-      rear = new graphicsSystem.THREE.Mesh(new graphicsSystem.THREE.CircleGeometry(radius * 0.68, 24), lensMat);
+      rear = new graphicsSystem.THREE.Mesh(
+        new graphicsSystem.THREE.CircleGeometry(radius * 0.68, 24),
+        lensMat,
+      );
     front.position.set(0, sightY, z - length * 0.485);
     rear.position.set(0, sightY, z + length * 0.485);
     const topRail = new graphicsSystem.THREE.Mesh(
@@ -513,7 +522,10 @@ export function installModelsSystem({
       chevron = makeChevronReticle(ret.core, {
         size: 0.008,
       }),
-      centerDot = new graphicsSystem.THREE.Mesh(new graphicsSystem.THREE.CircleGeometry(0.00135, 14), ret.core);
+      centerDot = new graphicsSystem.THREE.Mesh(
+        new graphicsSystem.THREE.CircleGeometry(0.00135, 14),
+        ret.core,
+      );
     reticle.add(chevron, centerDot);
     for (let i = 1; i <= 4; i++) {
       const tick = new graphicsSystem.THREE.Mesh(
@@ -834,7 +846,10 @@ export function installModelsSystem({
         new graphicsSystem.THREE.CylinderGeometry(0.014 * scale, 0.014 * scale, 0.016 * scale, 12),
         dark,
       ),
-      lens = new graphicsSystem.THREE.Mesh(new graphicsSystem.THREE.CircleGeometry(0.01 * scale, 14), lensMat),
+      lens = new graphicsSystem.THREE.Mesh(
+        new graphicsSystem.THREE.CircleGeometry(0.01 * scale, 14),
+        lensMat,
+      ),
       beam = new graphicsSystem.THREE.Mesh(
         new graphicsSystem.THREE.CylinderGeometry(0.0024 * scale, 0.0024 * scale, 1, 6, 1, true),
         beamMat,
@@ -1059,7 +1074,8 @@ export function installModelsSystem({
           ported: false,
         }),
       );
-    if (opts.verticalGrip) registerAttachmentVisual(group, 'verticalGrip', makeVerticalGrip(opts.verticalGrip));
+    if (opts.verticalGrip)
+      registerAttachmentVisual(group, 'verticalGrip', makeVerticalGrip(opts.verticalGrip));
     if (opts.angledGrip) registerAttachmentVisual(group, 'angledGrip', makeAngledGrip(opts.angledGrip));
     if (opts.bipod && !group.userData.attachmentBipodBaseParts.length)
       registerAttachmentVisual(group, 'bipod', makeBipodAttachment(opts.bipod));
@@ -1077,8 +1093,10 @@ export function installModelsSystem({
     if (!group) return;
     const normalized = normalizeWeaponAttachments(weapon, attachments),
       visuals = group.userData.attachmentVisuals || {};
-    for (const [id, obj] of Object.entries(visuals)) obj.visible = weaponHasAttachment(weapon, normalized, id);
+    for (const [id, obj] of Object.entries(visuals))
+      obj.visible = weaponHasAttachment(weapon, normalized, id);
     const opticId = String(normalized.optic || '');
+    group.userData.aimHeight = -visuals[opticId]?.userData?.adsPose?.y || 0;
     for (const part of group.userData.ironSightParts || []) part.visible = !opticId;
     const view = group.userData.componentView,
       muzzleDeltaZ = view ? selectWeaponComponents(view, normalized) : 0;
@@ -1152,7 +1170,13 @@ export function installModelsSystem({
     if (right) addViewAnchor(root, 'fpRightGrip', right.parent || root, right.position, right.rotation);
     if (left) addViewAnchor(root, 'fpLeftGrip', left.parent || root, left.position, left.rotation);
     if (reloadLeft)
-      addViewAnchor(root, 'fpReloadLeft', reloadLeft.parent || root, reloadLeft.position, reloadLeft.rotation);
+      addViewAnchor(
+        root,
+        'fpReloadLeft',
+        reloadLeft.parent || root,
+        reloadLeft.position,
+        reloadLeft.rotation,
+      );
     if (reloadRight)
       addViewAnchor(
         root,

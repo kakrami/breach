@@ -182,12 +182,12 @@ function sheet(T) {
       const sky = c.createLinearGradient(0, 0, 8, H);
       for (const [t, col] of [
         [0, '#1e272d'],
-        [0.18, '#50b4d9'],
-        [0.32, '#e9faff'],
-        [0.39, '#82caea'],
-        [0.52, '#274957'],
-        [0.6, '#111d28'],
-        [1, '#3b4f58'],
+        [0.18, '#647986'],
+        [0.32, '#eaf5f5'],
+        [0.39, '#939da4'],
+        [0.52, '#3c424a'],
+        [0.6, '#1c2227'],
+        [1, '#485157'],
       ])
         sky.addColorStop(t, col);
       rect(0, 0, W, H, sky);

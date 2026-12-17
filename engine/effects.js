@@ -9,8 +9,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.2.0';
-import { dressLight } from '../lighting.js?v=4.2.0';
+} from '../game-config.js?v=4.3.0';
+import { dressLight } from '../lighting.js?v=4.3.0';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -123,8 +123,8 @@ export function installEffectsSystem({
       r.akimboLeft = left.group;
       r.akimboRight = view.group;
       r.akimbo1887 = new graphicsSystem.THREE.Group();
-      r.akimboLeft.position.set(-0.32, 1.08, -0.25);
-      r.akimboRight.position.set(0.32, 1.08, -0.25);
+      r.akimboLeft.position.set(-0.30, 0, 0);
+      r.akimboRight.position.set(0.30, 0, 0);
       r.akimbo1887.add(r.akimboLeft, r.akimboRight);
       r.model.add(r.akimbo1887);
     } else {
@@ -471,7 +471,6 @@ export function installEffectsSystem({
           if (Number.isFinite(r.ammo[m.weapon])) r.ammo[m.weapon] = Math.max(0, r.ammo[m.weapon] - 1);
           else if (m.weapon === 'rpg' || m.weapon === 'grenadeLauncher') r.ammo[m.weapon] = 0;
         }
-        r.fireKickUntil = shotNow + 170;
         if (m.weapon === 'battleRifle') {
           r.battleRifleCycleStartedAt = shotNow;
           r.battleRifleCycleDuration = resolveWeaponRules(

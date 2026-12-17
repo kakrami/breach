@@ -1,10 +1,11 @@
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.2.0';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=4.2.0';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.2.0';
-import { poseWeaponModel } from '../weapon-models.js?v=4.2.0';
-import { INFECTION } from '../infection-rules.js?v=4.2.0';
-import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.2.0';
-import { traversalPose } from '../movement-model.js?v=4.2.0';
+import { reloadPose } from '../carry.js?v=4.3.0';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.3.0';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=4.3.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.3.0';
+import { poseWeaponModel } from '../weapon-models.js?v=4.3.0';
+import { INFECTION } from '../infection-rules.js?v=4.3.0';
+import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.3.0';
+import { traversalPose } from '../movement-model.js?v=4.3.0';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,
@@ -126,7 +127,8 @@ export function installViewSystem({
     }
     const actor = replaysSystem.replayPlayback?.actor,
       source =
-        replaysSystem.replayPlayback || (lifecycleSystem.shell.canPlay && playerSystem.hp > 0 ? 'live' : null);
+        replaysSystem.replayPlayback ||
+        (lifecycleSystem.shell.canPlay && playerSystem.hp > 0 ? 'live' : null);
     if (source !== motionSource) {
       motionSource = source;
       viewSystem.viewMotion = createMotion();
@@ -221,13 +223,14 @@ export function installViewSystem({
     const recorded = replaysSystem.replayPlayback?.actor
         ? replaysSystem.replayWeaponPose(replaysSystem.replayPlayback.actor)
         : null,
-      reloadW = recorded ? playerSystem.currentWeapon : playerSystem.reloadWeapon || playerSystem.currentWeapon,
+      reloadW = recorded
+        ? playerSystem.currentWeapon
+        : playerSystem.reloadWeapon || playerSystem.currentWeapon,
       reloading = recorded
         ? recorded.reload > 0
         : !!playerSystem.reloadUntil && reloadW === playerSystem.currentWeapon;
-    let reloadP = 0,
-      reloadCurve = 0;
-    if (reloading) {
+    let reloadP = recorded?.reload || 0;
+    if (!recorded && reloading) {
       const total = rulesSystem.weaponRules(reloadW).reloadMs;
       const start = playerSystem.reloadStartedAt || playerSystem.reloadUntil - total;
       reloadP = graphicsSystem.THREE.MathUtils.clamp(
@@ -235,12 +238,9 @@ export function installViewSystem({
         0,
         1,
       );
-      reloadCurve = Math.sin(Math.PI * reloadP);
     }
-    if (recorded) {
-      reloadP = recorded.reload;
-      reloadCurve = Math.sin(Math.PI * reloadP);
-    }
+    const reloadPoseNow = reloadPose(reloadW, reloadP);
+    const reloadCurve = reloadPoseNow.turn;
     const deathP =
         !replaysSystem.replayPlayback && playerSystem.hp <= 0
           ? graphicsSystem.THREE.MathUtils.clamp((now - (soundSystem.deathAnimStartedAt || now)) / 650, 0, 1)
@@ -258,14 +258,15 @@ export function installViewSystem({
       slideLower = slide * (1 - kickAds);
     const idle =
       Math.sin((replaysSystem.replayPlayback?.playAt ?? now) * 0.0018) * 0.0035 * (1 - kickAds) * amount;
-    const commonX = motion.x - mobilityLower * 0.078 + slideLower * 0.035 + equipmentLower * 0.035;
+    const commonX =
+      reloadPoseNow.x + motion.x - mobilityLower * 0.078 + slideLower * 0.035 + equipmentLower * 0.035;
     const commonY =
       motion.y +
       jumpY +
       landY +
       idle +
       kickLift -
-      reloadCurve * 0.19 -
+      reloadPoseNow.drop -
       deathEase * 0.55 -
       traverseCurve * 0.42 -
       mobilityLower * 0.082 -
@@ -273,13 +274,13 @@ export function installViewSystem({
       equipmentLower * 0.3;
     const commonZ =
       motion.z +
-      reloadCurve * 0.08 +
+      reloadPoseNow.z +
       deathEase * 0.18 +
       traverseCurve * 0.16 +
       mobilityLower * 0.038 +
       slideLower * 0.045 +
       equipmentLower * 0.07;
-    const reloadRoll = reloadCurve * (playerSystem.currentWeapon === 'sniper' ? 0.22 : 0.48),
+    const reloadRoll = reloadPoseNow.roll,
       deathRoll = deathEase * 0.58;
     const mobilityRoll = (mobilityLower * 0.35 + slideLower * 0.16) * amount + equipmentLower * 0.1;
     const a = kickAds,
@@ -446,7 +447,11 @@ export function installViewSystem({
     graphicsSystem.umpGroup.rotation.set(
       graphicsSystem.THREE.MathUtils.lerp(-0.06, umpPose.rx, a) + reloadCurve * 0.16 + kickPitch,
       graphicsSystem.THREE.MathUtils.lerp(-0.05, umpPose.ry, a) - reloadCurve * 0.14 + kickYaw,
-      graphicsSystem.THREE.MathUtils.lerp(0, umpPose.rz, a) - reloadRoll - deathRoll - mobilityRoll + kickRoll,
+      graphicsSystem.THREE.MathUtils.lerp(0, umpPose.rz, a) -
+        reloadRoll -
+        deathRoll -
+        mobilityRoll +
+        kickRoll,
     );
     graphicsSystem.machineGunGroup.position.set(
       graphicsSystem.THREE.MathUtils.lerp(0.3, machineGunPose.x, a) + ironCommonX,
@@ -568,7 +573,11 @@ export function installViewSystem({
     const battleReload = reloading && playerSystem.currentWeapon === 'battleRifle',
       battleCycle = battleReload
         ? battleRifleCycle(1, 1 + Math.max(0, (reloadP - 0.6) / 0.4) * 1000, 1000)
-        : battleRifleCycle(combatSystem.battleRifleCycleStartedAt, now, combatSystem.battleRifleCycleDuration);
+        : battleRifleCycle(
+            combatSystem.battleRifleCycleStartedAt,
+            now,
+            combatSystem.battleRifleCycleDuration,
+          );
     let pump = 0;
     if (soundSystem.shotgunPumpStartedAt) {
       const elapsed = now - soundSystem.shotgunPumpStartedAt,
@@ -577,7 +586,12 @@ export function installViewSystem({
         p < 0.44
           ? graphicsSystem.THREE.MathUtils.smoothstep(p, 0, 0.44)
           : 1 - graphicsSystem.THREE.MathUtils.smoothstep(p, 0.44, 1);
-      if (!replaysSystem.replayPlayback && elapsed >= 150 && !soundSystem.shotgunPumpSoundPlayed && p >= 0.42) {
+      if (
+        !replaysSystem.replayPlayback &&
+        elapsed >= 150 &&
+        !soundSystem.shotgunPumpSoundPlayed &&
+        p >= 0.42
+      ) {
         soundSystem.shotgunPumpSoundPlayed = true;
         soundSystem.soundShotgunPump();
       }
@@ -633,7 +647,9 @@ export function installViewSystem({
       playerSystem.currentWeapon === 'assault' &&
       !opticsSystem.weaponHiddenForScope('assault');
     graphicsSystem.umpGroup.visible =
-      !traversalViewActive && playerSystem.currentWeapon === 'ump' && !opticsSystem.weaponHiddenForScope('ump');
+      !traversalViewActive &&
+      playerSystem.currentWeapon === 'ump' &&
+      !opticsSystem.weaponHiddenForScope('ump');
     graphicsSystem.machineGunGroup.visible =
       !traversalViewActive &&
       playerSystem.currentWeapon === 'machineGun' &&
@@ -641,7 +657,9 @@ export function installViewSystem({
     graphicsSystem.grenadeLauncherGroup.visible =
       !traversalViewActive && playerSystem.currentWeapon === 'grenadeLauncher';
     graphicsSystem.rpgGroup.visible =
-      !traversalViewActive && playerSystem.currentWeapon === 'rpg' && !opticsSystem.weaponHiddenForScope('rpg');
+      !traversalViewActive &&
+      playerSystem.currentWeapon === 'rpg' &&
+      !opticsSystem.weaponHiddenForScope('rpg');
     graphicsSystem.pistolGroup.visible = !traversalViewActive && playerSystem.currentWeapon === 'pistol';
     if (graphicsSystem.akimboLeftGroup)
       graphicsSystem.akimboLeftGroup.visible =
@@ -649,6 +667,7 @@ export function installViewSystem({
     if (graphicsSystem.akimboRightGroup)
       graphicsSystem.akimboRightGroup.visible =
         !traversalViewActive && playerSystem.currentWeapon === 'akimbo1887';
+    if (reloadPoseNow.yaw) modelsSystem.activeFirstPersonWeaponGroup().rotation.y += reloadPoseNow.yaw;
     const shown = presentExchange(
       now,
       motion,
@@ -669,7 +688,9 @@ export function installViewSystem({
       equipment,
     );
     if (
-      replaysSystem.replayPlayback ? replaysSystem.replayPlayback.actor?.zombie : infectionSystem.localInfected
+      replaysSystem.replayPlayback
+        ? replaysSystem.replayPlayback.actor?.zombie
+        : infectionSystem.localInfected
     ) {
       for (const gun of [
         graphicsSystem.pistolGroup,
@@ -717,7 +738,11 @@ export function installViewSystem({
         // Hands rise from the lower corners and reach forward. No traversal
         // geometry is allowed closer than ~0.55 m to the eye, so camera pitch or
         // mantle motion cannot expose the inside of a forearm mesh.
-        graphicsSystem.mantleHands.position.set(0, -0.015 + pull * 0.035, -0.03 - reach * 0.07 + pull * 0.025);
+        graphicsSystem.mantleHands.position.set(
+          0,
+          -0.015 + pull * 0.035,
+          -0.03 - reach * 0.07 + pull * 0.025,
+        );
         graphicsSystem.mantleHands.rotation.x = -0.045 - reach * 0.055 + pull * 0.07;
         graphicsSystem.mantleHands.children.forEach((limb, i) => {
           const side = limb.userData.side || (i ? 1 : -1),

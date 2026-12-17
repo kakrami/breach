@@ -1,4 +1,5 @@
-import { createHands, createEquipmentToken } from '../operator.js?v=4.2.0';
+import { handTransfer } from '../carry.js?v=4.3.0';
+import { createHands, createEquipmentToken } from '../operator.js?v=4.3.0';
 export function installHandsSystem({
   replaysSystem,
   graphicsSystem,
@@ -54,12 +55,6 @@ export function installHandsSystem({
     anchor.getWorldQuaternion(outQuat);
     outQuat.premultiply(graphicsSystem.fpRigScratch.camInvQ);
     return true;
-  }
-  function reloadHandWeight(p, start = 0.1, end = 0.82, edge = 0.14) {
-    if (p <= start || p >= end) return 0;
-    const enter = playerSystem.smoothstep01((p - start) / Math.max(0.001, edge)),
-      exit = 1 - playerSystem.smoothstep01((p - (end - edge)) / Math.max(0.001, edge));
-    return Math.max(0, Math.min(1, enter * exit));
   }
   function updateForearmMesh(mesh, side, wrist) {
     if (!mesh || !wrist || !graphicsSystem.fpRigScratch) return;
@@ -126,10 +121,7 @@ export function installHandsSystem({
     anchorPoseInCamera(leftAnchor, lp, lq);
     anchorPoseInCamera(rightAnchor, rp, rq);
     if (reloading && reloadLeft) {
-      let w =
-        shown === 'battleRifle'
-          ? reloadHandWeight(reloadP, 0.02, 0.61, 0.09)
-          : reloadHandWeight(reloadP, 0.02, 0.94, 0.1);
+      const w = handTransfer(shown, reloadP, -1);
       if (w > 0 && anchorPoseInCamera(reloadLeft, targetP, targetQ)) {
         lp.lerp(targetP, w);
         lp.x -= 0.044 * 4 * w * (1 - w);
@@ -138,12 +130,12 @@ export function installHandsSystem({
       }
     }
     if (reloading && reloadRight && shown !== 'battleRifle') {
-      const w =
-        shown === 'akimbo1887'
-          ? reloadHandWeight(reloadP, 0.02, 0.94, 0.1)
-          : (playerSystem.ammo[shown] || 0) === 0
-            ? reloadHandWeight(reloadP, 0.66, 0.99, 0.06)
-            : 0;
+      const w = handTransfer(
+        shown,
+        reloadP,
+        1,
+        (replaysSystem.replayPlayback?.actor?.ammoCount ?? playerSystem.ammo[shown]) === 0,
+      );
       if (w > 0 && anchorPoseInCamera(reloadRight, targetP, targetQ)) {
         rp.lerp(targetP, w);
         rp.x += 0.034 * 4 * w * (1 - w);

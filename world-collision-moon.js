@@ -1,5 +1,5 @@
-import * as world from './world-geometry-moon.js?v=4.2.0';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.2.0';
+import * as world from './world-geometry-moon.js?v=4.3.0';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.3.0';
 export const {
   worldFootingHeight,
   recoverBoxOverlap,

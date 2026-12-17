@@ -1,4 +1,4 @@
-import { normalizeWeaponAttachments } from '../game-config.js?v=4.2.0';
+import { normalizeWeaponAttachments } from '../game-config.js?v=4.3.0';
 export function installPreviewSystem({
   widgetsSystem,
   graphicsSystem,
