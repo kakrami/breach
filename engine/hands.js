@@ -1,4 +1,4 @@
-import { createHands, createEquipmentToken } from '../operator.js?v=4.1.2';
+import { createHands, createEquipmentToken } from '../operator.js?v=4.1.3';
 export function installHandsSystem({
   replaysSystem,
   graphicsSystem,

@@ -1,4 +1,4 @@
-import { createSafeStorage } from './browser-storage.js?v=4.1.2';
+import { createSafeStorage } from './browser-storage.js?v=4.1.3';
 
 const STORAGE_KEY = 'breachControllerRecording';
 const MAX_EVENTS = 384;

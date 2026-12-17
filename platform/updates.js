@@ -1,9 +1,7 @@
-import { APP_VERSION, BUILD_ID, PROTOCOL_VERSION } from '../game-config.js?v=4.1.2';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.1.2';
+import { APP_VERSION, BUILD_ID, PROTOCOL_VERSION } from '../game-config.js?v=4.1.3';
 export function installUpdatesSystem({
   widgetsSystem,
   configSystem,
-  matchSystem,
   feedbackSystem,
   updatesSystem,
   lifecycleSystem,
@@ -42,8 +40,9 @@ export function installUpdatesSystem({
   function updateTargetKey(meta) {
     return `${meta?.version || 'unknown'}|${meta?.protocol || 0}`;
   }
-  function activeMatchForUpdate() {
-    return !!lifecycleSystem.shell.inMatch && matchSystem.matchState?.status !== MATCH_STATUS.ENDED;
+  function canReload(state = lifecycleSystem.shell.snapshot()) {
+    // Results, lobby and rematch share a socket. Only leaving the room releases it.
+    return state.location === 'menu' && !state.connecting && !state.panel;
   }
   function clearSuccessfulUpdateGuard() {
     try {
@@ -106,15 +105,12 @@ export function installUpdatesSystem({
   }
   function requestClientUpdate(meta, { immediate = false } = {}) {
     if (!versionMetaDiffers(meta)) return false;
-    pendingClientUpdate = {
-      ...meta,
-      immediate: !!immediate,
-    };
-    if (activeMatchForUpdate() && !immediate) {
+    pendingClientUpdate = meta;
+    if (!immediate && !canReload()) {
       const label = updateTargetKey(meta);
       if (pendingClientUpdateNotice !== label) {
         pendingClientUpdateNotice = label;
-        feedbackSystem.showToast('UPDATE READY · APPLYING AFTER MATCH', {
+        feedbackSystem.showToast('UPDATE READY · APPLIES AT MAIN MENU', {
           priority: 2,
           key: 'client-update-ready',
         });
@@ -125,14 +121,12 @@ export function installUpdatesSystem({
   }
   function maybeApplyPendingClientUpdate(state = null) {
     if (!pendingClientUpdate) return false;
-    const snapshot = state || lifecycleSystem.shell.snapshot();
-    if (
-      pendingClientUpdate.immediate ||
-      !snapshot.inMatch ||
-      matchSystem.matchState?.status === MATCH_STATUS.ENDED
-    )
-      return forceClientUpdateReload(pendingClientUpdate);
-    return false;
+    if (!canReload(state || lifecycleSystem.shell.snapshot())) return false;
+    // Let leaveMatch finish clearing the room invite from the URL first.
+    queueMicrotask(() => {
+      if (pendingClientUpdate && canReload()) forceClientUpdateReload(pendingClientUpdate);
+    });
+    return true;
   }
   async function fetchVersionMeta(url, source) {
     const target = new URL(url, location.href);
@@ -179,6 +173,7 @@ export function installUpdatesSystem({
         return;
       }
       if (clientMeta) {
+        pendingClientUpdate = null;
         clearSuccessfulUpdateGuard();
         pendingClientUpdateNotice = '';
       }
