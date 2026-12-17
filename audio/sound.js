@@ -1,5 +1,5 @@
-import { WEAPON_ORDER, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.3.0';
-import { createAudioEngine } from '../audio-engine.js?v=4.3.0';
+import { WEAPON_ORDER, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.4.0';
+import { createAudioEngine } from '../audio-engine.js?v=4.4.0';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);

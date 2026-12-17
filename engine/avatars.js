@@ -1,15 +1,16 @@
-import { recoil } from '../carry.js?v=4.3.0';
-import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.3.0';
-import { advanceDrive } from '../locomotion.js?v=4.3.0';
-import { poseOperator } from '../operator.js?v=4.3.0';
-import { gaitStep } from '../game-feel.js?v=4.3.0';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.3.0';
-import { poseWeaponModel } from '../weapon-models.js?v=4.3.0';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.3.0';
-import { actorScale } from '../actor-rules.js?v=4.3.0';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.3.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.3.0';
-import { traversalPose } from '../movement-model.js?v=4.3.0';
+import { syncFlash } from '../muzzle.js?v=4.4.0';
+import { recoil } from '../carry.js?v=4.4.0';
+import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.4.0';
+import { advanceDrive } from '../locomotion.js?v=4.4.0';
+import { poseOperator } from '../operator.js?v=4.4.0';
+import { gaitStep } from '../game-feel.js?v=4.4.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.4.0';
+import { poseWeaponModel } from '../weapon-models.js?v=4.4.0';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.4.0';
+import { actorScale } from '../actor-rules.js?v=4.4.0';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.4.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.4.0';
+import { traversalPose } from '../movement-model.js?v=4.4.0';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,
@@ -371,8 +372,17 @@ export function installAvatarsSystem({
             loaded: r.ammo[view.id] !== 0,
             cycle,
           });
-          if (view.flash)
-            view.flash.material.opacity = active && age >= 0 && age < 45 ? 0.85 * (1 - age / 45) : 0;
+          if (view.flash) {
+            const hand = view === r.weaponViews.akimboLeft ? 'left' : 'right';
+            const shotTime = view.id === 'akimbo1887' ? r.akimboCycleStartedAt?.[hand] : r.shotAt;
+            syncFlash(
+              view.flash,
+              active ? shotTime : 0,
+              now,
+              view.flash.userData.suppressed,
+              avatarsSystem.reduceMotion?.matches,
+            );
+          }
           if (view.lever) {
             const hand = view === r.weaponViews.akimboLeft ? 'left' : 'right',
               cycle = akimbo1887CycleState(r.akimboCycleStartedAt?.[hand], now, hand);

@@ -1,11 +1,12 @@
-import { reloadPose } from '../carry.js?v=4.3.0';
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.3.0';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=4.3.0';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.3.0';
-import { poseWeaponModel } from '../weapon-models.js?v=4.3.0';
-import { INFECTION } from '../infection-rules.js?v=4.3.0';
-import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.3.0';
-import { traversalPose } from '../movement-model.js?v=4.3.0';
+import { fadeFlash } from '../muzzle.js?v=4.4.0';
+import { reloadPose } from '../carry.js?v=4.4.0';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.4.0';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=4.4.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.4.0';
+import { poseWeaponModel } from '../weapon-models.js?v=4.4.0';
+import { INFECTION } from '../infection-rules.js?v=4.4.0';
+import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.4.0';
+import { traversalPose } from '../movement-model.js?v=4.4.0';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,
@@ -770,7 +771,7 @@ export function installViewSystem({
       graphicsSystem.grenadeLauncherFlash,
       graphicsSystem.rpgFlash,
     ])
-      if (flash) flash.material.opacity = Math.max(0, flash.material.opacity - dt * 20);
+      fadeFlash(flash, dt);
   }
   function normalizeAngle(a) {
     while (a > Math.PI) a -= Math.PI * 2;

@@ -1,15 +1,16 @@
-import { addMeadow } from './finish.js?v=4.3.0';
-import { createLabelPicker } from '../presentation.js?v=4.3.0';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.3.0';
-import { sunlight } from '../lighting.js?v=4.3.0';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.3.0';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.3.0';
-import { createMoonSky } from '../mod-environment.js?v=4.3.0';
-import { gameModSpec } from '../game-config.js?v=4.3.0';
+import { addTreeLine } from './field-art.js?v=4.4.0';
+import { addMeadow } from './finish.js?v=4.4.0';
+import { createLabelPicker } from '../presentation.js?v=4.4.0';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.4.0';
+import { sunlight } from '../lighting.js?v=4.4.0';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.4.0';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.4.0';
+import { createMoonSky } from '../mod-environment.js?v=4.4.0';
+import { gameModSpec } from '../game-config.js?v=4.4.0';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.3.0';
+} from '../authored-world-geometry.js?v=4.4.0';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -251,6 +252,7 @@ export function installScenerySystem({
         mapsSystem.worldGeometry.WORLD_PLAYER_COLLIDERS,
         mapsSystem.terrainHeight,
         lightDirection,
+        mapsSystem.worldGeometry,
       );
       if (groundLight) {
         groundLight.map.image = next.map.image;
@@ -267,7 +269,11 @@ export function installScenerySystem({
   }
   function buildWorldVisuals() {
     if (!graphicsSystem.scene || !graphicsSystem.THREE) return;
-    effectsSystem.surfaceAt = indexSurfaces(mapsSystem.worldGeometry.STATIC_PARTS, mapsSystem.terrainHeight);
+    effectsSystem.surfaceAt = indexSurfaces(
+      mapsSystem.worldGeometry.STATIC_PARTS,
+      mapsSystem.terrainHeight,
+      mapsSystem.worldGeometry,
+    );
     if (!effectsSystem.sceneLight) {
       effectsSystem.sceneLight = surfaceLight(graphicsSystem.THREE);
       effectsSystem.liveEffects = createEffects(graphicsSystem.THREE);
@@ -293,6 +299,13 @@ export function installScenerySystem({
         mapsSystem.terrainHeight,
         mapsSystem.TERRAIN_SIZE * 0.49,
         groundLight,
+      );
+    if (depot || mapsSystem.currentMapId === 'highlands')
+      addTreeLine(
+        graphicsSystem.THREE,
+        graphicsSystem.worldRoot,
+        mapsSystem.terrainHeight,
+        mapsSystem.TERRAIN_SIZE / 2,
       );
     addRoadsBatch();
     const wallMat = worldMat(

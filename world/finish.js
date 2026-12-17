@@ -60,6 +60,16 @@ export function finishWalls(T, material, index, base, storey) {
         concrete=mix(concrete,vec3(.048,.083,.101),.79*paint);
         if(course>.193&&course<.232)concrete=vec3(.99,.35,.064);
         concrete*=mix(.75,1.,grime)*mix(.63,1.,smoothstep(.0,.018,joints));
+        // Set the openings in a dark steel frame on the opaque wall pieces.
+        float edge=min(wallCoord.z*.5-abs(wallCoord.x),panel.y*.5-abs(wallCoord.y-panel.x));
+        if(edge<.107)concrete=mix(vec3(.022,.033,.041),vec3(.225,.25,.26),smoothstep(.063,.105,edge));
+        if(wallCoord.z>2.4&&panel.y>2.1){
+          float brace=wallCoord.z*.5-abs(wallCoord.x);
+          if(brace>.12&&brace<.38){
+            concrete=vec3(.062,.087,.098)*mix(.52,1.47,smoothstep(.14,.28,brace));
+            if(course>.29&&course<.49&&fract(course*20.+wallCoord.x*2.)<.5)concrete=vec3(.96,.38,.069);
+          }
+        }
         if(panel.y>2.1 && wallCoord.z>3.65 && wallCoord.z<6. && abs(panel.x-sector.z-1.44*sector.w)<1.35){
           vec2 uvSign=vec2(wallCoord.x,wallCoord.y-panel.x)/2.22+.5;
           if(all(lessThan(abs(uvSign-.5),vec2(.5))))

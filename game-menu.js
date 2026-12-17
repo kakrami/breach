@@ -1,4 +1,4 @@
-import { durations, targets } from './benchmark.js?v=4.3.0';
+import { durations, targets } from './benchmark.js?v=4.4.0';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -17,11 +17,11 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.3.0';
-import { INFECTION } from './infection-rules.js?v=4.3.0';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.3.0';
-import { retainedMatchPresentation } from './match-results.js?v=4.3.0';
-import { relationshipFor, relationshipColor } from './team-model.js?v=4.3.0';
+} from './game-config.js?v=4.4.0';
+import { INFECTION } from './infection-rules.js?v=4.4.0';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.4.0';
+import { retainedMatchPresentation } from './match-results.js?v=4.4.0';
+import { relationshipFor, relationshipColor } from './team-model.js?v=4.4.0';
 const paths = new Map();
 const icons = {
   back: 'M20 12H4m7-7-7 7 7 7',

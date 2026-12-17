@@ -1,31 +1,61 @@
+import { coverPlanes, naturalParts } from './collision-primitives.js?v=4.4.0';
 // Visual events only. Index authored surfaces once per world, in eight-unit cells.
 const cell = (x) => Math.floor(x / 8);
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 const TAU = Math.PI * 2;
-export function indexSurfaces(parts, height) {
+export function indexSurfaces(parts, height, world) {
   const bins = new Map();
-  for (const p of parts) {
+  function insert(p, planes = null, material = null) {
+    if (p.projectileSolid === false) return;
     const a = ((p.rot || 0) * Math.PI) / 180,
       c = Math.cos(a),
       s = Math.sin(a);
     const w = p.w * 0.5,
       d = p.d * 0.5,
-      r = p.type === 'round' ? p.r : Math.hypot(w, d);
-    if (!Number.isFinite(r)) continue;
-    const kind = /container|burnt|tank|pipe|dumpster|shed|checkpoint/i.test(p.role)
+      r = planes || p.type === 'round' ? p.r : Math.hypot(w, d);
+    if (!Number.isFinite(r)) return;
+    const kind = /rail|trim|ladder|container|burnt|tank|pipe|dumpster|shed|checkpoint/i.test(p.role)
       ? 'metal'
       : /crate|wood/i.test(p.role)
         ? 'wood'
         : /sandbag/i.test(p.role)
           ? 'earth'
           : 'stone';
-    const box = { p, c, s, w, d, kind };
+    const box = { p, c, s, w, d, kind: material ?? kind, planes };
     for (let i = cell(p.x - r - 0.25); i <= cell(p.x + r + 0.25); i++)
       for (let j = cell(p.z - r - 0.25); j <= cell(p.z + r + 0.25); j++) {
         const key = i + ',' + j;
         if (!bins.has(key)) bins.set(key, []);
         bins.get(key).push(box);
       }
+  }
+  for (const p of parts) insert(p);
+  for (const p of world?.BUILDING_PARTS || []) insert({ ...p, minY: p.bottomY, maxY: p.topY });
+  for (const p of world?.PYRAMIDS || []) {
+    const extent = p.base / 2,
+      slope = extent / p.h;
+    insert(
+      { ...p, r: extent, maxY: p.minY + p.h },
+      {
+        normals: [
+          { x: 1, z: 0 },
+          { x: -1, z: 0 },
+          { x: 0, z: 1 },
+          { x: 0, z: -1 },
+        ],
+        bands: [{ extent, slope, length: Math.hypot(1, slope) }],
+      },
+    );
+  }
+  for (const o of world?.NATURAL_OBSTACLES || []) {
+    const base = world.naturalGroundBase(o.type, o.x, o.z, o.r);
+    for (const b of naturalParts(o, base)) {
+      insert(
+        { x: b.x, z: b.z, r: b.sx, minY: b.y - b.sy / 2, maxY: b.y + b.sy / 2 },
+        coverPlanes(b.shape, b.sx, b.sy),
+        o.type === 'tree' ? 'wood' : o.type === 'bush' ? 'earth' : 'stone',
+      );
+    }
   }
   return (x, y, z) => {
     const floor = height(x, z);
@@ -34,12 +64,41 @@ export function indexSurfaces(parts, height) {
     let nx = 0,
       ny = 1,
       nz = 0;
-    for (const { p, c, s, w, d, kind: surface } of bins.get(cell(x) + ',' + cell(z)) || []) {
+    for (const { p, c, s, w, d, kind: surface, planes } of bins.get(cell(x) + ',' + cell(z)) || []) {
       if (y < p.minY - 0.26 || y > p.maxY + 0.26) continue;
       const dx = x - p.x,
         dz = z - p.z,
         u = dx * c + dz * s,
         v = -dx * s + dz * c;
+      if (planes) {
+        // The support plane with the greatest signed distance is the exposed face.
+        let gap = Math.max(p.minY - y, y - p.maxY),
+          side = null,
+          dot = -Infinity,
+          face = null;
+        for (const n of planes.normals) {
+          const projection = dx * n.x + dz * n.z;
+          if (projection > dot) {
+            dot = projection;
+            face = n;
+          }
+        }
+        for (const band of planes.bands) {
+          const distance = (dot + (y - p.minY) * band.slope - band.extent) / band.length;
+          if (distance > gap) {
+            gap = distance;
+            side = band;
+          }
+        }
+        if (Math.abs(gap) < best) {
+          kind = surface;
+          best = Math.abs(gap);
+          nx = side ? face.x / side.length : 0;
+          nz = side ? face.z / side.length : 0;
+          ny = side ? side.slope / side.length : y > (p.minY + p.maxY) * 0.5 ? 1 : -1;
+        }
+        continue;
+      }
       const round = p.type === 'round',
         len = round ? Math.hypot(dx, dz) : 0;
       const ax = round ? len - p.r : Math.abs(u) - w,
@@ -65,6 +124,14 @@ export function indexSurfaces(parts, height) {
           nz = Math.sign(v) * c;
         }
       }
+    }
+    if (kind === 'earth' && best === Math.abs(y - floor)) {
+      const dx = height(x - 0.08, z) - height(x + 0.08, z),
+        dz = height(x, z - 0.08) - height(x, z + 0.08);
+      const length = Math.hypot(dx, 0.16, dz);
+      nx = dx / length;
+      ny = 0.16 / length;
+      nz = dz / length;
     }
     return { kind, nx, ny, nz };
   };
@@ -158,7 +225,11 @@ void main(){
   elevation=10.;tex=uv; tint=ink; style=shape.w;
   // Velocity is projected into camera space for streaks.
   vec2 axis=shape.xy;
-  if(style==3.){
+  if(style>=4.){
+    vec3 n=shape.xyz;
+    vec3 tangent=normalize(cross(abs(n.y)>.95?vec3(0.,0.,1.):vec3(0.,1.,0.),n));
+    p.xyz+=mat3(viewMatrix)*(position.x*tangent+position.y*cross(n,tangent))*centerSize.w;
+  }else if(style==3.){
     vec2 v=(mat3(viewMatrix)*shape.xyz).xy;
     axis=v/max(.0001,length(v));
     p.xy+=axis*position.x*length(v)+vec2(-axis.y,axis.x)*position.y*centerSize.w;
@@ -178,6 +249,13 @@ void main(){
   float a=style==1.?mask.g:style==2.?mask.b:mask.r;
   if(style==3.)a=sqrt(a);
   vec3 color=tint.rgb;
+  if(style>=4.){
+    vec2 q=tex*2.-1.;
+    if(style==5.)q.x*=1.55;
+    float r=length(q)+.29*(mask.g-.35)+.06*sin(28.*q.x+7.*q.y);
+    a=1.-smoothstep(.57,.96,r);
+    color=mix(vec3(.008,.005,.004),tint.rgb,smoothstep(.36,.46,r)*(1.-smoothstep(.48,.86,r)));
+  }
   if(style==1.)color*=.60+.60*mask.g+.24*tex.y;
   if(style==2.)color=mix(vec3(.72,.021,.001),vec3(1.,.32,.018),pow(mask.b,3.));
   a*=smoothstep(-.05,.24,elevation);
@@ -282,8 +360,8 @@ export function createEffects(T) {
     a[i + 1] = y;
     a[i + 2] = z;
     a[i + 3] = size;
-    a[i + 4] = type === 3 ? angle : Math.cos(angle);
-    a[i + 5] = type === 3 ? vy : Math.sin(angle);
+    a[i + 4] = type >= 3 ? angle : Math.cos(angle);
+    a[i + 5] = type >= 3 ? vy : Math.sin(angle);
     a[i + 6] = vz;
     a[i + 7] = type;
     a[i + 8] = color[0];
@@ -306,24 +384,36 @@ export function createEffects(T) {
     const { age: t, kind, x, y, z } = e;
     if (kind === 'step') {
       const p = t / 0.38;
-      draw(false, 1, sand, x + 0.09 * p, y + 0.05 + 0.1 * p, z, 0.21 + 0.34 * p, 0.23 * (1 - p), rand() * TAU);
+      draw(
+        false,
+        1,
+        sand,
+        x + 0.09 * p,
+        y + 0.05 + 0.1 * p,
+        z,
+        0.21 + 0.34 * p,
+        0.23 * (1 - p),
+        rand() * TAU,
+      );
       return;
     }
     const actor = kind === 'player',
       metal = kind === 'metal',
       dust = kind === 'earth';
     const { nx, ny, nz } = e.normal;
-    if (!actor) {
+    if (!actor && nx * nx + ny * ny + nz * nz > 0.5) {
       draw(
         false,
-        1,
-        soot,
-        x + 0.018 * nx,
-        y + 0.018 * ny,
-        z + 0.018 * nz,
-        0.112,
-        0.88 * clamp((e.life - t) / 0.65, 0, 1),
-        rand() * TAU,
+        kind === 'wood' ? 5 : 4,
+        metal ? ash : chips[kind],
+        x + 0.006 * nx,
+        y + 0.006 * ny,
+        z + 0.006 * nz,
+        dust ? 0.22 : metal ? 0.112 : 0.17,
+        0.96 * clamp((e.life - t) / 0.65, 0, 1),
+        nx,
+        ny,
+        nz,
       );
     }
     if (t > 0.58) return;
@@ -344,10 +434,16 @@ export function createEffects(T) {
     }
     const flecks = Math.ceil((metal ? 14 : 9) * density);
     for (let i = 0; i < flecks; i++) {
-      const v = 0.9 + rand() * (metal ? 3.9 : 1.65),
-        vx = (nx * 0.55 + signed()) * v;
-      const vy = (0.36 + ny * 0.44 + signed() * 0.83) * v,
+      const v = 0.9 + rand() * (metal ? 5.6 : 2.1);
+      let vx = (nx * 0.55 + signed()) * v;
+      let vy = (0.36 + ny * 0.44 + signed() * 0.83) * v,
         vz = (nz * 0.55 + signed()) * v;
+      if (!actor) {
+        const recoil = Math.max(0, 0.35 * v - (nx * vx + ny * vy + nz * vz));
+        vx += nx * recoil;
+        vy += ny * recoil;
+        vz += nz * recoil;
+      }
       const life = (actor ? 0.17 : 0.26) * (0.72 + rand() * 0.8),
         p = t / life;
       if (p >= 1) continue;

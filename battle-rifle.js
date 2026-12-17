@@ -1,3 +1,4 @@
+import { createMuzzle } from './muzzle.js?v=4.4.0';
 // One model for the armory, the local weapon and other players. Forward is -Z.
 export function createBattleRifle(T) {
   const group = new T.Group();
@@ -253,13 +254,8 @@ export function createBattleRifle(T) {
   const knob = mesh('red-bolt-knob', new T.SphereGeometry(0.025, 12, 8), red, bolt);
   knob.scale.set(1, 0.83, 1.13);
   knob.position.set(0.151, -0.014, 0.057);
-  const flash = mesh(
-    'muzzle-flash',
-    new T.SphereGeometry(0.07, 8, 6),
-    new T.MeshBasicMaterial({ color: 0xffe6a6, transparent: true, opacity: 0 }),
-  );
+  const flash = createMuzzle(T, mesh, 'battleRifle');
   flash.position.set(0, 0.042, -1.355);
-  flash.userData.previewSkip = true;
   return { group, bolt, mag, magSet, barrel, stock, trigger, flash, sightMaterial: dark };
 }
 

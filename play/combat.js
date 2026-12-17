@@ -1,4 +1,5 @@
-import { INFECTION } from '../infection-rules.js?v=4.3.0';
+import { ignite } from '../muzzle.js?v=4.4.0';
+import { INFECTION } from '../infection-rules.js?v=4.4.0';
 import {
   WEAPON_ORDER,
   WEAPON_SPECS,
@@ -6,11 +7,12 @@ import {
   weaponHasAttachment,
   weaponHeatAfterDelay,
   weaponHeatAfterShot,
-} from '../game-config.js?v=4.3.0';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.3.0';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.3.0';
+} from '../game-config.js?v=4.4.0';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.4.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.4.0';
 export function installCombatSystem({
   graphicsSystem,
+  avatarsSystem,
   rulesSystem,
   infectionSystem,
   loadoutSystem,
@@ -86,7 +88,11 @@ export function installCombatSystem({
     playerSystem.recoilPatternYaw = 0;
   }
   function scheduleRecoilBurstRelease() {
-    if (!playerSystem.recoilBurstActive || !playerSystem.recoilBurstWeapon || playerSystem.recoilBurstReleaseAt)
+    if (
+      !playerSystem.recoilBurstActive ||
+      !playerSystem.recoilBurstWeapon ||
+      playerSystem.recoilBurstReleaseAt
+    )
       return;
     // One/two bad mobile input frames must not split an automatic burst, but this
     // qualification window is independent from recoil recovery timing.
@@ -100,7 +106,8 @@ export function installCombatSystem({
     devicesSystem.mouseFireDown = false;
     devicesSystem.gamepadFireDown = false;
     for (const [id, role] of devicesSystem.touchRoles)
-      if (role === 'fire' || role === 'fire-left' || role === 'fire-right') devicesSystem.touchRoles.delete(id);
+      if (role === 'fire' || role === 'fire-left' || role === 'fire-right')
+        devicesSystem.touchRoles.delete(id);
     endRecoilBurst();
     movementSystem.clearQueuedSprintShot();
   }
@@ -207,9 +214,13 @@ export function installCombatSystem({
     } else {
       const h = (elapsed - climbMs - curveMs) / Math.max(60, cooldown);
       const pitchWander =
-        0.068 * Math.sin(h * 0.79 + 0.35) + 0.038 * Math.sin(h * 1.73 + 1.1) + 0.022 * Math.sin(h * 2.41 + 0.2);
+        0.068 * Math.sin(h * 0.79 + 0.35) +
+        0.038 * Math.sin(h * 1.73 + 1.1) +
+        0.022 * Math.sin(h * 2.41 + 0.2);
       const yawWander =
-        0.19 * Math.sin(h * 0.63 + 0.7) + 0.098 * Math.sin(h * 1.37 + 0.15) + 0.058 * Math.sin(h * 2.11 + 1.3);
+        0.19 * Math.sin(h * 0.63 + 0.7) +
+        0.098 * Math.sin(h * 1.37 + 0.15) +
+        0.058 * Math.sin(h * 2.11 + 1.3);
       pitchTarget =
         maxPitch *
         ((weapon === 'machineGun' ? 0.82 : 0.88) + pitchWander * (weapon === 'machineGun' ? 1.12 : 1));
@@ -496,7 +507,10 @@ export function installCombatSystem({
   }
   function weaponKickImpulse(weapon) {
     const profile = weaponVisualKickProfile(weapon),
-      recoilScale = Math.max(0, Math.min(3, (Number(rulesSystem.weaponRules(weapon).recoilScale) || 0) / 100)),
+      recoilScale = Math.max(
+        0,
+        Math.min(3, (Number(rulesSystem.weaponRules(weapon).recoilScale) || 0) / 100),
+      ),
       attachmentScale = weaponVisualAttachmentRecoilScale(weapon);
     return profile.impulse * recoilScale * attachmentScale;
   }
@@ -581,7 +595,10 @@ export function installCombatSystem({
   function applyAimRecoil(weapon, preShotHeat = 0, firstShot = false, hand = 'right') {
     const r = recoilSpec(weapon),
       automatic = automaticRecoilActive(weapon),
-      recoilScale = Math.max(0, Math.min(3, (Number(rulesSystem.weaponRules(weapon).recoilScale) || 0) / 100)),
+      recoilScale = Math.max(
+        0,
+        Math.min(3, (Number(rulesSystem.weaponRules(weapon).recoilScale) || 0) / 100),
+      ),
       adsScale = 1 - 0.2 * Math.max(0, Math.min(1, opticsSystem.adsBlend)),
       heatScale = 1 + Math.min(0.24, Math.max(0, preShotHeat) * 0.04),
       step = combatSystem.localRecoilStep[weapon] || 0;
@@ -642,7 +659,10 @@ export function installCombatSystem({
         -hardYaw,
         hardYaw,
       );
-    applyAimRecoilDelta(nextDebtPitch - playerSystem.recoilDebtPitch, nextDebtYaw - playerSystem.recoilDebtYaw);
+    applyAimRecoilDelta(
+      nextDebtPitch - playerSystem.recoilDebtPitch,
+      nextDebtYaw - playerSystem.recoilDebtYaw,
+    );
   }
   function updateAimRecoil(dt) {
     const r = recoilSpec(playerSystem.currentWeapon),
@@ -656,7 +676,8 @@ export function installCombatSystem({
       playerSystem.recoilBurstReleaseAt
     ) {
       if (devicesSystem.fireInputHeld()) playerSystem.recoilBurstReleaseAt = 0;
-      else if (now - playerSystem.recoilBurstReleaseAt >= 34) endRecoilBurst(playerSystem.recoilBurstReleaseAt);
+      else if (now - playerSystem.recoilBurstReleaseAt >= 34)
+        endRecoilBurst(playerSystem.recoilBurstReleaseAt);
     }
     const releaseAt = playerSystem.recoilBurstReleaseAt || playerSystem.recoilBurstEndedAt,
       recoveryAge = automatic ? now - releaseAt : now - playerSystem.lastLocalShotAt,
@@ -671,7 +692,11 @@ export function installCombatSystem({
         yawShare = 1 - Math.exp(-recovery * 0.58 * totalDt),
         recoverPitch = playerSystem.recoilDebtPitch * pitchShare,
         recoverYaw = playerSystem.recoilDebtYaw * yawShare;
-      playerSystem.pitch = graphicsSystem.THREE.MathUtils.clamp(playerSystem.pitch - recoverPitch, -1.28, 1.28);
+      playerSystem.pitch = graphicsSystem.THREE.MathUtils.clamp(
+        playerSystem.pitch - recoverPitch,
+        -1.28,
+        1.28,
+      );
       playerSystem.yaw -= recoverYaw;
       playerSystem.recoilDebtPitch -= recoverPitch;
       playerSystem.recoilDebtYaw -= recoverYaw;
@@ -701,14 +726,11 @@ export function installCombatSystem({
       soundSystem.shotgunPumpSoundPlayed = false;
     }
     const flash = effectsSystem.localMuzzleObject(weapon, hand);
-    if (flash)
-      flash.material.opacity = weaponHasAttachment(
-        weapon,
-        loadoutSystem.attachmentsForWeapon(weapon),
-        'suppressor',
-      )
-        ? 0.18
-        : 1;
+    ignite(
+      flash,
+      weaponHasAttachment(weapon, loadoutSystem.attachmentsForWeapon(weapon), 'suppressor'),
+      avatarsSystem?.reduceMotion?.matches,
+    );
   }
   function requestShot(hand = 'right') {
     if (infectionSystem.localInfected) {
@@ -733,7 +755,8 @@ export function installCombatSystem({
     }
     if (
       rulesSystem.currentGameMode() === 'infection' &&
-      (!['buy', 'active'].includes(matchSystem.matchState.infectionPhase) || infectionSystem.infectionBuying())
+      (!['buy', 'active'].includes(matchSystem.matchState.infectionPhase) ||
+        infectionSystem.infectionBuying())
     )
       return false;
     const now = performance.now(),
@@ -807,7 +830,10 @@ export function installCombatSystem({
         devicesSystem.gamepadFrame?.rawLookY ?? devicesSystem.gamepadFrame?.lookY,
       ),
       processedLookY: diagnosticsSystem.diagnosticsRound(diagnosticsSystem.controllerDiagnostics.inputY),
-      rt: diagnosticsSystem.diagnosticsRound(devicesSystem.gamepadFrame?.buttons?.[GAMEPAD_BUTTON.RT] || 0, 3),
+      rt: diagnosticsSystem.diagnosticsRound(
+        devicesSystem.gamepadFrame?.buttons?.[GAMEPAD_BUTTON.RT] || 0,
+        3,
+      ),
     });
     if (weapon === 'akimbo1887')
       devicesSystem.akimboReadyAt[hand === 'left' ? 'left' : 'right'] =

@@ -1,3 +1,4 @@
+import { naturalParts } from './collision-primitives.js?v=4.4.0';
 // Shared, seamless cloud field. Generate once at startup, never in the frame loop.
 let clouds;
 function noiseTexture(T) {
@@ -126,7 +127,7 @@ function outline(points) {
   };
   return [...half(points), ...half(points.reverse())];
 }
-export function createGroundLight(T, size, colliders, height, sun) {
+export function createGroundLight(T, size, colliders, height, sun, world) {
   const n = 1024,
     canvas = document.createElement('canvas');
   canvas.width = canvas.height = n;
@@ -143,6 +144,43 @@ export function createGroundLight(T, size, colliders, height, sun) {
     ctx.fill();
   }
   const bases = [];
+  function project(points, y) {
+    return points.map(([x, z]) => [
+      x - (sun.x * y) / Math.max(14, sun.y),
+      z - (sun.z * y) / Math.max(14, sun.y),
+    ]);
+  }
+  if (sun.y > 0 && world) {
+    for (const o of world.NATURAL_OBSTACLES) {
+      if (o.type !== 'tree') continue;
+      const ground = world.naturalGroundBase(o.type, o.x, o.z, o.r);
+      for (const b of naturalParts(o, ground)) {
+        if (b.shape !== 'crown') continue;
+        const ring = Array.from({ length: 16 }, (_, i) => [
+          b.x + b.sx * Math.cos((i * Math.PI) / 8),
+          b.z + b.sz * Math.sin((i * Math.PI) / 8),
+        ]);
+        fill(
+          outline([
+            ...project(ring, b.y - ground - b.sy / 2),
+            ...project([[o.x, o.z]], b.y - ground + b.sy / 2),
+          ]),
+          '#656565',
+        );
+      }
+    }
+    for (const p of world.PYRAMIDS) {
+      const r = p.base / 2;
+      const base = [
+        [p.x - r, p.z - r],
+        [p.x - r, p.z + r],
+        [p.x + r, p.z - r],
+        [p.x + r, p.z + r],
+      ];
+      fill(outline([...base, ...project([[p.x, p.z]], p.h)]), '#656565');
+      bases.push(outline(base));
+    }
+  }
   if (sun.y > 0)
     for (const o of colliders) {
       if (o.type !== 'box' && o.type !== 'round') continue;
@@ -168,12 +206,16 @@ export function createGroundLight(T, size, colliders, height, sun) {
               o.x + o.r * Math.cos((i * Math.PI) / 4),
               o.z + o.r * Math.sin((i * Math.PI) / 4),
             ]);
-      const project = (y) =>
-        base.map(([x, z]) => [x - (sun.x * y) / Math.max(14, sun.y), z - (sun.z * y) / Math.max(14, sun.y)]);
-      fill(outline([...project(bottom), ...project(top)]), '#656565');
+      fill(outline([...project(base, bottom), ...project(base, top)]), '#656565');
       if (bottom < 0.24) bases.push(base);
     }
-  for (const base of bases) fill(base, '#343434');
+  ctx.lineWidth = 0.55;
+  ctx.strokeStyle = 'rgba(39,34,29,.42)';
+  ctx.lineJoin = 'round';
+  for (const base of bases) {
+    fill(base, '#343434');
+    ctx.stroke();
+  }
   ctx.resetTransform();
   ctx.filter = 'blur(.82px)';
   ctx.drawImage(canvas, 0, 0);

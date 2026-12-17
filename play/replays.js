@@ -1,4 +1,5 @@
-import { recoil } from '../carry.js?v=4.3.0';
+import { ignite, syncFlash } from '../muzzle.js?v=4.4.0';
+import { recoil } from '../carry.js?v=4.4.0';
 import {
   resolveWeaponRules,
   REPLAY_PRE_MS,
@@ -8,14 +9,14 @@ import {
   REPLAY_FINAL_SLOW_RATE,
   WEAPON_SPECS,
   CROUCH_HEIGHT,
-} from '../game-config.js?v=4.3.0';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.3.0';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.3.0';
-import { poseWeaponModel } from '../weapon-models.js?v=4.3.0';
-import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.3.0';
-import { actorScale } from '../actor-rules.js?v=4.3.0';
-import { normalizeTeam } from '../team-model.js?v=4.3.0';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.3.0';
+} from '../game-config.js?v=4.4.0';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.4.0';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.4.0';
+import { poseWeaponModel } from '../weapon-models.js?v=4.4.0';
+import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.4.0';
+import { actorScale } from '../actor-rules.js?v=4.4.0';
+import { normalizeTeam } from '../team-model.js?v=4.4.0';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.4.0';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {
@@ -479,6 +480,17 @@ export function installReplaysSystem({
     const view = r.weaponViews[actor.weapon];
     const pose = view ? replayWeaponPose(actor) : null;
     if (view) {
+      for (const hand of actor.weapon === 'akimbo1887' ? ['left', 'right'] : ['right']) {
+        const component = hand === 'left' ? r.weaponViews.akimboLeft : view;
+        const shot = replay.shots[String(actor.id) + ':' + hand];
+        syncFlash(
+          component?.flash,
+          shot?.weapon === actor.weapon ? shot.at : 0,
+          replay.playAt,
+          shot?.suppressed,
+          avatarsSystem.reduceMotion?.matches,
+        );
+      }
       const gun = r[actor.weapon];
       gun.rotation.set(0, 0, 0);
       poseWeaponModel(view, pose);
@@ -704,7 +716,7 @@ export function installReplaysSystem({
     replaysSystem.replayPlayback.shots[String(event.ownerId) + ':' + (event.hand || 'right')] = event;
     if (identitySystem.samePlayerId(event.ownerId, replaysSystem.replayPlayback.killerId)) {
       const muzzle = effectsSystem.localMuzzleObject(event.weapon, event.hand);
-      if (muzzle?.material) muzzle.material.opacity = 1;
+      ignite(muzzle, event.suppressed, avatarsSystem.reduceMotion?.matches);
       const v = soundSystem.weaponShotVariation(event.weapon);
       soundSystem.playSoundCue(
         reticleSystem.weaponShotSoundId(event.weapon, !!event.suppressed),

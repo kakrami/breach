@@ -1,8 +1,9 @@
+import { createMuzzle } from './muzzle.js?v=4.4.0';
 // Shared physical models. Coordinates, component replacements and action poses
 // are identical in the armory, first person, remote players and replay.
-import { installWeaponIronSights } from './iron-sights.js?v=4.3.0';
-import { WEAPON_SPECS } from './game-config.js?v=4.3.0';
-import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.3.0';
+import { installWeaponIronSights } from './iron-sights.js?v=4.4.0';
+import { WEAPON_SPECS } from './game-config.js?v=4.4.0';
+import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.4.0';
 
 const smooth = (p, a, b) => {
   const t = Math.max(0, Math.min(1, (p - a) / (b - a)));
@@ -771,13 +772,8 @@ export function createWeaponModel(T, id) {
     };
   } else throw new Error('Unknown weapon model: ' + id);
   v.sightMaterial = m.dark;
-  v.flash = mesh(
-    'muzzle-flash',
-    new T.SphereGeometry(id === 'rpg' ? 0.1 : 0.07, 8, 6),
-    new T.MeshBasicMaterial({ color: 0xffda98, transparent: true, opacity: 0 }),
-  );
+  v.flash = createMuzzle(T, mesh, id);
   v.flash.position.set(...v.muzzle);
-  v.flash.userData.previewSkip = true;
   if (v.mag && !v.hands.reloadLeft)
     v.hands.reloadLeft = { parent: v.mag, position: [-0.036, -0.015, 0.01], rotation: [-0.14, 0.06, 0.15] };
   if (v.bolt) {

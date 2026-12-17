@@ -1,8 +1,9 @@
-import { finishWalls } from './finish.js?v=4.3.0';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.3.0';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.3.0';
-import { authoredYaw } from '../geometry-contract.js?v=4.3.0';
-import { ladderFrame } from '../movement-model.js?v=4.3.0';
+import { finishCover, dressPlants } from './field-art.js?v=4.4.0';
+import { finishWalls } from './finish.js?v=4.4.0';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.4.0';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.4.0';
+import { authoredYaw } from '../geometry-contract.js?v=4.4.0';
+import { ladderFrame } from '../movement-model.js?v=4.4.0';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -146,8 +147,14 @@ export function installTerrainSystem({
           ry: authoredYaw(part.rot),
         });
     }
-    for (const [key, transforms] of boxGroups)
-      scenerySystem.addStaticInstancedMesh(unitBox, materials[key] || materials.default, transforms);
+    for (const [key, transforms] of boxGroups) {
+      const batch = scenerySystem.addStaticInstancedMesh(
+        unitBox,
+        materials[key] || materials.default,
+        transforms,
+      );
+      finishCover(graphicsSystem.THREE, batch, key);
+    }
     for (const [key, transforms] of roundGroups)
       scenerySystem.addStaticInstancedMesh(unitRound, materials[key] || materials.default, transforms);
     return true;
@@ -185,7 +192,12 @@ export function installTerrainSystem({
         base: p.base,
       });
     }
-    scenerySystem.addStaticInstancedMesh(new graphicsSystem.THREE.ConeGeometry(1, 1, 4, 1), mat, transforms);
+    const batch = scenerySystem.addStaticInstancedMesh(
+      new graphicsSystem.THREE.ConeGeometry(1, 1, 4, 1),
+      mat,
+      transforms,
+    );
+    finishCover(graphicsSystem.THREE, batch, 'pyramid');
   }
   function naturalVisualBatches(objects, baseHeight) {
     const batches = {
@@ -221,8 +233,9 @@ export function installTerrainSystem({
         r: o.r,
         h: o.h,
       });
-    for (let i = 0; i < 4; i++)
-      scenerySystem.addStaticInstancedMesh(
+    dressPlants(graphicsSystem.THREE, batches, materials, scenerySystem);
+    for (let i = 0; i < 4; i++) {
+      const batch = scenerySystem.addStaticInstancedMesh(
         geometries[i],
         materials[i],
         batches[i],
@@ -233,6 +246,8 @@ export function installTerrainSystem({
             }
           : {},
       );
+      if (i === 3) finishCover(graphicsSystem.THREE, batch, 'rock');
+    }
   }
   function addBuildingsBatch() {
     const unitBox = new graphicsSystem.THREE.BoxGeometry(1, 1, 1);

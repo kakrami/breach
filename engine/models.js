@@ -1,12 +1,12 @@
-import { deferHidden, shareDecorations } from '../presentation.js?v=4.3.0';
-import { dressProp } from '../prop-art.js?v=4.3.0';
-import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.3.0';
+import { deferHidden, shareDecorations } from '../presentation.js?v=4.4.0';
+import { dressProp } from '../prop-art.js?v=4.4.0';
+import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.4.0';
 import {
   WEAPON_ORDER,
   normalizeWeaponAttachments,
   attachmentOptionsForWeapon,
   weaponHasAttachment,
-} from '../game-config.js?v=4.3.0';
+} from '../game-config.js?v=4.4.0';
 export function installModelsSystem({
   replaysSystem,
   graphicsSystem,
@@ -1136,6 +1136,7 @@ export function installModelsSystem({
           : weaponHasAttachment(weapon, normalized, 'shotgunChoke')
             ? 'shotgunChoke'
             : '';
+      flash.userData.suppressed = activeMuzzleId === 'suppressor';
       const visual = activeMuzzleId ? visuals[activeMuzzleId] : null,
         tip = visual?.userData?.muzzleTip;
       if (tip) {
