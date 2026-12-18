@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.8.0';
+} from '../game-config.js?v=4.9.0';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.8.0';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.8.0';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.8.0';
+} from '../team-model.js?v=4.9.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.9.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.9.0';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -493,6 +493,11 @@ export function installLobbySystem({
   function refreshLobbyDraftOwnership() {
     // Session-state ownership stays independent from Create-a-Class rendering.
     const committedMatch = committedLobbyMatchDraft();
+    if (!lobbySystem.lobbyMatchDraft || !sessionSystem.isMatchAdmin) {
+      lobbySystem.beforeMoon = '';
+      lobbySystem.lobbyMatchDirty = false;
+      lobbySystem.lobbyMapDirty = false;
+    }
     if (!lobbySystem.lobbyMatchDraft || !lobbySystem.lobbyMatchDirty)
       lobbySystem.lobbyMatchDraft = {
         ...committedMatch,
@@ -921,17 +926,6 @@ export function installLobbySystem({
     }
     lifecycleSystem.shell.enterLobby();
     refreshLobbyDraftOwnership();
-    if (sessionSystem.isMatchAdmin && connectionSystem.initialConnectionAttempt?.practice) {
-      // A bot match is an ordinary editable lobby. Friends can use its normal invite.
-      Object.assign(lobbySystem.lobbyMatchDraft, {
-        mode: 'ffa',
-        mod: 'normal',
-        ffaBots: 1,
-        scoreLimit: 5,
-        timeLimit: 2,
-      });
-      lobbySystem.lobbyMatchDirty = true;
-    }
     syncLobby();
     connectionSystem.finishInitialConnectionAttempt();
     const url = new URL(location.href);
@@ -991,23 +985,41 @@ export function installLobbySystem({
     renderLobbyRoster(lobbyDisplayMode());
     setLobbyActionState();
   }
-  function setLobbyModeDraft(mode) {
+  function setLobbyModeDraft(mode, preset = null) {
     if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
-    if (!lobbySystem.lobbyMatchDraft) lobbySystem.lobbyMatchDraft = committedLobbyMatchDraft();
-    if (mode === 'infection' && lobbySystem.lobbyMatchDraft.mode !== 'infection')
-      lobbySystem.lobbyMatchDraft.timeLimit = 6;
+    refreshLobbyDraftOwnership();
+    const prior = lobbySystem.lobbyMatchDraft;
+    const next = normalizeGameMode(mode);
+    if (next === 'moon' && prior.mode !== 'moon') {
+      lobbySystem.beforeMoon = lobbySystem.lobbyMapDraft;
+      lobbySystem.lobbyMapDraft = 'moon';
+    } else if (next !== 'moon' && lobbySystem.lobbyMapDraft === 'moon') {
+      const saved = lobbySystem.beforeMoon;
+      lobbySystem.lobbyMapDraft =
+        saved && saved !== 'moon' && (saved !== 'custom-map' || mapsSystem.customMapLoaded)
+          ? saved
+          : DEFAULT_MAP_ID;
+      lobbySystem.beforeMoon = '';
+    }
+    lobbySystem.lobbyMapDirty =
+      lobbySystem.lobbyMapDraft !== normalizeMapId(mapsSystem.currentMapId) ||
+      (lobbySystem.lobbyMapDraft === 'custom-map' &&
+        mapsSystem.customMapFingerprintValue !== mapsSystem.activeCustomMapFingerprint);
     lobbySystem.lobbyMatchDraft = {
-      ...lobbySystem.lobbyMatchDraft,
-      mode: normalizeGameMode(mode),
-      mod: mode === 'moon' ? 'moon' : 'normal',
+      ...prior,
+      ...preset,
+      mode: next,
+      mod: next === 'moon' ? 'moon' : 'normal',
     };
-    if (mode === 'moon') lobbySystem.lobbyMapDraft = 'moon';
-    else if (lobbySystem.lobbyMapDraft === 'moon') lobbySystem.lobbyMapDraft = DEFAULT_MAP_ID;
     lobbySystem.lobbyMatchDirty = !sameLobbyMatchDraft(
       lobbySystem.lobbyMatchDraft,
       committedLobbyMatchDraft(),
     );
+    infectionSystem.infectionStartProblem = '';
     syncLobby();
+  }
+  function applyBotPreset() {
+    setLobbyModeDraft('ffa', { ffaBots: 1, scoreLimit: 5, timeLimit: 2 });
   }
   function updateCustomMapLobbyUi() {
     const status = controlsSystem.$('lobbyCustomMapStatus');
@@ -1232,6 +1244,7 @@ export function installLobbySystem({
     showLobby,
     updateLobbyMatchDraftFromControls,
     setLobbyModeDraft,
+    applyBotPreset,
     updateCustomMapLobbyUi,
     setLobbyMapDraft,
     setLobbyLoadoutDraft,

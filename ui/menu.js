@@ -1,4 +1,4 @@
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.8.0';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.9.0';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -11,9 +11,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.8.0';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.8.0';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.8.0';
+} from '../game-config.js?v=4.9.0';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.9.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.9.0';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -253,6 +253,7 @@ export function installMenuSystem({
             ...Object.fromEntries(settingPreview),
             mute: settingsSystem.masterMuted,
           },
+          canClearDiagnostics: !controlsSystem.$('diagnosticsClearBtn')?.disabled,
           recording: diagnosticsSystem.diagnosticsRecordingEnabled(),
           diagnosticsStatus: controlsSystem.$('diagnosticsStatus')?.textContent,
           rosterOnly: adminSystem.adminRosterOnly,
@@ -261,7 +262,7 @@ export function installMenuSystem({
             !rulesSystem.currentModeSpec().cooperative &&
             rulesSystem.currentGameMode() !== 'infection',
           teamSwitchLabel: sessionSystem.pendingTeam
-            ? 'Queued for ' + teamLabel(sessionSystem.pendingTeam)
+            ? 'Cancel switch to ' + teamLabel(sessionSystem.pendingTeam)
             : teamLabel(sessionSystem.myTeam) + ' → ' + teamLabel(otherTeam(sessionSystem.myTeam)),
           adminTab: adminSystem.activeAdminTab,
           maps: librarySystem.mapLibraryMine,
@@ -311,6 +312,7 @@ export function installMenuSystem({
           });
       },
       mode: lobbySystem.setLobbyModeDraft,
+      botPreset: lobbySystem.applyBotPreset,
       map: lobbySystem.setLobbyMapDraft,
       rule(key, value) {
         if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;

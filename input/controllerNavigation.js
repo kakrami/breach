@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.8.0';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.8.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.9.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.9.0';
 export function installControllerNavigationSystem({
   loopSystem,
   widgetsSystem,
@@ -220,6 +220,7 @@ export function installControllerNavigationSystem({
             node.dataset?.integratedControl &&
             !node.hidden &&
             !node.disabled &&
+            node.dataset.menuPreview !== 'true' &&
             node.dataset.sliderStepper !== 'true',
         )
         .map(({ node }) => node);
@@ -515,6 +516,7 @@ export function installControllerNavigationSystem({
     return null;
   }
   function moveControllerUiFocus(dx, dy) {
+    if (frameSystem.integratedMenu.nudgeHud(dx, dy)) return true;
     const railTarget = frameSystem.integratedMenu.moveRailFocus(dx, dy);
     if (railTarget) {
       frameSystem.nativeRenderer.render();
@@ -525,22 +527,26 @@ export function installControllerNavigationSystem({
     if (!list.length) return false;
     const current = ensureControllerUiFocus();
     if (!current) return false;
-    // Home actions and the profile strip share columns despite the offset
-    // caused by the cover art. Keep up/down predictable at any aspect ratio.
+    // The weapon pins sit at different heights. Traverse in screen order
+    // so that a raised optic or a low magazine can never be skipped.
+    if (dx && controllerFocusScope.includes(':kit-')) {
+      const row = list
+        .filter((el) => /^(part-|prev-item|next-item)/.test(el.dataset.integratedControl))
+        .sort((a, b) => a.visualRect.x - b.visualRect.x);
+      const i = row.indexOf(current);
+      if (i >= 0 && row[i + dx]) {
+        setControllerUiFocus(row[i + dx]);
+        return true;
+      }
+    }
+    // The action list is offset from the profile strip by the cover art.
     if (controllerFocusScope === 'menu:home') {
-      const rows = [
-        ['profile', 'Settings'],
-        ['create', 'practice'],
-        ['rooms', 'code', 'connect'],
-        ['armory', 'builder'],
-      ];
       const key = current.dataset.integratedControl;
-      const row = rows.findIndex((r) => r.includes(key));
-      if (row !== -1) {
-        const to = rows[row + dy];
-        if (!to) return true;
-        const col = rows[row].indexOf(key);
-        const id = to[dy ? Math.min(col, 1) : col + dx];
+      const rows = [['profile', 'Settings'], ['create'], ['rooms'], ['code'], ['armory', 'builder']];
+      const i = rows.findIndex((row) => row.includes(key));
+      if (i >= 0) {
+        const to = rows[i + dy];
+        const id = dy ? to?.[0] : to[rows[i].indexOf(key) + dx];
         const next = list.find((el) => el.dataset.integratedControl === id);
         if (next) setControllerUiFocus(next);
         return true;

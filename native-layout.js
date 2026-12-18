@@ -8,8 +8,8 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.8.0';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.8.0';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.9.0';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.9.0';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -503,7 +503,7 @@ export function createNativeRenderer({
     buttons.forEach((a, i) =>
       button(a, rect(r.left + pad + i * (bw + 8), r.bottom - 68, bw, 48), {
         center: true,
-        primary: a.id === 'lobbyQuitStayBtn',
+        primary: false,
       }),
     );
   }
