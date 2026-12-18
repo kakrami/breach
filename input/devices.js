@@ -1,7 +1,7 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.9.0';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.9.0';
-import { GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=4.9.0';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.9.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.9.1';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.9.1';
+import { scoreboardButton, GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=4.9.1';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.9.1';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -285,7 +285,7 @@ export function installDevicesSystem({
         infectionSystem.buyInfectionItem(infectionSystem.infectionShopIndex);
       return;
     }
-    if (pressed[GAMEPAD_BUTTON.VIEW]) {
+    if (scoreboardButton(pressed)) {
       controllerNavigationSystem.controllerScoreboardHeld = true;
       scoresSystem.scoreboardOpen = true;
       scoresSystem.scoreboardPage = 0;
@@ -296,7 +296,7 @@ export function installDevicesSystem({
     }
     if (
       controllerNavigationSystem.controllerScoreboardHeld &&
-      !devicesSystem.gamepadFrame.physicalHeld[GAMEPAD_BUTTON.VIEW]
+      !scoreboardButton(devicesSystem.gamepadFrame.physicalHeld)
     ) {
       controllerNavigationSystem.controllerScoreboardHeld = false;
       scoresSystem.scoreboardOpen = false;
@@ -313,7 +313,7 @@ export function installDevicesSystem({
       rewardsSystem.updateControllerKillstreakTarget(dt, pressed);
       return;
     }
-    // Scoreboard is a read-only hold overlay. While View is held, consume the
+    // Scoreboard is a read-only hold overlay. While the scoreboard is held, consume the
     // controller so D-pad shortcuts cannot accidentally deploy streaks or open chat.
     if (scoresSystem.scoreboardOpen) {
       clearControllerGameplayInput();

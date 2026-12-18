@@ -42,7 +42,9 @@ export function createTimings() {
     pending = null,
     pendingAt = 0,
     next = 0,
-    status = 'unavailable',
+    // A timer query can lose the WebGL context on Xbox consoles. Keep
+    // sampling frame times and CPU work without requesting this extension.
+    status = /\bXbox\b/i.test(globalThis.navigator?.userAgent || '') ? 'unsupported' : 'unavailable',
     discarded = 0;
   function drop() {
     const q = pending;

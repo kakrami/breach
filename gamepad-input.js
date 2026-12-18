@@ -17,6 +17,15 @@ export const GAMEPAD_BUTTON = Object.freeze({
   DPAD_RIGHT: 15,
   HOME: 16,
 });
+// In a match, offer a second hold gesture because Xbox Edge can take View
+// for fullscreen. Leave stick clicks alone in text entry and menus.
+export function scoreboardButton(buttons) {
+  return buttons[GAMEPAD_BUTTON.VIEW] || buttons[GAMEPAD_BUTTON.RS];
+}
+
+// Tesla's Nintendo bridge advertises a standard layout but sends face
+// buttons by printed label. Microsoft 045e:02d1 is a different device.
+const teslaLabelLayout = /\bvendor[ :]+045a\b.*\bproduct[ :]+02d1\b/i;
 const zero = () => Array(18).fill(0),
   off = () => Array(18).fill(false);
 const EMPTY_FRAME = Object.freeze({
@@ -104,6 +113,7 @@ export function createGamepadInput({
   buttonThreshold = clamp(buttonThreshold, 0.2, 0.9);
   let selected = -1,
     key = '',
+    swapFaceButtons = false,
     scope = null,
     previous = off(),
     blocked = off(),
@@ -161,7 +171,10 @@ export function createGamepadInput({
       return EMPTY_FRAME;
     }
     const nextKey = `${pad.index}:${pad.id}`;
-    const rawButtons = Array.from({ length: 18 }, (_, i) => value(pad.buttons[i]));
+    if (key !== nextKey) swapFaceButtons = teslaLabelLayout.test(pad.id);
+    const rawButtons = Array.from({ length: 18 }, (_, i) =>
+      value(pad.buttons[swapFaceButtons && i < 4 ? i ^ 1 : i]),
+    );
     const axes = Array.from({ length: 4 }, (_, i) => clamp(pad.axes[i], -1, 1));
     const changed = needsBaseline || key !== nextKey || scope !== context;
     if (changed) {
