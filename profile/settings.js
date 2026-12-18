@@ -1,6 +1,6 @@
-import { readButtons } from '../touch-layout.js?v=4.7.1';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.7.1';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.7.1';
+import { readButtons } from '../touch-layout.js?v=4.8.0';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.8.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.8.0';
 export function installSettingsSystem({
   preferencesSystem,
   graphicsSystem,
@@ -250,6 +250,7 @@ export function installSettingsSystem({
       graphics: identitySystem.isTouch ? 'medium' : 'high',
       diagnostics: 'off',
     });
+    settingsSystem.playerDefaults = DEFAULT_PLAYER_SETTINGS;
     settingsSystem.playerSettings = loadPlayerSettings();
   }
   Object.assign(settingsSystem, {

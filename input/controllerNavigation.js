@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.7.1';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.7.1';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.8.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.8.0';
 export function installControllerNavigationSystem({
   loopSystem,
   widgetsSystem,
@@ -32,6 +32,7 @@ export function installControllerNavigationSystem({
     controllerUiAxisDirection,
     controllerUiAxisNextAt,
     controllerUiAxisStartedAt,
+    controllerUiAxisSamples,
     controllerUiAdjusting,
     CONTROLLER_NAV_GROUP_SELECTOR,
     GUNSMITH_CONTROLLER_POINTS;
@@ -386,7 +387,10 @@ export function installControllerNavigationSystem({
         resetControllerUiAxis();
         clearControllerUiEditing();
       }
-      const returning = controllerFocusScope.endsWith(':confirm') || controllerFocusScope.endsWith(':picker');
+      const returning =
+        controllerFocusScope.endsWith(':scope') ||
+        controllerFocusScope.endsWith(':confirm') ||
+        controllerFocusScope.endsWith(':picker');
       controllerFocusScope = scope;
       const remembered = controllerUiFocusMemory.get(scope);
       const prior = view.modal ? null : list.find((el) => controllerFocusKey(el) === remembered);
@@ -521,6 +525,41 @@ export function installControllerNavigationSystem({
     if (!list.length) return false;
     const current = ensureControllerUiFocus();
     if (!current) return false;
+    // Home actions and the profile strip share columns despite the offset
+    // caused by the cover art. Keep up/down predictable at any aspect ratio.
+    if (controllerFocusScope === 'menu:home') {
+      const rows = [
+        ['profile', 'Settings'],
+        ['create', 'practice'],
+        ['rooms', 'code', 'connect'],
+        ['armory', 'builder'],
+      ];
+      const key = current.dataset.integratedControl;
+      const row = rows.findIndex((r) => r.includes(key));
+      if (row !== -1) {
+        const to = rows[row + dy];
+        if (!to) return true;
+        const col = rows[row].indexOf(key);
+        const id = to[dy ? Math.min(col, 1) : col + dx];
+        const next = list.find((el) => el.dataset.integratedControl === id);
+        if (next) setControllerUiFocus(next);
+        return true;
+      }
+    }
+    // The weapon preview owns the entire column even though only its caption
+    // is clickable. Enter the value list at its first row from the preview.
+    const weaponPicker = list.find((el) => el.dataset.integratedControl === 'weapon-picker');
+    const field = (el) => el.dataset?.fieldRow !== undefined;
+    const target =
+      dx > 0 && current === weaponPicker
+        ? list.find(field)
+        : dx < 0 && weaponPicker && field(current)
+          ? weaponPicker
+          : null;
+    if (target) {
+      setControllerUiFocus(target);
+      return true;
+    }
     const a = current.getBoundingClientRect(),
       group = controllerNavGroup(current),
       explicit = group ? controllerGridMove(current, list, group, dx, dy) : null;
@@ -629,13 +668,16 @@ export function installControllerNavigationSystem({
     if (key !== controllerUiAxisDirection || justPressed) {
       controllerUiAxisDirection = key;
       controllerUiAxisStartedAt = now;
+      controllerUiAxisSamples = 1;
       controllerUiAxisNextAt = now + 360;
       return {
         dx,
         dy,
       };
     }
-    if (now >= controllerUiAxisNextAt) {
+    // A slow frame during a screen change can outlast the repeat delay.
+    // Require a third held sample before repeating a directional press.
+    if (++controllerUiAxisSamples >= 3 && now >= controllerUiAxisNextAt) {
       const heldFor = now - controllerUiAxisStartedAt,
         delay = heldFor >= 2400 ? 55 : heldFor >= 1200 ? 80 : 115;
       controllerUiAxisNextAt = now + delay;

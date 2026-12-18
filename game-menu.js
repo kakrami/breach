@@ -1,5 +1,5 @@
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.7.1';
-import { durations, targets } from './benchmark.js?v=4.7.1';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.8.0';
+import { durations, targets } from './benchmark.js?v=4.8.0';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -19,11 +19,11 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.7.1';
-import { INFECTION } from './infection-rules.js?v=4.7.1';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.7.1';
-import { retainedMatchPresentation } from './match-results.js?v=4.7.1';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.7.1';
+} from './game-config.js?v=4.8.0';
+import { INFECTION } from './infection-rules.js?v=4.8.0';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.8.0';
+import { retainedMatchPresentation } from './match-results.js?v=4.8.0';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.8.0';
 const paths = new Map();
 const icons = {
   aimMark: 'M12 2v6m0 8v6M2 12h6m8 0h6',
@@ -102,6 +102,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     inspect: false,
     browse: false,
     settings: 'Controls',
+    device: 'aim',
     hostSection: 'Movement',
     weapon: 'assault',
     homePage: 0,
@@ -222,6 +223,28 @@ export function createGameMenu({ ui, adapter, preview }) {
   }
   // Dense field rows keep their requested paint height. Hit/semantic rectangles
   // still grow to 48 layout pixels in the whitespace around that visual.
+  function fillFade(x, y, w, h, a, b) {
+    const g = ctx.createLinearGradient(x, y, x + w, y);
+    g.addColorStop(0, a);
+    g.addColorStop(1, b);
+    box(x, y, w, h, g);
+  }
+  function dot(x, y, radius, color) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  function focusRing(x, y, w, h, editing = false) {
+    ctx.save();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#030910bf';
+    ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = editing ? T.accent : '#fbfdff';
+    ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    ctx.restore();
+  }
   function button(
     id,
     label,
@@ -240,6 +263,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       tab = false,
       ariaLabel = label,
       compactVisual = false,
+      danger = false,
     } = {},
   ) {
     const originalHeight = h;
@@ -270,16 +294,28 @@ export function createGameMenu({ ui, adapter, preview }) {
     else n.hidden = true;
     ctx.save();
     if (disabled) ctx.globalAlpha = active ? 0.9 : 0.35;
-    if (!quiet || active)
-      box(
-        x,
-        paintY,
-        w,
-        paintH,
-        primary ? T.accent : active ? '#22342d' : T.panel,
-        active && !tab ? T.accent : '',
-      );
-    const c = primary ? T.bg : active ? T.accent : T.text;
+    if (!quiet && !tab) {
+      if (primary) box(x, paintY, w, paintH, T.accent);
+      else {
+        fillFade(
+          x,
+          paintY,
+          w,
+          paintH,
+          active ? '#2e5567c9' : '#24384496',
+          active ? '#193744ad' : '#16293564',
+        );
+        line(
+          x,
+          paintY + paintH - 1,
+          x + w,
+          paintY + paintH - 1,
+          active ? '#91daf4' : '#90b6c533',
+          active ? 2 : 1,
+        );
+      }
+    }
+    const c = danger ? T.red : primary ? T.bg : active ? '#bef0ff' : tab ? T.muted : T.text;
     if (size > 0) size = Math.max(size, 10 / scale);
     ctx.font = `600 ${size}px Inter, Arial, sans-serif`;
     const tx = left ? x + 10 : x + Math.max(2, (w - ctx.measureText(label).width) / 2);
@@ -288,15 +324,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (n.dataset.hover === 'true' && !disabled && S.inputMode !== 'touch')
       box(x, paintY, w, paintH, primary ? '#ffffff39' : '#d9edff16');
     if (ui.activeElement === n && S.inputMode !== 'touch') {
-      const padFocus = S.inputMode === 'controller';
-      if (padFocus) {
-        ctx.strokeStyle = '#030b10';
-        ctx.lineWidth = 5;
-        ctx.strokeRect(x + 3, paintY + 3, w - 6, paintH - 6);
-      }
-      ctx.strokeStyle = T.text;
-      ctx.lineWidth = padFocus ? 2.5 : 1;
-      ctx.strokeRect(x + 3, paintY + 3, w - 6, paintH - 6);
+      focusRing(x, paintY, w, paintH);
     }
     ctx.restore();
     return n;
@@ -367,7 +395,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     ctx.beginPath();
     ctx.rect(x, y, w, h);
     ctx.clip();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha *= alpha;
     ctx.drawImage(im, x + (w - im.width * z) / 2, y + (h - im.height * z) / 2, im.width * z, im.height * z);
     ctx.restore();
   }
@@ -385,7 +413,9 @@ export function createGameMenu({ ui, adapter, preview }) {
   function controllerView(surface) {
     if (surface !== screen || !S) return null;
     let page;
-    if (state.pending) page = state.pending.kind === 'weapons' ? 'picker' : 'confirm';
+    if (state.pending)
+      page =
+        state.pending.kind === 'weapons' ? 'picker' : state.pending.kind === 'scope' ? 'scope' : 'confirm';
     else if (state.resultsOpen) page = 'results';
     else if (screen.id === 'settingsPanel') page = state.hud ? 'hud' : 'settings-' + state.settings;
     else if (screen.id === 'adminPanel') page = S.rosterOnly ? 'roster' : state.hostSection;
@@ -395,6 +425,17 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (page === 'loadout' || page === 'loadoutPanel')
       page += '-' + state.edit + '-' + (state.drawer || 'main');
     const preferred = {
+      scope: 'reset-current',
+      'settings-Controls':
+        state.device === 'touch'
+          ? 'slider-touchSensitivity'
+          : state.device === 'sticks'
+            ? 'slider-controllerMoveDeadzone'
+            : 'slider-lookSensitivity',
+      'settings-Audio': 'setting-mute',
+      'settings-Display': 'quality-' + S.settings.graphics,
+      'settings-Benchmark': 'bench-quality-' + S.settings.graphics,
+      'settings-Diagnostics': 'record',
       confirm: 'confirm-stay',
       picker: 'host-weapon-' + state.weapon,
       match: 'mode-' + S.mode,
@@ -406,9 +447,9 @@ export function createGameMenu({ ui, adapter, preview }) {
       Players: 'godMode-' + S.selfId,
     };
     return {
-      scope: screen.id + ':' + page,
+      scope: screen.id + ':' + page + (page === 'settings-Controls' ? '-' + state.device : ''),
       preferred: preferred[page],
-      modal: page === 'confirm' || page === 'picker',
+      modal: page === 'confirm' || page === 'picker' || page === 'scope',
     };
   }
   function hostTabs() {
@@ -420,7 +461,12 @@ export function createGameMenu({ ui, adapter, preview }) {
       : [];
     if (!gameModeSpec(S.mode).cooperative && (S.inLobby || S.mode !== 'infection'))
       tabs.push(['Bots', 'Bots']);
-    return tabs.concat(['Movement', 'Health', 'Weapons', 'Players'].map((name) => [name, name]));
+    return tabs.concat(
+      ['Movement', 'Health', 'Weapons', 'Players'].map((name) => [
+        name,
+        name === 'Players' ? 'Access' : name,
+      ]),
+    );
   }
   function openHost(tab) {
     if (!S.host) return;
@@ -488,7 +534,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
     }
     if (state.pending) {
-      state.pending = null;
+      state.pending = state.pending.parent || null;
       return;
     }
     if (screen.id === 'loadoutPanel' || (screen.id === 'lobbyScreen' && state.page === 'loadout')) {
@@ -760,6 +806,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     change = (v) => adapter.settingPreview(key, v),
     commit = (v) => adapter.setting(key, v),
     trackY = 0,
+    baseline,
   ) {
     const originalHeight = h;
     h = Math.max(h, 44 / scale);
@@ -838,21 +885,21 @@ export function createGameMenu({ ui, adapter, preview }) {
     mark(n, physical(r(x, y, w, h)));
     hit(n, physical(r(x, y, w, h)));
     y += trackY;
-    const at = x + (w * (n._value - min)) / (max - min);
-    box(x, y + h / 2 - 1, w, 3, T.line);
-    box(x, y + h / 2 - 1, at - x, 3, T.accent);
-    ctx.beginPath();
-    ctx.arc(at, y + h / 2, 8, 0, Math.PI * 2);
-    ctx.fillStyle = T.accent;
-    ctx.fill();
-    y -= trackY;
-    if (ui.activeElement === n && S.inputMode === 'controller') {
-      ctx.save();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = n.classList.contains('controller-editing') ? T.accent : T.text;
-      ctx.strokeRect(x - 3, y + (h - originalHeight) / 2 + 2, w + 6, originalHeight - 4);
-      ctx.restore();
+    const place = (v) => x + w * clamp((v - min) / (max - min), 0, 1);
+    const at = place(n._value),
+      mid = y + h / 2,
+      editing = n.classList.contains('controller-editing');
+    box(x, mid - 1.5, w, 3, '#38515d');
+    box(x, mid - 1.5, at - x, 3, editing ? T.accent : '#82d3f1');
+    if (Number.isFinite(baseline)) {
+      const tick = place(baseline);
+      line(tick, mid - 6, tick, mid + 6, '#ebf5fa', 1.5);
     }
+    dot(at, mid, 7, '#07151e');
+    dot(at, mid, 5.5, editing ? T.accent : '#f6fbff');
+    y -= trackY;
+    if (ui.activeElement === n && S.inputMode === 'controller')
+      focusRing(x - 8, y + (h - originalHeight) / 2, w + 16, originalHeight, editing);
     return n;
   }
   function drawLastResults(viewport, register) {
@@ -1009,8 +1056,119 @@ export function createGameMenu({ ui, adapter, preview }) {
           tab: true,
           size: d < 90 ? 11 : 13,
         });
-        if (on) box(x + i * d + 5, y + 45, d - 10, 3, accent);
+        if (on) box(x + i * d + 8, y + 45, d - 16, 3, '#8edcf5');
+        if (prefix === 'section-' && i && (id === 'Movement' || id === 'Players' || id === 'Benchmark'))
+          line(x + i * d, y + 12, x + i * d, y + 36, '#839aa975');
       });
+    }
+    // Physical targets stay at least 48 units tall even for compact visuals.
+    const blue = '#92dcf8',
+      gap = small ? 14 : 28,
+      side = Math.min(360, Math.round(full * 0.365)),
+      fieldX = pad + side + gap,
+      fieldW = full - side - gap,
+      pitch = clamp(space / 5, 48, 60),
+      choiceWidth = Math.max(212, Math.min(345, Math.round(full * 0.4))),
+      choicePitch = Math.min(78, space / 3),
+      choiceY = top + (space - 3 * choicePitch) / 2;
+    function backdrop() {
+      const map = S.map && S.map !== 'custom-map' ? S.map : 'highlands';
+      img('world-' + map + '.jpg', 0, 0, W, H, true, 0.45);
+      fillFade(0, 0, W, H, '#0715209c', '#040d15fa');
+      const glow = ctx.createRadialGradient(W * 0.18, H * 0.47, 0, W * 0.18, H * 0.47, W * 0.43);
+      glow.addColorStop(0, '#659aac29');
+      glow.addColorStop(1, '#10233000');
+      box(0, 0, W, H, glow);
+    }
+    function toggle(id, label, x, y, w, on, act, aria = label, disabled = false) {
+      const n = b(id, '', x, y, w, act, { quiet: true, active: on, ariaLabel: aria, disabled });
+      n.setAttribute('role', 'switch');
+      n.setAttribute('aria-checked', String(on));
+      n.removeAttribute('aria-pressed');
+      const cx = label ? x + w - 44 : x + w / 2 + 8;
+      if (label) text(label, x + 12, y + 17, 13, T.text, w - 116);
+      text(on ? 'On' : 'Off', cx - 44, y + 17, 12, on ? blue : muted, 31);
+      ctx.save();
+      ctx.lineCap = 'round';
+      line(cx - 8, y + 24, cx + 8, y + 24, on ? '#5088a1' : '#334550', 18);
+      ctx.restore();
+      dot(cx + (on ? 8 : -8), y + 24, 7, on ? '#c2efff' : '#a5b9c4');
+    }
+    function choice(row, id, title, values, selected, set, format = String, disabled = false) {
+      const y = choiceY + row * choicePitch,
+        d = (choiceWidth + 4) / values.length;
+      text(title, pad + 3, y + Math.max(0, choicePitch - 62), 11, T.blue, choiceWidth);
+      values.forEach((v, i) =>
+        b(
+          id + v,
+          format(v),
+          pad + i * d,
+          y + choicePitch - 48,
+          d - 4,
+          () => set(v),
+          {
+            active: v === selected,
+            disabled,
+            ariaLabel: title + ' ' + format(v),
+            size: small ? 11 : 13,
+            compactVisual: true,
+          },
+          35,
+        ),
+      );
+    }
+    function graphicsChoices(prefix, disabled = false) {
+      choice(
+        0,
+        prefix,
+        'GRAPHICS',
+        ['low', 'medium', 'high'],
+        S.settings.graphics,
+        (v) => adapter.setting('graphics', v),
+        cap,
+        disabled,
+      );
+    }
+    function sectionTitle(tag, name, x, y, w) {
+      box(x, y + 1, 18, 2, blue);
+      text(tag, x + 25, y - 3, 11, blue, w - 25);
+      text(name, x, y + 14, small ? 22 : 28, T.text, w, 'display', 700);
+    }
+    function hints(paged = false) {
+      const inset = settingsScreen && state.settings === 'Controls' && S.touchDevice ? 296 : 154;
+      const room = full - inset - (paged ? 151 : 0);
+      if (room < 105) return;
+      const editing = ui.activeElement?.classList?.contains('controller-editing'),
+        slider = ui.activeElement?.dataset?.menuAdjust === 'true',
+        padMode = S.inputMode === 'controller',
+        right = W - pad - (paged ? 151 : 0);
+      const label = padMode
+        ? editing
+          ? '←  →   Adjust      A / B   Finish'
+          : 'LB / RB   Tabs      A   ' + (slider ? 'Adjust' : 'Select') + '      B   Back'
+        : hostOptions
+          ? 'Live for everyone'
+          : 'Changes saved automatically';
+      ctx.save();
+      ctx.font = '600 12px Inter, Arial, sans-serif';
+      const width = Math.ceil(ctx.measureText(label).width) + 3;
+      text(
+        room < width
+          ? padMode
+            ? editing
+              ? '← → Adjust   B Finish'
+              : room < 180
+                ? 'A Select   B Back'
+                : 'LB / RB Tabs    A Select    B Back'
+            : 'Auto-save'
+          : label,
+        Math.max(pad + inset, right - width),
+        fy + 18,
+        12,
+        editing ? accent : muted,
+        Math.min(width, room),
+      );
+      ctx.restore();
     }
     function pages(key, total, count, x, y) {
       const last = Math.max(0, Math.ceil(total / count) - 1),
@@ -1121,10 +1279,12 @@ export function createGameMenu({ ui, adapter, preview }) {
         ctx.lineTo(x + w - 10, y + height);
         ctx.lineTo(x, y + height);
         ctx.fill();
-      } else if (glass)
-        box(x, y, w, height, danger ? '#301c21ed' : '#0e1a23ed', danger ? '#8b4642' : '#8099a850');
+      } else if (glass) {
+        fillFade(x, y, w, height, danger ? '#471f26c9' : '#102331ed', danger ? '#2f182356' : '#0a1b2596');
+        line(x, y + height - 1, x + w, y + height - 1, danger ? '#d7837580' : '#a5c5d347');
+      }
       const mid = y + height / 2,
-        size = typeSize || (small ? 16 : primary ? 22 : 19),
+        size = typeSize || (small ? 16 : primary ? 20 : 18),
         col = primary ? T.bg : danger ? '#ffa396' : T.text;
       if (key) glyph(key, primary ? x + w - 24 : x + (label ? 21 : w / 2), mid, small ? 18 : 21, col);
       const dx = primary ? 13 : key ? 42 : 12;
@@ -1218,8 +1378,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       ]);
       const x = inset,
         w = Math.min(415, Math.max(308, W * 0.445)),
-        pitch = clamp((H - 145) / 3, 51, 68),
-        start = Math.min(H * 0.4, fy - pitch * 3 - 4),
+        pitch = clamp((H - 145) / 2, 51, 56),
+        start = Math.min(H * 0.46, fy - pitch * 2 - 8),
         half = (w - 6) / 2,
         logoW = Math.min(w, ((start - 16) * 375) / 78);
       drawBrand(ctx, x, start - (logoW * 78) / 375 - (H < 335 ? 12 : 18), logoW);
@@ -1227,10 +1387,10 @@ export function createGameMenu({ ui, adapter, preview }) {
       box(W - profileW - 48, 0, profileW + 48, 48, '#07111bd9');
       identity(W - profileW - 48, profileW);
       command('Settings', '', 'settings', W - 48, 0, 48, () => adapter.openSettings());
-      command('create', 'Host match', 'arrow', x, start, w, () => adapter.actions.createMatch(), {
+      command('create', 'Host match', '', x, start, half, () => adapter.actions.createMatch(), {
         primary: true,
         height: pitch - 3,
-        typeSize: 22,
+        typeSize: half < 164 ? 17 : 19,
       });
       command(
         'rooms',
@@ -1250,13 +1410,12 @@ export function createGameMenu({ ui, adapter, preview }) {
         'practice',
         'Bot match',
         'bot',
-        x,
-        start + pitch * 2,
-        w,
+        x + half + 6,
+        start,
+        half,
         () => adapter.actions.createMatch('practice'),
-        { glass: true, height: pitch - 3 },
+        { glass: true, height: pitch - 3, typeSize: half < 164 ? 15 : 18, aria: 'Bot match, one versus AI' },
       );
-      text('1 vs AI', x + w - 64, start + pitch * 2.5 - 8, 12, muted, 60);
       box(0, fy, W, 50, '#071019d9');
       command('armory', 'Loadout', 'kit', x, fy, half, () => adapter.openLoadout());
       line(x + half, fy + 11, x + half, fy + 37);
@@ -1267,6 +1426,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       else text('v' + APP_VERSION, W - 68, fy + 18, 11, muted, 64);
     }
     function roomList() {
+      backdrop();
       const rooms = adapter.liveRooms(),
         discovery = adapter.roomBrowser?.() || {};
       const count = Math.max(1, Math.floor(space / 52));
@@ -1276,7 +1436,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
       const x = pad,
         w = full,
-        pitch = space / count;
+        pitch = Math.min(60, space / count);
       box(0, 0, W, 48, '#101b24');
       box(0, fy - 2, W, 52, '#101b24');
       joinCode(pad, fy, 176, 48);
@@ -1527,8 +1687,8 @@ export function createGameMenu({ ui, adapter, preview }) {
         [0.55, '#050e17ba'],
         [1, '#050d17c9'],
       ]);
-      const x = inset,
-        width = W - 2 * x,
+      const width = Math.min(760, W - 2 * inset),
+        x = (W - width) / 2,
         gap = small ? 8 : 16,
         half = (width - gap) / 2,
         right = x + half + gap,
@@ -1567,7 +1727,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       if (S.host)
         room.push(['pause-cheats', 'Host options', 'gear', () => adapter.actions.showHostOptions()]);
       const rows = Math.max(personal.length, room.length),
-        pitch = clamp((space - 23) / rows, 50, 62),
+        pitch = clamp((space - 23) / rows, 50, 55),
         y = top + Math.max(0, (space - pitch * rows - 23) * 0.5);
       function section(label, items, left) {
         text(label, left + 2, y, 11, muted, half);
@@ -1591,9 +1751,9 @@ export function createGameMenu({ ui, adapter, preview }) {
         'pause-resume',
         'Resume',
         'play',
-        x + width - Math.min(242, half),
+        x + width - Math.min(178, half),
         fy,
-        Math.min(242, half),
+        Math.min(178, half),
         () => adapter.actions.resumeFromGesture(),
         { primary: true },
       );
@@ -1636,13 +1796,15 @@ export function createGameMenu({ ui, adapter, preview }) {
         cardW = grouped ? (rightW - 6) / 2 : rightW;
       const note = S.spawnProblem || S.lobbyStatus;
       const avail = Math.max(152, space - (note ? 28 : 0)),
-        cardH = Math.min(78, (avail - (edit ? 54 : 4)) / 2),
+        cardH = Math.min(58, (avail - (edit ? 6 : 4)) / (edit ? 3 : 2)),
         baseY = end - avail,
-        cardY = baseY + (avail - (2 * cardH + (edit ? 54 : 4))) / 2;
+        cardY = baseY + (avail - (2 * cardH + (edit ? cardH + 6 : 4))) / 2;
       if (note) wrap(note, margin, top, totalW, 11, S.spawnProblem ? T.red : accent, 2);
       function setup(id, title, value, y, action) {
-        b(id, '', margin, y, left, action, { size: 0, ariaLabel: title + ': ' + value }, cardH);
-        box(margin, y, 3, cardH, accent);
+        fillFade(margin, y, left, cardH, '#091824f5', '#0c1a26c9');
+        line(margin, y + cardH - 1, margin + left, y + cardH - 1, '#92bcd549');
+        b(id, '', margin, y, left, action, { quiet: true, size: 0, ariaLabel: title + ': ' + value }, cardH);
+
         text(title, margin + 12, y + cardH / 2 - 18, 10, muted, left - 23);
         text(
           value.toUpperCase(),
@@ -1653,27 +1815,22 @@ export function createGameMenu({ ui, adapter, preview }) {
           left - 40,
           'display',
         );
-        glyph('next', margin + left - 16, y + cardH / 2, 16, accent);
+        glyph('next', margin + left - 16, y + cardH / 2, 16, T.blue);
       }
       setup('tab-match', 'MODE & RULES', left < 213 ? spec.short : spec.name, cardY, () => go('match'));
       setup('tab-map', 'MAP', S.mapName, cardY + cardH + 4, () => go('map'));
       if (edit)
-        b(
-          'difficulty',
-          'Bots  ·  ' + cap(S.rules.difficulty) + '  ›',
-          margin,
-          cardY + 2 * cardH + 8,
-          left,
-          () => openHost('Bots'),
-          { ariaLabel: 'Configure bots, difficulty ' + S.rules.difficulty },
-        );
+        setup('difficulty', 'BOTS', cap(S.rules.difficulty), cardY + 2 * cardH + 6, () => openHost('Bots'));
       const total = Math.max(...rows.map((list) => list.length)),
         capacity = Math.max(1, Math.floor((avail - 48 - (edit ? 48 : 0)) / 24)),
         split = !grouped && total > capacity && cardW >= 338,
         count = capacity * (split ? 2 : 1),
         paged = total > count,
         visible = Math.max(1, Math.min(capacity, Math.ceil(total / (split ? 2 : 1)))),
-        height = Math.min(avail, Math.max(2 * cardH + (edit ? 54 : 4), 48 + (edit ? 48 : 0) + visible * 32)),
+        height = Math.min(
+          avail,
+          Math.max(2 * cardH + (edit ? cardH + 6 : 4), 48 + (edit ? 48 : 0) + visible * 32),
+        ),
         y = baseY + (avail - height) / 2,
         pitch = Math.min(36, (height - 48 - (edit ? 48 : 0)) / visible),
         startW = small ? 114 : 162,
@@ -1712,7 +1869,7 @@ export function createGameMenu({ ui, adapter, preview }) {
           if (S.team === t)
             text(w < 192 ? 'YOU' : 'YOUR TEAM', x + w - (w < 192 ? 38 : 81), y + 18, 11, accent, 80);
           else
-            b('team-' + t, 'JOIN  ›', x + w - 75, y, 75, () => adapter.team(t), {
+            b('team-' + t, 'JOIN', x + w - 75, y, 75, () => adapter.team(t), {
               quiet: true,
               ariaLabel: 'Join ' + name,
             });
@@ -1770,8 +1927,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         ['lethal', 'Lethal'],
       ];
       if (!S.inMatch && S.mode !== 'infection') sections.push(['streaks', 'Streaks']);
-      const classW = small ? 83 : 142,
-        doneW = small ? 75 : 109;
+      const classW = small ? 83 : 142;
       const bg = ctx.createRadialGradient(W * 0.34, H * 0.52, 1, W * 0.34, H * 0.52, W * 0.52);
       bg.addColorStop(0, '#53626a');
       bg.addColorStop(0.5, '#24313a');
@@ -1791,17 +1947,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         () => editSection(classes ? state.lastEdit : 'classes'),
         { active: classes, ariaLabel: classes ? 'Edit current class' : 'Change class' },
       );
-      tabs(sections, slot, 48 + classW, 0, W - 48 - classW - doneW, editSection, 'edit-');
-      command(
-        'done',
-        'Done',
-        small ? '' : 'check',
-        W - doneW,
-        0,
-        doneW,
-        () => (lobby ? go('players') : adapter.closeLoadout()),
-        { primary: true },
-      );
+      tabs(sections, slot, 48 + classW, 0, W - 48 - classW, editSection, 'edit-');
       const end = H - 6,
         space = end - top;
       if (classes) {
@@ -2127,9 +2273,69 @@ export function createGameMenu({ ui, adapter, preview }) {
     ctx.translate(ox, oy);
     ctx.scale(scale, scale);
     mark(roots.get(screen.id), physical(r(0, 0, W, H)));
+    // A short fade on view changes. Hit regions and focus are ready immediately.
+    const viewKey =
+      screen.id +
+      ':' +
+      page +
+      ':' +
+      state.hostSection +
+      ':' +
+      state.settings +
+      ':' +
+      state.edit +
+      ':' +
+      state.device +
+      ':' +
+      (state.pending?.kind || state.pending?.title || state.browse);
+    const now = performance.now();
+    if (state.visibleView !== viewKey) {
+      state.visibleView = viewKey;
+      state.revealAt = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : now;
+    }
+    const reveal = clamp((now - state.revealAt) / 145, 0, 1);
+    if (reveal < 1 && !pauseScreen) ctx.globalAlpha = 1 - 0.28 * (1 - reveal) ** 2;
     if (state.pending) {
       const pending = state.pending;
-      if (pending.kind === 'weapons') {
+      backdrop();
+      if (pending.kind === 'scope') {
+        const w = Math.min(380, full),
+          x = (W - w) / 2,
+          h = 62 * pending.items.length + 62,
+          y = (H - h) / 2;
+        box(x, y, w, h, '#0d1b26ed', T.line);
+        command('cancel-reset', '', 'back', x + 4, y, 48, back);
+        text('RESTORE DEFAULTS', x + 56, y + 15, 20, T.text, w - 64, 'display');
+        pending.items.forEach(([scope, label, detail, run], i) => {
+          const yy = y + 52 + i * 62;
+          b(
+            i ? 'reset-' + scope : 'reset-current',
+            '',
+            x + 12,
+            yy,
+            w - 24,
+            () => {
+              state.pending = { title: 'Reset ' + label + '?', detail, run, parent: pending };
+            },
+            { ariaLabel: 'Reset ' + label },
+            58,
+          );
+          text(cap(label), x + 24, yy + 10, 15, i ? T.red : T.text, w - 64);
+          text(
+            i === 0
+              ? 'Only this selection'
+              : scope === 'All'
+                ? 'Movement, health and every weapon'
+                : 'Every weapon in this room',
+            x + 24,
+            yy + 32,
+            11,
+            muted,
+            w - 60,
+          );
+          glyph('next', x + w - 34, yy + 29, 16, T.blue);
+        });
+      } else if (pending.kind === 'weapons') {
         heading('SELECT WEAPON', full);
         const row = (H - top - 6) / 2;
         [PRIMARY_WEAPONS, SECONDARY_WEAPONS].forEach((ids, index) => {
@@ -2166,8 +2372,8 @@ export function createGameMenu({ ui, adapter, preview }) {
         box(x, y, w, 180, T.panel, T.line);
         text(pending.title, x + 16, y + 16, 21, T.text, w - 32);
         wrap(pending.detail, x + 16, y + 52, w - 32, 14, muted, 3);
-        b('confirm-stay', 'Cancel', x + 12, y + 119, (w - 32) / 2, () => (state.pending = null), {
-          primary: true,
+        b('confirm-stay', 'Cancel', x + 12, y + 119, (w - 32) / 2, back, {
+          primary: false,
         });
         b(
           pending.id || 'confirm-reset',
@@ -2179,6 +2385,7 @@ export function createGameMenu({ ui, adapter, preview }) {
             state.pending = null;
             pending.run();
           },
+          { danger: pending.label !== 'Grant' },
         );
       }
       ctx.restore();
@@ -2194,20 +2401,32 @@ export function createGameMenu({ ui, adapter, preview }) {
       ctx.restore();
       return true;
     }
-    box(0, 0, W, 49, '#10181d');
+    backdrop();
+    box(0, 0, W, 49, '#07121ac9');
     line(0, 49, W, 49);
-    box(0, fy - 2, W, 52, '#10181d');
+    box(0, fy - 2, W, 52, '#060f17ba');
     line(0, fy - 2, W, fy - 2);
     const actionW = small ? 104 : 146,
-      free = full - actionW - 6;
+      free = settingsScreen && state.settings === 'Benchmark' ? full - actionW - 6 : full;
     if (S.host && (hostOptions || (lobby && ['match', 'map'].includes(page)))) {
       const titleW = small ? 48 : 118;
       if (small) command('back', '', 'back', pad, 0, 48, back);
-      else if (S.inputMode === 'controller') {
+      else {
         command('back', '', 'back', pad, 0, 48, back);
-        text('LB / RB', pad + 50, 10, 12, T.text, 64);
-        text('TABS', pad + 50, 26, 10, muted, 64);
-      } else heading('HOST', titleW);
+        text('HOST', pad + 51, 6, 17, T.text, 66, 'display');
+        text(
+          !hostOptions || state.hostSection === 'Bots'
+            ? 'MATCH'
+            : state.hostSection === 'Players'
+              ? 'ACCESS'
+              : 'TUNING',
+          pad + 51,
+          27,
+          10,
+          blue,
+          66,
+        );
+      }
       tabs(
         hostTabs(),
         hostOptions ? state.hostSection : page,
@@ -2248,10 +2467,6 @@ export function createGameMenu({ ui, adapter, preview }) {
         'tab-',
       );
     }
-    if (!(settingsScreen && state.settings === 'Benchmark'))
-      command('done', liveRoster ? 'Back' : 'Done', 'check', W - pad - actionW, fy, actionW, back, {
-        primary: true,
-      });
     if (page === 'players') {
       const spec = gameModeSpec(S.mode),
         infection = S.mode === 'infection',
@@ -2324,7 +2539,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         left = Math.floor(full * 0.57);
       const cols = 2,
         cw = left / cols,
-        rh = space / Math.ceil(modes.length / cols);
+        rh = Math.min(68, space / Math.ceil(modes.length / cols));
       modes.forEach((m, i) => {
         const x = pad + (i % cols) * cw,
           y = top + Math.floor(i / cols) * rh;
@@ -2348,14 +2563,14 @@ export function createGameMenu({ ui, adapter, preview }) {
           sandbox: 'Practice without limits',
         };
         const label = cw < 169 && m.name.length > 13 ? m.short : m.name;
-        const detail = rh > 65;
-        if (on) box(x, y + 6, 4, rh - 16, accent);
+        const detail = rh >= 60;
+        if (on) box(x, y + 6, 3, rh - 16, T.blue);
         text(
           label,
           x + 11,
           y + rh / 2 - (detail ? 19 : 10),
           cw < 169 ? 16 : 18,
-          on ? accent : T.text,
+          on ? blue : T.text,
           cw - 22,
           'display',
         );
@@ -2387,8 +2602,8 @@ export function createGameMenu({ ui, adapter, preview }) {
             ['timeLimit', 'Minutes', 2, 30, 1],
           ].forEach(([key, label, min, max, inc], i) => {
             const v = S.rules[key],
-              y = top + (i * (space - 48)) / 2;
-            box(x, y, w, 48, '#101b24');
+              y = top + i * rh;
+            line(x, y + 48, x + w, y + 48, T.line);
             text(label + '   ' + v, x + 8, y + 16, 13, T.text, w - 110);
             for (const d of [-1, 1])
               b(
@@ -2419,9 +2634,9 @@ export function createGameMenu({ ui, adapter, preview }) {
           );
         b(
           'minimap',
-          'Minimap   ·   ' + cap(S.rules.minimap) + '   ›',
+          'Minimap    /    ' + cap(S.rules.minimap) + '   ↻',
           x,
-          end - 48,
+          top + rh * 2,
           w,
           () => adapter.rule('minimap', next(['standard', 'all', 'directional'], S.rules.minimap)),
           { disabled: !S.host },
@@ -2537,92 +2752,110 @@ export function createGameMenu({ ui, adapter, preview }) {
         });
     } else if (settingsScreen || hostOptions) {
       const tab = settingsScreen ? state.settings : state.hostSection;
-      let y = top;
       if (hostOptions && !S.host) text('Host access required', pad, top + 14, 16, muted, full);
       else if (settingsScreen && tab === 'Display') {
-        ['low', 'medium', 'high'].forEach((q, i) => {
-          const x = pad + (i * (full + 6)) / 3,
-            w = (full + 6) / 3 - 6,
-            h = space - 54,
-            on = S.settings.graphics === q;
-          b(
-            'quality-' + q,
-            '',
-            x,
-            top,
-            w,
-            () => adapter.setting('graphics', q),
-            { active: on, ariaLabel: cap(q) + ' graphics' },
-            h,
-          );
-          for (let j = 0; j < 3; j++)
-            box(
-              x + 15 + 11 * j,
-              top + h / 2 - 21 - 7 * j,
-              7,
-              12 + 7 * j,
-              j <= i ? (on ? accent : T.text) : T.line,
-            );
-          if (on) glyph('check', x + w - 23, top + 24, 22, accent);
-          text(q.toUpperCase(), x + 14, top + h / 2, 20, on ? accent : T.text, w - 26, 'display');
-          text(['Performance', 'Balanced', 'Visual detail'][i], x + 14, top + h / 2 + 26, 12, muted, w - 26);
-        });
-        b(
-          'fullscreen',
-          S.fullscreen
-            ? 'Exit fullscreen'
-            : S.fullscreenSupported
-              ? 'Enter fullscreen'
-              : 'Fullscreen unavailable',
-          pad,
-          end - 48,
-          full,
-          () => adapter.fullscreen(),
-          { disabled: !S.fullscreen && !S.fullscreenSupported },
+        graphicsChoices('quality-');
+        const x = pad + choiceWidth + gap,
+          w = full - choiceWidth - gap,
+          quality = S.settings.graphics,
+          ratio = S.renderRatio,
+          high = quality === 'high',
+          terrain = S.map && S.map !== 'custom-map' ? S.map : 'highlands';
+        text(
+          'SCREEN MODE',
+          pad + 3,
+          choiceY + choicePitch + Math.max(0, choicePitch - 62),
+          11,
+          T.blue,
+          choiceWidth,
         );
+        toggle(
+          'fullscreen',
+          'Fullscreen',
+          pad,
+          choiceY + 2 * choicePitch - 48,
+          choiceWidth,
+          S.fullscreen,
+          () => adapter.fullscreen(),
+          'Toggle fullscreen',
+          !S.fullscreen && !S.fullscreenSupported,
+        );
+        if (!S.fullscreen && !S.fullscreenSupported) {
+          text(
+            'Unavailable on this device',
+            pad + 8,
+            choiceY + choicePitch * 2 + 12,
+            12,
+            muted,
+            choiceWidth - 12,
+          );
+        }
+        // Sample the same map artwork at the chosen render density.
+        const ph = space - 50,
+          pw = Math.max(1, Math.round(w * scale * ratio)),
+          sampleHeight = Math.max(1, Math.round(ph * scale * ratio));
+        const sample = state.sample || (state.sample = document.createElement('canvas'));
+        const key = terrain + '-' + pw + '-' + sampleHeight;
+        if (state.sampleKey !== key) {
+          img('world-' + terrain + '.jpg', x, top, w, ph);
+          const world = images.get('world-' + terrain + '.jpg');
+          if (world?.naturalWidth) {
+            sample.width = pw;
+            sample.height = sampleHeight;
+            const z = Math.max(pw / world.width, sampleHeight / world.height);
+            sample
+              .getContext('2d')
+              .drawImage(
+                world,
+                (pw - world.width * z) / 2,
+                (sampleHeight - world.height * z) / 2,
+                world.width * z,
+                world.height * z,
+              );
+            state.sampleKey = key;
+          }
+        }
+        if (state.sampleKey === key) ctx.drawImage(sample, x, top, w, ph);
+        const shade = ctx.createLinearGradient(x, top, x, top + ph);
+        shade.addColorStop(0, '#0a111700');
+        shade.addColorStop(1, '#040c16d9');
+        box(x, top, w, ph, shade);
+        sectionTitle(
+          'RESOLUTION SAMPLE',
+          quality === 'low' ? 'PERFORMANCE' : high ? 'DETAIL' : 'BALANCED',
+          x + 14,
+          top + ph - 53,
+          w - 25,
+        );
+        text('Render scale   ' + ratio + '×', x, end - 41, 13, T.text, w);
+        text('Dynamic shadows   ' + (high && !S.touchDevice ? 'On' : 'Off'), x, end - 20, 12, T.blue, w);
       } else if (settingsScreen && tab === 'Benchmark') {
         const meter = adapter.benchmark,
           active = meter.active,
           history = meter.history;
-        const left = Math.max(210, Math.round(full * 0.39)),
-          gap = small ? 10 : 20,
-          x = pad + left + gap,
-          w = full - left - gap;
-        const step = (fy - top) / 3;
-        function choices(row, id, title, values, selected, set, format = String) {
-          const y = top + row * step,
-            d = (left + 4) / values.length;
-          text(title, pad, y + Math.max(0, (step - 66) * 0.68), small ? 10 : 11, muted, left);
-          values.forEach((value, i) =>
-            b(
-              'bench-' + id + '-' + value,
-              format(value),
-              pad + i * d,
-              y + step - 48,
-              d - 4,
-              () => set(value),
-              {
-                active: selected === value,
-                disabled: !!active,
-                ariaLabel: title + ' ' + format(value),
-                size: small ? 11 : 13,
-                compactVisual: true,
-              },
-              41,
-            ),
-          );
-        }
-        choices(
-          0,
-          'quality',
-          'GRAPHICS',
-          ['low', 'medium', 'high'],
-          S.settings.graphics,
-          (v) => adapter.setting('graphics', v),
-          cap,
+        const x = pad + choiceWidth + gap,
+          w = full - choiceWidth - gap;
+        graphicsChoices('bench-quality-', !!active);
+        choice(
+          1,
+          'bench-length-',
+          'PLAY TIME',
+          durations,
+          test.duration,
+          (v) => (test.duration = v),
+          timeLabel,
+          !!active,
         );
-        choices(1, 'length', 'PLAY TIME', durations, test.duration, (v) => (test.duration = v), timeLabel);
-        choices(2, 'target', 'REFERENCE FPS', targets, test.target, (v) => (test.target = v));
+        choice(
+          2,
+          'bench-target-',
+          'REFERENCE FPS',
+          targets,
+          test.target,
+          (v) => (test.target = v),
+          String,
+          !!active,
+        );
         test.index = clamp(test.index, 0, Math.max(0, history.length - 1));
         const row = active ? meter.preview() : history[test.index];
         if (!row) {
@@ -2719,7 +2952,6 @@ export function createGameMenu({ ui, adapter, preview }) {
             accent,
             free - 134,
           );
-          b('bench-done', 'Done', W - pad - actionW, fy, actionW, back, { primary: true });
         } else {
           if (row) {
             b('bench-export', 'Export JSON', pad, fy, 122, adapter.exportBenchmark);
@@ -2772,9 +3004,10 @@ export function createGameMenu({ ui, adapter, preview }) {
               muted,
               free,
             );
-          b(
+          command(
             'bench-start',
             'Start run',
+            '',
             W - pad - actionW,
             fy,
             actionW,
@@ -2787,83 +3020,120 @@ export function createGameMenu({ ui, adapter, preview }) {
           );
         }
       } else if (settingsScreen && tab === 'Diagnostics') {
-        text('SESSION DIAGNOSTICS', pad, top + 12, 19, T.text, full, 'display');
+        const y = top + (space - 158) / 2;
+        sectionTitle('SUPPORT', 'SESSION RECORDING', pad + 8, y, full - 16);
         wrap(
           S.diagnosticsStatus || 'Record your session to help reproduce a problem.',
-          pad,
-          top + 48,
-          full,
-          14,
+          pad + 8,
+          y + 55,
+          full - 16,
+          13,
           muted,
-          4,
+          3,
         );
-        [
-          ['record', S.recording ? 'Stop recording' : 'Record'],
-          ['export', 'Download'],
-          ['clear', 'Clear'],
-        ].forEach(([id, label], i) =>
-          b(id, label, pad + (i * full) / 3, end - 48, full / 3 - 4, () => adapter.diagnostics(id), {
-            primary: i === 0,
-          }),
+        command(
+          'record',
+          S.recording ? 'Stop recording' : 'Record',
+          '',
+          pad,
+          y + 110,
+          168,
+          () => adapter.diagnostics('record'),
+          { primary: true, typeSize: 17 },
         );
+        b('export', 'Download', pad + 174, y + 110, 127, () => adapter.diagnostics('export'));
+        command(
+          'clear',
+          'Clear',
+          '',
+          pad + 308,
+          y + 110,
+          102,
+          () =>
+            (state.pending = {
+              title: 'Clear recording?',
+              detail: 'Discard the recorded session data.',
+              label: 'Clear',
+              run: () => adapter.diagnostics('clear'),
+            }),
+          { danger: true, typeSize: 16 },
+        );
+        if (S.inputMode === 'controller') hints();
       } else if (tab === 'Bots') {
         const cfg = S.botConfig,
           grouped = gameModeSpec(S.mode).teamBased && S.mode !== 'infection',
           teams = grouped ? ['blue', 'red'] : ['ffa'],
           limit = grouped ? MAX_BOTS_PER_TEAM : MAX_MATCH_BOTS,
-          width = (full + 8) / teams.length - 8,
-          pitch = Math.min(space / 2, 125),
-          base = top + (space - 2 * pitch) / 2;
-        text('BOT COUNT', pad, base + 4, 12, muted, full);
-        teams.forEach((team, i) => {
-          const x = pad + i * (width + 8),
-            y = base + 24,
-            h = pitch - 31,
-            count = grouped ? cfg[team + 'Bots'] : lobby ? cfg.ffaBots : cfg.blueBots + cfg.redBots,
-            name = grouped ? teamLabel(team) : 'Total bots';
-          box(x, y, width, h, T.panel);
-          box(x, y, 3, h, grouped ? (i ? '#ff9079' : '#77bfff') : accent);
-          text(name, x + 12, y + h / 2 - 8, small ? 13 : 16, T.text, width - 160);
-          text(count, x + width - 89, y + h / 2 - 10, 18, T.text, 36);
+          start = top + (space - 3 * pitch - 18) / 2;
+        const counts = teams.map((t) =>
+          grouped ? cfg[t + 'Bots'] : lobby ? cfg.ffaBots : cfg.blueBots + cfg.redBots,
+        );
+        const count = counts.reduce((a, b) => a + b, 0);
+        const lx = pad + 10;
+        sectionTitle(
+          lobby ? 'MATCH SETUP' : 'LIVE MATCH',
+          count + ' ' + (count === 1 ? 'BOT' : 'BOTS'),
+          lx,
+          start + 10,
+          side - 15,
+        );
+        const dx = (side - 24) / 8;
+        for (let i = 0; i < MAX_MATCH_BOTS; i++) {
+          glyph(
+            'bot',
+            lx + dx * ((i % 8) + 0.5),
+            start + 76 + Math.floor(i / 8) * dx,
+            Math.min(dx - 3, 25),
+            grouped
+              ? i % 8 >= counts[Math.floor(i / 8)]
+                ? '#526473'
+                : i >= 8
+                  ? '#ff9879'
+                  : blue
+              : i >= count
+                ? '#526473'
+                : blue,
+          );
+        }
+        teams.forEach((t, i) => {
+          const yy = start + i * pitch,
+            name = grouped ? teamLabel(t) : 'Total bots',
+            qty = counts[i];
+          line(fieldX, yy + 48, fieldX + fieldW, yy + 48, T.line);
+          text(name, fieldX + 6, yy + 16, 14, i ? '#ffac91' : blue, fieldW - 156);
+          text(qty, fieldX + fieldW - 82, yy + 14, 19, T.text, 32, 'display');
           for (const d of [-1, 1])
             b(
-              'bot-count-' + team + (d < 0 ? '-' : '+'),
+              'bot-count-' + t + (d < 0 ? '-' : '+'),
               d < 0 ? '−' : '+',
-              x + width - (d < 0 ? 146 : 48),
-              y,
+              fieldX + fieldW - (d < 0 ? 146 : 48),
+              yy,
               48,
-              () => (lobby ? adapter.bots(team, d) : adapter.liveBots(team, d)),
+              () => (lobby ? adapter.bots(t, d) : adapter.liveBots(t, d)),
               {
-                size: 22,
+                size: 21,
                 quiet: true,
-                disabled: d < 0 ? count <= 0 : count >= limit,
+                disabled: d < 0 ? qty <= 0 : qty >= limit,
                 ariaLabel: (d < 0 ? 'Remove bot from ' : 'Add bot to ') + name,
               },
-              h,
             );
         });
-        text('DIFFICULTY', pad, base + pitch + 4, 12, muted, full);
-        const w = (full + 6) / 4 - 6;
+        const yy = start + 2 * pitch;
+        text('DIFFICULTY', fieldX + 5, yy, 11, T.blue, fieldW);
+        const d = (fieldW + 4) / 4;
         ['easy', 'normal', 'hard', 'elite'].forEach((level, i) =>
           b(
             'skill-' + level,
             cap(level),
-            pad + i * (w + 6),
-            base + pitch + 24,
-            w,
+            fieldX + i * d,
+            yy + 16,
+            d - 4,
             () => (lobby ? adapter.rule('difficulty', level) : adapter.liveDifficulty(level)),
-            { active: cfg.difficulty === level },
-            pitch - 31,
+            { active: cfg.difficulty === level, compactVisual: true },
+            35,
           ),
         );
-        text(
-          lobby ? 'Bot settings apply when the match starts.' : 'Bot settings apply immediately.',
-          pad,
-          fy + 17,
-          12,
-          muted,
-          free,
-        );
+        text(lobby ? 'Applies at match start' : 'Live for everyone', pad + 4, fy + 17, 12, muted, full);
       } else if (tab === 'Players') {
         const people = S.roster.filter((p) => !p.bot && !p.zombie),
           rows = Math.floor((space - 24) / 50),
@@ -2885,7 +3155,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         people.slice(start, start + rows).forEach((p, i) => {
           const yy = top + 24 + i * 50,
             f = adapter.playerDraft(p);
-          box(pad, yy, full, 48, '#111f29');
+          line(pad, yy + 48, W - pad, yy + 48, '#ffffff26');
           text(
             p.name + (p.self ? '  (you)' : ''),
             pad + 12,
@@ -2894,14 +3164,15 @@ export function createGameMenu({ ui, adapter, preview }) {
             p.self ? accent : T.text,
             godX - pad - 22,
           );
-          b(
+          toggle(
             'godMode-' + p.id,
-            f.godMode ? 'On' : 'Off',
+            '',
             godX,
             yy,
             width,
+            !!f.godMode,
             () => adapter.playerFlag(p, 'godMode', !f.godMode),
-            { active: f.godMode, ariaLabel: 'God mode for ' + p.name },
+            'God mode for ' + p.name,
           );
           if (p.self || p.owner)
             text(p.owner ? 'HOST' : 'ADMIN', adminX + width / 2 - 18, yy + 17, 12, accent, width / 2 + 16);
@@ -2932,130 +3203,157 @@ export function createGameMenu({ ui, adapter, preview }) {
             );
         });
       } else {
-        const mobile = settingsScreen && S.touchDevice && tab === 'Controls';
-        const touchFields = [
-          ['Touch look', 'touchSensitivity', 0.5, 2, 0.05],
-          ['Aim down sights', 'adsSensitivity', 0.35, 1.25, 0.05],
-          ['Button opacity', 'touchOpacity', 0.4, 1, 0.05],
-          ['Aim while firing', 'dragFire', [true, false]],
-        ];
-        if (mobile) {
-          const editorW = small ? 136 : 174;
-          tabs(
-            [
-              ['touch', 'Touch'],
-              ['other', 'Controller & mouse'],
-            ],
-            state.controllerOptions ? 'other' : 'touch',
-            pad,
-            y,
-            full - editorW - 6,
-            (id) => {
-              state.controllerOptions = id === 'other';
-              offsets.set('Controls', 0);
-            },
-            'device-',
-          );
-          b(
-            'hud-edit',
-            'Customize HUD',
-            W - pad - editorW,
-            y,
-            editorW,
-            () => {
-              state.hud = { buttons: S.settings.hudButtons || {}, id: 'fire' };
-            },
-            { size: 13 },
-          );
-          y += 52;
-        }
-        const fields = mobile
-          ? state.controllerOptions
-            ? SETTINGS.Controls.filter((f) => f[1] !== 'touchSensitivity')
-            : touchFields
-          : settingsScreen
-            ? SETTINGS[tab]
-            : tab === 'Weapons'
-              ? [null, ...adapter.hostFields(tab, state.weapon)]
-              : adapter.hostFields(tab, state.weapon);
-        if (hostOptions) {
-          const noteH = Math.min(36, space - 151);
-          const hintY = y + (noteH - 12) / 2;
-          if (S.inputMode === 'controller') {
-            const editing = ui.activeElement?.classList?.contains('controller-editing'),
-              onSlider = ui.activeElement?.dataset?.menuAdjust === 'true';
-            const hint = editing
-              ? '← / →  Adjust      A or B  Finish'
-              : (small ? 'LB / RB  Tabs      A  ' : 'A  ') +
-                (onSlider ? 'Adjust' : 'Select') +
-                '      B  Back';
-            text(hint, pad + 4, hintY, 12, editing ? accent : T.text, full - 159);
-            text('Applies immediately', W - pad - 132, hintY, 12, muted, 132);
-          } else text('Changes apply immediately to everyone.', pad + 4, hintY, 12, muted, full - 8);
-          y += noteH;
-        }
-        const cols = tab === 'Health' ? 1 : 2,
-          rows = Math.max(1, Math.floor((end - y) / 50)),
-          count = rows * cols;
-        const start = pages(tab, fields.length, count, pad + free - 144, fy),
-          cw = (full + 12) / cols - 12;
-        const rh = Math.min(
-          hostOptions ? 138 : mobile ? 118 : 85,
-          (end - y) / Math.ceil(Math.min(count, fields.length) / cols),
-        );
-        fields.slice(start, start + count).forEach((f, i) => {
-          const x = pad + (i % cols) * (cw + 12),
-            yy = y + Math.floor(i / cols) * rh;
-          if (!f) {
-            const gun = WEAPON_SPECS[state.weapon];
+        const controlsTab = tab === 'Controls',
+          weapon = tab === 'Weapons',
+          audio = tab === 'Audio';
+        const groups = {
+          touch: [
+            ['Touch look', 'touchSensitivity', 0.5, 2, 0.05],
+            ['Aim down sights', 'adsSensitivity', 0.35, 1.25, 0.05],
+            ['Button opacity', 'touchOpacity', 0.4, 1, 0.05],
+            ['Aim while firing', 'dragFire', [true, false]],
+          ],
+          aim: SETTINGS.Controls.filter((_, i) => [0, 1, 3, 4, 5].includes(i)),
+          sticks: SETTINGS.Controls.slice(6),
+        };
+        const fields = controlsTab
+          ? groups[state.device]
+          : audio
+            ? SETTINGS.Audio
+            : adapter.hostFields(tab, state.weapon);
+        const count = Math.floor(space / pitch + 0.0001),
+          shown = Math.min(count, fields.length);
+        const start = pages(controlsTab ? state.device : tab, fields.length, count, W - pad - 144, fy);
+        const base = top + (space - shown * pitch) / 2,
+          lx = pad + 8,
+          sw = side - 10,
+          sy = top + Math.max(5, (space - 226) / 2);
+        line(fieldX - gap / 2, top + 10, fieldX - gap / 2, end - 10, '#bbd6ee31');
+        if (controlsTab) {
+          const groups = [
+            ['aim', 'Aiming'],
+            ['sticks', 'Stick deadzones'],
+            ...(S.touchDevice ? [['touch', 'Touch']] : []),
+          ];
+          const first = top + (space - groups.length * 48) / 2;
+          groups.forEach(([id, name], i) => {
             b(
-              'weapon-picker',
-              '',
-              x,
-              yy,
-              cw,
-              () => (state.pending = { kind: 'weapons' }),
-              { active: true, ariaLabel: 'Change weapon, ' + gun.name },
-              rh - 2,
+              'device-' + id,
+              name,
+              pad,
+              first + i * 48,
+              side,
+              () => {
+                state.device = id;
+                offsets.set(id, 0);
+              },
+              { active: id === state.device, left: true, quiet: true },
             );
-            const art = Math.min(116, cw * 0.32);
-            img('weapon-' + state.weapon + '.png', x + 6, yy + 7, art, rh - 16, false);
-            text('CHANGE WEAPON', x + art + 16, yy + rh / 2 - 17, 10, muted, cw - art - 48);
-            text(
-              cw < 275 ? gun.short : gun.name,
-              x + art + 16,
-              yy + rh / 2 - 2,
-              small ? 13 : 15,
-              accent,
-              cw - art - 48,
+            if (id === state.device) box(pad, first + i * 48 + 9, 3, 30, blue);
+          });
+          if (S.touchDevice)
+            b(
+              'hud-edit',
+              'Customize HUD',
+              pad,
+              fy,
+              146,
+              () => {
+                state.hud = { buttons: S.settings.hudButtons || {}, id: 'fire' };
+              },
+              { quiet: true },
             );
-            glyph('next', x + cw - 16, yy + rh / 2, 16, accent);
-            return;
+        } else if (weapon) {
+          const gun = WEAPON_SPECS[state.weapon];
+          sectionTitle('WEAPON TUNING', sw < 205 ? gun.short : gun.name, lx, sy + 6, sw);
+          const artY = sy + 56,
+            artH = Math.min(118, end - 50 - artY);
+          for (let i = 0; i < sw; i += 24) line(lx + i, artY, lx + i, artY + artH, '#b1d6e318');
+          for (let i = 0; i < artH; i += 24) line(lx, artY + i, lx + sw, artY + i, '#b1d6e318');
+          img('weapon-' + state.weapon + '.png', lx, artY + 2, sw - 6, artH - 4, false);
+          const py = artY + artH;
+          b(
+            'weapon-picker',
+            'Change weapon',
+            pad,
+            py,
+            side,
+            () => (state.pending = { kind: 'weapons' }),
+            { left: true, ariaLabel: 'Change weapon, ' + gun.name, compactVisual: true },
+            38,
+          );
+          glyph('next', pad + side - 19, py + 24, 16, blue);
+        } else if (audio) {
+          sectionTitle('AUDIO MIX', S.settings.mute ? 'MUTED' : 'OUTPUT LEVELS', lx, sy + 6, sw);
+          for (const [i, name] of ['Sound effects', 'Music'].entries()) {
+            const yy = sy + 62 + i * 46,
+              v = S.settings.mute ? 0 : S.settings.masterVolume * S.settings[i ? 'musicVolume' : 'sfxVolume'];
+            text(name, lx, yy, 12, T.text, sw - 46);
+            text(Math.round(v * 100) + '%', lx + sw - 43, yy, 12, T.blue, 42);
+            for (let j = 0; j < 24; j++)
+              box(lx + (j * sw) / 24, yy + 20, sw / 24 - 2, 10, j < Math.round(v * 24) ? blue : '#435562');
           }
-          let label, key, min, max, step, v, display, commit, change;
+        } else {
+          const move = tab === 'Movement',
+            val = fields.map((f) => +ui.getElementById(f.id).value);
+          const [speed, , height, gravity] = val;
+          const [delay, rate] = val;
+          const duration = move ? 2 * Math.sqrt((2 * height) / gravity) : rate ? delay + 50 / rate : 0;
+          const summary = move
+            ? (speed * duration).toFixed(1) + ' m'
+            : rate
+              ? duration.toFixed(1) + ' s'
+              : 'Off';
+          sectionTitle(move ? 'RUNNING JUMP' : 'RECOVER 50 HP', summary, lx, sy + 6, sw);
+          const gy = sy + 60,
+            gh = Math.min(96, end - 42 - gy),
+            gw = sw - 12;
+          for (let j = 0; j <= 4; j++) line(lx, gy + (j * gh) / 4, lx + gw, gy + (j * gh) / 4, '#d5f3ff32');
+          const curve = (t) =>
+            move
+              ? 4 * t * (1 - t) * Math.min(1, height / 3)
+              : duration
+                ? Math.max(0, ((t * duration - delay) * rate) / 50)
+                : 0;
+          const point = (t) => [lx + gw * t, gy + gh * (1 - curve(t))];
+          ctx.beginPath();
+          ctx.moveTo(...point(0));
+          for (let j = 1; j <= 60; j++) ctx.lineTo(...point(j / 60));
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = blue;
+          ctx.stroke();
+          dot(...point(move ? 0.5 : 1), 4, T.text);
+          wrap(
+            move
+              ? 'Estimated distance at full speed on level ground.'
+              : 'Includes the delay after taking damage.',
+            lx,
+            gy + gh + 10,
+            sw,
+            11,
+            T.muted,
+            2,
+          );
+        }
+        fields.slice(start, start + count).forEach((f, i) => {
+          const x = fieldX,
+            w = fieldW,
+            yy = base + i * pitch + (pitch - 48) / 2;
+          line(x, yy + 48, x + w, yy + 48, '#b7d7e529');
+          let label, key, min, max, step, v, display, commit, change, baseline;
           if (settingsScreen) {
             [label, key, min, max, step] = f;
             v = S.settings[key];
+            baseline = S.defaults?.[key];
             if (Array.isArray(min)) {
-              b(
-                'setting-' + key,
-                '',
-                x,
-                yy,
-                cw,
-                () => adapter.setting(key, next(min, v)),
-                { active: v === true || v === 'on', ariaLabel: label + ' ' + v },
-                rh - 2,
-              );
-              text(label, x + 12, yy + rh / 2 - 8, 13, T.text, cw - 112);
-              text(
-                (typeof v === 'boolean' ? (v ? 'On' : 'Off') : cap(v)) + '   ›',
-                x + cw - 90,
-                yy + rh / 2 - 8,
-                13,
-                accent,
-                88,
-              );
+              const act = () => adapter.setting(key, next(min, v));
+              if (min.length === 2) toggle('setting-' + key, label, x, yy, w, v === true || v === 'on', act);
+              else {
+                b('setting-' + key, '', x, yy, w, act, { quiet: true, ariaLabel: label + ' ' + v });
+                text(label, x + 12, yy + 17, 13, T.text, w - 130);
+                text(cap(v), x + w - 110, yy + 17, 13, blue, 79);
+                glyph('swap', x + w - 22, yy + 24, 17, blue);
+              }
               return;
             }
             display = /Volume|Deadzone|Opacity/.test(key)
@@ -3071,21 +3369,34 @@ export function createGameMenu({ ui, adapter, preview }) {
             min = +el.dataset.min;
             max = +el.dataset.max;
             step = +el.dataset.step || 1;
+            baseline = f.baseline;
             display = v.toFixed(f.decimals || 0) + (f.unit || '');
             change = (n) => adapter.hostValue(f.id, n, false);
             commit = (n) => adapter.hostValue(f.id, n, true);
           }
-          const cy = yy + (rh - 48) / 2;
-          box(x, yy, cw, rh - 2, '#121d24');
-          text(label, x + 54, cy + 4, small ? 10 : 12, T.text, cw - 102 - (small ? 51 : 71));
-          text(display, x + cw - (small ? 99 : 116), cy + 4, small ? 10 : 12, accent, small ? 50 : 67);
-          // Keep the touch steppers, with one controller stop per editable value.
+          const left = x + 54,
+            width = w - 108,
+            font = small ? 11 : 13;
+          const changed = Math.abs(v - baseline) > step * 0.01;
+          ctx.font = '600 ' + font + 'px Inter, Arial, sans-serif';
+          if (changed && !small) {
+            const standard = settingsScreen
+              ? /Volume|Deadzone|Opacity/.test(key)
+                ? Math.round(baseline * 100) + '%'
+                : baseline.toFixed(2) + '×'
+              : baseline.toFixed(f.decimals || 0) + (f.unit || '');
+            const compare = 'Default ' + standard + '    /    ' + display;
+            if (ctx.measureText(label + '    ' + compare).width < width) display = compare;
+          }
+          const dw = Math.ceil(ctx.measureText(display).width) + 1;
+          text(label, left, yy + 6, font, T.text, width - dw - 6);
+          text(display, left + width - dw, yy + 6, font, changed ? '#ffca8e' : blue, dw);
           for (const d of [-1, 1])
             b(
               key + (d < 0 ? '-' : '+'),
               d < 0 ? '−' : '+',
-              x + (d < 0 ? 0 : cw - 48),
-              cy,
+              x + (d < 0 ? 0 : w - 48),
+              yy,
               48,
               () => commit(clamp(v + step * d, min, max)),
               {
@@ -3095,61 +3406,62 @@ export function createGameMenu({ ui, adapter, preview }) {
                 ariaLabel: (d < 0 ? 'Decrease ' : 'Increase ') + label,
               },
             ).dataset.sliderStepper = 'true';
-          slider(key, x + 58, cy, cw - 116, 48, v, min, max, step, change, commit, 10).setAttribute(
-            'aria-label',
-            label,
-          );
+          const n = slider(key, left, yy, width, 48, v, min, max, step, change, commit, 10, baseline);
+          n.setAttribute('aria-label', label);
+          n.setAttribute('aria-valuetext', display);
+          n.dataset.fieldRow = String(i);
         });
+        if (hostOptions && S.inputMode === 'controller' && !small && fields.length <= count)
+          text('Live for everyone', pad + 175, fy + 18, 12, T.blue, 170);
+        hints(fields.length > count);
+        if (hostOptions) {
+          const gun = state.weapon;
+          const scopes = weapon
+            ? [
+                ['Weapon', WEAPON_SPECS[gun].name],
+                ['Weapons', 'all weapons'],
+              ]
+            : [[tab, tab.toLowerCase()]];
+          scopes.push(['All', 'all tuning']);
+          b(
+            'reset',
+            'Restore defaults…',
+            pad,
+            fy,
+            150,
+            () =>
+              (state.pending = {
+                kind: 'scope',
+                items: scopes.map(([scope, label]) => [
+                  scope,
+                  label,
+                  scope === 'All'
+                    ? 'Restore movement, health and every weapon for everyone. Rules, maps, bots and access stay unchanged.'
+                    : 'Restore the defaults for ' + label + ' only. This affects everyone.',
+                  () => adapter.hostReset(scope, gun),
+                ]),
+              }),
+            { quiet: true, size: 12 },
+          );
+        }
       }
-      if (settingsScreen && !['Benchmark', 'Diagnostics'].includes(tab))
+      if (settingsScreen && !['Benchmark', 'Diagnostics'].includes(tab)) {
+        const hud = tab === 'Controls' && S.touchDevice;
         b(
           'reset',
-          'Reset settings',
-          pad,
+          'Reset all settings…',
+          pad + (hud ? 148 : 0),
           fy,
-          160,
+          142,
           () =>
             (state.pending = {
               title: 'Reset all settings?',
               detail: 'All your personal settings will return to their defaults.',
               run: () => adapter.settingsReset(),
             }),
-          { quiet: true },
+          { quiet: true, size: 12 },
         );
-      if (hostOptions && S.host && ['Movement', 'Health', 'Weapons'].includes(tab)) {
-        const weapon = state.weapon,
-          gun = WEAPON_SPECS[weapon].name;
-        const resets =
-          tab === 'Weapons'
-            ? [
-                ['Weapon', 'This weapon', gun],
-                ['Weapons', 'All weapons', 'all weapons'],
-              ]
-            : [[tab, tab, tab.toLowerCase()]];
-        resets.push(['All', 'All tuning', 'all tuning']);
-        const w = Math.min(156, (free - 5) / resets.length);
-        resets.forEach(([scope, label, subject], i) => {
-          const detail =
-            scope === 'All'
-              ? 'Restore movement, health and every weapon for everyone. Rules, maps, bots and player access stay unchanged.'
-              : scope === 'Weapons'
-                ? 'Restore every weapon for everyone. Movement and health stay unchanged.'
-                : 'Restore the default settings for ' + subject + ' only. This affects everyone.';
-          b(
-            i ? 'reset-' + scope : 'reset',
-            'Reset ' + label.toLowerCase(),
-            pad + i * w,
-            fy,
-            w - 3,
-            () =>
-              (state.pending = {
-                title: 'Reset ' + subject + '?',
-                detail,
-                run: () => adapter.hostReset(scope, weapon),
-              }),
-            { quiet: true, size: small ? 11 : 12 },
-          );
-        });
+        if (tab === 'Display') hints();
       }
     }
     ctx.restore();
@@ -3195,7 +3507,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     for (const [key, n] of controls) if (key.startsWith(screen.id + ':')) n.hidden = true;
     if (currentScreen !== screen.id) {
       state.hud = null;
-      state.controllerOptions = S.inputMode === 'controller';
+      state.device = S.touchDevice && S.inputMode !== 'controller' ? 'touch' : 'aim';
       if (screen.id === 'lobbyScreen') state.browse = false;
       state.pending = null;
 

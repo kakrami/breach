@@ -1,4 +1,4 @@
-import { createMoonSupplyPresentation } from '../mode-presentation.js?v=4.7.1';
+import { createMoonSupplyPresentation } from '../mode-presentation.js?v=4.8.0';
 export function installMoonSystem({
   graphicsSystem,
   rulesSystem,

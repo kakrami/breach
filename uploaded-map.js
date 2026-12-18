@@ -1,5 +1,5 @@
-import { cleanRoadPath } from './road-path.js?v=4.7.1';
-import { resolveAsset } from './object-catalog.js?v=4.7.1';
+import { cleanRoadPath } from './road-path.js?v=4.8.0';
+import { resolveAsset } from './object-catalog.js?v=4.8.0';
 const finite = (v, f = 0) => (Number.isFinite(Number(v)) ? Number(v) : f);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const text = (v, max = 64, f = '') =>

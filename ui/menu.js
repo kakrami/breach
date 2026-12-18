@@ -1,4 +1,4 @@
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.7.1';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.8.0';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -11,9 +11,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.7.1';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.7.1';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.7.1';
+} from '../game-config.js?v=4.8.0';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.8.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.8.0';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -117,6 +117,9 @@ export function installMenuSystem({
       const list = groups[tab].map(([suffix, label, unit, decimals, key]) => {
         const id = prefix + suffix,
           field = { id, label, unit, decimals, key, group, weapon };
+        const raw = (weapon ? DEFAULT_WORLD_SETTINGS.weapons[weapon] : DEFAULT_WORLD_SETTINGS[group])[key];
+        field.baseline =
+          key === 'cooldownMs' ? Math.round(60000 / raw) : key.endsWith('Ms') ? raw / 1000 : raw;
         fieldsById.set(id, field);
         return field;
       });
@@ -188,6 +191,8 @@ export function installMenuSystem({
               ? scoresSystem.teamScores()
               : null,
           touchDevice: identitySystem.isTouch,
+          renderRatio: graphicsSystem.targetPixelRatio(),
+          defaults: settingsSystem.playerDefaults,
           lastResult: scoresSystem.roomLastResult,
           selfId: identitySystem.clientId,
           inputMode: devicesSystem.activeInputMode,

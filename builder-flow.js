@@ -7,7 +7,7 @@ import {
   AddManyCommand,
   MaterialCommand,
   clone,
-} from './builder-model.js?v=4.7.1';
+} from './builder-model.js?v=4.8.0';
 export function createBuilderFlow(e) {
   const w = e.walk,
     s = w.state,
