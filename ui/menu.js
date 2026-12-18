@@ -1,4 +1,4 @@
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.5.0';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.7.1';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -11,9 +11,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.5.0';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.5.0';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.5.0';
+} from '../game-config.js?v=4.7.1';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.7.1';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.7.1';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -90,49 +90,57 @@ export function installMenuSystem({
       for (const [id, p] of hostPending) controlsSystem.setGameControlValue(controlsSystem.$(id), p.value);
       for (const [id, value] of hostPreview) controlsSystem.setGameControlValue(controlsSystem.$(id), value);
     };
+    const groups = {
+      Movement: [
+        ['setRunSpeed', 'Run speed', ' m/s', 1, 'runSpeed'],
+        ['setWalkSpeed', 'Walk speed', ' m/s', 1, 'walkSpeed'],
+        ['setJumpHeight', 'Jump height', ' m', 1, 'jumpHeight'],
+        ['setGravity', 'Gravity', ' m/s²', 1, 'gravity'],
+      ],
+      Health: [
+        ['setRegenDelay', 'Delay before healing', ' s', 1, 'regenDelayMs'],
+        ['setRegenRate', 'Healing rate', ' HP/s', 0, 'regenPerSecond'],
+        ['setRespawnDelay', 'Respawn delay', ' s', 1, 'respawnMs'],
+      ],
+      Weapons: [
+        ['Damage', 'Damage', '', 0, 'damage'],
+        ['Speed', 'Projectile speed', ' m/s', 0, 'speed'],
+        ['Cooldown', 'Fire rate', ' RPM', 0, 'cooldownMs'],
+        ['Reload', 'Reload time', ' s', 2, 'reloadMs'],
+        ['Recoil', 'Recoil', '%', 0, 'recoilScale'],
+      ],
+    };
+    const fieldsById = new Map(),
+      fieldSets = new Map();
+    function define(tab, group, weapon = '') {
+      const prefix = weapon ? 'set' + weapon[0].toUpperCase() + weapon.slice(1) : '';
+      const list = groups[tab].map(([suffix, label, unit, decimals, key]) => {
+        const id = prefix + suffix,
+          field = { id, label, unit, decimals, key, group, weapon };
+        fieldsById.set(id, field);
+        return field;
+      });
+      fieldSets.set(weapon || tab, list);
+    }
+    define('Movement', 'movement');
+    define('Health', 'combat');
+    for (const weapon of WEAPON_ORDER) define('Weapons', 'weapons', weapon);
+    const hostFields = (tab, weapon) => fieldSets.get(tab === 'Weapons' ? weapon : tab) || [];
     const hostFieldPatch = (id) => {
-      const gameplay = {
-        setRunSpeed: ['movement', 'runSpeed'],
-        setWalkSpeed: ['movement', 'walkSpeed'],
-        setJumpHeight: ['movement', 'jumpHeight'],
-        setGravity: ['movement', 'gravity'],
-        setRegenDelay: ['combat', 'regenDelayMs'],
-        setRegenRate: ['combat', 'regenPerSecond'],
-        setRespawnDelay: ['combat', 'respawnMs'],
-      };
-      if (gameplay[id]) {
-        const [group, key] = gameplay[id];
-        return {
-          section: 'gameplay',
-          patch: {
-            [group]: {
-              [key]: adminSystem.collectAdminGameplayPatch()[group][key],
+      const field = fieldsById.get(id);
+      if (!field) return null;
+      const { group, weapon, key } = field;
+      return weapon
+        ? {
+            section: 'advanced',
+            patch: {
+              weapons: { [weapon]: { [key]: adminSystem.collectAdminWeaponsPatch().weapons[weapon][key] } },
             },
-          },
-        };
-      }
-      for (const weapon of WEAPON_ORDER) {
-        const cap = weapon[0].toUpperCase() + weapon.slice(1);
-        for (const [suffix, key] of [
-          ['Damage', 'damage'],
-          ['Speed', 'speed'],
-          ['Reload', 'reloadMs'],
-          ['Cooldown', 'cooldownMs'],
-          ['Recoil', 'recoilScale'],
-        ])
-          if (id === 'set' + cap + suffix)
-            return {
-              section: 'advanced',
-              patch: {
-                weapons: {
-                  [weapon]: {
-                    [key]: adminSystem.collectAdminWeaponsPatch().weapons[weapon][key],
-                  },
-                },
-              },
-            };
-      }
-      return null;
+          }
+        : {
+            section: 'gameplay',
+            patch: { [group]: { [key]: adminSystem.collectAdminGameplayPatch()[group][key] } },
+          };
     };
     const hostChange = (id, value, commit = true) => {
       if (!sessionSystem.isMatchAdmin) return;
@@ -161,34 +169,6 @@ export function installMenuSystem({
         ...edit,
       });
     };
-    const hostFields = (tab, weapon) =>
-      tab === 'Gameplay'
-        ? [
-            ['setRunSpeed', 'Run speed', ' m/s', 1],
-            ['setWalkSpeed', 'Walk speed', ' m/s', 1],
-            ['setJumpHeight', 'Jump height', ' m', 1],
-            ['setGravity', 'Gravity', ' m/s²', 1],
-            ['setRegenDelay', 'Regen delay', ' s', 1],
-            ['setRegenRate', 'Health regeneration', ' HP/s', 0],
-            ['setRespawnDelay', 'Respawn delay', ' s', 1],
-          ].map(([id, label, unit, decimals]) => ({
-            id,
-            label,
-            unit,
-            decimals,
-          }))
-        : [
-            ['Damage', 'Damage', '', 0],
-            ['Speed', 'Projectile speed', ' m/s', 0],
-            ['Reload', 'Reload time', ' s', 2],
-            ['Cooldown', 'Fire rate', ' RPM', 0],
-            ['Recoil', 'Recoil', '%', 0],
-          ].map(([suffix, label, unit, decimals]) => ({
-            id: 'set' + weapon[0].toUpperCase() + weapon.slice(1) + suffix,
-            label,
-            unit,
-            decimals,
-          }));
     return {
       snapshot() {
         const surface = lifecycleSystem.shell.inLobby ? 'lobby' : 'match',
@@ -214,12 +194,18 @@ export function installMenuSystem({
           name: sessionSystem.myName || widgetsSystem.nameInput.value || 'Operator',
           code: widgetsSystem.codeInput.value,
           status: widgetsSystem.menuStatus.textContent,
+          lobbyStatus: controlsSystem.$('lobbyStatus')?.textContent || '',
           room: sessionSystem.currentRoom,
           host: sessionSystem.isMatchAdmin,
           inLobby: lifecycleSystem.shell.inLobby,
           inMatch: lifecycleSystem.shell.inMatch,
           godMode: sessionSystem.godMode,
-          mode: lobbySystem.lobbyDisplayMode(),
+          mode: lifecycleSystem.shell.inMatch
+            ? rulesSystem.currentGameMode()
+            : lobbySystem.lobbyDisplayMode(),
+          botConfig: lifecycleSystem.shell.inMatch
+            ? matchSystem.normalizeBotConfig(matchSystem.botConfig)
+            : rules,
           rules,
           map,
           mapName: mapsSystem.displayMapSpec(map).name,
@@ -302,6 +288,16 @@ export function installMenuSystem({
       },
       liveBots: adminSystem.adjustAdminBotCount,
       bots: lobbySystem.adjustLobbyBotDraft,
+      liveDifficulty(difficulty) {
+        if (
+          !lifecycleSystem.shell.inMatch ||
+          !sessionSystem.isMatchAdmin ||
+          connectionSystem.socket?.readyState !== WebSocket.OPEN
+        )
+          return;
+        const { blueBots, redBots } = matchSystem.normalizeBotConfig(matchSystem.botConfig);
+        connectionSystem.send({ t: 'adminBots', blueBots, redBots, difficulty });
+      },
       team(team) {
         if (connectionSystem.socket?.readyState === WebSocket.OPEN)
           connectionSystem.send({
@@ -332,11 +328,25 @@ export function installMenuSystem({
       },
       savedMap: librarySystem.selectLibraryMap,
       liveRooms() {
-        return roomsSystem.roomBrowser.snapshot().rows.map((room) => ({
-          capacity: room.players + '/' + room.maxPlayers,
-          label: room.code + ' · ' + gameModeSpec(normalizeGameMode(room.mode)).short,
-          action: () => roomsSystem.joinMatch(room.code),
-        }));
+        return roomsSystem.roomBrowser.snapshot().rows.map((room) => {
+          const mode = gameModeSpec(normalizeGameMode(room.mode));
+          return {
+            code: room.code,
+            image: ['highlands', 'yard', 'depot', 'rig', 'moon'].includes(room.mapId)
+              ? 'world-' + room.mapId + '.jpg'
+              : 'cover.png',
+            mode: mode.name,
+            map:
+              room.mapId === 'custom-map'
+                ? room.mapName || 'Custom map'
+                : mapsSystem.displayMapSpec(room.mapId).name,
+            status: room.discoveryStale ? 'LAST SEEN' : String(room.matchStatus || 'waiting').toUpperCase(),
+            bots: (Number(room.blueBots) || 0) + (Number(room.redBots) || 0),
+            capacity: room.players + '/' + room.maxPlayers,
+            full: Number(room.players) >= Number(room.maxPlayers),
+            action: () => roomsSystem.joinMatch(room.code),
+          };
+        });
       },
       roomBrowser: () => roomsSystem.roomBrowser.snapshot(),
       nextRooms: () => roomsSystem.roomBrowser.next(),
@@ -347,13 +357,12 @@ export function installMenuSystem({
       closeAdmin: adminSystem.closeAdminPanel,
       class(id) {
         preferencesSystem.preferences.setItem('breachEditorClass', normalizeLoadoutClassId(id));
-        if (lifecycleSystem.shell.inLobby) loadoutSystem.selectLoadoutClass('lobby', id);
-        else loadoutSystem.switchLoadoutClass('match', id);
+        loadoutSystem.switchLoadoutClass(lifecycleSystem.shell.inLobby ? 'lobby' : 'match', id);
       },
       chooseClass(id) {
-        if (!lifecycleSystem.shell.inMatch) return;
-        loadoutSystem.selectLoadoutClass('match', id);
-        loadoutSystem.closeMatchLoadout();
+        preferencesSystem.preferences.setItem('breachEditorClass', normalizeLoadoutClassId(id));
+        loadoutSystem.selectLoadoutClass(lifecycleSystem.shell.inLobby ? 'lobby' : 'match', id);
+        if (lifecycleSystem.shell.inMatch) loadoutSystem.closeMatchLoadout();
       },
       weaponAttachments,
       equip(next) {
@@ -473,28 +482,28 @@ export function installMenuSystem({
         }
         hostBegin();
       },
-      hostReset() {
-        if (!sessionSystem.isMatchAdmin || connectionSystem.socket?.readyState !== WebSocket.OPEN) return;
-        hostPending.clear();
-        hostPreview.clear();
-        const rev = ++hostRevision;
-        connectionSystem.send({
-          t: 'adminSettings',
-          rev,
-          section: 'gameplay',
-          patch: {
-            movement: DEFAULT_WORLD_SETTINGS.movement,
-            combat: DEFAULT_WORLD_SETTINGS.combat,
-          },
-        });
-        connectionSystem.send({
-          t: 'adminSettings',
-          rev: ++hostRevision,
-          section: 'advanced',
-          patch: {
-            weapons: DEFAULT_WORLD_SETTINGS.weapons,
-          },
-        });
+      hostReset(scope, weapon) {
+        if (!sessionSystem.isMatchAdmin || connectionSystem.socket?.readyState !== WebSocket.OPEN) {
+          feedbackSystem.showToast('Unable to reset. Check connection and host access.');
+          return;
+        }
+        const { movement, combat, weapons } = DEFAULT_WORLD_SETTINGS;
+        const reset = (section, patch) => {
+          // Retain pending edits to other groups until their own replies arrive.
+          for (const [id, f] of fieldsById) {
+            if (f.weapon ? patch.weapons?.[f.weapon] : patch[f.group]) {
+              hostPreview.delete(id);
+              hostPending.delete(id);
+            }
+          }
+          connectionSystem.send({ t: 'adminSettings', rev: ++hostRevision, section, patch });
+        };
+        if (scope === 'Movement') reset('gameplay', { movement });
+        if (scope === 'Health') reset('gameplay', { combat });
+        if (scope === 'Weapon' && WEAPON_ORDER.includes(weapon))
+          reset('advanced', { weapons: { [weapon]: weapons[weapon] } });
+        if (scope === 'All') reset('gameplay', { movement, combat });
+        if (scope === 'Weapons' || scope === 'All') reset('advanced', { weapons });
       },
       hostValue: hostChange,
       hostStep(id, delta) {

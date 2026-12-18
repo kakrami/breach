@@ -8,8 +8,8 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.5.0';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.5.0';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.7.1';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.7.1';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -493,40 +493,45 @@ export function createNativeRenderer({
       copyH = copy ? Math.max(44, splitLines(text(copy), w - pad * 2, 14, 500).length * 19 + 8) : 0,
       h = 148 + copyH,
       r = rect((vp.width - w) / 2, (vp.height - h) / 2, w, h);
-    panel(r, C.raised, C.line);
+    panel(r, C.surface, C.line);
+    panel(rect(r.left, r.top, w, 3), C.red, null, 0);
     mark(n, r);
     txt(text(title) || 'Confirm', r.left + pad, r.top + 24, w - pad * 2, 24, C.text, 750);
     if (copy)
       simpleText(copy, rect(r.left + pad, r.top + 66, w - pad * 2, copyH), { color: C.muted, maxLines: 5 });
     const bw = (w - pad * 2 - 8 * (buttons.length - 1)) / Math.max(1, buttons.length);
     buttons.forEach((a, i) =>
-      button(a, rect(r.left + pad + i * (bw + 8), r.bottom - 68, bw, 48), { center: true }),
+      button(a, rect(r.left + pad + i * (bw + 8), r.bottom - 68, bw, 48), {
+        center: true,
+        primary: a.id === 'lobbyQuitStayBtn',
+      }),
     );
   }
   function entryScreen(n) {
     background();
     mark(n, viewRect());
-    const w = Math.min(420, vp.content.width - 16),
-      x = vp.safe.left + (vp.width - vp.safe.left - vp.safe.right - w) / 2;
-    const h = vp.height - vp.safe.top - vp.safe.bottom,
-      short = h < 350,
-      y = vp.safe.top + Math.max(4, (h - (short ? 222 : 292)) / 2);
-    const titleY = y + (short ? 16 : 66);
-    panel(rect(x + w / 2 - 24, titleY - 12, 48, 4), C.lime, null, 0);
-    txt('BREACH', x, titleY, w, 42, C.text, 800, { align: 'center' });
-    const version = q('[data-app-version]', n);
-    if (version)
-      simpleText(version, rect(x, titleY + 57, w, 22), { color: C.muted, maxLines: 1, align: 'center' });
-    button(get('enterFullscreenBtn'), rect(x, titleY + 89, w, 56), {
+    const area = viewRect(),
+      w = Math.min(380, vp.content.width * 0.54),
+      x = vp.safe.left + Math.max(24, vp.content.width * 0.06),
+      h = vp.height - vp.safe.top - vp.safe.bottom,
+      y = vp.safe.top + (h - (w * 78) / 375 - 68) / 2;
+    fade(area, '#020910e8', '#02091000', true);
+    menuScene.drawBrand(ctx, x, y, w);
+    const by = y + (w * 78) / 375 + 20;
+    button(get('enterFullscreenBtn'), rect(x, by, w, 56), {
       primary: true,
-      label: 'Enter Breach',
+      label: 'ENTER BREACH',
       center: true,
+      fontSize: 16,
     });
+    const version = q('[data-app-version]', n);
+    if (version) simpleText(version, rect(x, y - 34, w, 22), { color: C.muted, maxLines: 1 });
     const status = get('entryStatus');
     if (text(status))
-      simpleText(status, rect(x, titleY + 157, w, 54), {
+      simpleText(status, rect(x, by + 63, w, 50), {
         color: cls(status, 'error') ? C.red : C.muted,
-        maxLines: 3,
+        maxLines: 2,
+        size: 12,
       });
   }
   function connectionScreen(n) {
@@ -1185,7 +1190,8 @@ export function createNativeRenderer({
       )
     ) {
       const now = performance.now();
-      if (now - lastMenuFrame < 32) return;
+      // Input invalidations must be painted before the next gamepad poll.
+      if (!dirty && now - lastMenuFrame < 32) return;
       lastMenuFrame = now;
     }
     const notice = activeScreen ? getNotice() : null,

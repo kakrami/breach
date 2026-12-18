@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.5.0';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.7.1';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.5.0';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.5.0';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.5.0';
+} from '../match-menu-ui.js?v=4.7.1';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.7.1';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.7.1';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.5.0';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.5.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.5.0';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.5.0';
+} from '../game-config.js?v=4.7.1';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.7.1';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.7.1';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.7.1';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -119,6 +119,7 @@ export function installOverlaysSystem({
       h: hudSystem.viewH,
       safe: (hudSystem.hudLayout || hudSystem.computeHudLayout()).safe,
       controller: devicesSystem.controllerInputActive(),
+      touch: identitySystem.isTouch,
       focusId: overlaysSystem.matchCanvasMenus.getFocus(),
     };
   }
@@ -648,7 +649,7 @@ export function installOverlaysSystem({
     hudSystem.hudTexture.needsUpdate = true;
   }
   function drawDeathScreen(c, L, w, h, now) {
-    c.fillStyle = 'rgba(24,3,8,.60)';
+    c.fillStyle = 'rgba(24,3,8,.36)';
     c.fillRect(0, 0, w, h);
     scoresSystem.drawTeamBar(c, L.team);
     minimapSystem.drawMiniMap(c, L.map);
@@ -666,9 +667,6 @@ export function installOverlaysSystem({
     if (opticsSystem.lastWastedDistance >= 1) details.push(`${opticsSystem.lastWastedDistance.toFixed(1)} m`);
     const classId = gearSystem.pendingClassId || gearSystem.activeClassId,
       classInfo = loadoutClassById(gearSystem.loadoutClasses, classId, loadoutSystem.selectedLoadout()),
-      showNext =
-        !!gearSystem.pendingLoadout ||
-        (!!gearSystem.pendingClassId && gearSystem.pendingClassId !== gearSystem.activeClassId),
       infection = rulesSystem.currentGameMode() === 'infection';
     const layout = setMatchCanvasLayout(
       drawMatchDeath(c, {
@@ -677,9 +675,7 @@ export function installOverlaysSystem({
         detail: details.join(' · '),
         nextLoadout: infection
           ? infectionClass(infectionSystem.localInfection.infectionNextClass).label
-          : showNext
-            ? String(classInfo?.name || 'CLASS').toUpperCase()
-            : '',
+          : String(classInfo?.name || 'CLASS').toUpperCase(),
         progress: coop ? 0 : progress,
         status: infection
           ? remain > 120

@@ -4,8 +4,8 @@ import {
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.5.0';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.5.0';
+} from '../game-config.js?v=4.7.1';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.7.1';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,
@@ -73,7 +73,8 @@ export function installNavigationSystem({
       if (!ready) throw new Error('3D engine unavailable');
       applying = true;
       if (!snapshotSystem.applyGameSnapshot(snapshot, { resetRound })) throw new Error('Missing match state');
-      if (rulesSystem.currentGameMode() === 'moon') moonSystem.syncMoonSupply(moonSystem.moonSupplyData, true);
+      if (rulesSystem.currentGameMode() === 'moon')
+        moonSystem.syncMoonSupply(moonSystem.moonSupplyData, true);
       await lifecycleSystem.shell.enterMatch();
       if (socket !== connectionSystem.socket || !lifecycleSystem.shell.inMatch) return;
       lobbySystem.syncPauseContext();
@@ -127,7 +128,7 @@ export function installNavigationSystem({
     if (title)
       title.textContent =
         leaveConfirmAction === 'return'
-          ? 'Return to lobby?'
+          ? 'End match for everyone?'
           : lifecycleSystem.shell.inMatch
             ? 'Leave match?'
             : 'Leave lobby?';
@@ -139,7 +140,7 @@ export function installNavigationSystem({
             ? 'You will disconnect from this match.'
             : 'You will disconnect from this lobby.';
     controlsSystem.$('lobbyQuitLeaveBtn').textContent =
-      leaveConfirmAction === 'return' ? 'RETURN TO LOBBY' : 'LEAVE';
+      leaveConfirmAction === 'return' ? 'END MATCH' : 'LEAVE';
     lobbyQuitReturnFocusKey = controllerNavigationSystem.controllerFocusKey(
       widgetsSystem.tree.activeElement || controllerNavigationSystem.controllerUiFocus,
     );
@@ -163,7 +164,9 @@ export function installNavigationSystem({
         const list = controllerNavigationSystem.controllerFocusableElements(),
           target =
             (restore && list.find((el) => controllerNavigationSystem.controllerFocusKey(el) === restore)) ||
-            (lifecycleSystem.shell.inMatch ? controlsSystem.$('leaveBtn') : controlsSystem.$('lobbyLeaveBtn'));
+            (lifecycleSystem.shell.inMatch
+              ? controlsSystem.$('leaveBtn')
+              : controlsSystem.$('lobbyLeaveBtn'));
         if (target) controllerNavigationSystem.setControllerUiFocus(target);
       });
     return true;
@@ -251,7 +254,9 @@ export function installNavigationSystem({
     gearSystem.loadoutClasses = normalizeLoadoutClasses(identitySystem.preferredLoadoutClasses);
     gearSystem.activeClassId = normalizeLoadoutClassId(identitySystem.preferredActiveClassId);
     gearSystem.pendingClassId = '';
-    gearSystem.killstreakSelection = normalizeKillstreakSelection(identitySystem.preferredKillstreakSelection);
+    gearSystem.killstreakSelection = normalizeKillstreakSelection(
+      identitySystem.preferredKillstreakSelection,
+    );
     lobbySystem.lobbyKillstreakDraft = null;
     lobbySystem.lobbyKillstreakRevision = 0;
     lobbySystem.lobbyKillstreakAckRevision = 0;

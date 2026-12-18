@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.5.0';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.5.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.7.1';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.7.1';
 export function installControllerNavigationSystem({
   loopSystem,
   widgetsSystem,
@@ -167,6 +167,8 @@ export function installControllerNavigationSystem({
   }
   function controllerUiScopeId(surface = controllerUiSurface()) {
     if (!surface) return '';
+    const view = frameSystem.integratedMenu?.controllerView?.(surface);
+    if (view) return view.scope;
     if (surface === widgetsSystem.lobbyScreen) {
       const side =
         surface.dataset.page ||
@@ -178,7 +180,8 @@ export function installControllerNavigationSystem({
       return `menu:${surface.querySelector('[data-deploy-view]:not([hidden]):not(.hide)')?.dataset?.deployView || 'play'}`;
     if (surface === controlsSystem.$('settingsPanel'))
       return `settings:${surface.querySelector('[data-settings-tab].active')?.dataset?.settingsTab || 'controls'}`;
-    if (surface === controlsSystem.$('adminPanel')) return `admin:${adminSystem.activeAdminTab || 'gameplay'}`;
+    if (surface === controlsSystem.$('adminPanel'))
+      return `admin:${adminSystem.activeAdminTab || 'gameplay'}`;
     if (surface === controlsSystem.$('loadoutPanel')) return `loadout:${controllerLoadoutScope('match')}`;
     if (surface === widgetsSystem.mapDeleteConfirm) return 'map-delete';
     if (surface === widgetsSystem.lobbyQuitConfirm) return 'lobby-quit';
@@ -197,7 +200,8 @@ export function installControllerNavigationSystem({
     if (!el || !surface || !surface.contains(el) || el.disabled) return false;
     if (el.closest('[hidden],.hide,[inert],[aria-hidden="true"],[aria-disabled="true"]')) return false;
     const style = widgetsSystem.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0)
+      return false;
     const r = el.getBoundingClientRect();
     if (r.width <= 2 || r.height <= 2) return false;
     return true;
@@ -205,6 +209,19 @@ export function installControllerNavigationSystem({
   function controllerFocusableElements() {
     const surface = controllerUiSurface();
     if (!surface) return [];
+    // Use the same clipped, enabled controls as pointer input. The backing
+    // tree also contains legacy panels and cached controls from earlier pages.
+    const hits = frameSystem.nativeRenderer?.hits;
+    if (hits?.length && hits[0].screen === surface && hits[0].node.dataset?.integratedControl)
+      return hits
+        .filter(
+          ({ node }) =>
+            node.dataset?.integratedControl &&
+            !node.hidden &&
+            !node.disabled &&
+            node.dataset.sliderStepper !== 'true',
+        )
+        .map(({ node }) => node);
     const selector =
       'button:not([disabled]):not(.game-control-arrow):not(.gunsmith-ads-preview),[role="button"][tabindex="0"],[role="tab"]:not([disabled]),[data-game-control][tabindex="0"]:not(.disabled),[data-controller-focusable="true"],select:not([disabled]),input[type="range"]:not([disabled]),input[type="number"]:not([disabled]),input[type="checkbox"]:not([disabled]),input[type="radio"]:not([disabled])';
     return [...new Set(surface.querySelectorAll(selector))].filter((el) =>
@@ -238,9 +255,8 @@ export function installControllerNavigationSystem({
   function setControllerUiFocus(el) {
     const surface = controllerUiSurface();
     if (!controllerElementVisible(el, surface)) return false;
-    if (controllerNavigationSystem.controllerUiFocus === el) {
+    if (controllerNavigationSystem.controllerUiFocus === el && widgetsSystem.tree.activeElement === el)
       return true;
-    }
     if (controllerUiEditing && controllerUiEditing !== el) clearControllerUiEditing();
     else finishControllerUiAdjustment();
     if (controllerNavigationSystem.controllerUiFocus?.classList) {
@@ -250,6 +266,7 @@ export function installControllerNavigationSystem({
       controllerNavigationSystem.controllerUiFocus.classList.remove('controller-focus');
     }
     controllerNavigationSystem.controllerUiFocus = el;
+    frameSystem.nativeRenderer?.invalidate();
     controllerUiFocusKey = controllerFocusKey(el);
     controllerRememberFocus(el, surface);
     el.classList.add('controller-focus');
@@ -290,8 +307,10 @@ export function installControllerNavigationSystem({
   }
   function controllerPreferredRegion(surface) {
     if (!surface) return null;
-    if (surface === widgetsSystem.mapDeleteConfirm) return surface.querySelector('.lobby-quit-card') || surface;
-    if (surface === widgetsSystem.lobbyQuitConfirm) return surface.querySelector('.lobby-quit-card') || surface;
+    if (surface === widgetsSystem.mapDeleteConfirm)
+      return surface.querySelector('.lobby-quit-card') || surface;
+    if (surface === widgetsSystem.lobbyQuitConfirm)
+      return surface.querySelector('.lobby-quit-card') || surface;
     if (surface === widgetsSystem.lobbyScreen)
       return surface.querySelector('[data-lobby-side-view].active:not([hidden])') || surface;
     if (surface === widgetsSystem.menu)
@@ -355,6 +374,31 @@ export function installControllerNavigationSystem({
       return null;
     }
     const scope = controllerUiScopeId(surface);
+    const view = frameSystem.integratedMenu?.controllerView?.(surface);
+    if (view) {
+      const current = controllerNavigationSystem.controllerUiFocus;
+      const changed = scope !== controllerFocusScope;
+      if (!changed && list.includes(current)) {
+        if (widgetsSystem.tree.activeElement !== current) setControllerUiFocus(current);
+        return current;
+      }
+      if (changed) {
+        resetControllerUiAxis();
+        clearControllerUiEditing();
+      }
+      const returning = controllerFocusScope.endsWith(':confirm') || controllerFocusScope.endsWith(':picker');
+      controllerFocusScope = scope;
+      const remembered = controllerUiFocusMemory.get(scope);
+      const prior = view.modal ? null : list.find((el) => controllerFocusKey(el) === remembered);
+      const preferred = list.find((el) => el.dataset.integratedControl === view.preferred);
+      const fallback =
+        list.find((el) => el.dataset.controllerDefault === 'true') ||
+        list.find((el) => el.classList.contains('active')) ||
+        list[0];
+      const chrome = /^(done|back|reset.*|section-.*)$/.test(prior?.dataset.integratedControl);
+      setControllerUiFocus((!returning && chrome && preferred) || prior || preferred || fallback);
+      return controllerNavigationSystem.controllerUiFocus;
+    }
     if (scope !== controllerFocusScope || !list.includes(controllerNavigationSystem.controllerUiFocus)) {
       controllerFocusScope = scope;
       const rememberedKey = controllerUiFocusMemory.get(controllerUiScopeId(surface)) || '',
@@ -383,7 +427,8 @@ export function installControllerNavigationSystem({
       by = r.top + r.height / 2,
       vx = bx - ax,
       vy = by - ay;
-    if ((dx < 0 && vx >= -3) || (dx > 0 && vx <= 3) || (dy < 0 && vy >= -3) || (dy > 0 && vy <= 3)) return null;
+    if ((dx < 0 && vx >= -3) || (dx > 0 && vx <= 3) || (dy < 0 && vy >= -3) || (dy > 0 && vy <= 3))
+      return null;
     const horizontal = dx !== 0;
     const primary = horizontal
       ? Math.max(0, dx > 0 ? r.left - a.right : a.left - r.right)
@@ -395,7 +440,8 @@ export function installControllerNavigationSystem({
       centerPrimary = horizontal ? Math.abs(vx) : Math.abs(vy);
     const angleRatio = crossCenter / Math.max(1, centerPrimary);
     const aligned =
-      crossGap <= Math.max(8, (horizontal ? Math.min(a.height, r.height) : Math.min(a.width, r.width)) * 0.18);
+      crossGap <=
+      Math.max(8, (horizontal ? Math.min(a.height, r.height) : Math.min(a.width, r.width)) * 0.18);
     if (!aligned && angleRatio > 1.0) return null;
     const direct = aligned || angleRatio <= 0.55;
     return {
@@ -423,7 +469,8 @@ export function installControllerNavigationSystem({
         if (!to) continue;
         const vx = to[0] - from[0],
           vy = to[1] - from[1];
-        if ((dx < 0 && vx >= 0) || (dx > 0 && vx <= 0) || (dy < 0 && vy >= 0) || (dy > 0 && vy <= 0)) continue;
+        if ((dx < 0 && vx >= 0) || (dx > 0 && vx <= 0) || (dy < 0 && vy >= 0) || (dy > 0 && vy <= 0))
+          continue;
         const primary = dx ? Math.abs(vx) : Math.abs(vy),
           cross = dx ? Math.abs(vy) : Math.abs(vx),
           score = primary + cross * 1.35;
@@ -450,7 +497,8 @@ export function installControllerNavigationSystem({
       if (idx < 0) return current;
       if (dx) {
         const next = idx + (dx > 0 ? 1 : -1);
-        if (next < 0 || next >= items.length || Math.floor(next / cols) !== Math.floor(idx / cols)) return null;
+        if (next < 0 || next >= items.length || Math.floor(next / cols) !== Math.floor(idx / cols))
+          return null;
         return items[next] || current;
       }
       if (dy) {
@@ -490,7 +538,19 @@ export function installControllerNavigationSystem({
       fallbackScore = Infinity;
     for (const el of list) {
       if (el === current) continue;
-      const result = controllerDirectionScore(a, el.getBoundingClientRect(), dx, dy);
+      const rect = el.getBoundingClientRect();
+      // Keep left/right within a tuning row. Otherwise a wide slider can
+      // jump diagonally to a reset or the header when it has no neighbour.
+      if (
+        dx &&
+        (el.dataset.menuAdjust === 'true' ||
+          current.dataset.menuAdjust === 'true' ||
+          current.dataset.integratedControl === 'weapon-picker' ||
+          current.dataset.integratedControl?.startsWith('host-weapon-')) &&
+        (rect.bottom <= a.top || rect.top >= a.bottom)
+      )
+        continue;
+      const result = controllerDirectionScore(a, rect, dx, dy);
       if (!result) continue;
       const sameGroup = !!group && controllerNavGroup(el) === group;
       if (result.direct && sameGroup && result.score < sameDirectScore) {
@@ -639,7 +699,7 @@ export function installControllerNavigationSystem({
     return false;
   }
   function cycleControllerTabs(direction) {
-    if (frameSystem.integratedMenu.cycle(direction)) return true;
+    if (frameSystem.integratedMenu.active()) return frameSystem.integratedMenu.cycle(direction);
     const surface = controllerUiSurface();
     if (!surface) return false;
     const tablist = controllerPrimaryTablist(surface);
@@ -663,6 +723,12 @@ export function installControllerNavigationSystem({
     return true;
   }
   function handleControllerUiNavigation(pressed) {
+    const handled = navigateController(pressed);
+    // A button may replace the entire set of visible controls between menu ticks.
+    if (handled) frameSystem.nativeRenderer.invalidate();
+    return handled;
+  }
+  function navigateController(pressed) {
     if (lifecycleSystem.shell.inBuilder)
       return !!builderSystem.integratedMapBuilder?.handleControllerFrame?.(devicesSystem.gamepadFrame, 0);
     const surface = controllerUiSurface();
@@ -672,6 +738,12 @@ export function installControllerNavigationSystem({
       return false;
     }
     const focus = ensureControllerUiFocus();
+    // A dialog owns all buttons. Bumpers must never activate underlying tabs.
+    if (
+      frameSystem.integratedMenu?.controllerView?.(surface)?.modal &&
+      (pressed[GAMEPAD_BUTTON.LB] || pressed[GAMEPAD_BUTTON.RB])
+    )
+      return true;
     if (controllerUiAdjusting && (controllerUiAdjusting.el !== focus || !controllerFieldAdjustHeld()))
       finishControllerUiAdjustment();
     if (chatSystem.gameTextEditorTarget) {
@@ -757,9 +829,16 @@ export function installControllerNavigationSystem({
         if (loadoutSystem.loadoutWorkspaceMode.match === 'item') {
           const slot = loadoutSystem.loadoutFocusSlot.match,
             key = `match-${slot}`;
-          if ((slot === 'primary' || slot === 'secondary') && loadoutSystem.loadoutWeaponPickerOpen.has(key)) {
+          if (
+            (slot === 'primary' || slot === 'secondary') &&
+            loadoutSystem.loadoutWeaponPickerOpen.has(key)
+          ) {
             loadoutSystem.loadoutWeaponPickerOpen.delete(key);
-            loadoutSystem.renderAttachmentEditor('match', slot, loadoutSystem.loadoutDraftForSurface('match'));
+            loadoutSystem.renderAttachmentEditor(
+              'match',
+              slot,
+              loadoutSystem.loadoutDraftForSurface('match'),
+            );
             queueControllerUiFocus(`weapon-toggle:${key}`);
             return true;
           }
@@ -770,7 +849,11 @@ export function installControllerNavigationSystem({
             const activeSlot = loadoutSystem.loadoutAttachmentSlot[key];
             loadoutSystem.loadoutAttachmentTrayOpen.delete(key);
             loadoutSystem.loadoutAttachmentSlot[key] = '';
-            loadoutSystem.renderAttachmentEditor('match', slot, loadoutSystem.loadoutDraftForSurface('match'));
+            loadoutSystem.renderAttachmentEditor(
+              'match',
+              slot,
+              loadoutSystem.loadoutDraftForSurface('match'),
+            );
             queueControllerUiFocus(`gunsmith:${key}:slot:${activeSlot}`);
             return true;
           }
@@ -796,9 +879,16 @@ export function installControllerNavigationSystem({
         if (loadoutSystem.loadoutWorkspaceMode.lobby === 'item') {
           const slot = loadoutSystem.loadoutFocusSlot.lobby,
             key = `lobby-${slot}`;
-          if ((slot === 'primary' || slot === 'secondary') && loadoutSystem.loadoutWeaponPickerOpen.has(key)) {
+          if (
+            (slot === 'primary' || slot === 'secondary') &&
+            loadoutSystem.loadoutWeaponPickerOpen.has(key)
+          ) {
             loadoutSystem.loadoutWeaponPickerOpen.delete(key);
-            loadoutSystem.renderAttachmentEditor('lobby', slot, loadoutSystem.loadoutDraftForSurface('lobby'));
+            loadoutSystem.renderAttachmentEditor(
+              'lobby',
+              slot,
+              loadoutSystem.loadoutDraftForSurface('lobby'),
+            );
             queueControllerUiFocus(`weapon-toggle:${key}`);
             return true;
           }
@@ -809,7 +899,11 @@ export function installControllerNavigationSystem({
             const activeSlot = loadoutSystem.loadoutAttachmentSlot[key];
             loadoutSystem.loadoutAttachmentTrayOpen.delete(key);
             loadoutSystem.loadoutAttachmentSlot[key] = '';
-            loadoutSystem.renderAttachmentEditor('lobby', slot, loadoutSystem.loadoutDraftForSurface('lobby'));
+            loadoutSystem.renderAttachmentEditor(
+              'lobby',
+              slot,
+              loadoutSystem.loadoutDraftForSurface('lobby'),
+            );
             queueControllerUiFocus(`gunsmith:${key}:slot:${activeSlot}`);
             return true;
           }
@@ -897,7 +991,10 @@ export function installControllerNavigationSystem({
     if (!ctx || ctx.adsPreview) return false;
     // Match touch-drag exactly: the stick produces horizontal drag distance and
     // the shared preview-angle path converts that distance into yaw rotation.
-    return previewSystem.adjustLoadoutPreviewAngle(ctx, x * 240 * Math.max(0, Math.min(0.1, Number(dt) || 0)));
+    return previewSystem.adjustLoadoutPreviewAngle(
+      ctx,
+      x * 240 * Math.max(0, Math.min(0.1, Number(dt) || 0)),
+    );
   }
   function updateControllerLoadoutAdsPreview() {
     if (frameSystem.integratedMenu.active()) {

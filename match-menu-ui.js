@@ -1,7 +1,7 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.5.0';
-import { matchResultStat } from './match-results.js?v=4.5.0';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.7.1';
+import { matchResultStat } from './match-results.js?v=4.7.1';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -76,10 +76,18 @@ function label(
   text,
   x,
   y,
-  { size = 14, minSize = size, weight = 600, fill = C.text, align = 'left', width = Infinity } = {},
+  {
+    size = 14,
+    minSize = size,
+    weight = 600,
+    fill = C.text,
+    align = 'left',
+    width = Infinity,
+    font = THEME.font,
+  } = {},
 ) {
   c.save();
-  c.font = `${weight} ${size}px ${THEME.font}`;
+  c.font = `${weight} ${size}px ${font}`;
   while (
     size > minSize &&
     Number.isFinite(width) &&
@@ -87,7 +95,7 @@ function label(
     c.measureText(String(text ?? '')).width > width
   ) {
     size = Math.max(minSize, size - 1);
-    c.font = `${weight} ${size}px ${THEME.font}`;
+    c.font = `${weight} ${size}px ${font}`;
   }
   const available = Number.isFinite(width)
       ? Math.max(0, width)
@@ -98,9 +106,19 @@ function label(
     c,
     value,
     { x: left, y: y - size, w: available, h: size * 2 },
-    { color: fill, fontSize: size, weight, align },
+    { color: fill, fontSize: size, weight, align, font },
   );
   c.restore();
+}
+function title(c, value, x, y, width, color = C.text, size = 24) {
+  label(c, value, x, y, {
+    width,
+    size,
+    minSize: 15,
+    weight: 700,
+    fill: color,
+    font: '"Breach Display", "Arial Narrow", sans-serif',
+  });
 }
 function button(c, r, text, { active = false, primary = false, disabled = false } = {}) {
   drawButton(c, r, { text, focused: active, primary: primary && !disabled, disabled, fontSize: 14 });
@@ -141,11 +159,16 @@ export function layoutMatchScoreboard(options = {}) {
     closeBottom = results && !!options.allowClose && view.w < 380,
     rowH = compactDetails ? 46 : touchScroll ? 36 : view.h < 350 ? 25 : 28,
     groupHeaderH = compactDetails ? 48 : 30;
-  const infoLines = [options.contextLine, options.subtitle, options.summary, options.detail].filter(Boolean),
-    headingH = (results && (!options.allowClose || closeBottom) ? 42 : 54) + infoLines.length * 20,
+  const summary = !results && options.mode === 'tdm' ? '' : options.summary;
+  const infoLines = [summary !== options.title ? summary : '', options.detail, options.contextLine].filter(
+      Boolean,
+    ),
+    headingH = 58 + infoLines.length * 17,
     footerLines = (options.footerLines || [options.footer]).filter(Boolean),
-    footerH = Math.max(54, 38 + (footerLines.length + (closeBottom ? 1 : 0)) * 20);
-  const columnCount = view.w >= 500 && (teamBased || rows.length > 8) ? 2 : 1,
+    footerH = 54 + Math.max(0, footerLines.length - (closeBottom ? 0 : 1)) * 17;
+  // In a narrow infection report four stat columns would consume almost the entire player name.
+  const minTwoColumns = options.statColumns?.length > 3 ? 660 : 460;
+  const columnCount = view.w >= minTwoColumns && (teamBased || rows.length > 8) ? 2 : 1,
     stacked = teamBased && columnCount === 1;
   const largestTeam = Math.max(
       rows.filter((p) => p.team === 'blue').length,
@@ -271,7 +294,7 @@ export function layoutMatchScoreboard(options = {}) {
   if (!results || options.allowClose) {
     layout.close = closeBottom
       ? { x: panel.x + 14, y: panel.y + panel.h - 51, w: 90, h: 48 }
-      : { x: panel.x + panel.w - 88, y: panel.y + 8, w: 74, h: 48 };
+      : { x: panel.x + 6, y: panel.y + 6, w: 62, h: 48 };
     layout.hits.push(hit('close', layout.close, 'back'));
   }
   if (pageCount > 1) {
@@ -294,24 +317,35 @@ export function drawMatchScoreboard(c, options = {}) {
     p = l.panel,
     focusId = options.focusId || '';
   c.save();
-  backdrop(c, l.view, 0.86);
-  rr(c, p, C.panel, C.line, 0);
-  label(c, options.title || (l.kind === 'results' ? 'MATCH RESULTS' : 'SCOREBOARD'), p.x + 14, p.y + 25, {
-    size: p.w < 380 ? 20 : 22,
-    minSize: 16,
-    weight: 800,
-    fill: options.accent || '#edf0e8',
-    width: p.w - (l.close && !l.closeBottom ? 112 : 28),
-  });
-  if (l.close) button(c, l.close, options.controller ? 'B  BACK' : 'BACK', { active: focusId === 'close' });
+  backdrop(c, l.view, 0.68);
+  rr(c, p, '#08121bf5', C.line, 0);
+  const accent = l.kind === 'results' ? options.accent || C.accent : C.accent,
+    tx = p.x + (l.close && !l.closeBottom ? 80 : 14),
+    tw = p.w - (tx - p.x) - 14;
+  c.fillStyle = accent;
+  c.fillRect(p.x, p.y, p.w, 3);
+  if (l.close)
+    button(c, l.close, options.controller ? 'B' : 'BACK', {
+      active: !!(options.controller || options.keyboard) && focusId === 'close',
+    });
+  title(
+    c,
+    options.title || (l.kind === 'results' ? 'MATCH RESULTS' : 'SCOREBOARD'),
+    tx,
+    p.y + 22,
+    tw,
+    l.kind === 'results' ? accent : C.text,
+    25,
+  );
+  label(c, options.subtitle || '', tx, p.y + 44, { size: 11, fill: C.muted, width: tw });
   l.infoLines.forEach((line, index) =>
-    label(
-      c,
-      line,
-      p.x + 14,
-      p.y + (l.kind === 'results' && (!l.close || l.closeBottom) ? 51 : 63) + index * 20,
-      { size: 12, minSize: 11, weight: index ? 700 : 500, fill: index ? '#edf0e8' : C.muted, width: p.w - 28 },
-    ),
+    label(c, line, p.x + 14, p.y + 63 + index * 17, {
+      size: 12,
+      minSize: 10,
+      weight: 600,
+      fill: line === options.contextLine ? C.muted : C.text,
+      width: p.w - 28,
+    }),
   );
   c.save();
   c.beginPath();
@@ -319,12 +353,15 @@ export function drawMatchScoreboard(c, options = {}) {
   c.clip();
   for (const group of l.groups) {
     const score = group.team ? options.teamScores?.[group.team] : undefined;
-    label(c, group.name + (score == null ? '' : '   ' + score), group.x + 2, group.y + 13, {
+    const tone = group.team === 'blue' ? '#82d6ff' : group.team === 'red' ? '#ff9979' : C.accent;
+    c.fillStyle = tone + '19';
+    c.fillRect(group.x, group.y, group.w, l.compactDetails ? 45 : 26);
+    label(c, group.name + (score == null ? '' : '   ' + score), group.x + 8, group.y + 13, {
       size: 13,
       minSize: 10,
       weight: 800,
-      fill: C.accent,
-      width: Math.max(0, group.columns.nameWidth + 7),
+      fill: tone,
+      width: Math.max(0, group.columns.nameWidth),
     });
     for (const stat of group.statColumns)
       label(c, stat.label, stat.x, group.y + (l.compactDetails ? 34 : 13), {
@@ -372,35 +409,35 @@ export function drawMatchScoreboard(c, options = {}) {
   }
   c.restore();
   scrollbar(c, l);
-  const footerY = p.y + p.h - 18,
+  const footerY = p.y + p.h - 26,
     footerWidth = p.w - (l.pageCount > 1 ? 176 : 28);
   if (l.footerLines.length)
     l.footerLines.forEach((line, index) => {
-      const offset = l.closeBottom
-        ? 40 + (l.footerLines.length - 1 - index) * 20
-        : index === l.footerLines.length - 1
-          ? 0
-          : 40 + (l.footerLines.length - 2 - index) * 20;
+      const offset =
+        (l.footerLines.length - 1 - index) * 17 + (l.closeBottom ? 34 : l.footerLines.length > 1 ? -5 : 0);
+      const timed = /^(LOBBY IN|RETURNING|NEXT ROUND)/.test(line);
       label(c, line, p.x + 14, footerY - offset, {
-        size: 11,
-        fill: C.muted,
-        width: l.closeBottom || index < l.footerLines.length - 1 ? p.w - 28 : footerWidth,
+        size: timed ? 14 : 12,
+        minSize: 10,
+        weight: 700,
+        fill: timed ? C.accent : C.muted,
+        width: l.closeBottom ? p.w - 28 : footerWidth,
       });
     });
-  else
-    label(
-      c,
-      options.mode === 'zombies'
-        ? 'SURVIVORS · COOPERATIVE'
-        : options.mode === 'sandbox'
-          ? 'PRACTICE ACTIVITY'
-          : options.mode === 'infection'
-            ? 'SURV = HUMAN SURVIVAL TIME'
-            : 'K = KILLS · D = DEATHS',
-      p.x + 14,
-      footerY,
-      { size: 10, fill: C.muted, width: footerWidth },
-    );
+  else {
+    const player = options.rows?.find((r) => String(r.id) === String(options.selfId));
+    const stats =
+      player &&
+      l.groups[0].statColumns
+        .map((stat) => stat.label + '  ' + matchResultStat(player, stat.key))
+        .join('     ');
+    label(c, stats ? 'YOU     ' + stats : options.subtitle || '', p.x + 14, footerY, {
+      size: 12,
+      minSize: 10,
+      fill: stats ? C.accent : C.muted,
+      width: footerWidth,
+    });
+  }
   if (l.pageCount > 1) {
     label(c, l.page + 1 + ' / ' + l.pageCount, p.x + p.w - 120, footerY, {
       size: 11,
@@ -560,57 +597,55 @@ export function drawMatchShop(c, options = {}) {
 }
 
 export function layoutMatchDeath(options = {}) {
-  const view = matchMenuViewport(options),
-    panel = centered(view, 512, options.allowLoadout === false ? 240 : 296),
-    loadout =
-      options.allowLoadout === false
-        ? null
-        : { x: panel.x + 16, y: panel.y + panel.h - 60, w: panel.w - 32, h: 48 };
-  return {
-    kind: 'death',
-    view,
-    panel,
-    loadout,
-    hits: loadout ? [hit('loadout', loadout, 'loadout')] : [],
-    focusTargets: loadout ? [hit('loadout', loadout, 'loadout')] : [],
-  };
+  const view = matchMenuViewport(options);
+  const wide = view.w >= 460,
+    allow = options.allowLoadout !== false;
+  const panel = centered(view, 700, wide ? 122 : allow ? 190 : 132);
+  panel.y = view.y + view.h - panel.h;
+  const loadout = !allow
+    ? null
+    : wide
+      ? { x: panel.x + panel.w - 198, y: panel.y + panel.h - 64, w: 184, h: 48 }
+      : { x: panel.x + 12, y: panel.y + panel.h - 62, w: panel.w - 24, h: 48 };
+  const hits = loadout ? [hit('loadout', loadout, 'loadout')] : [];
+  return { kind: 'death', view, panel, wide, loadout, hits, focusTargets: hits };
 }
 export function drawMatchDeath(c, options = {}) {
   const l = layoutMatchDeath(options),
     p = l.panel,
-    accent = options.accent || '#ff6973';
+    x = p.x + 14,
+    right = p.x + p.w - 14,
+    accent = '#ff947d',
+    width = (l.wide && l.loadout ? l.loadout.x - 10 : right) - x;
   c.save();
-  if (options.backdrop !== false) backdrop(c, l.view, 0.64);
-  rr(c, p, C.panel, C.line);
-  label(c, 'ELIMINATED', p.x + 16, p.y + 36, { size: 28, weight: 800, fill: accent, width: p.w - 32 });
-  label(c, options.attacker || 'Preparing your next spawn', p.x + 16, p.y + 76, {
-    size: 16,
-    weight: 700,
-    width: p.w - 32,
+  if (options.backdrop !== false) backdrop(c, l.view, 0.35);
+  rr(c, p, '#08111bf2', C.line, 0);
+  const status = options.status || 'RESPAWNING';
+  label(c, options.attacker ? 'ELIMINATED BY' : 'ELIMINATED', x, p.y + 19, {
+    size: 11,
+    fill: accent,
+    weight: 800,
+    width: 112,
   });
-  label(c, options.detail || '', p.x + 16, p.y + 105, { size: 14, fill: C.muted, width: p.w - 32 });
-  label(c, options.nextLoadout ? `NEXT SPAWN · ${options.nextLoadout}` : '', p.x + 16, p.y + 137, {
-    size: 14,
-    fill: C.accent,
-    width: p.w - 32,
-  });
-  const bar = { x: p.x + 16, y: p.y + 164, w: p.w - 32, h: 4 };
-  rr(c, bar, C.line, null, 2);
-  if (options.progress > 0) rr(c, { ...bar, w: bar.w * clamp(options.progress, 0, 1) }, accent, null, 2);
-  label(c, options.status || 'RESPAWNING', p.x + 16, p.y + 193, { size: 16, weight: 700, width: p.w - 32 });
-  if (l.loadout)
-    button(
-      c,
-      l.loadout,
-      options.loadoutLabel
-        ? options.controller
-          ? 'A  ' + options.loadoutLabel
-          : options.loadoutLabel
-        : options.controller
-          ? 'A / Y  CHANGE LOADOUT'
-          : 'CHANGE LOADOUT',
-      { active: options.focusId === 'loadout' },
-    );
+  title(c, status, l.wide ? right - 184 : x, p.y + (l.wide ? 25 : 108), l.wide ? 184 : width, C.accent, 19);
+  title(c, options.attacker || 'Waiting to return', x, p.y + 44, width, C.text, 24);
+  label(c, options.detail || '', x, p.y + 69, { size: 13, minSize: 10, fill: C.muted, width });
+  if (options.nextLoadout)
+    label(c, 'NEXT  ·  ' + options.nextLoadout, x, p.y + (l.wide ? 96 : 87), {
+      size: 12,
+      fill: C.text,
+      width,
+    });
+  if (l.loadout) {
+    const hint = options.controller ? 'A  ' : '';
+    button(c, l.loadout, hint + (options.loadoutLabel ? 'NEXT CLASS' : 'CHANGE LOADOUT'), {
+      active: options.controller && options.focusId === 'loadout',
+      primary: true,
+    });
+  }
+  const bar = { x: p.x, y: p.y + p.h - 4, w: p.w, h: 4 };
+  rr(c, bar, C.line, null, 0);
+  if (options.progress > 0) rr(c, { ...bar, w: bar.w * clamp(options.progress, 0, 1) }, C.accent, null, 0);
   c.restore();
   return l;
 }
@@ -735,38 +770,35 @@ export function drawMatchNotice(c, options = {}) {
 }
 export function drawMatchReplay(c, options = {}) {
   const view = matchMenuViewport(options),
-    p = { x: view.x, y: view.y, w: view.w, h: 108 },
+    wide = view.w >= 450,
+    p = { x: view.x, y: view.y, w: view.w, h: wide ? 58 : 84 },
     skip = options.canSkip
       ? {
-          x: view.x + (view.w - Math.min(280, view.w)) / 2,
+          x: view.x + view.w - Math.min(176, view.w),
           y: view.y + view.h - 60,
-          w: Math.min(280, view.w),
+          w: Math.min(176, view.w),
           h: 48,
         }
       : null;
   c.save();
-  rr(c, p, C.panel, C.line);
-  label(c, options.title || 'KILLCAM', p.x + 16, p.y + 26, {
-    size: 20,
-    weight: 800,
-    fill: C.accent,
-    width: p.w - 32,
-  });
-  label(c, options.players || '', p.x + 16, p.y + 55, { size: 16, width: p.w - 32 });
-  label(c, options.detail || '', p.x + 16, p.y + 84, { size: 14, fill: C.muted, width: p.w - 32 });
+  rr(c, p, '#061019de', null, 0);
+  c.fillStyle = '#ff886e';
+  c.fillRect(p.x, p.y, 4, p.h);
+  title(c, options.title || 'KILLCAM', p.x + 14, p.y + (wide ? 30 : 18), 111, '#ffad95', 22);
+  const x = p.x + (wide ? 136 : 14),
+    width = p.x + p.w - x - 10;
+  label(c, options.players || '', x, p.y + p.h - 39, { size: 15, minSize: 12, width });
+  label(c, options.detail || '', x, p.y + p.h - 16, { size: 12, minSize: 10, fill: C.muted, width });
   const bar = { x: view.x, y: view.y + view.h - 4, w: view.w, h: 4 };
   rr(c, bar, C.line);
   if (options.progress > 0) rr(c, { ...bar, w: bar.w * clamp(options.progress, 0, 1) }, C.accent);
-  if (skip) button(c, skip, options.controller ? 'A / B  SKIP REPLAY' : 'SKIP REPLAY');
+  if (skip)
+    button(c, skip, options.controller ? 'A / B   SKIP' : options.touch ? 'TAP TO SKIP' : 'SPACE   SKIP', {
+      primary: true,
+    });
   c.restore();
-  return {
-    kind: 'replay',
-    view,
-    panel: p,
-    skip,
-    hits: skip ? [hit('skip', skip, 'skip')] : [],
-    focusTargets: skip ? [hit('skip', skip, 'skip')] : [],
-  };
+  const hits = skip ? [hit('skip', skip, 'skip')] : [];
+  return { kind: 'replay', view, panel: p, skip, hits, focusTargets: hits };
 }
 
 /** Normalized input ownership. All actions commit on release/accept and never mutate game state. */
