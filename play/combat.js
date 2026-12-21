@@ -1,15 +1,16 @@
-import { ignite } from '../muzzle.js?v=4.9.1';
-import { INFECTION } from '../infection-rules.js?v=4.9.1';
+import { ignite } from '../muzzle.js?v=4.10.0';
+import { INFECTION } from '../infection-rules.js?v=4.10.0';
 import {
   WEAPON_ORDER,
+  nextFireDeadline,
   WEAPON_SPECS,
   ATTACHMENTS,
   weaponHasAttachment,
   weaponHeatAfterDelay,
   weaponHeatAfterShot,
-} from '../game-config.js?v=4.9.1';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.9.1';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.9.1';
+} from '../game-config.js?v=4.10.0';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.10.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.10.0';
 export function installCombatSystem({
   graphicsSystem,
   avatarsSystem,
@@ -732,7 +733,7 @@ export function installCombatSystem({
       avatarsSystem?.reduceMotion?.matches,
     );
   }
-  function requestShot(hand = 'right') {
+  function requestShot(hand = 'right', repeating = false) {
     if (infectionSystem.localInfected) {
       const now = performance.now();
       if (
@@ -780,13 +781,13 @@ export function installCombatSystem({
         lockMs: outMs + 90,
       });
       movementSystem.sprintActionReadyAt = Math.max(movementSystem.sprintActionReadyAt, now + outMs);
-      movementSystem.pendingSprintShot = weapon;
+      movementSystem.pendingSprintShot = { weapon, hand };
       movementSystem.pendingSprintShotExpiresAt = movementSystem.sprintActionReadyAt + 420;
       predictionSystem.sendCurrentState(true);
       return false;
     }
     if (now < movementSystem.sprintActionReadyAt) {
-      movementSystem.pendingSprintShot = weapon;
+      movementSystem.pendingSprintShot = { weapon, hand };
       movementSystem.pendingSprintShotExpiresAt = Math.max(
         movementSystem.pendingSprintShotExpiresAt,
         movementSystem.sprintActionReadyAt + 420,
@@ -835,14 +836,17 @@ export function installCombatSystem({
         3,
       ),
     });
+    const interval = rulesSystem.weaponRules(weapon).cooldownMs;
     if (weapon === 'akimbo1887')
-      devicesSystem.akimboReadyAt[hand === 'left' ? 'left' : 'right'] =
-        now + rulesSystem.weaponRules(weapon).cooldownMs;
-    else playerSystem.fireReadyAt[weapon] = now + rulesSystem.weaponRules(weapon).cooldownMs;
+      devicesSystem.akimboReadyAt[hand === 'left' ? 'left' : 'right'] = now + interval;
+    else playerSystem.fireReadyAt[weapon] = nextFireDeadline(now, localReady, interval, repeating);
     presentLocalShot(weapon, now, hand);
     predictionSystem.sendCurrentState(true);
+    const shotSeq = ++combatSystem.localWeaponShotSequence[weapon];
     connectionSystem.send({
       t: 'fire',
+      shotSeq,
+      repeating: repeating || undefined,
       weapon,
       hand: weapon === 'akimbo1887' ? (hand === 'left' ? 'left' : 'right') : undefined,
       yaw: shotYaw,
@@ -854,7 +858,6 @@ export function installCombatSystem({
     beginRecoilBurst(weapon);
     playerSystem.recoilBurstReleaseAt = 0;
     const recoilShot = registerLocalShotHeat(weapon, now);
-    combatSystem.localWeaponShotSequence[weapon] = (combatSystem.localWeaponShotSequence[weapon] || 0) + 1;
     playerSystem.lastLocalShotAt = now;
     applyAimRecoil(weapon, preShotHeat, recoilShot.firstShot, hand);
     if (!sessionSystem.godMode && (playerSystem.ammo[weapon] || 0) <= 0) endRecoilBurst();
@@ -873,24 +876,22 @@ export function installCombatSystem({
     if (movementSystem.pendingSprintShot) {
       if (
         now > movementSystem.pendingSprintShotExpiresAt ||
-        movementSystem.pendingSprintShot !== playerSystem.currentWeapon
+        movementSystem.pendingSprintShot.weapon !== playerSystem.currentWeapon
       )
         movementSystem.clearQueuedSprintShot();
       else if (now >= movementSystem.sprintActionReadyAt) {
         const queued = movementSystem.pendingSprintShot;
         movementSystem.clearQueuedSprintShot();
-        if (queued === playerSystem.currentWeapon) requestShot();
+        requestShot(queued.hand);
       }
     }
-    const spec = loadoutSystem.effectiveWeaponSpec(playerSystem.currentWeapon);
     if (
       devicesSystem.fireInputHeld() &&
-      spec?.automatic &&
-      (playerSystem.currentWeapon !== 'assault' || playerSystem.assaultFireMode === 'auto') &&
       now >= (playerSystem.fireReadyAt[playerSystem.currentWeapon] || 0) &&
-      now >= movementSystem.sprintActionReadyAt
+      now >= movementSystem.sprintActionReadyAt &&
+      automaticRecoilActive(playerSystem.currentWeapon)
     )
-      requestShot();
+      requestShot('right', true);
   }
   function resetShotHistory() {
     playerSystem.lastLocalShotAt = 0;

@@ -1,7 +1,7 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.9.1';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.9.1';
-import { scoreboardButton, GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=4.9.1';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.9.1';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.10.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.10.0';
+import { scoreboardButton, GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=4.10.0';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.10.0';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -383,6 +383,9 @@ export function installDevicesSystem({
       rewardsSystem.requestKillstreak();
       return;
     }
+    // Use this poll's stick position for the trigger edge and sustained fire alike.
+    if (playerSystem.hp > 0) controllerSystem.applyControllerAim(dt);
+    else controllerSystem.resetControllerAimMotion();
     if (!infectionSystem.localInfected && playerSystem.currentWeapon === 'akimbo1887') {
       if (controllerOwnsAim) {
         controllerOwnsAim = false;
@@ -415,8 +418,6 @@ export function installDevicesSystem({
         combatSystem.endRecoilBurstIfReleased();
       }
     }
-    if (playerSystem.hp > 0) controllerSystem.applyControllerAim(dt);
-    else controllerSystem.resetControllerAimMotion();
     if (pressed[GAMEPAD_BUTTON.A]) movementSystem.tryJump();
     if (pressed[GAMEPAD_BUTTON.B]) movementSystem.toggleCrouch();
     if (pressed[GAMEPAD_BUTTON.X]) equipmentSystem.doReload();

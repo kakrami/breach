@@ -9,8 +9,8 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.9.1';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.9.1';
+} from '../game-config.js?v=4.10.0';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.10.0';
 export function installGearSystem({
   infectionSystem,
   loadoutSystem,
@@ -122,6 +122,19 @@ export function installGearSystem({
       if (playerSystem.pendingWeapon === serverWeapon) playerSystem.pendingWeapon = '';
     }
     equipmentSystem.syncClientAmmo(m.ammo);
+    // A round trip can span multiple shots. The server count only accounts
+    // for shots through this acknowledgement. Keep newer local debits visible.
+    if (
+      m.action === 'fire' &&
+      m.reason !== 'weapon_mismatch' &&
+      !sessionSystem.godMode &&
+      Number.isSafeInteger(m.shotSeq) &&
+      m.shotSeq > 0 &&
+      Number.isFinite(m.ammo?.[m.weapon])
+    ) {
+      const pending = combatSystem.localWeaponShotSequence[m.weapon] - m.shotSeq;
+      if (pending > 0) playerSystem.ammo[m.weapon] = Math.max(0, playerSystem.ammo[m.weapon] - pending);
+    }
     if (m.equipment) playerSystem.equipment = equipmentSystem.normalizeEquipment(m.equipment);
     playerSystem.syncReload(m);
     if (m.action === 'weapon' && m.accepted !== false) playerSystem.pendingWeapon = '';

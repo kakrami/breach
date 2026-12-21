@@ -1,11 +1,11 @@
-import { motionSpace, stepCharacter, SLIDE, CROUCH, BRAKE } from '../character-motion.js?v=4.9.1';
-import { touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=4.9.1';
-import { actorDimensions } from '../actor-rules.js?v=4.9.1';
-import { infectionAbilityActive } from '../infection-rules.js?v=4.9.1';
-import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER } from '../game-config.js?v=4.9.1';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.9.1';
-import { createTraversalPlan, traversalPose } from '../movement-model.js?v=4.9.1';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.9.1';
+import { motionSpace, stepCharacter, SLIDE, CROUCH, BRAKE } from '../character-motion.js?v=4.10.0';
+import { touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=4.10.0';
+import { actorDimensions } from '../actor-rules.js?v=4.10.0';
+import { infectionAbilityActive } from '../infection-rules.js?v=4.10.0';
+import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER } from '../game-config.js?v=4.10.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.10.0';
+import { createTraversalPlan, traversalPose } from '../movement-model.js?v=4.10.0';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.10.0';
 export function installMovementSystem({
   builderSystem,
   mapsSystem,
@@ -54,7 +54,7 @@ export function installMovementSystem({
   slideRecoveryUntil = 0;
   sprintBlockedUntil = 0;
   movementSystem.sprintActionReadyAt = 0;
-  movementSystem.pendingSprintShot = '';
+  movementSystem.pendingSprintShot = null;
   movementSystem.pendingSprintShotExpiresAt = 0;
   movementSystem.sprintViewBlend = 0;
   movementSystem.slideViewBlend = 0;
@@ -113,7 +113,7 @@ export function installMovementSystem({
     );
   }
   function clearQueuedSprintShot() {
-    movementSystem.pendingSprintShot = '';
+    movementSystem.pendingSprintShot = null;
     movementSystem.pendingSprintShotExpiresAt = 0;
   }
   function registerSprintExit(now = performance.now(), weapon = playerSystem.currentWeapon) {
@@ -171,7 +171,7 @@ export function installMovementSystem({
     )
       return;
     sprintLatched = !sprintLatched;
-    if (!sprintLatched) movementSystem.sprinting = false;
+    if (!sprintLatched) cancelSprint();
     predictionSystem.sendCurrentState(true);
   }
   function updateSprintState(input) {

@@ -1,6 +1,6 @@
-import { InputHistory } from './input-history.js?v=4.9.1';
-import { MAX_BATCH } from '../character-motion.js?v=4.9.1';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.9.1';
+import { InputHistory } from './input-history.js?v=4.10.0';
+import { MAX_BATCH } from '../character-motion.js?v=4.10.0';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.10.0';
 export function installPredictionSystem({
   builderSystem,
   graphicsSystem,
@@ -235,7 +235,11 @@ export function installPredictionSystem({
     const preview = statePayload(predictionSystem.stateSeq + 1),
       changed = stateChanged(preview),
       interval = changed ? tuningSystem.ACTIVE_STATE_INTERVAL : tuningSystem.IDLE_STATE_INTERVAL;
-    if (!force && history.unsent < MAX_BATCH && now - connectionSystem.lastStateSent < interval) return false;
+    // The room starts its weapon recovery clock on receipt of sprint exit.
+    // Waiting for the regular state interval can cost the first shot.
+    const stoppedSprinting = predictionSystem.lastSentState.sprinting && !preview.sprinting;
+    if (!force && !stoppedSprinting && history.unsent < MAX_BATCH &&
+        now - connectionSystem.lastStateSent < interval) return false;
     if (history.sim && !traversalSystem.traversal && !traversalSystem.ladderState)
       history.event(movementSystem.readMotion());
     preview.steps = history.batch();
