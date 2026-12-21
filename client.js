@@ -1,4 +1,4 @@
-import { createRuntime } from './runtime.js?v=4.10.0';
+import { createRuntime } from './runtime.js?v=4.10.1';
 const AUDIO_ASSET_REV = 'audio-20261008-arsenal';
 const ATTACHMENT_AUDIO_REV = 'audio-20260829-1';
 const KILLSTREAK_AUDIO_REV = 'audio-20260906-killstreaks-1';

@@ -1,4 +1,4 @@
-import { createTraversalResolver } from './traversal-resolver.js?v=4.10.0';
+import { createTraversalResolver } from './traversal-resolver.js?v=4.10.1';
 export function createAuthoredWorldCollision(world) {
   const {
     ARENA_LIMIT,

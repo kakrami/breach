@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.10.0';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.10.1';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.10.0';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.10.0';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.10.0';
+} from '../match-menu-ui.js?v=4.10.1';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.10.1';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.10.1';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.10.0';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.10.0';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.10.0';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.10.0';
+} from '../game-config.js?v=4.10.1';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.10.1';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.10.1';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.10.1';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,

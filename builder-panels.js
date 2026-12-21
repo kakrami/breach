@@ -1,7 +1,7 @@
-import { EDITOR_ITEMS } from './editor-library.js?v=4.10.0';
+import { EDITOR_ITEMS } from './editor-library.js?v=4.10.1';
 // Canvas panel descriptions and commands. No DOM controls or browser prompts.
-import { APP_VERSION } from './game-config.js?v=4.10.0';
-import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.10.0';
+import { APP_VERSION } from './game-config.js?v=4.10.1';
+import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.10.1';
 import {
   CATALOG,
   MATERIALS,
@@ -15,7 +15,7 @@ import {
   clone,
   uid,
   clamp,
-} from './builder-model.js?v=4.10.0';
+} from './builder-model.js?v=4.10.1';
 export function createBuilderPanels({ editor: e, save, publish, exit, restore }) {
   let screen = null,
     history = [],
@@ -120,7 +120,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
       after = clone(before);
     change(after);
     e.commands.execute(new SettingsCommand(e, before, after));
-    e.fit();
+    if (before.arenaLimit !== after.arenaLimit) e.fit();
   }
   function environment(change) {
     const before = clone(e.doc.environment),
@@ -357,7 +357,8 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
       if (group === 'Starts') objects = CATALOG.gameplay.filter((o) => o.type !== 'ladder');
       items = objects.map((o) =>
         item(o.label, () => e.choose(o), {
-          thumbnail: e.gameRuntime.thumbnail?.(o),
+          thumbnail: JSON.stringify(o),
+          preview: () => e.gameRuntime.thumbnail?.(o),
           tile: true,
         }),
       );

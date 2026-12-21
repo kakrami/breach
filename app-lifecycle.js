@@ -170,7 +170,7 @@ export function createSessionShell({
       match = inMatch(),
       orientationRequired = requiresGameplayOrientation();
     const resumeOrientationBlocked = match && platform.touchControls && orientationRequired && !landscape,
-      blocked = (surfaceReady || platform.touchControls) && !landscape && !connecting;
+      blocked = !inBuilder() && (surfaceReady || platform.touchControls) && !landscape && !connecting;
     const inputReady = !pointerInputRequired() || pointerLocked() || alternateReady();
     const playSurfaceReady = landscape && (!platform.touchControls || surfaceReady);
     return Object.freeze({
@@ -215,12 +215,12 @@ export function createSessionShell({
     pauseForOrientation();
     const s = snapshot(),
       frontUsable = (!platform.touchControls || s.surfaceReady) && !s.orientationBlocked;
-    // The entire mobile application is landscape, including lobby and menus.
-    visible(elements.entry, platform.touchControls && !s.surfaceReady && !s.orientationBlocked);
+    // Direct builder links have their own responsive canvas and no entry gate.
+    visible(elements.entry, !s.inBuilder && platform.touchControls && !s.surfaceReady && !s.orientationBlocked);
     visible(elements.rotate, s.orientationBlocked && !s.connecting);
     visible(elements.menu, frontUsable && s.location === 'menu' && !s.panel && !s.connecting);
     visible(elements.lobby, frontUsable && s.location === 'lobby' && !s.panel && !s.connecting);
-    visible(elements.builder, frontUsable && s.location === 'builder' && !s.panel && !s.connecting);
+    visible(elements.builder, s.inBuilder && !s.panel && !s.connecting);
     visible(
       elements.pause,
       frontUsable && s.inMatch && s.paused && !s.orientationBlocked && !s.panel && !s.connecting,

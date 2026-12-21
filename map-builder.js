@@ -1,9 +1,9 @@
-import { EditorSession } from './editor-session.js?v=4.10.0';
-import { MapDocument, Storage, Validator, templateToDoc } from './builder-model.js?v=4.10.0';
-import { createBuilderPanels } from './builder-panels.js?v=4.10.0';
-import { createBuilderHUD } from './builder-hud.js?v=4.10.0';
-import { createEditorInput } from './editor-input.js?v=4.10.0';
-import { installCanvasInteractionGuards } from './canvas-input.js?v=4.10.0';
+import { EditorSession } from './editor-session.js?v=4.10.1';
+import { MapDocument, Storage, Validator, templateToDoc } from './builder-model.js?v=4.10.1';
+import { createBuilderPanels } from './builder-panels.js?v=4.10.1';
+import { createBuilderHUD } from './builder-hud.js?v=4.10.1';
+import { createEditorInput } from './editor-input.js?v=4.10.1';
+import { installCanvasInteractionGuards } from './canvas-input.js?v=4.10.1';
 export function createIntegratedMapBuilder({
   host,
   apiBase,
@@ -48,6 +48,7 @@ export function createIntegratedMapBuilder({
     editor.importData(await response.json());
   };
   editor.hud = createBuilderHUD({
+    images: gameRuntime.thumbnailCache,
     stage,
     active: () => active,
     model: () => editor.hudModel(),
@@ -125,13 +126,14 @@ export function createIntegratedMapBuilder({
       name: out.meta?.name,
       map: out,
     });
+    if (!data.mapId && !data.map?.id) throw new Error('The server did not confirm the draft was saved.');
     if (epoch !== editor.epoch) return data;
     serverMapId = data.mapId || data.map?.id || serverMapId;
     if (rev === editor.sceneRev) {
       dirty = false;
       editor.setSaveState('saved');
     }
-    editor.toast('Draft saved');
+    editor.toast(dirty ? 'Saved earlier edits · newer changes still unsaved' : 'Draft saved');
     onSaved?.({ mapId: serverMapId, published: false, map: data.map || null });
     return data;
   }
@@ -159,10 +161,11 @@ export function createIntegratedMapBuilder({
         return run(task);
       });
     }
-    if (editor.transaction || editor.roadPoints.length) {
-      editor.toast('Finish or Cancel before saving');
-      return Promise.resolve();
+    if (editor.transaction || editor.roadPoints.length || editor.footprintStart) {
+      return Promise.reject(new Error('Finish or cancel the current edit before saving.'));
     }
+    editor.savingDraft = true;
+    editor.syncUI();
     gameRuntime.pauseInput();
     operation = Promise.resolve()
       .then(task)
@@ -172,6 +175,7 @@ export function createIntegratedMapBuilder({
       })
       .finally(() => {
         operation = null;
+        editor.savingDraft = false;
         editor.syncUI();
       });
     return operation;
@@ -179,6 +183,10 @@ export function createIntegratedMapBuilder({
   function route(name, data = {}) {
     if (name === 'exit') return requestExit();
     if (name === 'save' || name === 'publish') {
+      if (editor.transaction || editor.roadPoints.length || editor.footprintStart) {
+        editor.toast('Finish or cancel the current edit before saving.');
+        return;
+      }
       panels.show('working', {}, false);
       run(name === 'save' ? saveServerMap : publishServerMap)
         .then(() => {
@@ -215,8 +223,8 @@ export function createIntegratedMapBuilder({
   }
   function requestExit() {
     if (operation) return;
-    if (editor.transaction) {
-      editor.toast('Apply or Cancel before leaving');
+    if (editor.transaction || editor.roadPoints.length || editor.footprintStart) {
+      editor.toast('Finish or cancel the current edit before leaving');
       return;
     }
     if (dirty) panels.show('exit');
@@ -227,6 +235,7 @@ export function createIntegratedMapBuilder({
     let doc;
     if (mapId) {
       const data = await api('/maps/get', { mapId });
+      if (!data.definition) throw new Error('The saved map could not be loaded.');
       doc = new MapDocument(data.definition);
       for (const o of doc.all())
         if (data.definition.editor?.groups?.[o.id]) o.groupId = data.definition.editor.groups[o.id];
@@ -264,7 +273,7 @@ export function createIntegratedMapBuilder({
     open,
     close({ force = false } = {}) {
       if (!active) return true;
-      if (!force && (dirty || editor.transaction)) {
+      if (!force && (dirty || editor.transaction || editor.roadPoints.length || editor.footprintStart)) {
         requestExit();
         return false;
       }

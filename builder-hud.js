@@ -1,7 +1,7 @@
 // One canvas owns builder painting, hit testing, focus, text keys and scrolling.
 // Document edits still go through EditorSession's command/preview pipeline.
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.10.0';
-import { THEME, drawPanel, drawButton, drawLabel, directionNeighbor } from './native-ui.js?v=4.10.0';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.10.1';
+import { THEME, drawPanel, drawButton, drawLabel, directionNeighbor } from './native-ui.js?v=4.10.1';
 const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 const intersect = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const hit = (p, b) => inside(p, b) && (!b.clip || inside(p, b.clip));
@@ -11,7 +11,7 @@ const sections = [
   ['ground', 'Ground'],
   ['tools', 'Tools'],
   ['edit', 'Properties'],
-  ['menu', 'Map'],
+  ['fit', 'Fit'],
 ];
 export function hudLayout(width, height, model, insets = {}) {
   const left = insets.left || 0,
@@ -57,10 +57,10 @@ export function hudLayout(width, height, model, insets = {}) {
   };
   if (!model.panel) {
     const portrait = w < 540,
-      narrow = w < 300,
+      narrow = w < 310,
       bottomY = h - 80;
     panels.push({ x: 0, y: 0, w, h: 56, chrome: true });
-    add('menu', 'Map', 8, 6, narrow ? 44 : 52, 44);
+    add('menu', model.building ? 'Map' : 'Menu', 8, 6, narrow ? 44 : 52, 44);
     add('undo', 'Undo', narrow ? 56 : 64, 6, narrow ? 44 : 52, 44, { disabled: !model.undo });
     if (!narrow) add('redo', 'Redo', 120, 6, 52, 44, { disabled: !model.redo });
     add('overview', model.overview ? 'Orbit' : 'Top', w - 132, 6, 60, 44, { disabled: !model.building });
@@ -70,7 +70,7 @@ export function hudLayout(width, height, model, insets = {}) {
     });
     if (w >= 760) {
       label(model.mapName || 'Map builder', 184, 28, w - 468, 'left', { weight: 700, fontSize: 16 });
-      add('save-map', 'Save', w - 280, 6, 64, 44, { disabled: model.pending || !model.building });
+      add('save-map', model.saving ? 'Saving' : 'Save', w - 280, 6, 64, 44, { disabled: model.pending || model.saving || !model.building });
       add('check', 'Check', w - 212, 6, 72, 44, { disabled: model.pending || !model.building });
     }
     if (model.building) {
@@ -124,7 +124,7 @@ export function hudLayout(width, height, model, insets = {}) {
           200,
         );
       if (hasContext) {
-        const iw = portrait ? w - 16 : Math.min(328, w - 232),
+        const iw = portrait ? w - 16 : Math.min(328, Math.floor(w * 0.45)),
           ix = portrait ? 8 : w - iw - 8;
         const title = model.pending
           ? 'Transform preview'
@@ -272,10 +272,14 @@ export function hudLayout(width, height, model, insets = {}) {
                 : model.selected
                   ? 'Select · Move, Rotate or Size'
                   : 'Select · tap object · drag to orbit · pinch to zoom';
-      label(status, 12, h - 14, w - 24, 'left', { fontSize: 12, color: THEME.muted });
+      const hint = model.controllerAiming
+        ? model.pending ? 'A Apply   B Cancel   D-pad Adjust' : 'A Select / place   Y Objects / edit   LT Tools   Menu Map'
+        : status;
+      label(model.notice || (model.valid || !(model.placing || model.pending) ? hint : status),
+        12, h - 14, w - 24, 'left', { fontSize: 12, color: model.notice ? THEME.accent : THEME.muted });
     } else {
       add('place', 'Fire test', w - 112, h - 104, 104, 48, { accent: true });
-      label('Test map · Map to return to editing', 12, h - 20, w - 136, 'left', { fontSize: 12 });
+      label('Test map · Edit to return', 12, h - 20, w - 136, 'left', { fontSize: 12 });
     }
     if (!model.building || model.controllerAiming) label('+', w / 2, h / 2, 20, 'center');
     for (const p of model.roadHandles || [])
@@ -385,7 +389,9 @@ export function hudLayout(width, height, model, insets = {}) {
           footerY,
           pw - 16,
         );
-      label('A Select   B Back   LB / RB Tabs', px + 12, py + ph - 12, pw - 24, 'left', {
+      label(model.notice || (model.controllerAiming
+        ? (tabs.length ? 'A Select   B Back   LB / RB Tabs' : 'A Select   B Back')
+        : (scroll?.max ? 'Scroll for more' : '')), px + 12, py + ph - 12, pw - 24, 'left', {
         fontSize: 12,
         color: THEME.muted,
       });
@@ -538,7 +544,7 @@ export function paintHUD(c, layout, { focus = '', pressed = '', images = new Map
     c.fillRect(s.viewport.x + s.viewport.w - 3, y, 3, thumb);
   }
 }
-export function createBuilderHUD({ stage, active, model, action, lift, pause, transform }) {
+export function createBuilderHUD({ stage, active, model, action, lift, pause, images = new Map() }) {
   const canvas = stage.tagName?.toLowerCase() === 'canvas' ? stage : document.createElement('canvas');
   canvas.id = 'builderHUD';
   canvas.setAttribute('role', 'application');
@@ -549,7 +555,6 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, tr
   canvas.tabIndex = 0;
   if (canvas !== stage) stage.appendChild(canvas);
   const ctx = canvas.getContext('2d'),
-    images = new Map(),
     scrolls = new Map(),
     focusMemory = new Map();
   let layout = { buttons: [], panels: [], labels: [] },
@@ -562,6 +567,26 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, tr
     w = 0,
     h = 0,
     lastSize = '';
+  // A preview requires a GPU readback. Keep the picker responsive by preparing
+  // one visible tile per frame, even when the library contains hundreds of items.
+  let previewFrame = 0;
+  const nextPreview = () => layout.buttons.find(
+    b => b.preview && !images.has(b.thumbnail) && (!b.clip || intersect(b, b.clip))
+  );
+  function renderPreview() {
+    previewFrame = 0;
+    if (!active()) return;
+    const b = nextPreview();
+    if (!b) return;
+    try {
+      images.set(b.thumbnail, b.preview());
+    } catch (error) {
+      images.set(b.thumbnail, null);
+      console.warn('Map preview unavailable', b.label, error);
+    }
+    imageVersion++;
+    render();
+  }
   function render() {
     const visible = active();
     canvas.hidden = !visible;
@@ -589,9 +614,15 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, tr
           parseFloat(style.getPropertyValue('--builder-safe-' + k)) || 0,
         ]),
       );
+    // Return the sticks and action buttons to the scene after choosing a tool.
+    if (m.panel || !m.building) toolbarFocus = false;
     const nextScope = m.panel?.scope || m.panel?.title || 'workspace';
     if (nextScope !== scope) {
       if (scope) focusMemory.set(scope, focus);
+      if (nextScope === 'workspace') {
+        focusMemory.clear();
+        for (const id of scrolls.keys()) if (!id.startsWith('workspace:')) scrolls.delete(id);
+      }
       cancelPress();
       scope = nextScope;
       focus = focusMemory.get(scope) || '';
@@ -613,16 +644,7 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, tr
               list[0]
             )?.id || ''
           : '';
-    for (const b of layout.buttons)
-      if (b.thumbnail && !images.has(b.thumbnail)) {
-        const img = new Image();
-        images.set(b.thumbnail, img);
-        img.onload = () => {
-          imageVersion++;
-          render();
-        };
-        img.src = b.thumbnail;
-      }
+    if (!previewFrame && nextPreview()) previewFrame = requestAnimationFrame(renderPreview);
     const key = JSON.stringify([w, h, scale, layout, focus, pressed?.id, imageVersion]);
     if (key === paintSignature) return;
     paintSignature = key;
@@ -664,7 +686,11 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, tr
     render();
     const p = point(ev),
       b = [...layout.buttons].reverse().find((b) => hit(p, b));
-    if (!b && !model().panel && !layout.panels.some((r) => inside(p, r))) return;
+    toolbarFocus = false;
+    if (!b && !model().panel && !layout.panels.some((r) => inside(p, r))) {
+      focus = '';
+      return;
+    }
     stop(ev);
     if (pressed || b?.disabled) return;
     canvas.focus?.({ preventScroll: true });
@@ -878,6 +904,7 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, tr
       return layout;
     },
     destroy() {
+      cancelAnimationFrame(previewFrame);
       observer.disconnect();
       window.removeEventListener('blur', reset);
       window.removeEventListener('pagehide', reset);

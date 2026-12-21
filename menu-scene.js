@@ -1,7 +1,7 @@
-import { infectionModel } from './infection-models.js?v=4.10.0';
+import { infectionModel } from './infection-models.js?v=4.10.1';
 // One renderer; cached thumbnails have their own pose and camera framing.
 // Weapon meshes borrow neutral armory templates, independent of live action.
-import { equipmentModel, streakModel } from './menu-equipment.js?v=4.10.0';
+import { equipmentModel, streakModel } from './menu-equipment.js?v=4.10.1';
 export function createMenuScene({ ready, weaponModel, partModel }) {
   let G,
     renderer,

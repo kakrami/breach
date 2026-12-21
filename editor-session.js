@@ -1,4 +1,4 @@
-import { roadNodes, roadSegments } from './road-path.js?v=4.10.0';
+import { roadNodes, roadSegments } from './road-path.js?v=4.10.1';
 import {
   DocumentOperations,
   MapDocument,
@@ -23,10 +23,10 @@ import {
   ELEVATION,
   templateToDoc,
   MATERIAL_KEYS,
-} from './builder-model.js?v=4.10.0';
-import { assetResizeMode } from './object-catalog.js?v=4.10.0';
-import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.10.0';
-import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.10.0';
+} from './builder-model.js?v=4.10.1';
+import { assetResizeMode } from './object-catalog.js?v=4.10.1';
+import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.10.1';
+import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.10.1';
 const box = (p) => (p.type === 'round' ? { ...p, w: p.r * 2, d: p.r * 2 } : p);
 const pose = (p) => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch });
 
@@ -204,7 +204,7 @@ export class EditorSession extends DocumentOperations {
       .catch(() => {})
       .then(() => Storage.save(snapshot))
       .then((result) => {
-        if (epoch === this.epoch && rev === this.sceneRev) {
+        if (epoch === this.epoch && rev === this.sceneRev && this.saveState === 'saving') {
           this.saveState = result.persistent ? 'local' : 'session';
           this.syncUI();
         }
@@ -218,6 +218,9 @@ export class EditorSession extends DocumentOperations {
   }
   openDocument(doc) {
     this.epoch++;
+    this.pointer = this.placementHit = this.notice = this.roadEditingId = null;
+    this.multiSelect = this.controllerAiming = false;
+    this.saveState = 'saved';
     this.doc = doc instanceof MapDocument ? doc : new MapDocument(doc);
     this.prepareCommit();
     this.commands.clear();
@@ -272,7 +275,7 @@ export class EditorSession extends DocumentOperations {
         typeof Worker === 'undefined'
           ? Promise.resolve().then(() => Validator.validate(new MapDocument(data), true))
           : new Promise((resolve, reject) => {
-              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.10.0', import.meta.url), {
+              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.10.1', import.meta.url), {
                 type: 'module',
               });
               worker.onmessage = ({ data }) => {
@@ -302,7 +305,7 @@ export class EditorSession extends DocumentOperations {
     this.syncUI();
   }
   toast(text) {
-    this.tip = String(text);
+    this.notice = { text: String(text), until: performance.now() + 3200 };
     this.syncUI();
   }
   reportProblem(error) {
@@ -347,7 +350,7 @@ export class EditorSession extends DocumentOperations {
             : {};
     this.roadEditingId = null;
     this.roadSmooth = item.type === 'roadcurve';
-    this.placementHit = null;
+    this.pointer = this.placementHit = null;
     this.item = { ...defaults, ...item };
     if (item.type === 'buildingFootprint') this.buildingLevels = item.levels || this.buildingLevels;
     this.recentItems = [
@@ -403,7 +406,10 @@ export class EditorSession extends DocumentOperations {
     this.syncUI();
   }
   fit() {
-    this.camera = { ...this.camera, x: 0, y: 0, z: 0, span: this.doc.arenaLimit * 2.2 };
+    this.state.camera = 'top';
+    const { width, height } = this.stage.getBoundingClientRect();
+    const span = 2.1 * this.doc.arenaLimit * Math.max(height / Math.max(width, 1), height / Math.max(height - 168, 1));
+    this.camera = { ...this.camera, x: 0, y: 0, z: 0, span: Math.min(700, span) };
     this.syncUI();
   }
   focusTarget(id) {
@@ -420,7 +426,7 @@ export class EditorSession extends DocumentOperations {
     this.update();
   }
   toggleTest() {
-    if (this.transaction || this.roadPoints.length) {
+    if (this.transaction || this.roadPoints.length || this.footprintStart) {
       this.toast('Finish or Cancel before testing');
       return;
     }
@@ -924,7 +930,10 @@ export class EditorSession extends DocumentOperations {
         )
           return;
         this.roadPoints.push({ x: p.x, z: p.z });
-      } else this.commands.execute(new AddManyCommand(this.doc, this.ghost.objects));
+      } else {
+        this.commands.execute(new AddManyCommand(this.doc, this.ghost.objects));
+      }
+      this.placementHit = null;
     } else this.stroke(t.x, t.z);
     this.previewKey = '';
     this.update();
@@ -1302,6 +1311,7 @@ export class EditorSession extends DocumentOperations {
       return;
     }
 
+    if (id === 'fit') return this.fit();
     if (id === 'focus') {
       const id = this.selected.values().next().value;
       if (id) this.focusTarget(id);
@@ -1346,6 +1356,7 @@ export class EditorSession extends DocumentOperations {
       return;
     }
     if (id === 'cancel') return this.cancel();
+    if (this.state.phase === 'test' && !['playtest', 'build', 'place', 'menu'].includes(id)) return;
     if (id === 'place' || id === 'apply') return this.primary();
     if (id === 'overview') return this.switchView();
     if (id === 'playtest' || id === 'build') return this.toggleTest();
@@ -1406,6 +1417,8 @@ export class EditorSession extends DocumentOperations {
     activeBrush.radius = Math.max(activeBrush.radius, this.minimumBrushRadius());
     return {
       mapName: this.doc?.meta.name,
+      notice: this.notice?.until > performance.now() ? this.notice.text : '',
+      saving: !!this.savingDraft,
       selectionLabel: selected.length > 1 ? `${selected.length} objects` : IssueGuide.objectLabel(selected[0]),
       itemLabel: this.item?.label,
       materialLabel: this.materialBrush.material,

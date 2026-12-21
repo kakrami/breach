@@ -1,5 +1,5 @@
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.10.0';
-import { clamp } from './builder-model.js?v=4.10.0';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.10.1';
+import { clamp } from './builder-model.js?v=4.10.1';
 // Screen navigation is independent of document tools. Editing actions share one dispatcher.
 export function createEditorInput(e, active, panels) {
   const pointers = new Map();
@@ -81,9 +81,12 @@ export function createEditorInput(e, active, panels) {
       start: p,
       last: p,
       moved: false,
-      pan: ev.button === 2 || ev.button === 1 || ev.shiftKey,
+      pan: ev.button === 2 || ev.button === 1,
+      multi: ev.shiftKey,
       camera: { ...e.camera },
     };
+    // Shift-click toggles a selection. Shift-drag pans without painting or placing.
+    if (gesture.pan || gesture.multi) return;
     if (ev.button === 0) {
       const h = e.roadHandles?.().find((h) => Math.hypot(h.x - p.x, h.y - p.y) < 22);
       if (h) {
@@ -181,17 +184,16 @@ export function createEditorInput(e, active, panels) {
         return;
       }
       if (gesture.moved) {
-        if (gesture.pan || e.state.camera === 'top')
+        if (gesture.pan || gesture.multi || e.state.camera === 'top')
           pan(gesture.camera, p.x - gesture.start.x, p.y - gesture.start.y);
         else {
           e.camera.yaw = (gesture.camera.yaw ?? 0.65) - (p.x - gesture.start.x) * 0.008;
           e.camera.pitch = clamp((gesture.camera.pitch ?? 0.85) + (p.y - gesture.start.y) * 0.008, 0.12, 1.48);
         }
       }
-    } else if (ev.pointerType === 'mouse' && e.state.tool === 'place') {
-      e.placementHit = e.pick(e.gameRuntime.ray(p));
-      e.update();
     }
+    // Hover is already sampled by the frame loop via e.pointer. Only a deliberate
+    // press or drag moves a pinned placement while reaching for the toolbar.
   }
   function up(ev) {
     if (!pointers.has(ev.pointerId)) return;
@@ -208,6 +210,8 @@ export function createEditorInput(e, active, panels) {
       else if (
         !pinch &&
         !g.pan &&
+        !overChrome(point(ev)) &&
+        (!g.multi || ['select', 'move', 'rotate', 'scale'].includes(e.state.tool)) &&
         !g.blocked &&
         !(g.footprintStarted && !g.moved) &&
         (!g.moved || (g.placing && e.item?.type === 'buildingFootprint' && e.footprintStart))
@@ -215,9 +219,12 @@ export function createEditorInput(e, active, panels) {
         e.pointer = point(ev);
         if (!g.placing || ['road', 'roadcurve', 'buildingFootprint'].includes(e.item?.type)) {
           const multi = e.multiSelect;
-          e.multiSelect = multi || !!ev.shiftKey;
-          e.primary();
-          e.multiSelect = multi;
+          e.multiSelect = multi || g.multi;
+          try {
+            e.primary();
+          } finally {
+            e.multiSelect = multi;
+          }
         }
       }
     }
@@ -252,13 +259,14 @@ export function createEditorInput(e, active, panels) {
       return;
     }
     if (e.panel) return;
+    if (e.state.phase === 'test' && ev.key !== 'Escape') return;
     const k = ev.key.toLowerCase(),
       cmd = ev.ctrlKey || ev.metaKey;
     let action = null;
     if (cmd && k === 'z') action = ev.shiftKey ? 'redo' : 'undo';
     else if (cmd && k === 's') action = 'save';
     else if (cmd && k === 'd') action = 'copy';
-    else if (k === 'escape') action = e.transaction || e.roadPoints.length ? 'cancel' : 'menu';
+    else if (k === 'escape') action = e.transaction || e.roadPoints.length || e.footprintStart ? 'cancel' : 'menu';
     else if (k === 'tab') action = 'menu';
     else if (k === 'e') action = 'place';
     else if (k === 'q') action = 'pick';
@@ -297,6 +305,11 @@ export function createEditorInput(e, active, panels) {
     )
       return true;
     e.controllerAiming = true;
+    // Position the preview under the reticle before a toolbar action can commit it.
+    if (!e.panel && e.state.phase === 'edit') {
+      e.pointer = null;
+      e.placementHit = null;
+    }
     if (e.hud.controller(frame)) {
       if (e.brushStroke) e.endBrush(false);
       e.state.controllerLift = 0;
@@ -306,8 +319,10 @@ export function createEditorInput(e, active, panels) {
       s = e.state;
     s.controllerLift =
       s.phase === 'edit' && !e.panel ? (frame.held?.[B.RB] ? 1 : 0) - (frame.held?.[B.LB] ? 1 : 0) : 0;
-    if (p[B.MENU]) e.action('menu');
-    else if (p[B.VIEW]) e.action('playtest');
+    if (p[B.MENU] || p[B.VIEW]) {
+      e.action(p[B.MENU] ? 'menu' : 'playtest');
+      return true;
+    }
     if (s.phase === 'test') {
       if (p[B.RT]) e.primary();
       return true;
@@ -326,8 +341,6 @@ export function createEditorInput(e, active, panels) {
       e.camera.yaw = (e.camera.yaw || 0) - (frame.lookX || 0) * dt * 2;
       e.camera.pitch = clamp((e.camera.pitch || 0.85) + (frame.lookY || 0) * dt * 2, 0.12, 1.48);
     }
-    e.pointer = null;
-    e.placementHit = null;
     if (['terrain', 'paint'].includes(s.tool)) {
       if (frame.held?.[B.RT]) {
         const hit = e.pick(e.gameRuntime.ray(null));

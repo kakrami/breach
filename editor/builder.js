@@ -1,7 +1,7 @@
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.10.0';
-import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.10.0';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.10.0';
-import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.10.0';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.10.1';
+import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.10.1';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.10.1';
+import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.10.1';
 export function installBuilderSystem({
   widgetsSystem,
   builderSystem,
@@ -109,8 +109,8 @@ export function installBuilderSystem({
     try {
       const [ready, editor, scene] = await Promise.all([
         graphicsSystem.ensureThreeEngine(),
-        import('../map-builder.js?v=4.10.0'),
-        import('../editor-scene.js?v=4.10.0'),
+        import('../map-builder.js?v=4.10.1'),
+        import('../editor-scene.js?v=4.10.1'),
       ]);
       if (!canOpenBuilder() || room !== sessionSystem.currentRoom) return;
       if (!ready)
@@ -221,8 +221,6 @@ export function installBuilderSystem({
   }
   function editorThumbnail(item) {
     if (['spawn', 'ladder', 'road', 'roadcurve', 'prefab'].includes(item.type)) return null;
-    const key = JSON.stringify(item);
-    if (builderSystem.editorThumbnailCache.has(key)) return builderSystem.editorThumbnailCache.get(key);
     const e = builderSystem.builderSession?.editor;
     if (!e) return null;
     const object = {
@@ -255,7 +253,6 @@ export function installBuilderSystem({
           : terrainSystem.authoredPropMaterials();
     if (Object.values(materials).some((m) => m.map && !m.map.image)) {
       for (const m of Object.values(materials)) m.dispose();
-      builderSystem.editorThumbnailCache.set(key, null);
       return null;
     }
     for (const p of parts) {
@@ -323,14 +320,20 @@ export function installBuilderSystem({
       oldAlpha = graphicsSystem.renderer.getClearAlpha(),
       oldColor = graphicsSystem.renderer.getClearColor(new graphicsSystem.THREE.Color());
     target.texture.colorSpace = graphicsSystem.THREE.SRGBColorSpace;
-    graphicsSystem.renderer.setRenderTarget(target);
-    graphicsSystem.renderer.setClearColor(0x253137, 1);
-    graphicsSystem.renderer.clear();
-    graphicsSystem.renderer.render(previewScene, cam);
     const bytes = new Uint8Array(192 * 144 * 4);
-    graphicsSystem.renderer.readRenderTargetPixels(target, 0, 0, 192, 144, bytes);
-    graphicsSystem.renderer.setRenderTarget(prior);
-    graphicsSystem.renderer.setClearColor(oldColor, oldAlpha);
+    try {
+      graphicsSystem.renderer.setRenderTarget(target);
+      graphicsSystem.renderer.setClearColor(0x253137, 1);
+      graphicsSystem.renderer.clear();
+      graphicsSystem.renderer.render(previewScene, cam);
+      graphicsSystem.renderer.readRenderTargetPixels(target, 0, 0, 192, 144, bytes);
+    } finally {
+      graphicsSystem.renderer.setRenderTarget(prior);
+      graphicsSystem.renderer.setClearColor(oldColor, oldAlpha);
+      target.dispose();
+      group.traverse((o) => o.geometry?.dispose());
+      for (const material of Object.values(materials)) material.dispose();
+    }
     const c = widgetsSystem.tree.createElement('canvas');
     c.width = 192;
     c.height = 144;
@@ -339,12 +342,7 @@ export function installBuilderSystem({
     for (let y = 0; y < 144; y++)
       image.data.set(bytes.subarray((143 - y) * 192 * 4, (144 - y) * 192 * 4), y * 192 * 4);
     context.putImageData(image, 0, 0);
-    const url = c.toDataURL();
-    target.dispose();
-    group.traverse((o) => o.geometry?.dispose());
-    for (const material of Object.values(materials)) material.dispose();
-    builderSystem.editorThumbnailCache.set(key, url);
-    return url;
+    return c;
   }
   function builderTestShot() {
     const b = builderSystem.builderSession;
@@ -770,6 +768,7 @@ export function installBuilderSystem({
       crouch: () => movementSystem.toggleCrouch(),
       testShot: builderTestShot,
       thumbnail: editorThumbnail,
+      thumbnailCache: builderSystem.editorThumbnailCache,
       debugCollision: (mode) => window.breachCollisionDebug(mode),
       ray(point) {
         return builderSystem.builderSession?.adapter.ray(point);
