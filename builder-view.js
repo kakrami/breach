@@ -1,5 +1,5 @@
 // Builder layout, input targets and controller focus use the same safe-area coordinates.
-import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.12.0';
+import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.13.0';
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
 const blue = '#92dcf8';
 const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h;
@@ -42,7 +42,7 @@ export function hudLayout(width, height, m, insets = {}) {
     panels = [],
     labels = [];
   let scroll = null;
-  const panel = (kind, x, y, w, h) => panels.push({ kind, x, y, w, h });
+  const panel = (kind, x, y, w, h, opts = {}) => panels.push({ kind, x, y, w, h, ...opts });
   const add = (id, label, x, y, w, h, opts = {}) => buttons.push({ id, label, x, y, w, h, ...opts });
   const label = (text, x, y, maxWidth, kind = 'body', opts = {}) =>
     labels.push({ text, x, y, maxWidth, kind, ...opts });
@@ -60,7 +60,7 @@ export function hudLayout(width, height, m, insets = {}) {
     pad = w < 600 ? 6 : 12,
     header = h < 440 ? 48 : 56;
   if (!p) {
-    const portrait = w < 540,
+    const portrait = w < 540 && h > w,
       short = h < 420,
       brush = ['terrain', 'paint'].includes(m.mode),
       context = !m.pending && (m.selected || m.placing || brush),
@@ -102,53 +102,50 @@ export function hudLayout(width, height, m, insets = {}) {
     } else label('PLAYTEST', nameX + 6, header / 2, right - nameX - 12, 'title');
     add('playtest', m.building ? 'Test' : 'Edit', right, 0, testWidth, header, {
       icon: portrait ? '' : m.building ? 'play' : 'pen',
-      accent: true,
+      accent: !m.building,
+      test: m.building,
       disabled: !!busy,
     });
     if (m.building) {
-      // Six slots fit even a narrow phone in one row. Ground owns its brush actions.
-      const stacked = w < 640,
+      // Tool positions stay fixed while selecting, moving and changing an object.
+      const stacked = w < 630,
         bottomH = stacked ? 54 : header,
-        by = h - bottomH;
-      panel('foot', 0, by, w, bottomH);
+        by = h - bottomH - (h < 350 ? 4 : pad);
       const tools = [
-        ['pick', 'Objects', { icon: 'cube', selected: m.placing, disabled: !!busy }],
+        ['pick', 'Objects', { icon: 'plus', accent: !busy && !brush, disabled: !!busy }],
         ...(brush
           ? [
-              ['terrain', 'Shape', { icon: 'terrain', selected: m.mode === 'terrain', tab: true }],
-              ['paint', 'Paint', { icon: 'paint', selected: m.mode === 'paint', tab: true }],
+              ['terrain', 'Shape', { icon: 'terrain', selected: m.mode === 'terrain' }],
+              ['paint', 'Paint', { icon: 'paint', selected: m.mode === 'paint' }],
               ['weather', 'Weather', { icon: 'weather' }],
             ]
           : [
               ['ground', 'Ground', { icon: 'terrain', disabled: !!busy }],
-              ...(m.multi
-                ? [['multi', 'Multi', { icon: 'multi', selected: true }]]
-                : m.selected && m.tool === 'move'
-                  ? [['precision', 'Nudge', { icon: 'move', selected: m.precision }]]
-                  : []),
               ['snap-toggle', 'Snap', { icon: 'snap', selected: m.snap }],
             ]),
-      ];
-      const camera = [
-        ['overview', m.overview ? 'Orbit' : 'Top', { icon: m.overview ? 'cube' : 'top' }],
+        ['overview', m.overview ? 'Orbit' : 'Top', { icon: m.overview ? 'cube' : 'top', divide: true }],
         ['fit', 'Fit', { icon: 'fit' }],
       ];
-      const margin = portrait ? 0 : pad,
-        area = w - 2 * margin;
-      const slot = Math.min(115, area / (tools.length + camera.length));
-      for (const [items, x] of [
-        [tools, margin],
-        [camera, w - margin - slot * 2],
-      ]) {
-        items.forEach(([id, title, opts], i) =>
-          add(id, title, x + i * slot, by, slot, bottomH, { ...opts, stacked, nav: true }),
-        );
-      }
+      const slot = Math.min(108, (w - 2 * pad - 8) / tools.length),
+        dockW = slot * tools.length + 8,
+        dockX = (w - dockW) / 2;
+      panel('foot', dockX, by, dockW, bottomH);
+      tools.forEach(([id, title, opts], i) =>
+        add(id, title, dockX + 4 + i * slot, by, slot, bottomH, { ...opts, stacked, nav: true }),
+      );
       let hintW = w - 2 * pad,
         hintY = by - 15;
+      let legendX = pad,
+        legendY = header + pad + 13;
       if (context) {
-        const side = portrait ? w - pad * 2 : Math.min(short ? 280 : 316, w * 0.45),
-          sx = portrait ? pad : w - pad - side;
+        const side = portrait ? w - pad * 2 : Math.min(short ? 280 : 316, w * 0.45);
+        const flip =
+          m.selected &&
+          m.target &&
+          (portrait
+            ? m.target.y - top > (by + header) / 2
+            : m.target.x - left > Math.max(w * 0.5, w - pad - side - 36));
+        const sx = portrait || flip ? pad : w - pad - side;
         const title = m.selected
           ? m.selectionLabel || 'Selection'
           : m.placing
@@ -175,10 +172,19 @@ export function hudLayout(width, height, m, insets = {}) {
               ]);
             }
           } else {
-            const modes = [['move', 'Move', { selected: m.tool === 'move' }]];
-            if (m.rotatable) modes.push(['rotate-tool', 'Rotate', { selected: m.tool === 'rotate' }]);
-            if (m.resizable) modes.push(['scale-tool', 'Size', { selected: m.tool === 'scale' }]);
-            if (modes.length > 1 || m.tool !== 'move') rows.push(modes);
+            const modes = [
+              ['move', 'Move', { icon: 'move', stacked: true, selected: m.tool === 'move' && !m.precision }],
+            ];
+            if (m.rotatable)
+              modes.push([
+                'rotate-tool',
+                'Rotate',
+                { icon: 'turn', stacked: true, selected: m.tool === 'rotate' },
+              ]);
+            if (m.resizable)
+              modes.push(['scale-tool', 'Size', { icon: 'size', stacked: true, selected: m.tool === 'scale' }]);
+            modes.push(['precision', 'Nudge', { icon: 'aimMark', stacked: true, selected: m.precision }]);
+            rows.push(modes);
             if (m.tool === 'rotate')
               line(['turn-left', '−' + m.angle + '°'], ['turn-right', '+' + m.angle + '°']);
             else if (m.tool === 'scale') line(['scale-down', 'Smaller'], ['scale-up', 'Larger']);
@@ -202,9 +208,9 @@ export function hudLayout(width, height, m, insets = {}) {
             if (m.roadSelected) line(['road-edit', 'Edit path']);
           }
           footer.push(
-            ['edit', m.details ? 'Less' : 'Properties', { highlight: true, selected: !!m.details }],
-            ['copy', 'Copy'],
-            ['erase', 'Delete', { danger: true }],
+            ['edit', m.details ? 'Less' : 'Properties', { selected: !!m.details }],
+            ['copy', 'Copy', { icon: 'copy' }],
+            ['erase', 'Delete', { danger: true, icon: 'delete' }],
           );
         } else if (brush) {
           const b = m.brush;
@@ -264,7 +270,11 @@ export function hudLayout(width, height, m, insets = {}) {
           );
         } else {
           if (m.placementVertical)
-            line(['rotate', 'Rotate'], ['placement-lower', 'Lower'], ['placement-raise', 'Lift']);
+            line(
+              ['rotate', 'Rotate', { icon: 'turn' }],
+              ['placement-lower', 'Lower'],
+              ['placement-raise', 'Lift'],
+            );
           else if (m.itemType === 'prefab') line(['rotate', 'Rotate']);
           footer.push(
             ['repeat', 'Repeat', { selected: m.repeat, icon: 'copy' }],
@@ -276,13 +286,29 @@ export function hudLayout(width, height, m, insets = {}) {
           maxH = by - header - 2 * pad - (portrait ? 28 : 0),
           sh = Math.min(
             titleH + 48 * rows.length + footH,
-            m.details && portrait ? Math.min(maxH, h * 0.5) : maxH,
+            portrait && m.selected
+              ? Math.min(maxH, Math.max(titleH + footH + 48, (by - header) * 0.43 - pad))
+              : maxH,
           ),
-          sy = portrait ? by - pad - sh : header + pad;
-        panel('inspector', sx, sy, side, sh);
+          sy = portrait && !flip ? by - pad - sh : header + pad;
+        if (flip) legendX = w - pad - 100;
+        if (portrait && flip) legendY = sy + sh + 18;
+        panel('inspector', sx, sy, side, sh, { divider: !!footer.length });
         const close = m.selected && !m.pending;
-        label(title, sx + 12, sy + titleH / 2, side - (close ? 104 : brush ? 98 : 24), 'section');
+        label(
+          title,
+          sx + 12,
+          sy + titleH / 2,
+          side - (close ? (m.multi ? 148 : 104) : brush ? 98 : 24),
+          'section',
+        );
         if (brush) add('done', 'Done', sx + side - 82, sy, 76, titleH, { accent: true });
+        if (close && m.multi)
+          add('multi', 'Multi', sx + side - 132, sy, 44, titleH, {
+            icon: 'multi',
+            iconOnly: true,
+            selected: true,
+          });
         if (close) add('focus', 'Focus', sx + side - 88, sy, 44, titleH, { icon: 'aimMark', iconOnly: true });
         if (close)
           add('deselect', 'Deselect', sx + side - 44, sy, 44, titleH, { icon: 'close', iconOnly: true });
@@ -298,9 +324,13 @@ export function hudLayout(width, height, m, insets = {}) {
           row(items, clip.x, clip.y + i * 48 - scroll.offset, clip.w, { clip, segment: true }),
         );
         if (footer.length) row(footer, sx + 6, sy + sh - 52, side - 12, { segment: true });
-        if (portrait) hintY = sy - 14;
-        else if (sy + sh > by - 34) hintW = sx - 2 * pad;
+        if (portrait && !flip) hintY = sy - 14;
+        else if (!portrait && sy + sh > by - 34) hintW = w - side - 3 * pad;
       }
+      if (m.multi && !m.selected && !busy)
+        add('multi', 'Multi', w - pad - 90, header + pad, 90, 44, { icon: 'multi', selected: true });
+      if (m.spacing && !brush && (!portrait || legendY + 28 < hintY))
+        label('Grid  ' + m.spacing + ' m', legendX, legendY, 100, 'grid');
       const invalid = (m.pending || m.placing) && !m.valid;
       const hint =
         (invalid && m.tip) ||
@@ -323,11 +353,17 @@ export function hudLayout(width, height, m, insets = {}) {
               ? 'Tap objects to toggle · empty ground clears'
               : m.intro && !m.selected && !brush
                 ? m.touch
-                  ? 'Tap to select · hold for multi-select · pinch to zoom'
-                  : 'Drag objects to move · Shift-click to select several'
+                  ? m.overview
+                    ? 'Drag to pan · pinch to zoom'
+                    : 'Drag to orbit · two fingers to pan or zoom'
+                  : m.overview
+                    ? 'Drag to pan · scroll to zoom'
+                    : 'Drag to orbit · right-drag to pan · scroll to zoom'
                 : '');
       if (hint)
-        label(hint, pad, hintY, hintW, 'hint', { color: m.notice ? T.accent : invalid ? '#ffb49c' : T.text });
+        label(hint, legendX > pad && !portrait ? w - pad - hintW : pad, hintY, hintW, 'hint', {
+          color: m.notice ? T.accent : invalid ? '#ffb49c' : T.text,
+        });
     } else {
       add('place', 'Fire test', w - pad - 100, h - 104, 100, 48, { segment: true });
     }
@@ -356,7 +392,13 @@ export function hudLayout(width, height, m, insets = {}) {
       items = (p.items || []).slice(primary.length),
       desc = lines(p.description, tw - 18),
       descH = desc.length ? desc.length * 19 + 14 : 0,
-      cols = library ? Math.max(2, Math.floor(tw / 132)) : 1,
+      capacity = Math.max(2, Math.floor(tw / 132)),
+      cols = library
+        ? Math.min(
+            capacity,
+            Math.max(3, Math.ceil(items.length / Math.max(1, Math.ceil(items.length / capacity)))),
+          )
+        : 1,
       rowH = library ? (h < 450 ? 98 : 124) : 50,
       rows = [],
       topH = 56 + tabRows * 48 + (primary.length ? 54 : 0),
@@ -375,7 +417,7 @@ export function hudLayout(width, height, m, insets = {}) {
     }
     const bodyH = descH + rows.length * rowH,
       ph = Math.min(h - 2 * pad, keyboard ? 448 : topH + footer + Math.max(bodyH, 48)),
-      py = (h - ph) / 2;
+      py = library ? Math.max(pad, (h - Math.max(ph, topH + footer + rowH * 5)) / 2) : (h - ph) / 2;
     panel('backdrop', -left, -top, width, height);
     panel('sheet', px, py, pw, ph);
     if (!keyboard && !dialog)
@@ -539,7 +581,7 @@ export function paintHUD(c, layout, { focus = '', pressed = '', hover = '', imag
     run();
     c.restore();
   };
-  for (const { kind, x, y, w, h } of layout.panels) {
+  for (const { kind, x, y, w, h, divider } of layout.panels) {
     if (kind === 'backdrop') {
       fade(x, y, w, h, '#020a12b8', '#030c1659');
       continue;
@@ -548,9 +590,29 @@ export function paintHUD(c, layout, { focus = '', pressed = '', hover = '', imag
     c.save();
     c.shadowColor = '#02080c73';
     c.shadowBlur = bar ? 14 : 22;
-    fade(x, y, w, h, '#102331fa', '#07121bf7');
+    c.shadowOffsetY = 4;
+    if (kind === 'head') fade(x, y, w, h, '#0d202cfc', '#081420ef');
+    else {
+      const g = c.createLinearGradient(x, y, x + w, y + h);
+      g.addColorStop(0, '#132836fa');
+      g.addColorStop(1, '#06111bf5');
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + w, y);
+      c.lineTo(x + w, y + h - 10);
+      c.lineTo(x + w - 10, y + h);
+      c.lineTo(x, y + h);
+      c.closePath();
+      c.fillStyle = g;
+      c.fill();
+      c.shadowColor = 'transparent';
+      c.strokeStyle = '#b8e4ff55';
+      c.lineWidth = 1;
+      c.stroke();
+    }
     c.restore();
     rect(x, y + (kind === 'head' ? h - 1 : 0), w, 1, '#9bd5ec47');
+    if (divider) rect(x + 9, y + h - 55, w - 18, 1, '#9fc7dc42');
     if (!bar) {
       rect(x, y, Math.min(58, w), 3, blue);
       if (kind === 'sheet') rect(x + 12, y + 52, w - 24, 1, '#aacbdf3d');
@@ -564,15 +626,23 @@ export function paintHUD(c, layout, { focus = '', pressed = '', hover = '', imag
         hot = hover === id || pressed === id,
         color = b.accent
           ? T.bg
-          : b.danger
-            ? '#ff9b8a'
-            : b.selected || b.highlight
-              ? '#b6ebff'
-              : b.tab
-                ? T.muted
-                : T.text;
+          : b.test
+            ? T.accent
+            : b.danger
+              ? '#ff9b8a'
+              : b.selected || b.highlight
+                ? '#b6ebff'
+                : b.tab
+                  ? T.muted
+                  : T.text;
       c.save();
       if (b.disabled) c.globalAlpha = 0.39;
+      if (b.divide) rect(x, y + 10, 1, h - 20, '#b3cddd55');
+      if (b.test) {
+        rect(x + 4, y + 6, w - 8, h - 12, '#d0ff4317');
+        c.strokeStyle = '#d0ff435c';
+        c.strokeRect(x + 4.5, y + 6.5, w - 9, h - 13);
+      }
       if (b.accent) {
         const t = y + 4,
           bt = y + h - 4;
@@ -588,6 +658,8 @@ export function paintHUD(c, layout, { focus = '', pressed = '', hover = '', imag
       } else if (b.tile) {
         fade(x + 3, y + 3, w - 6, h - 6, '#293e4a', '#10202c', true);
         rect(x + 3, y + h - 4, w - 6, 1, '#90b6c563');
+      } else if (b.nav || (b.segment && !b.slider && !b.list)) {
+        if (b.selected) fade(x + 2, y + 4, w - 4, h - 8, '#54c9f430', '#54c9f445', true);
       } else if (b.segment || b.highlight || b.selected || b.list) {
         const on = b.highlight || b.selected;
         fade(
@@ -628,7 +700,7 @@ export function paintHUD(c, layout, { focus = '', pressed = '', hover = '', imag
         if (img?.width) {
           const s = Math.min((w - 12) / img.width, (h - 30) / img.height);
           c.drawImage(img, mx - (img.width * s) / 2, y + 4, img.width * s, img.height * s);
-        } else menuGlyph(c, b.icon || 'cube', mx, my - 11, 26, T.blue);
+        } else menuGlyph(c, b.icon || 'cube', mx, my - 11, b.icon ? 34 : 25, b.tint || T.blue);
         text(b.label, mx, y + h - 16, w - 12, 13, T.text, 'center');
       } else if (b.list) {
         if (b.swatch) circle(x + 17, my, 8, b.swatch);
@@ -670,12 +742,12 @@ export function paintHUD(c, layout, { focus = '', pressed = '', hover = '', imag
         menuGlyph(c, icon, mx, my - 8, 18, color);
         text(b.label, mx, my + 12, w - 2, w < 60 ? 11 : 12, color, 'center');
       } else {
-        const display = !!(b.accent || b.nav),
+        const display = !!(b.accent || b.nav || b.test),
           size = b.accent ? 16 : b.nav ? 14 : b.tab && w < 86 ? 12 : w < 48 ? 11 : w < 68 ? 12 : 13,
           str = display ? b.label.toUpperCase() : b.label;
         font(size, display);
-        const dx = icon ? 24 : 0;
-        if (icon)
+        const dx = icon && (w > 82 || c.measureText(str).width + 30 <= w) ? 24 : 0;
+        if (dx)
           menuGlyph(c, icon, mx - (Math.min(c.measureText(str).width, w - dx - 6) + dx) / 2 + 9, my, 18, color);
         text(str, mx + dx / 2, my, w - dx - 5, size, color, 'center', display);
       }
@@ -692,7 +764,11 @@ export function paintHUD(c, layout, { focus = '', pressed = '', hover = '', imag
   for (const l of layout.labels)
     clipped(l, () => {
       const { x, y, maxWidth: w, kind, text: s } = l;
-      if (kind === 'hint') {
+      if (kind === 'grid') {
+        rect(x, y - 13, w, 26, '#06111bc9');
+        menuGlyph(c, 'top', x + 15, y, 15, blue);
+        text(s, x + 29, y, w - 31, 12, T.text);
+      } else if (kind === 'hint') {
         font(12);
         const width = Math.min(w, c.measureText(s).width + 22);
         rect(x, y - 12, width, 24, '#06111bd9');

@@ -1,6 +1,6 @@
-import { EDITOR_ITEMS } from './editor-library.js?v=4.12.0';
+import { EDITOR_ITEMS } from './editor-library.js?v=4.13.0';
 // Canvas panel descriptions and commands. No DOM controls or browser prompts.
-import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.12.0';
+import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.13.0';
 import {
   CATALOG,
   MATERIALS,
@@ -14,7 +14,7 @@ import {
   clone,
   uid,
   clamp,
-} from './builder-model.js?v=4.12.0';
+} from './builder-model.js?v=4.13.0';
 export function createBuilderPanels({ editor: e, save, publish, exit, restore }) {
   let screen = null,
     history = [],
@@ -315,13 +315,13 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
       const group = data.group || libraryGroup;
       libraryGroup = group;
       const groups = [
-        ...(e.recentItems?.length ? ['Recent'] : []),
         'Buildings',
         'Pieces',
         'Cover',
         'Nature',
         'Roads',
         'Starts',
+        ...(e.recentItems?.length ? ['Recent'] : []),
         ...(e.prefabs.length ? ['Groups'] : []),
       ];
       const tabs = groups.map((g) =>
@@ -342,13 +342,29 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
       items = objects.map((o) =>
         item(o.label, () => e.choose(o), {
           thumbnail: JSON.stringify(o),
-          preview: () => e.gameRuntime.thumbnail?.(o),
+          icon: { buildingFootprint: 'pen', spawn: 'start', road: 'road', ladder: 'ladder', prefab: 'builder' }[
+            o.type
+          ],
+          tint:
+            o.type === 'spawn'
+              ? o.team === 'red'
+                ? '#ff8992'
+                : o.team === 'blue'
+                  ? '#68bcff'
+                  : '#77eeaa'
+              : undefined,
+          preview: ['buildingFootprint', 'spawn', 'road', 'ladder', 'prefab'].includes(o.type)
+            ? null
+            : () => e.gameRuntime.thumbnail?.(o),
           tile: true,
         }),
       );
       if (group === 'Groups')
         items = e.prefabs.map((p) =>
-          item(p.name, () => e.choose({ type: 'prefab', label: p.name, prefabId: p.id }), { tile: true }),
+          item(p.name, () => e.choose({ type: 'prefab', label: p.name, prefabId: p.id }), {
+            tile: true,
+            icon: 'builder',
+          }),
         );
       if (group === 'Groups')
         items.push(item('Remove groups', () => show('prefabs'), { icon: 'settings', tile: true }));

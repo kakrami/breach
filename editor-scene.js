@@ -1,7 +1,7 @@
-import * as THREE from './vendor/three.module.min.js?v=4.12.0';
-import { TransformControls } from './vendor/TransformControls.js?v=4.12.0';
-import { clone, rad, Resolver } from './builder-model.js?v=4.12.0';
-import { assetResizeMode } from './object-catalog.js?v=4.12.0';
+import * as THREE from './vendor/three.module.min.js?v=4.13.0';
+import { TransformControls } from './vendor/TransformControls.js?v=4.13.0';
+import { clone, rad, Resolver } from './builder-model.js?v=4.13.0';
+import { assetResizeMode } from './object-catalog.js?v=4.13.0';
 // Scene adapters own no document state. The game supplies its existing scene/camera.
 export class EditorScene {
   constructor(editor, scene, camera, canvas) {
@@ -17,7 +17,7 @@ export class EditorScene {
     scene.add(this.proxy);
     this.controls = new TransformControls(camera);
     this.controls.domElement = canvas;
-    this.controls.setSize(0.8);
+    this.controls.setSize(0.68);
     scene.add(this.controls.getHelper());
     this.controls.addEventListener('mouseDown', () => {
       if (editor.beginTransform()) {
@@ -169,13 +169,67 @@ export class EditorScene {
     this.editor.dragging = false;
     this.source = null;
   }
-  update() {
+  // Borrow the rendered terrain, including its exact slopes. Only the transparent
+  // grid material belongs to the editor. No CPU resampling when zooming or painting.
+  updateGrid(ground) {
+    const e = this.editor;
+    const visible =
+      ground && e.state.phase === 'edit' && e.snapConfig.grid && !['paint', 'terrain'].includes(e.state.tool);
+    if (this.grid) this.grid.visible = !!visible;
+    if (!visible) return;
+    if (!this.grid) {
+      const material = new THREE.ShaderMaterial({
+        uniforms: { spacing: { value: 1 }, limit: { value: 1 } },
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+        vertexShader: `
+          varying vec2 world;
+          void main() {
+            world = (modelMatrix * vec4(position,1.)).xz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+          }`,
+        fragmentShader: `
+          varying vec2 world;
+          uniform float spacing, limit;
+          float grid(vec2 p) {
+            vec2 pixel = max(fwidth(p), vec2(.00001));
+            vec2 d = abs(fract(p + .5) - .5) / pixel;
+            vec2 line = (1. - smoothstep(vec2(.0), vec2(1.05), d))
+                      * (1. - smoothstep(vec2(.07), vec2(.22), pixel));
+            return max(line.x,line.y);
+          }
+          void main() {
+            vec2 p = world / spacing;
+            vec2 d = abs(world) / max(fwidth(world), vec2(.00001));
+            float axis = 1. - smoothstep(.1, 1.35, min(d.x,d.y));
+            float edge = limit - max(abs(world.x),abs(world.y));
+            float border = 1. - smoothstep(.0, 2.*max(.001,fwidth(edge)), abs(edge));
+            float alpha = max(.115*grid(p), .25*grid(p/5.));
+            if(edge < 0.) discard;
+            gl_FragColor = vec4(mix(vec3(.89,.97,1.),vec3(.56,.9,1.),axis),
+              max(alpha, max(.55*border, .44*axis)));
+          }`,
+      });
+      this.grid = new THREE.Mesh(ground.geometry, material);
+      this.scene.add(this.grid);
+    }
+    this.grid.geometry = ground.geometry;
+    this.grid.rotation.copy(ground.rotation);
+    this.grid.position.copy(ground.position);
+    this.grid.material.uniforms.spacing.value = e.gridSpacing();
+    this.grid.material.uniforms.limit.value = e.doc.arenaLimit;
+  }
+  update(ground) {
+    this.updateGrid(ground);
     const e = this.editor;
     this.markers.visible = e.state.phase === 'edit';
     if (this.markerRevision !== e.sceneRev) {
       for (const m of [...this.markers.children]) {
         this.markers.remove(m);
-        m.geometry?.dispose();
+        m.traverse((node) => node.geometry?.dispose());
         m.material?.dispose();
       }
       for (const o of e.doc.spawns) {
@@ -184,9 +238,22 @@ export class EditorScene {
             transparent: true,
             opacity: 0.85,
           }),
-          m = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.6, 4), mat);
-        m.position.set(o.x, e.runtimePhysical().geometry.terrainHeight(o.x, o.z) + (o.yOffset || 0) + 0.8, o.z);
-        m.rotation.y = -rad(o.yaw);
+          m = new THREE.Mesh(new THREE.RingGeometry(1.14, 1.55, 32), mat);
+        m.position.set(
+          o.x,
+          e.runtimePhysical().geometry.terrainHeight(o.x, o.z) + (o.yOffset || 0) + 0.18,
+          o.z,
+        );
+        m.rotation.x = -Math.PI / 2;
+        const arrow = new THREE.Shape();
+        arrow.moveTo(0, 1.05);
+        arrow.lineTo(-0.78, -0.67);
+        arrow.lineTo(0, -0.29);
+        arrow.lineTo(0.78, -0.67);
+        arrow.closePath();
+        const pointer = new THREE.Mesh(new THREE.ShapeGeometry(arrow), mat);
+        pointer.rotation.z = rad(o.yaw);
+        m.add(pointer);
         this.markers.add(m);
       }
       this.markerRevision = e.sceneRev;
@@ -196,7 +263,7 @@ export class EditorScene {
       visible =
         e.state.phase === 'edit' &&
         !e.panel &&
-        ['move', 'rotate', 'scale'].includes(e.state.tool) &&
+        (e.state.tool === 'rotate' || e.state.tool === 'scale' || (e.state.tool === 'move' && e.precision)) &&
         objects.length > 0;
     c.camera = this.activeCamera();
     c.enabled = !!visible;
@@ -230,6 +297,10 @@ export class EditorScene {
     c.setScaleSnap(e.snapConfig.grid ? 0.1 : null);
   }
   dispose() {
+    if (this.grid) {
+      this.scene.remove(this.grid);
+      this.grid.material.dispose();
+    }
     this.markers.traverse((o) => {
       o.geometry?.dispose();
       o.material?.dispose();

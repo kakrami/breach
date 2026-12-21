@@ -1,7 +1,7 @@
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.12.0';
-import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.12.0';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.12.0';
-import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.12.0';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.13.0';
+import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.13.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.13.0';
+import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.13.0';
 export function installBuilderSystem({
   widgetsSystem,
   builderSystem,
@@ -109,8 +109,8 @@ export function installBuilderSystem({
     try {
       const [ready, editor, scene] = await Promise.all([
         graphicsSystem.ensureThreeEngine(),
-        import('../map-builder.js?v=4.12.0'),
-        import('../editor-scene.js?v=4.12.0'),
+        import('../map-builder.js?v=4.13.0'),
+        import('../editor-scene.js?v=4.13.0'),
       ]);
       if (!canOpenBuilder() || room !== sessionSystem.currentRoom) return;
       if (!ready)
@@ -315,6 +315,14 @@ export function installBuilderSystem({
       cam = new graphicsSystem.THREE.OrthographicCamera(-span * 1.3, span * 1.3, span, -span, 0.1, 1000);
     cam.position.copy(center).add(new graphicsSystem.THREE.Vector3(60, 48, 70));
     cam.lookAt(center);
+    // Fit the actual projected extents, so short and wide props remain legible.
+    cam.updateMatrixWorld();
+    const frame = bounds
+      .clone()
+      .applyMatrix4(cam.matrixWorldInverse)
+      .getSize(new graphicsSystem.THREE.Vector3());
+    cam.zoom = ((2 * span) / Math.max(0.1, frame.y, frame.x / 1.3)) * 0.9;
+    cam.updateProjectionMatrix();
     const target = new graphicsSystem.THREE.WebGLRenderTarget(192, 144),
       prior = graphicsSystem.renderer.getRenderTarget(),
       oldAlpha = graphicsSystem.renderer.getClearAlpha(),
@@ -476,7 +484,7 @@ export function installBuilderSystem({
       bodyHeight: playerSystem.currentPlayerHeight(),
     });
     e.update();
-    b.adapter.update();
+    b.adapter.update(scenerySystem.terrain);
     const src = e.state.phase === 'edit' && !e.panel ? e.ghost : null;
     if (src !== b.ghostSource) {
       clearBuilderGhost();

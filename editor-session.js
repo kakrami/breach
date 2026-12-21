@@ -1,4 +1,4 @@
-import { roadNodes, roadSegments } from './road-path.js?v=4.12.0';
+import { roadNodes, roadSegments } from './road-path.js?v=4.13.0';
 import {
   DocumentOperations,
   MapDocument,
@@ -24,10 +24,10 @@ import {
   templateToDoc,
   MATERIAL_KEYS,
   MATERIALS,
-} from './builder-model.js?v=4.12.0';
-import { assetResizeMode } from './object-catalog.js?v=4.12.0';
-import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.12.0';
-import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.12.0';
+} from './builder-model.js?v=4.13.0';
+import { assetResizeMode, OBJECT_LIBRARY } from './object-catalog.js?v=4.13.0';
+import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.13.0';
+import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.13.0';
 const box = (p) => (p.type === 'round' ? { ...p, w: p.r * 2, d: p.r * 2 } : p);
 const pose = (p) => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch });
 
@@ -280,7 +280,7 @@ export class EditorSession extends DocumentOperations {
         typeof Worker === 'undefined'
           ? Promise.resolve().then(() => Validator.validate(new MapDocument(data), true))
           : new Promise((resolve, reject) => {
-              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.12.0', import.meta.url), {
+              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.13.0', import.meta.url), {
                 type: 'module',
               });
               worker.onmessage = ({ data }) => {
@@ -384,7 +384,8 @@ export class EditorSession extends DocumentOperations {
       this.allSelected().some((o) => o.type === 'road' || assetResizeMode(o) !== 'parametric')
     )
       return false;
-    if (tool === 'select') this.multiSelect = this.precision = false;
+    if (tool === 'select') this.multiSelect = false;
+    this.precision = false;
     this.showDetails = false;
     this.state.tool = tool;
     this.roadEditingId = null;
@@ -1426,7 +1427,9 @@ export class EditorSession extends DocumentOperations {
     }
     if (id === 'precision') {
       this.showDetails = false;
-      this.precision = !this.precision;
+      const enable = !this.precision;
+      if (this.state.tool !== 'move' && !this.selectTool('move')) return;
+      this.precision = enable;
       return this.syncUI();
     }
     if (id === 'repeat') {
@@ -1498,6 +1501,18 @@ export class EditorSession extends DocumentOperations {
       this.onUI({ menu: 'map', pick: 'library', edit: 'edit' }[id] || id);
     }
   }
+  selectionTitle(selected) {
+    if (selected.length > 1) return selected.length + ' objects';
+    const o = selected[0];
+    const preset =
+      o?.type === 'building' && OBJECT_LIBRARY.find((a) => a.type === o.type && a.archetype === o.archetype);
+    return preset?.label || IssueGuide.objectLabel(o);
+  }
+  gridSpacing() {
+    const grid = this.snapConfig.gridSize;
+    const minimum = (16 * this.camera.span) / Math.max(1, this.stage?.clientHeight || 600);
+    return grid * ([1, 2, 5, 10, 20, 50, 100, 200].find((n) => n * grid >= minimum) || 200);
+  }
   hudModel() {
     const s = this.state,
       selected = this.allSelected();
@@ -1505,6 +1520,14 @@ export class EditorSession extends DocumentOperations {
     activeBrush.radius = Math.max(activeBrush.radius, this.minimumBrushRadius());
     return {
       mapName: this.doc?.meta.name,
+      spacing: this.snapConfig.grid ? this.gridSpacing() : null,
+      target:
+        !this.transaction && selected.length && this.gameRuntime.project
+          ? this.gameRuntime.project({
+              ...this.groupCenter(selected),
+              y: Resolver.objectBase(this.doc, selected[0]) + Resolver.objectHeight(selected[0]) / 2,
+            })
+          : null,
       details:
         !this.panel && this.showDetails && selected.length && !this.transaction ? this.propertyItems?.() : null,
       repeat: this.repeatPlacement,
@@ -1516,7 +1539,7 @@ export class EditorSession extends DocumentOperations {
       saveLabel: this.draftLabel?.(),
       notice: this.notice?.until > performance.now() ? this.notice.text : '',
       saving: !!this.savingDraft,
-      selectionLabel: selected.length > 1 ? `${selected.length} objects` : IssueGuide.objectLabel(selected[0]),
+      selectionLabel: this.selectionTitle(selected),
       itemLabel: this.item?.label,
       materialLabel: MATERIALS[this.materialBrush.material]?.label,
       itemType: this.item?.type,

@@ -1,5 +1,5 @@
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.12.0';
-import { clamp } from './builder-model.js?v=4.12.0';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.13.0';
+import { clamp } from './builder-model.js?v=4.13.0';
 // Screen navigation is independent of document tools. Editing actions share one dispatcher.
 export function createEditorInput(e, active, panels) {
   const pointers = new Map();
@@ -438,13 +438,23 @@ export function createEditorInput(e, active, panels) {
       vy = frame.moveY || 0;
     const panels = e.hud.layout.panels,
       side = panels.find((p) => p.kind === 'inspector');
-    const right = (side && side.x > width / 2 ? side.x : width) - 14;
-    const bottom =
-      (side && side.x < width / 2 ? side.y : (panels.find((p) => p.kind === 'foot')?.y ?? height - 55)) - 12;
+    const head = panels.find((p) => p.kind === 'head'),
+      foot = panels.find((p) => p.kind === 'foot');
+    let left = (head?.x || 0) + 14,
+      right = (head ? head.x + head.w : width) - 14,
+      top = (head ? head.y + head.h : 56) + 12,
+      bottom = (foot?.y ?? height - 55) - 12;
+    if (side) {
+      if (side.w > (head?.w ?? width) / 2) {
+        if (side.y + side.h / 2 < (top + bottom) / 2) top = side.y + side.h + 12;
+        else bottom = side.y - 12;
+      } else if (side.x + side.w / 2 < width / 2) left = side.x + side.w + 14;
+      else right = side.x - 14;
+    }
     const nextX = cursor.x + vx * speed,
       nextY = cursor.y + vy * speed;
-    cursor.x = clamp(nextX, 14, right);
-    cursor.y = clamp(nextY, 70, bottom);
+    cursor.x = clamp(nextX, left, right);
+    cursor.y = clamp(nextY, top, bottom);
     if ((vx && nextX !== cursor.x) || (vy && nextY !== cursor.y))
       pan(e.camera, vx && nextX !== cursor.x ? -vx * speed : 0, vy && nextY !== cursor.y ? -vy * speed : 0);
     if (s.camera === 'top') {
