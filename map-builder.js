@@ -1,9 +1,9 @@
-import { EditorSession } from './editor-session.js?v=4.11.0';
-import { MapDocument, Storage, Validator, templateToDoc } from './builder-model.js?v=4.11.0';
-import { createBuilderPanels } from './builder-panels.js?v=4.11.0';
-import { createBuilderHUD } from './builder-hud.js?v=4.11.0';
-import { createEditorInput } from './editor-input.js?v=4.11.0';
-import { installCanvasInteractionGuards } from './canvas-input.js?v=4.11.0';
+import { EditorSession } from './editor-session.js?v=4.11.1';
+import { MapDocument, Storage, Validator, templateToDoc } from './builder-model.js?v=4.11.1';
+import { createBuilderPanels } from './builder-panels.js?v=4.11.1';
+import { createBuilderHUD } from './builder-hud.js?v=4.11.1';
+import { createEditorInput } from './editor-input.js?v=4.11.1';
+import { installCanvasInteractionGuards } from './canvas-input.js?v=4.11.1';
 export function createIntegratedMapBuilder({
   host,
   apiBase,
@@ -205,12 +205,12 @@ export function createIntegratedMapBuilder({
         .catch(() => {});
       return;
     }
+    if (name === 'gameplay') return panels.show('library', { group: 'Starts' });
     panels.show(
       {
         rename: 'settings',
         build: 'library',
         props: 'library',
-        gameplay: 'setup',
         environment: 'paint',
       }[name] || name,
       data,

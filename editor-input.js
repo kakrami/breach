@@ -1,5 +1,5 @@
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.11.0';
-import { clamp } from './builder-model.js?v=4.11.0';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.11.1';
+import { clamp } from './builder-model.js?v=4.11.1';
 // Screen navigation is independent of document tools. Editing actions share one dispatcher.
 export function createEditorInput(e, active, panels) {
   const pointers = new Map();
@@ -266,7 +266,13 @@ export function createEditorInput(e, active, panels) {
     if (cmd && k === 'z') action = ev.shiftKey ? 'redo' : 'undo';
     else if (cmd && k === 's') action = 'save';
     else if (cmd && k === 'd') action = 'copy';
-    else if (k === 'escape') action = e.transaction || e.roadPoints.length || e.footprintStart ? 'cancel' : 'menu';
+    else if (k === 'escape')
+      action =
+        e.state.phase === 'test'
+          ? 'playtest'
+          : e.transaction || e.selected.size || e.state.tool !== 'select'
+            ? 'cancel'
+            : 'menu';
     else if (k === 'tab') action = 'menu';
     else if (k === 'e') action = 'place';
     else if (k === 'q') action = 'pick';
@@ -324,7 +330,8 @@ export function createEditorInput(e, active, panels) {
       return true;
     }
     if (s.phase === 'test') {
-      if (p[B.RT]) e.primary();
+      if (p[B.B]) e.action('playtest');
+      else if (p[B.RT]) e.primary();
       return true;
     }
     if (frame.held?.[B.LB] || frame.held?.[B.RB])
@@ -354,10 +361,19 @@ export function createEditorInput(e, active, panels) {
     if (p[B.Y]) e.action(e.selected.size ? 'edit' : 'pick');
     if (p[B.B]) e.action('cancel');
     if (p[B.X]) e.action('rotate');
-    if (p[B.DPAD_LEFT]) e.action(e.selected.size ? 'nudge:x:-1' : 'select');
-    if (p[B.DPAD_RIGHT]) e.action(e.selected.size ? 'nudge:x:1' : 'pick');
-    if (p[B.DPAD_UP]) e.action('raise-object');
-    if (p[B.DPAD_DOWN]) e.action('lower-object');
+    if (p[B.DPAD_LEFT] || p[B.DPAD_RIGHT]) {
+      const right = p[B.DPAD_RIGHT];
+      if (!e.selected.size) e.action(right ? 'pick' : 'select');
+      else if (s.tool === 'rotate') e.action(right ? 'turn-right' : 'turn-left');
+      else if (s.tool === 'scale') e.action(right ? 'scale-up' : 'scale-down');
+      else e.action('nudge:x:' + (right ? 1 : -1));
+    }
+    if (p[B.DPAD_UP] || p[B.DPAD_DOWN]) {
+      const up = p[B.DPAD_UP];
+      if (s.tool === 'place' && ['building', 'prop', 'elevation'].includes(e.item?.type))
+        e.action(up ? 'placement-raise' : 'placement-lower');
+      else if (e.selected.size && ['select', 'move'].includes(s.tool)) e.action('nudge:z:' + (up ? -1 : 1));
+    }
     return true;
   }
   const listeners = [

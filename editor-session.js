@@ -1,4 +1,4 @@
-import { roadNodes, roadSegments } from './road-path.js?v=4.11.0';
+import { roadNodes, roadSegments } from './road-path.js?v=4.11.1';
 import {
   DocumentOperations,
   MapDocument,
@@ -23,10 +23,11 @@ import {
   ELEVATION,
   templateToDoc,
   MATERIAL_KEYS,
-} from './builder-model.js?v=4.11.0';
-import { assetResizeMode } from './object-catalog.js?v=4.11.0';
-import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.11.0';
-import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.11.0';
+  MATERIALS,
+} from './builder-model.js?v=4.11.1';
+import { assetResizeMode } from './object-catalog.js?v=4.11.1';
+import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.11.1';
+import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.11.1';
 const box = (p) => (p.type === 'round' ? { ...p, w: p.r * 2, d: p.r * 2 } : p);
 const pose = (p) => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch });
 
@@ -275,7 +276,7 @@ export class EditorSession extends DocumentOperations {
         typeof Worker === 'undefined'
           ? Promise.resolve().then(() => Validator.validate(new MapDocument(data), true))
           : new Promise((resolve, reject) => {
-              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.11.0', import.meta.url), {
+              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.11.1', import.meta.url), {
                 type: 'module',
               });
               worker.onmessage = ({ data }) => {
@@ -388,7 +389,11 @@ export class EditorSession extends DocumentOperations {
     return true;
   }
   terrain(paint = false) {
-    if (!this.ready() || this.layerLocked('terrain')) return;
+    if (!this.ready()) return;
+    if (this.layerLocked('terrain')) {
+      this.toast('Ground locked · unlock it in Layer locks');
+      return;
+    }
     this.state.tool = paint ? 'paint' : 'terrain';
     this.selected.clear();
     this.roadPoints = [];
@@ -418,7 +423,7 @@ export class EditorSession extends DocumentOperations {
     if (!o) return;
     this.closeDrawers();
     this.selected = new Set(this.expandGroupSelection(id));
-    this.state.tool = 'select';
+    this.state.tool = 'move';
     this.camera.x = o.x;
     this.camera.z = o.z;
     this.camera.y = Resolver.objectTop(this.doc, o) * 0.5;
@@ -895,6 +900,7 @@ export class EditorSession extends DocumentOperations {
           for (const id of ids) this.selected.has(id) ? this.selected.delete(id) : this.selected.add(id);
         else this.selected = new Set(ids);
       } else this.selected.clear();
+      this.state.tool = this.selected.size ? 'move' : 'select';
       this.previewKey = '';
       this.update();
       return;
@@ -1324,8 +1330,17 @@ export class EditorSession extends DocumentOperations {
       return;
     }
     if (this.brushStroke) this.input?.cancel();
-    if (id === 'terrain') return this.terrain();
-    if (id === 'paint-tool') return this.terrain(true);
+    if (id === 'terrain' || id === 'ground') return this.terrain();
+    if (id === 'sample-height') {
+      this.brush.sampleHeight = !this.brush.sampleHeight;
+      this.syncUI();
+      return;
+    }
+    if (id.startsWith('brush-height:')) {
+      this.brush.level = clamp(Number(id.split(':')[1]), -6, 6);
+      this.syncUI();
+      return;
+    }
     if (id === 'placement-raise' || id === 'placement-lower') {
       this.placementHeight = clamp(this.placementHeight + (id === 'placement-raise' ? 1 : -1), -8, 30);
       this.previewKey = '';
@@ -1350,7 +1365,6 @@ export class EditorSession extends DocumentOperations {
       this.syncUI();
       return;
     }
-    if (id === 'brush-settings') return this.onUI(this.state.tool === 'paint' ? 'paint' : 'terrain');
     if (
       this.panel &&
       (id === 'close' || id.startsWith('ui:') || id.startsWith('text:') || id.startsWith('value:'))
@@ -1371,10 +1385,12 @@ export class EditorSession extends DocumentOperations {
       return;
     }
     if (id === 'snap-toggle') {
-      const enabled = !this.snapConfig.grid;
-      this.snapConfig.grid = enabled;
-      this.snapConfig.objects = enabled;
-      this.snapConfig.roads = enabled;
+      // Pause all snapping without losing individual choices.
+      const { grid, objects, roads } = this.snapConfig;
+      if (grid || objects || roads) {
+        this.savedSnapping = { grid, objects, roads };
+        Object.assign(this.snapConfig, { grid: false, objects: false, roads: false });
+      } else Object.assign(this.snapConfig, this.savedSnapping || { grid: true, objects: true, roads: true });
       this.previewKey = '';
       this.update();
       return;
@@ -1386,7 +1402,11 @@ export class EditorSession extends DocumentOperations {
     if (id === 'select' || id === 'done') return this.selectTool();
     if (['move', 'rotate-tool', 'scale-tool'].includes(id))
       return this.selectTool({ move: 'move', 'rotate-tool': 'rotate', 'scale-tool': 'scale' }[id]);
-    if (id === 'rotate' || id === 'turn-right') return this.turn(this.snapConfig.angle);
+    if (id === 'rotate' || id === 'turn-right') {
+      if (this.state.tool === 'place' && !['building', 'prop', 'elevation', 'prefab'].includes(this.item?.type))
+        return;
+      return this.turn(this.snapConfig.angle);
+    }
     if (id === 'turn-left') return this.turn(-this.snapConfig.angle);
     if (id === 'scale-up' || id === 'scale-down') return this.scale(id === 'scale-up' ? 1.1 : 1 / 1.1);
     if (id === 'raise-object' || id === 'lower-object') return this.nudge('y', id === 'raise-object' ? 1 : -1);
@@ -1409,7 +1429,7 @@ export class EditorSession extends DocumentOperations {
       return;
     }
     if (id === 'menu' && this.state.phase === 'test') {
-      this.onUI('test-menu');
+      this.onUI('analysis');
       return;
     }
     if (this.ready()) {
@@ -1430,7 +1450,9 @@ export class EditorSession extends DocumentOperations {
       saving: !!this.savingDraft,
       selectionLabel: selected.length > 1 ? `${selected.length} objects` : IssueGuide.objectLabel(selected[0]),
       itemLabel: this.item?.label,
-      materialLabel: this.materialBrush.material,
+      materialLabel: MATERIALS[this.materialBrush.material]?.label,
+      itemType: this.item?.type,
+      placementVertical: ['building', 'prop', 'elevation'].includes(this.item?.type),
       brushMinRadius: this.minimumBrushRadius(),
       controllerAiming: !!this.controllerAiming,
       roadHandles: this.roadHandles(),
@@ -1474,7 +1496,7 @@ export class EditorSession extends DocumentOperations {
       tip: this.tip,
       undo: s.phase === 'edit' && !!this.commands.undoStack.length,
       redo: s.phase === 'edit' && !!this.commands.redoStack.length,
-      snap: this.snapConfig.grid,
+      snap: this.snapConfig.grid || this.snapConfig.objects || this.snapConfig.roads,
       multi: this.multiSelect,
       panel: this.panel?.model(),
       page: s.page,

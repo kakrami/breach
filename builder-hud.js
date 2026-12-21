@@ -1,7 +1,7 @@
 // One canvas owns builder painting, hit testing, focus, text keys and scrolling.
 // Document edits still go through EditorSession's command/preview pipeline.
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.11.0';
-import { hudLayout, paintHUD } from './builder-view.js?v=4.11.0';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.11.1';
+import { hudLayout, paintHUD } from './builder-view.js?v=4.11.1';
 export { hudLayout, paintHUD };
 // Keep fixed actions above and below the scroll area in navigation order, even
 // when the virtual rows lie outside the viewport. Horizontal input stays in-row.
@@ -321,7 +321,26 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, im
     const m = model();
     if (!m.panel && m.building && p[B.LT]) {
       toolbarFocus = !toolbarFocus;
-      focus = '';
+      // Menu already has a dedicated pad button. Land near the current edit.
+      focus = !toolbarFocus
+        ? ''
+        : m.pending
+          ? m.valid
+            ? 'apply'
+            : 'cancel'
+          : m.selected
+            ? 'move'
+            : m.placing
+              ? m.roadMode
+                ? 'road-smooth'
+                : m.footprintMode
+                  ? 'floor-up'
+                  : 'place'
+              : m.mode === 'terrain'
+                ? 'brush-tool:' + m.brush.tool
+                : m.mode === 'paint'
+                  ? 'brush-radius'
+                  : 'menu';
       pause?.();
       render();
       return true;
@@ -350,6 +369,7 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, im
           next = tabs[((i < 0 ? Math.max(0, selected) : i) + (p[B.LB] ? -1 : 1) + tabs.length) % tabs.length];
         focus = next.id;
         action(next.command || next.id);
+        if (!m.panel && next.id === 'terrain') toolbarFocus = false;
       }
     } else if (current?.slider && (p[B.DPAD_LEFT] || p[B.DPAD_RIGHT]))
       commitSlider(
@@ -363,7 +383,8 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, im
           !m.panel &&
           [
             'done',
-            'select',
+            'ground',
+            'terrain',
             'cancel',
             'apply',
             'move',

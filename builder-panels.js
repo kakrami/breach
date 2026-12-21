@@ -1,6 +1,6 @@
-import { EDITOR_ITEMS } from './editor-library.js?v=4.11.0';
+import { EDITOR_ITEMS } from './editor-library.js?v=4.11.1';
 // Canvas panel descriptions and commands. No DOM controls or browser prompts.
-import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.11.0';
+import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.11.1';
 import {
   CATALOG,
   MATERIALS,
@@ -14,7 +14,7 @@ import {
   clone,
   uid,
   clamp,
-} from './builder-model.js?v=4.11.0';
+} from './builder-model.js?v=4.11.1';
 export function createBuilderPanels({ editor: e, save, publish, exit, restore }) {
   let screen = null,
     history = [],
@@ -30,12 +30,11 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
     screenSequence = 0;
   const selection = () => e.allSelected();
   function show(name, data = {}, push = true) {
-    if (name === 'ground') name = e.state.tool === 'paint' ? 'paint' : 'terrain';
+    if (name === 'edit' && !selection().length) return;
+    if (name === 'library' && libraryGroup === 'Recent' && !e.recentItems?.length) libraryGroup = 'Buildings';
+    if (name === 'library' && !data.group && libraryGroup === 'Groups' && !e.prefabs.length)
+      libraryGroup = 'Buildings';
     if (name === 'help') data.section ||= 'Camera';
-    if (name === 'save-map') {
-      task(save);
-      return;
-    }
     if (e.transaction && name !== 'error') {
       e.toast('Apply or Cancel the current edit');
       return;
@@ -135,15 +134,6 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
     change(after);
     e.commands.execute(new EnvironmentCommand(e, before, after));
   }
-  function activate(mode, itemToPlace) {
-    if (itemToPlace) return e.choose(itemToPlace);
-    if (mode === 'analysis') {
-      show('analysis');
-      return;
-    }
-    e.terrain(mode === 'environment');
-  }
-
   async function task(run) {
     if (busy) return;
     busy = true;
@@ -212,40 +202,12 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
     } else if (name === 'error') {
       title = 'Could not finish';
       description = data.message;
-      items = [item('Back', close), item('Map Check', () => show('check'))];
-    } else if (name === 'test-menu') {
-      title = 'Test map';
-      items = [
-        item('Return to editing', () => {
-          dismiss();
-          e.toggleTest();
-        }),
-        item('Player collision', () => {
-          dismiss();
-          e.gameRuntime.debugCollision('player');
-        }),
-        item('Projectile collision', () => {
-          dismiss();
-          e.gameRuntime.debugCollision('projectile');
-        }),
-        item('Hide collision', () => {
-          dismiss();
-          e.gameRuntime.debugCollision('off');
-        }),
-      ];
+      items = [item('Back', close)];
     } else if (name === 'edit') {
       title = 'Object properties';
       const objects = selection(),
         o = objects[0];
-      if (!o) {
-        description = 'Select an object first';
-        items = [
-          item('Select', () => {
-            dismiss();
-            e.action('select');
-          }),
-        ];
-      } else {
+      if (o) {
         description = objects.length > 1 ? `${objects.length} selected` : IssueGuide.objectLabel(o);
         const groupActions = [
           ...(objects.some((o) => o.groupId)
@@ -348,7 +310,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
         'Nature',
         'Roads',
         'Starts',
-        'Groups',
+        ...(e.prefabs.length ? ['Groups'] : []),
       ];
       const tabs = groups.map((g) =>
         item(g, () => show('library', { group: g }, false), {
@@ -362,7 +324,8 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
           ...CATALOG.build.filter((o) => o.type === 'mound'),
           ...CATALOG.gameplay.filter((o) => o.type === 'ladder'),
         ];
-      if (group === 'Roads') objects = CATALOG.roads;
+      // Every road can switch between straight and curved in the inspector.
+      if (group === 'Roads') objects = CATALOG.roads.filter((o) => o.type !== 'roadcurve');
       if (group === 'Starts') objects = CATALOG.gameplay.filter((o) => o.type !== 'ladder');
       items = objects.map((o) =>
         item(o.label, () => e.choose(o), {
@@ -375,102 +338,40 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
         items = e.prefabs.map((p) =>
           item(p.name, () => e.choose({ type: 'prefab', label: p.name, prefabId: p.id }), { tile: true }),
         );
-      if (group === 'Groups') items.push(item('Manage groups', () => show('prefabs')));
-      return { title, kind: 'library', tabs, items, back: history.length > 0, scope: screen.scope };
-    } else if (name === 'tools') {
-      title = 'Tools';
-      items = [
-        item('Snapping', () => show('snap')),
-        item('Layer locks', () => show('layers')),
-        item('Starts & routes', () => show('setup')),
-        item('Collision overlay', () => show('analysis')),
-        item('Map Check', () => show('check')),
-      ];
-    } else if (name === 'roads' || name === 'setup' || name === 'catalog') {
-      title = name === 'roads' ? 'Roads' : name === 'setup' ? 'Starts & routes' : 'Object library';
-      const group = name === 'roads' ? 'roads' : name === 'setup' ? 'gameplay' : data.group || 'build';
-      if (name === 'setup')
+      if (group === 'Starts')
         items.push(
-          item('Auto setup', () =>
-            confirm('Auto setup', 'Replace spawn points and bot routes? You can undo this change.', () =>
-              e.autoGameplay(),
-            ),
+          item(
+            'Auto setup',
+            () =>
+              confirm(
+                'Auto setup',
+                'Add missing team starts and rebuild bot routes? You can undo this change.',
+                () => e.autoGameplay(),
+              ),
+            { icon: 'players', tile: true },
           ),
-          item('Rebuild bot routes', () => e.autoFlow()),
+          item(
+            'Rebuild routes',
+            () => {
+              dismiss();
+              e.autoFlow();
+            },
+            { icon: 'bot', tile: true },
+          ),
         );
-
-      items.push(...CATALOG[group].map((o) => item(o.label, () => activate('select', o))));
+      if (group === 'Groups')
+        items.push(item('Remove groups', () => show('prefabs'), { icon: 'settings', tile: true }));
+      return { title, kind: 'library', tabs, items, back: history.length > 0, scope: screen.scope };
     } else if (name === 'paint') {
-      title = 'Paint ground';
+      title = 'Ground material';
       items = Object.entries(MATERIALS).map(([key, v]) =>
         item(
           v.label,
           () => {
             e.materialBrush.material = key;
-            activate('environment');
+            e.terrain(true);
           },
-          { swatch: v.color, selected: e.materialBrush.material === key },
-        ),
-      );
-      items.push(
-        field(
-          'Brush radius',
-          e.materialBrush.radius,
-          (v) => {
-            e.materialBrush.radius = v;
-          },
-          { min: e.minimumBrushRadius(), max: 30, step: 2 },
-        ),
-      );
-    } else if (name === 'terrain') {
-      title = 'Shape ground';
-      items = ['raise', 'lower', 'smooth', 'level'].map((tool) =>
-        item(
-          tool === 'level' ? 'Flatten' : tool[0].toUpperCase() + tool.slice(1),
-          () => {
-            e.brush.tool = tool;
-            activate('terrain');
-          },
-          { selected: e.brush.tool === tool },
-        ),
-      );
-      items.push(
-        field(
-          'Brush radius',
-          e.brush.radius,
-          (v) => {
-            e.brush.radius = v;
-          },
-          { min: e.minimumBrushRadius(), max: 30, step: 2 },
-        ),
-        field(
-          'Rate',
-          e.brush.rate,
-          (v) => {
-            e.brush.rate = v;
-          },
-          { min: 0.25, max: 8, step: 0.25 },
-        ),
-        item('Sample flatten height: ' + (e.brush.sampleHeight ? 'On' : 'Off'), () => {
-          e.brush.sampleHeight = !e.brush.sampleHeight;
-        }),
-        field(
-          'Flatten height',
-          e.brush.level,
-          (v) => {
-            e.brush.level = v;
-          },
-          { min: -6, max: 6, step: 0.25 },
-        ),
-        item('Flatten entire map', () =>
-          confirm('Flatten ground', 'This replaces all terrain shaping. Undo can restore it.', () =>
-            e.resetTerrainSurface('flat'),
-          ),
-        ),
-        item('Reset shaping', () =>
-          confirm('Reset shaping', 'Restore the base terrain. Undo can restore your edits.', () =>
-            e.resetTerrainSurface('base'),
-          ),
+          { swatch: v.color, selected: e.state.tool === 'paint' && e.materialBrush.material === key },
         ),
       );
     } else if (name === 'weather') {
@@ -527,6 +428,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
         items.push(
           item(label + ': ' + (e.snapConfig[key] ? 'On' : 'Off'), () => {
             e.snapConfig[key] = !e.snapConfig[key];
+            e.savedSnapping = null;
             e.previewKey = '';
           }),
         );
@@ -566,6 +468,8 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
               (v.locked ? 'Locked' : 'Unlocked'),
             () => {
               v.locked = !v.locked;
+              if (key === 'terrain' && v.locked && ['terrain', 'paint'].includes(e.state.tool))
+                e.state.tool = 'select';
               e.selected = new Set(e.allSelected().map((o) => o.id));
               e.syncUI();
               e.draw();
@@ -574,29 +478,15 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
         );
       }
     } else if (name === 'prefabs') {
-      title = 'Saved groups';
-      items = [
-        item('Save selection', () => {
-          if (!selection().length) {
-            e.toast('Select objects first');
-            return;
-          }
-          editText('Group name', `Piece ${e.prefabs.length + 1}`, saveGroup);
-        }),
-      ];
+      title = 'Remove saved group';
       for (const p of e.prefabs)
         items.push(
-          item('Place ' + p.name, () =>
-            activate('select', {
-              type: 'prefab',
-              label: p.name,
-              prefabId: p.id,
-            }),
-          ),
           item('Remove ' + p.name, () =>
             confirm('Remove saved group', p.name, () => {
               e.prefabs = e.prefabs.filter((x) => x.id !== p.id);
               e.persistPrefabs();
+              e.recentItems = e.recentItems?.filter((o) => o.prefabId !== p.id);
+              if (e.state.tool === 'place' && e.item?.prefabId === p.id) e.selectTool();
             }),
           ),
         );
@@ -639,6 +529,28 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
           { min: 20, max: e.doc.arenaLimit, step: 5 },
         ),
       ];
+      if (!e.layerLocked('terrain')) {
+        if (e.doc.theme !== 'flat')
+          items.push(
+            item('Flatten entire map', () =>
+              confirm('Flatten ground', 'Switch the base to flat and remove all shaping?', () =>
+                e.resetTerrainSurface('flat'),
+              ),
+            ),
+          );
+        if (data.terrainRevision !== e.terrainRev) {
+          data.terrainRevision = e.terrainRev;
+          data.shaped = e.doc.terrain.values.some((v) => Math.abs(v) > 0.0001);
+        }
+        if (data.shaped)
+          items.push(
+            item('Reset shaping', () =>
+              confirm('Reset shaping', 'Clear height edits and keep the current base terrain?', () =>
+                e.resetTerrainSurface('base'),
+              ),
+            ),
+          );
+      }
     } else if (name === 'generate') {
       title = 'Generate map';
       const d = screen.data;
@@ -727,19 +639,6 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
               ? 'Ready to publish · warnings are optional reviews'
               : 'Ready to publish'
             : 'Fix blockers before publishing · warnings are optional reviews');
-      items = [
-        item(
-          'Test map',
-          () => {
-            dismiss();
-            e.action('playtest');
-          },
-          { disabled: checkPending },
-        ),
-        item('Collision overlay', () => show('analysis')),
-      ];
-      const checkActions = items;
-      items = [];
       for (const issue of issues
         .filter((i) => i.tone !== 'good')
         .sort((a, b) => (a.tone === 'bad' ? 0 : 1) - (b.tone === 'bad' ? 0 : 1))) {
@@ -756,7 +655,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
           ),
         );
       }
-      items.push(...checkActions);
+      items.push(item('Collision overlay', () => show('analysis')));
     } else if (name === 'issue') {
       title = data.guide.title;
       description = `${data.issue.tone === 'bad' ? 'Publishing blocker' : 'Warning · publishing allowed'}. ${data.guide.where}. ${data.guide.reason} ${data.guide.fix}`;
@@ -766,8 +665,6 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
           if (data.issue.target) e.focusTarget(data.issue.target);
           else e.fit();
         }),
-        item('Check again', () => show('check', {}, false)),
-        item('Undo last edit', () => e.commands.undo()),
       ];
     } else if (name === 'analysis') {
       title = 'Collision overlay';
@@ -784,16 +681,13 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
           },
         ),
       );
-
-      const m = e.analysisData();
-      if (m) description += ` ${e.doc.all().length} objects. Inspect geometry, then Test movement.`;
     } else if (name === 'help') {
       title = 'Controls';
       const help = {
         Camera:
-          'Drag to orbit. Right-drag or use two fingers to pan. Pinch or scroll to zoom. Fit shows the entire play area.',
+          'Drag to orbit. Right-drag or use two fingers to pan. Pinch or scroll to zoom. Fit shows the entire play area. Open the map name for map and snapping settings.',
         Editing:
-          'Choose an object, pick a spot, then Place. Select an object to adjust it. Multi lets you select several. Tap points to build a road, then Finish. Drag on ground to shape or paint.',
+          'Choose an object, pick a spot, then Place. Select an object to adjust it. Multi lets you select several. Tap points to build a road, then Finish. Choose Ground, then drag to shape or pick Paint. Done returns to selection.',
         Controller:
           'Left stick pans, right stick orbits. LB and RB zoom or switch tabs. LT focuses tools. A selects, B cancels, X rotates, Y opens objects or properties.',
         Keyboard:
@@ -825,11 +719,20 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
     } else {
       title = 'Map builder';
       items = [
-        item('Save', () => task(save), { accent: true }),
-        item('Publish', () => task(publish)),
-        item('Map settings', () => show('settings')),
+        item('Map Check', () => show('check')),
+        item(
+          'Publish',
+          () =>
+            task(async () => {
+              await publish();
+              if (screen?.name === 'map') dismiss();
+            }),
+          { accent: true },
+        ),
+
         item('Starting maps', () => show('templates')),
         item('Generate map', () => show('generate')),
+        item('Layer locks', () => show('layers')),
         item('Restore autosave', () =>
           confirm(
             'Restore autosave',
@@ -844,22 +747,16 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
         }),
       ];
     }
-    const ground = ['terrain', 'paint', 'weather'].includes(name);
-    const tabs = ground
-      ? ['terrain', 'paint', 'weather'].map((key, i) =>
-          item(['Shape', 'Paint', 'Light & weather'][i], () => show(key, {}, false), {
-            selected: key === name,
-            disabled: busy,
-          }),
+    const settings = ['settings', 'snap'].includes(name);
+    const tabs = settings
+      ? ['settings', 'snap'].map((key, i) =>
+          item(['Map', 'Snapping'][i], () => show(key, {}, false), { selected: key === name, disabled: busy }),
         )
       : [];
-    if (ground) title = 'Ground';
-    const links = ['map', 'tools', 'check', 'templates', 'issue', 'generate', 'prefabs'];
+    if (settings) title = 'Map settings';
+    const links = ['map', 'check', 'templates', 'generate'];
     for (const entry of items) {
-      entry.link =
-        links.includes(name) &&
-        !entry.slider &&
-        !['Save', 'Publish', 'Exit builder', 'Undo last edit'].includes(entry.label);
+      entry.link = links.includes(name) && !entry.slider && !['Publish', 'Exit builder'].includes(entry.label);
     }
     if (busy) {
       title = 'Working…';

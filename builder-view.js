@@ -1,37 +1,22 @@
 // Builder layout, input targets and controller focus use the same safe-area coordinates.
-import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.11.0';
+import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.11.1';
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
 const blue = '#92dcf8';
 const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h;
 const actions = {
-  'Map settings': 'settings',
-  'Starting maps': 'builder',
+  'Starting maps': 'room',
   'Generate map': 'terrain',
   'Restore autosave': 'undo',
   Controls: 'help',
   'Exit builder': 'exit',
-  Save: 'save',
   Publish: 'publish',
   'Map Check': 'verify',
-  Snapping: 'snap',
   'Layer locks': 'builder',
-  'Starts & routes': 'players',
   'Collision overlay': 'aimMark',
-  'Test map': 'play',
-  'Return to editing': 'back',
   'Save & exit': 'save',
   'Discard & exit': 'exit',
-  'Save group': 'save',
-  'Edit path': 'pen',
-  'Manage groups': 'builder',
-  'Save selection': 'save',
-  'Rebuild bot routes': 'bot',
-  'Auto setup': 'settings',
   'Show object': 'fit',
   'Show map': 'fit',
-  'Check again': 'verify',
-  'Undo last edit': 'undo',
-  'Map name': 'pen',
 };
 function lines(text, width) {
   const result = [];
@@ -82,23 +67,24 @@ export function hudLayout(width, height, m, insets = {}) {
       busy = m.pending || m.roadCount > 0 || m.footprintStarted,
       testWidth = portrait ? 64 : 96,
       saveWidth = w < 620 ? 48 : 88,
-      checkWidth = w < 610 ? 0 : 88,
       right = w - pad - testWidth;
     panel('head', 0, 0, w, header);
-    const menuW = w >= 735 ? 158 : 48;
-    add('menu', m.building ? 'Map' : 'Menu', pad, 0, menuW, header, {
-      icon: 'menu',
-      brand: menuW > 48,
+    const menuW = m.building ? (w >= 735 ? 158 : 48) : 130;
+    add('menu', m.building ? 'Map' : 'Collision', pad, 0, menuW, header, {
+      icon: m.building ? 'menu' : 'aimMark',
+      brand: m.building && menuW > 48,
       iconOnly: menuW === 48,
       disabled: !!busy,
     });
     const nameX = pad + menuW + 4,
-      historyX = right - 96 - saveWidth - checkWidth;
+      historyX = right - 96 - saveWidth;
     if (m.building) {
       const nameW = historyX - nameX;
       if (nameW > 30)
         add('settings', m.mapName || 'New map', nameX, 0, nameW, header, {
-          name: true,
+          name: nameW >= 72,
+          icon: 'settings',
+          iconOnly: nameW < 72,
           disabled: !!busy,
           detail: m.saving ? 'Saving…' : m.saveLabel,
         });
@@ -108,9 +94,7 @@ export function hudLayout(width, height, m, insets = {}) {
         iconOnly: true,
         disabled: !m.redo || busy,
       });
-      if (checkWidth)
-        add('check', 'Check', historyX + 96, 0, checkWidth, header, { icon: 'verify', disabled: !!busy });
-      add('save-map', m.saving ? 'Saving' : 'Save', right - saveWidth, 0, saveWidth, header, {
+      add('save', m.saving ? 'Saving' : 'Save', right - saveWidth, 0, saveWidth, header, {
         icon: 'save',
         iconOnly: saveWidth === 48,
         disabled: busy || m.saving,
@@ -122,33 +106,40 @@ export function hudLayout(width, height, m, insets = {}) {
       disabled: !!busy,
     });
     if (m.building) {
-      const double = w < 372,
-        bottomH = double ? 96 : w < 840 ? 54 : header,
+      // Six slots fit even a narrow phone in one row. Ground owns its brush actions.
+      const stacked = w < 640,
+        bottomH = stacked ? 54 : header,
         by = h - bottomH;
       panel('foot', 0, by, w, bottomH);
-      const main = [
-        ['select', 'Select', { icon: 'select', selected: !m.placing && !brush, disabled: !!busy }],
-        ['nav:pick', 'Objects', { icon: 'cube', command: 'pick', selected: m.placing, disabled: !!busy }],
-        ['nav:ground', 'Ground', { icon: 'terrain', command: 'ground', selected: brush, disabled: !!busy }],
-        ['nav:tools', 'Tools', { icon: 'settings', command: 'tools', disabled: !!busy }],
+      const tools = [
+        ['pick', 'Objects', { icon: 'cube', selected: m.placing, disabled: !!busy }],
+        ...(brush
+          ? [
+              ['terrain', 'Shape', { icon: 'terrain', selected: m.mode === 'terrain', tab: true }],
+              ['paint', 'Paint', { icon: 'paint', selected: m.mode === 'paint', tab: true }],
+              ['weather', 'Weather', { icon: 'weather' }],
+            ]
+          : [
+              ['ground', 'Ground', { icon: 'terrain', disabled: !!busy }],
+              ...(!m.placing
+                ? [['multi', 'Multi', { icon: 'multi', selected: m.multi, disabled: !!busy }]]
+                : []),
+              ['snap-toggle', 'Snap', { icon: 'snap', selected: m.snap }],
+            ]),
       ];
-      const view = [
-        ['multi', 'Multi', { icon: 'multi', selected: m.multi, disabled: !!(busy || brush || m.placing) }],
-        ['snap-toggle', 'Snap', { icon: 'snap', selected: m.snap }],
+      const camera = [
         ['overview', m.overview ? 'Orbit' : 'Top', { icon: m.overview ? 'cube' : 'top' }],
         ['fit', 'Fit', { icon: 'fit' }],
       ];
-      const area = w - (portrait ? 0 : pad * 2),
-        stacked = area < 770,
-        mw = double ? area : Math.min(486, area * (stacked ? 0.52 : 0.54)),
-        vw = double ? area : Math.min(370, area - mw);
-      const band = double ? 48 : bottomH;
-      for (const [items, x, y, width] of [
-        [main, portrait ? 0 : pad, by, mw],
-        [view, w - (portrait ? 0 : pad) - vw, by + (double ? 48 : 0), vw],
+      const margin = portrait ? 0 : pad,
+        area = w - 2 * margin;
+      const slot = Math.min(115, area / 6);
+      for (const [items, x] of [
+        [tools, margin],
+        [camera, w - margin - slot * 2],
       ]) {
         items.forEach(([id, title, opts], i) =>
-          add(id, title, x + (i * width) / 4, y, width / 4, band, { ...opts, stacked, nav: true }),
+          add(id, title, x + i * slot, by, slot, bottomH, { ...opts, stacked, nav: true }),
         );
       }
       let hintW = w - 2 * pad,
@@ -163,34 +154,46 @@ export function hudLayout(width, height, m, insets = {}) {
             : m.placing
               ? m.itemLabel || 'Object'
               : m.mode === 'paint'
-                ? 'Paint'
+                ? 'Paint · ' + m.materialLabel
                 : 'Shape terrain';
         const rows = [],
           footer = [],
           line = (...items) => rows.push(items);
         if (m.selected || m.pending) {
-          if (!m.pending)
-            line(
-              ['move', 'Move', { selected: m.tool === 'move' }],
-              ['rotate-tool', 'Rotate', { selected: m.tool === 'rotate', disabled: !m.rotatable }],
-              ['scale-tool', 'Size', { selected: m.tool === 'scale', disabled: !m.resizable }],
-            );
+          if (!m.pending) {
+            const modes = [['move', 'Move', { selected: m.tool === 'move' }]];
+            if (m.rotatable) modes.push(['rotate-tool', 'Rotate', { selected: m.tool === 'rotate' }]);
+            if (m.resizable) modes.push(['scale-tool', 'Size', { selected: m.tool === 'scale' }]);
+            if (modes.length > 1 || m.tool !== 'move') rows.push(modes);
+          }
           if (m.tool === 'rotate')
             line(['turn-left', '−' + m.angle + '°'], ['turn-right', '+' + m.angle + '°']);
           else if (m.tool === 'scale') line(['scale-down', 'Smaller'], ['scale-up', 'Larger']);
-          else line(['nudge:x:-1', '←'], ['nudge:z:-1', '↑'], ['nudge:z:1', '↓'], ['nudge:x:1', '→']);
-          const adjust = [];
-          if (m.vertical) adjust.push(['lower-object', 'Lower'], ['raise-object', 'Lift']);
-          if (!m.pending) adjust.push(['focus', 'Focus']);
-          if (adjust.length) rows.push(adjust);
+          else {
+            const nudge = [
+              ['nudge:x:-1', '←'],
+              ['nudge:z:-1', '↑'],
+              ['nudge:z:1', '↓'],
+              ['nudge:x:1', '→'],
+            ];
+            rows.push(nudge);
+            if (m.vertical) {
+              const lift = [
+                ['lower-object', 'Lower'],
+                ['raise-object', 'Lift'],
+              ];
+              if (side - 12 >= 6 * 44) nudge.push(...lift);
+              else rows.push(lift);
+            }
+          }
           if (m.pending)
             footer.push(['cancel', 'Cancel'], ['apply', 'Apply', { accent: true, disabled: !m.valid }]);
           else {
             if (m.roadSelected) line(['road-edit', 'Edit path']);
             footer.push(
+              ['edit', 'Properties', { highlight: true }],
               ['copy', 'Copy'],
               ['erase', 'Delete', { danger: true }],
-              ['edit', 'Properties', { highlight: true }],
             );
           }
         } else if (brush) {
@@ -203,12 +206,6 @@ export function hudLayout(width, height, m, insets = {}) {
                 { selected: b.tool === t },
               ]),
             );
-          else
-            line([
-              'brush-material',
-              m.materialLabel || 'Material',
-              { command: 'brush-settings', icon: 'paint' },
-            ]);
           line([
             'brush-radius',
             'Radius',
@@ -220,9 +217,20 @@ export function hudLayout(width, height, m, insets = {}) {
               'Rate',
               { slider: true, value: b.rate, min: 0.25, max: 8, step: 0.25, unit: '×' },
             ]);
-            footer.push(['brush-settings', 'Options']);
+            if (b.tool === 'level') {
+              line([
+                'sample-height',
+                b.sampleHeight ? 'Height from first touch' : 'Fixed height',
+                { selected: b.sampleHeight },
+              ]);
+              if (!b.sampleHeight)
+                line([
+                  'brush-height',
+                  'Height',
+                  { slider: true, value: b.level, min: -6, max: 6, step: 0.25, unit: ' m' },
+                ]);
+            }
           }
-          footer.push(['done', 'Done', { accent: true }]);
         } else if (m.footprintMode) {
           line(
             ['floor-down', '−', { disabled: m.buildingLevels <= 1 }],
@@ -248,16 +256,21 @@ export function hudLayout(width, height, m, insets = {}) {
             ['road-finish', 'Finish', { accent: true, disabled: m.roadCount < 2 }],
           );
         } else {
-          line(['rotate', 'Rotate'], ['placement-lower', 'Lower'], ['placement-raise', 'Lift']);
+          if (m.placementVertical)
+            line(['rotate', 'Rotate'], ['placement-lower', 'Lower'], ['placement-raise', 'Lift']);
+          else if (m.itemType === 'prefab') line(['rotate', 'Rotate']);
           footer.push(['done', 'Done'], ['place', 'Place', { accent: true, disabled: !m.valid }]);
         }
         const titleH = short ? 40 : 44,
+          footH = footer.length ? 56 : 8,
           maxH = by - header - 2 * pad - (portrait ? 28 : 0),
-          sh = Math.min(titleH + 48 * rows.length + 56, maxH),
+          sh = Math.min(titleH + 48 * rows.length + footH, maxH),
           sy = portrait ? by - pad - sh : header + pad;
         panel('inspector', sx, sy, side, sh);
         const close = m.selected && !m.pending;
-        label(title, sx + 12, sy + titleH / 2, side - (close ? 60 : 24), 'section');
+        label(title, sx + 12, sy + titleH / 2, side - (close ? 104 : brush ? 98 : 24), 'section');
+        if (brush) add('done', 'Done', sx + side - 82, sy, 76, titleH, { accent: true });
+        if (close) add('focus', 'Focus', sx + side - 88, sy, 44, titleH, { icon: 'aimMark', iconOnly: true });
         if (close)
           add('deselect', 'Deselect', sx + side - 44, sy, 44, titleH, { icon: 'close', iconOnly: true });
         const clip = scroller(
@@ -265,13 +278,13 @@ export function hudLayout(width, height, m, insets = {}) {
           sx + 6,
           sy + titleH,
           side - 12,
-          sh - titleH - 56,
+          sh - titleH - footH,
           rows.length * 48,
         );
         rows.forEach((items, i) =>
           row(items, clip.x, clip.y + i * 48 - scroll.offset, clip.w, { clip, segment: true }),
         );
-        row(footer, sx + 6, sy + sh - 52, side - 12, { segment: true });
+        if (footer.length) row(footer, sx + 6, sy + sh - 52, side - 12, { segment: true });
         if (portrait) hintY = sy - 14;
         else if (sy + sh > by - 34) hintW = sx - 2 * pad;
       }
@@ -281,9 +294,11 @@ export function hudLayout(width, height, m, insets = {}) {
         (invalid
           ? m.tip
           : m.controllerAiming
-            ? m.pending
-              ? 'A Apply    B Cancel    D-pad Adjust'
-              : 'A Select / place    Y Objects / edit    LT Tools    Menu Map'
+            ? brush
+              ? 'RT Brush    LT Toolbar    B Done'
+              : m.pending
+                ? 'A Apply    B Cancel    D-pad Adjust'
+                : 'A Select / place    Y Objects / edit    LT Toolbar    Menu Map'
             : m.pending
               ? 'Apply to keep this change or cancel to revert'
               : m.placing
@@ -293,17 +308,20 @@ export function hudLayout(width, height, m, insets = {}) {
                     ? 'Tap points, then finish the road'
                     : 'Pick a position, then choose Place'
                 : brush
-                  ? 'Drag to brush   /   Two fingers to pan or zoom'
+                  ? m.touch
+                    ? 'Drag to brush   /   Two fingers to pan or zoom'
+                    : 'Drag to brush   /   Right-drag to pan'
                   : m.selected
                     ? m.tool === 'select'
                       ? 'Choose a tool or nudge with the arrows'
-                      : 'Drag a handle or use the controls'
+                      : ''
                     : m.touch
                       ? 'Tap to select   /   Drag to ' + (m.overview ? 'pan' : 'orbit') + '   /   Pinch to zoom'
                       : 'Drag to ' +
                         (m.overview ? 'pan' : 'orbit') +
                         '    /    Right-drag to pan    /    Scroll to zoom');
-      label(hint, pad, hintY, hintW, 'hint', { color: m.notice ? T.accent : invalid ? '#ffb49c' : T.text });
+      if (hint)
+        label(hint, pad, hintY, hintW, 'hint', { color: m.notice ? T.accent : invalid ? '#ffb49c' : T.text });
     } else {
       add('place', 'Fire test', w - pad - 100, h - 104, 100, 48, { segment: true });
     }
@@ -325,8 +343,8 @@ export function hudLayout(width, height, m, insets = {}) {
       px = library || keyboard || dialog ? (w - pw) / 2 : p.page === 'edit' ? w - pw - pad : pad;
     const tw = pw - 24,
       tabs = p.tabs || [],
-      tc = Math.max(1, Math.min(tabs.length, Math.floor(tw / (tw < 620 ? 72 : 80)))),
-      tabRows = Math.ceil(tabs.length / tc);
+      tabRows = Math.ceil(tabs.length / Math.max(1, Math.floor(tw / (tw < 620 ? 72 : 80)))),
+      tc = Math.ceil(tabs.length / Math.max(1, tabRows));
     const primary = p.primaryPair ? p.items.slice(0, 2) : [],
       items = (p.items || []).slice(primary.length),
       desc = lines(p.description, tw - 18),
@@ -340,8 +358,8 @@ export function hudLayout(width, height, m, insets = {}) {
     for (let i = 0; i < items.length;) {
       let count = 1;
       if (library) count = cols;
+      else if (['confirm', 'restore'].includes(p.page)) count = 2;
       else if (p.page === 'map' && tw >= 346) count = 2;
-      else if (p.page === 'terrain' && i < 4) count = tw >= 320 ? 4 : 2;
       else if (items[i].swatch) {
         while (count < (tw >= 390 ? 3 : 2) && items[i + count]?.swatch) count++;
       } else if (p.page === 'weather' && items[i].preset && tw >= 346 && items[i + 1]?.preset) count = 2;
@@ -353,12 +371,14 @@ export function hudLayout(width, height, m, insets = {}) {
       py = (h - ph) / 2;
     panel('backdrop', -left, -top, width, height);
     panel('sheet', px, py, pw, ph);
-    add('close', p.back ? 'Back' : 'Close', px + 4, py + 4, 48, 48, {
-      icon: p.back ? 'back' : 'close',
-      iconOnly: true,
-      disabled: p.busy || p.title === 'Working…',
-    });
-    label(p.title, px + 57, py + 29, pw - (library ? 148 : 70), 'title');
+    if (!keyboard && !dialog)
+      add('close', p.back ? 'Back' : 'Close', px + 4, py + 4, 48, 48, {
+        icon: p.back ? 'back' : 'close',
+        iconOnly: true,
+        disabled: p.busy || p.title === 'Working…',
+      });
+    const inset = keyboard || dialog ? 16 : 57;
+    label(p.title, px + inset, py + 29, pw - inset - (library ? 91 : 13), 'title');
     if (library)
       label(items.length + (items.length === 1 ? ' ITEM' : ' ITEMS'), px + pw - 14, py + 28, 78, 'count');
     if (keyboard) {
@@ -434,7 +454,7 @@ export function hudLayout(width, height, m, insets = {}) {
       rows.forEach((itemsInRow, line) =>
         itemsInRow.forEach((it, i) => {
           const columns = library ? cols : itemsInRow.length,
-            segment = p.page === 'terrain' && line < Math.ceil(4 / (tw >= 320 ? 4 : 2));
+            segment = ['confirm', 'restore'].includes(p.page);
 
           const danger = /^(Discard|Delete|Remove |Reset shaping|Flatten entire|Exit builder)/.test(it.label);
           const value = it.label.match(/^([^:]+): (.+)$/);
@@ -583,11 +603,11 @@ export function paintHUD(c, layout, { focus = '', pressed = '', hover = '', imag
         rect(x + w - 5, y + 10, 1, h - 20, '#9fc7dc52');
       } else if (b.name) {
         const title = String(b.label).toUpperCase(),
-          space = w - 14;
+          space = w - 26;
         text(title, x + 6, my - 7, space, Math.min(17, w < 110 ? 12 : 16), color, 'left', true);
         const tx = x + 6 + c.measureText(title).width;
-        if (tx + 26 < x + w) menuGlyph(c, 'pen', tx + 15, my - 7, 13, T.muted);
-        if (b.detail) text(b.detail, x + 6, my + 11, space, 11, T.muted);
+        menuGlyph(c, 'settings', Math.min(x + w - 11, tx + 15), my - 7, 15, blue);
+        if (b.detail) text(b.detail, x + 6, my + 11, w - 10, 11, T.muted);
       } else if (b.slider) {
         const n = Number(b.value) || 0,
           t = clamp((n - b.min) / Math.max(0.00001, b.max - b.min), 0, 1);
@@ -644,7 +664,7 @@ export function paintHUD(c, layout, { focus = '', pressed = '', hover = '', imag
         text(b.label, mx, my + 12, w - 2, w < 60 ? 11 : 12, color, 'center');
       } else {
         const display = !!(b.accent || b.nav),
-          size = b.accent ? 16 : b.nav ? 14 : b.tab && w < 86 ? 12 : w < 68 ? 12 : 13,
+          size = b.accent ? 16 : b.nav ? 14 : b.tab && w < 86 ? 12 : w < 48 ? 11 : w < 68 ? 12 : 13,
           str = display ? b.label.toUpperCase() : b.label;
         font(size, display);
         const dx = icon ? 24 : 0;
