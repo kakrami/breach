@@ -1,10 +1,10 @@
-import { resolveLadderAttachment } from './movement-model.js?v=4.11.1';
-import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.11.1';
-import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.11.1';
-import { boxesOverlap } from './editor-spatial.js?v=4.11.1';
-import { safeTerrainBrush } from './safe-terrain.js?v=4.11.1';
-import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.11.1';
-import { geometrySignature } from './geometry-contract.js?v=4.11.1';
+import { resolveLadderAttachment } from './movement-model.js?v=4.12.0';
+import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.12.0';
+import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.12.0';
+import { boxesOverlap } from './editor-spatial.js?v=4.12.0';
+import { safeTerrainBrush } from './safe-terrain.js?v=4.12.0';
+import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.12.0';
+import { geometrySignature } from './geometry-contract.js?v=4.12.0';
 import {
   BUILDING_MATERIALS,
   BUILDING_ASSETS,
@@ -12,11 +12,11 @@ import {
   ELEVATION_ASSETS,
   resolveAsset,
   assetResizeMode,
-} from './object-catalog.js?v=4.11.1';
-import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.11.1';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.11.1';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.11.1';
-import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.11.1';
+} from './object-catalog.js?v=4.12.0';
+import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.12.0';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.12.0';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.12.0';
+import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.12.0';
 const DEFAULT_SPAWN_POLICY = {
   allowTeamFlip: true,
   minActorSeparation: 2.2,
@@ -520,7 +520,7 @@ const releaseTemplates = () =>
       { ...d, ...templateMetadata[id], naturals: d.naturalObstacles, flowNodes: d.combatFlowNodes },
     ]),
   ));
-const VERSION = '4.11.1';
+const VERSION = '4.12.0';
 const QUALITY_BASELINE = Object.freeze({
   spawnSlopeWarn: 0.45,
   roadGradeWarn: 0.22,
@@ -1830,7 +1830,7 @@ class Validator {
       );
     if (outsideMini) push('warn', 'Some playable content is outside the minimap extent.', outsideMini.id);
     if (!doc.flow.length)
-      push('warn', 'Bot paths have not been generated yet. Open Gameplay and use Auto Setup.');
+      push('warn', 'No clear ground for bot routes. Check layer locks and leave space for movement.');
     if (deep) {
       const m = Analysis.metrics(doc);
       if (m.roads.nearMiss)
@@ -3162,7 +3162,7 @@ export class DocumentOperations {
     z = sp.z;
     this.snapGuides = sp.guides || [];
     if (p.type === 'prefab') {
-      const pf = this.prefabs.find((q) => q.id === p.prefabId);
+      const pf = p.clipboard || this.prefabs.find((q) => q.id === p.prefabId);
       if (pf) {
         const objs = this.instantiatePrefab(pf, x, z);
         if (p.rot) {
@@ -3431,80 +3431,48 @@ export class DocumentOperations {
     this.syncUI();
     this.toast('Ground edits reset to the base shape');
   }
-  autoFlow() {
-    const runtime = RuntimeCompiler.compile(this.doc),
-      newFlow = generateFlowAnchors(this.doc, runtime),
-      before = this.doc.flow.map(clone),
-      after = newFlow.map(clone),
-      cmd = {
-        do: () => {
-          this.doc.flow = clone(after);
-        },
-        undo: () => {
-          this.doc.flow = clone(before);
-        },
-      };
-    this.commands.execute(cmd);
-    this.toast('Bot routes rebuilt');
-  }
-  autoGameplay() {
-    if (!this.doc) return;
-    const beforeSpawns = this.doc.spawns.map(clone),
-      beforeFlow = this.doc.flow.map(clone),
-      runtime = RuntimeCompiler.compile(this.doc),
-      L = Math.max(18, Math.min(this.doc.minimapLimit, this.doc.arenaLimit) - 7),
-      next = this.doc.spawns.map(clone),
-      safe = (team, index) => {
-        const side = team === 'blue' ? -1 : 1,
-          baseX = side * L,
-          targetZ = -L * 0.62 + index * ((L * 1.24) / 3),
-          offsets = [0, 4, -4, 8, -8, 12, -12, 16, -16];
-        for (let inward = 0; inward <= Math.min(30, L * 0.45); inward += 2) {
-          const x = baseX - side * inward;
-          for (const oz of offsets) {
-            const z = clamp(targetZ + oz, -L, L);
-            if (
-              Validator.blocked(this.doc, x, z, 1.1, runtime) ||
-              Validator.slope(this.doc, x, z, runtime) > 0.45
-            )
-              continue;
-            if (next.some((s) => Math.hypot(s.x - x, s.z - z) < 3.5)) continue;
-            return { x, z };
-          }
-        }
-        return { x: side * (L * 0.75), z: targetZ };
-      };
-    for (const team of ['blue', 'red']) {
-      let count = next.filter((s) => s.team === team).length;
-      for (let i = count; i < 4; i++) {
-        const p = safe(team, i);
-        next.push({
-          id: uid('spawn'),
-          type: 'spawn',
-          team,
-          x: p.x,
-          z: p.z,
-          yOffset: 0,
-          yaw: team === 'red' ? 180 : 0,
-        });
-      }
+  maintainRoutes(runtime) {
+    if (this.layerLocked('flow')) return false;
+    const d = this.doc,
+      before = d.flow;
+    const clear = (p) =>
+      Math.max(Math.abs(p.x), Math.abs(p.z)) < d.arenaLimit &&
+      !Validator.blocked(d, p.x, p.z, 1.2, runtime) &&
+      Validator.slope(d, p.x, p.z, runtime) <= 0.55;
+    const kept = before.filter(clear);
+    if (before.length && kept.length === before.length) return false;
+    const target = before.length || 40;
+    for (const node of generateFlowAnchors(d, runtime)) {
+      if (kept.length >= target) break;
+      if (clear(node) && !kept.some((p) => Math.hypot(p.x - node.x, p.z - node.z) < 3)) kept.push(node);
     }
-    const nextFlow = generateFlowAnchors(this.doc, runtime),
-      afterSpawns = clone(next),
-      afterFlow = clone(nextFlow),
-      cmd = {
-        do: () => {
-          this.doc.spawns = clone(afterSpawns);
-          this.doc.flow = clone(afterFlow);
-        },
-        undo: () => {
-          this.doc.spawns = clone(beforeSpawns);
-          this.doc.flow = clone(beforeFlow);
-        },
-      };
-    this.commands.execute(cmd);
-    this.toast('Setup ready · team starts and bot routes added');
-    this.syncUI();
+    d.flow = kept;
+    return !!(kept.length || before.length);
+  }
+  ensureTeamStarts() {
+    if (!this.doc || this.layerLocked('gameplay') || this.transaction || this.state.phase !== 'edit') return;
+    const doc = this.doc,
+      rt = this.runtimePhysical(),
+      added = [];
+    const limit = Math.max(1, Math.min(doc.minimapLimit, doc.arenaLimit) - 7);
+    for (const team of ['blue', 'red']) {
+      if (doc.spawns.some((s) => s.team === team)) continue;
+      const side = team === 'blue' ? -1 : 1;
+      // Search the team's side first. Never fall back to an unverified location.
+      search: for (let i = 0; i <= 16; i++)
+        for (let j = 0; j <= 16; j++) {
+          const x = side * Math.round(limit * (1 - i / 8)),
+            z = Math.round((limit * Math.ceil(j / 2)) / 8) * (j % 2 ? -1 : 1);
+          if ([...doc.spawns, ...added].some((p) => Math.hypot(p.x - x, p.z - z) < 3.5)) continue;
+          if (Validator.blocked(doc, x, z, 1.2, rt) || Validator.slope(doc, x, z, rt) > 0.45) continue;
+          added.push({ id: uid('spawn'), type: 'spawn', team, x, z, yOffset: 0, yaw: side > 0 ? 180 : 0 });
+          break search;
+        }
+    }
+    if (added.length) {
+      this.commands.execute(new AddManyCommand(doc, added));
+      this.toast('Added missing team starts · Undo available');
+    }
   }
   exportData() {
     const d = this.doc,
@@ -4127,14 +4095,21 @@ export class DocumentOperations {
 }
 function generateFlowAnchors(doc, runtime = RuntimeCompiler.compile(doc)) {
   const out = [],
-    L = Math.min(doc.minimapLimit, doc.arenaLimit) - 7,
-    step = Math.max(12, Math.round(L / 4));
-  outer: for (let z = -L; z <= L; z += step)
-    for (let x = -L; x <= L; x += step) {
-      if (Validator.blocked(doc, x, z, 1.2, runtime) || Validator.slope(doc, x, z, runtime) > 0.55) continue;
-      out.push({ id: uid('flow'), type: 'flow', x: Math.round(x), z: Math.round(z) });
-      if (out.length >= 40) break outer;
-    }
+    L = Math.floor(Math.min(doc.minimapLimit, doc.arenaLimit) - 7);
+  if (L <= 0) return out;
+  // Cover the entire arena before filling gaps. A row-order cutoff used to
+  // spend the whole route budget in one half of a wide-open map.
+  const divisions = Math.max(2, Math.min(8, Math.floor(L / 6)));
+  for (let pass = 0; pass < 2; pass++)
+    for (let j = 0; j <= divisions; j++)
+      for (let i = 0; i <= divisions; i++) {
+        if ((i + j) % 2 !== pass) continue;
+        const x = Math.round(L * ((2 * i) / divisions - 1)),
+          z = Math.round(L * ((2 * j) / divisions - 1));
+        if (Validator.blocked(doc, x, z, 1.2, runtime) || Validator.slope(doc, x, z, runtime) > 0.55) continue;
+        out.push({ id: uid('flow'), type: 'flow', x, z });
+        if (out.length >= 40) return out;
+      }
   return out;
 }
 function seeded(seed) {

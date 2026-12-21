@@ -1,5 +1,5 @@
 // Builder layout, input targets and controller focus use the same safe-area coordinates.
-import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.11.1';
+import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.12.0';
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
 const blue = '#92dcf8';
 const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h;
@@ -63,7 +63,7 @@ export function hudLayout(width, height, m, insets = {}) {
     const portrait = w < 540,
       short = h < 420,
       brush = ['terrain', 'paint'].includes(m.mode),
-      context = m.selected || m.pending || m.placing || brush,
+      context = !m.pending && (m.selected || m.placing || brush),
       busy = m.pending || m.roadCount > 0 || m.footprintStarted,
       testWidth = portrait ? 64 : 96,
       saveWidth = w < 620 ? 48 : 88,
@@ -121,9 +121,11 @@ export function hudLayout(width, height, m, insets = {}) {
             ]
           : [
               ['ground', 'Ground', { icon: 'terrain', disabled: !!busy }],
-              ...(!m.placing
-                ? [['multi', 'Multi', { icon: 'multi', selected: m.multi, disabled: !!busy }]]
-                : []),
+              ...(m.multi
+                ? [['multi', 'Multi', { icon: 'multi', selected: true }]]
+                : m.selected && m.tool === 'move'
+                  ? [['precision', 'Nudge', { icon: 'move', selected: m.precision }]]
+                  : []),
               ['snap-toggle', 'Snap', { icon: 'snap', selected: m.snap }],
             ]),
       ];
@@ -133,7 +135,7 @@ export function hudLayout(width, height, m, insets = {}) {
       ];
       const margin = portrait ? 0 : pad,
         area = w - 2 * margin;
-      const slot = Math.min(115, area / 6);
+      const slot = Math.min(115, area / (tools.length + camera.length));
       for (const [items, x] of [
         [tools, margin],
         [camera, w - margin - slot * 2],
@@ -147,55 +149,63 @@ export function hudLayout(width, height, m, insets = {}) {
       if (context) {
         const side = portrait ? w - pad * 2 : Math.min(short ? 280 : 316, w * 0.45),
           sx = portrait ? pad : w - pad - side;
-        let title = m.pending
-          ? 'Preview'
-          : m.selected
-            ? m.selectionLabel || 'Selection'
-            : m.placing
-              ? m.itemLabel || 'Object'
-              : m.mode === 'paint'
-                ? 'Paint · ' + m.materialLabel
-                : 'Shape terrain';
+        const title = m.selected
+          ? m.selectionLabel || 'Selection'
+          : m.placing
+            ? m.itemLabel || 'Object'
+            : m.mode === 'paint'
+              ? 'Paint · ' + m.materialLabel
+              : 'Shape terrain';
         const rows = [],
           footer = [],
           line = (...items) => rows.push(items);
-        if (m.selected || m.pending) {
-          if (!m.pending) {
+        if (m.selected) {
+          if (m.details) {
+            for (const it of m.details) {
+              const split = it.label.indexOf(': ');
+              line([
+                it.id,
+                it.label,
+                {
+                  ...it,
+                  list: !it.slider,
+                  field: split > 0 ? it.label.slice(0, split) : '',
+                  detail: split > 0 ? it.label.slice(split + 2) : '',
+                },
+              ]);
+            }
+          } else {
             const modes = [['move', 'Move', { selected: m.tool === 'move' }]];
             if (m.rotatable) modes.push(['rotate-tool', 'Rotate', { selected: m.tool === 'rotate' }]);
             if (m.resizable) modes.push(['scale-tool', 'Size', { selected: m.tool === 'scale' }]);
             if (modes.length > 1 || m.tool !== 'move') rows.push(modes);
-          }
-          if (m.tool === 'rotate')
-            line(['turn-left', '−' + m.angle + '°'], ['turn-right', '+' + m.angle + '°']);
-          else if (m.tool === 'scale') line(['scale-down', 'Smaller'], ['scale-up', 'Larger']);
-          else {
-            const nudge = [
-              ['nudge:x:-1', '←'],
-              ['nudge:z:-1', '↑'],
-              ['nudge:z:1', '↓'],
-              ['nudge:x:1', '→'],
-            ];
-            rows.push(nudge);
-            if (m.vertical) {
-              const lift = [
-                ['lower-object', 'Lower'],
-                ['raise-object', 'Lift'],
+            if (m.tool === 'rotate')
+              line(['turn-left', '−' + m.angle + '°'], ['turn-right', '+' + m.angle + '°']);
+            else if (m.tool === 'scale') line(['scale-down', 'Smaller'], ['scale-up', 'Larger']);
+            else if (m.precision) {
+              const nudge = [
+                ['nudge:x:-1', '←'],
+                ['nudge:z:-1', '↑'],
+                ['nudge:z:1', '↓'],
+                ['nudge:x:1', '→'],
               ];
-              if (side - 12 >= 6 * 44) nudge.push(...lift);
-              else rows.push(lift);
+              rows.push(nudge);
+              if (m.vertical) {
+                const lift = [
+                  ['lower-object', 'Lower'],
+                  ['raise-object', 'Lift'],
+                ];
+                if (side - 12 >= 6 * 44) nudge.push(...lift);
+                else rows.push(lift);
+              }
             }
-          }
-          if (m.pending)
-            footer.push(['cancel', 'Cancel'], ['apply', 'Apply', { accent: true, disabled: !m.valid }]);
-          else {
             if (m.roadSelected) line(['road-edit', 'Edit path']);
-            footer.push(
-              ['edit', 'Properties', { highlight: true }],
-              ['copy', 'Copy'],
-              ['erase', 'Delete', { danger: true }],
-            );
           }
+          footer.push(
+            ['edit', m.details ? 'Less' : 'Properties', { highlight: true, selected: !!m.details }],
+            ['copy', 'Copy'],
+            ['erase', 'Delete', { danger: true }],
+          );
         } else if (brush) {
           const b = m.brush;
           if (m.mode === 'terrain')
@@ -241,10 +251,7 @@ export function hudLayout(width, height, m, insets = {}) {
             ],
             ['floor-up', '+', { disabled: m.buildingLevels >= 5 }],
           );
-          footer.push(
-            ['done', 'Cancel'],
-            ['place', 'Create', { accent: true, disabled: !m.footprintStarted || !m.valid }],
-          );
+          footer.push(['done', 'Cancel']);
         } else if (m.roadMode) {
           line(
             ['road-smooth', m.roadSmooth ? 'Curve' : 'Straight', { selected: m.roadSmooth }],
@@ -259,12 +266,18 @@ export function hudLayout(width, height, m, insets = {}) {
           if (m.placementVertical)
             line(['rotate', 'Rotate'], ['placement-lower', 'Lower'], ['placement-raise', 'Lift']);
           else if (m.itemType === 'prefab') line(['rotate', 'Rotate']);
-          footer.push(['done', 'Done'], ['place', 'Place', { accent: true, disabled: !m.valid }]);
+          footer.push(
+            ['repeat', 'Repeat', { selected: m.repeat, icon: 'copy' }],
+            ['done', m.repeat ? 'Done' : 'Cancel'],
+          );
         }
         const titleH = short ? 40 : 44,
           footH = footer.length ? 56 : 8,
           maxH = by - header - 2 * pad - (portrait ? 28 : 0),
-          sh = Math.min(titleH + 48 * rows.length + footH, maxH),
+          sh = Math.min(
+            titleH + 48 * rows.length + footH,
+            m.details && portrait ? Math.min(maxH, h * 0.5) : maxH,
+          ),
           sy = portrait ? by - pad - sh : header + pad;
         panel('inspector', sx, sy, side, sh);
         const close = m.selected && !m.pending;
@@ -274,7 +287,7 @@ export function hudLayout(width, height, m, insets = {}) {
         if (close)
           add('deselect', 'Deselect', sx + side - 44, sy, 44, titleH, { icon: 'close', iconOnly: true });
         const clip = scroller(
-          'work:' + m.mode + ':' + !!m.pending,
+          'work:' + m.mode + ':' + (m.details ? m.selectionLabel : 'tools'),
           sx + 6,
           sy + titleH,
           side - 12,
@@ -290,42 +303,36 @@ export function hudLayout(width, height, m, insets = {}) {
       }
       const invalid = (m.pending || m.placing) && !m.valid;
       const hint =
+        (invalid && m.tip) ||
         m.notice ||
-        (invalid
-          ? m.tip
-          : m.controllerAiming
-            ? brush
-              ? 'RT Brush    LT Toolbar    B Done'
-              : m.pending
-                ? 'A Apply    B Cancel    D-pad Adjust'
-                : 'A Select / place    Y Objects / edit    LT Toolbar    Menu Map'
-            : m.pending
-              ? 'Apply to keep this change or cancel to revert'
-              : m.placing
-                ? m.footprintMode
-                  ? m.tip
-                  : m.roadMode
-                    ? 'Tap points, then finish the road'
-                    : 'Pick a position, then choose Place'
-                : brush
-                  ? m.touch
-                    ? 'Drag to brush   /   Two fingers to pan or zoom'
-                    : 'Drag to brush   /   Right-drag to pan'
-                  : m.selected
-                    ? m.tool === 'select'
-                      ? 'Choose a tool or nudge with the arrows'
-                      : ''
-                    : m.touch
-                      ? 'Tap to select   /   Drag to ' + (m.overview ? 'pan' : 'orbit') + '   /   Pinch to zoom'
-                      : 'Drag to ' +
-                        (m.overview ? 'pan' : 'orbit') +
-                        '    /    Right-drag to pan    /    Scroll to zoom');
+        (m.controllerAiming
+          ? brush
+            ? 'Hold A to brush    B Done'
+            : m.placing
+              ? 'A Place    LB / RB Rotate    B Cancel'
+              : m.selected
+                ? 'D-pad Adjust    X Copy    LS Tools    B Back'
+                : 'A Select    Y Objects    LS Tools    Menu Map'
+          : m.placing
+            ? m.footprintMode || m.roadMode
+              ? m.tip
+              : m.touch
+                ? 'Tap to place · drag to position'
+                : 'Click to place · drag to position'
+            : m.multi
+              ? 'Tap objects to toggle · empty ground clears'
+              : m.intro && !m.selected && !brush
+                ? m.touch
+                  ? 'Tap to select · hold for multi-select · pinch to zoom'
+                  : 'Drag objects to move · Shift-click to select several'
+                : '');
       if (hint)
         label(hint, pad, hintY, hintW, 'hint', { color: m.notice ? T.accent : invalid ? '#ffb49c' : T.text });
     } else {
       add('place', 'Fire test', w - pad - 100, h - 104, 100, 48, { segment: true });
     }
-    if (!m.building || m.controllerAiming) label('', width / 2 - left, height / 2 - top, 20, 'reticle');
+    if (!m.building || m.controllerAiming)
+      label('', (m.cursor?.x ?? width / 2) - left, (m.cursor?.y ?? height / 2) - top, 20, 'reticle');
     for (const pt of m.roadHandles || []) {
       const x = pt.x - left,
         y = pt.y - top;

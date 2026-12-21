@@ -1,6 +1,6 @@
-import { EDITOR_ITEMS } from './editor-library.js?v=4.11.1';
+import { EDITOR_ITEMS } from './editor-library.js?v=4.12.0';
 // Canvas panel descriptions and commands. No DOM controls or browser prompts.
-import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.11.1';
+import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.12.0';
 import {
   CATALOG,
   MATERIALS,
@@ -14,7 +14,7 @@ import {
   clone,
   uid,
   clamp,
-} from './builder-model.js?v=4.11.1';
+} from './builder-model.js?v=4.12.0';
 export function createBuilderPanels({ editor: e, save, publish, exit, restore }) {
   let screen = null,
     history = [],
@@ -30,13 +30,14 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
     screenSequence = 0;
   const selection = () => e.allSelected();
   function show(name, data = {}, push = true) {
-    if (name === 'edit' && !selection().length) return;
+    if (name === 'edit') return e.action('edit');
+    if (name === 'check') e.ensureTeamStarts();
     if (name === 'library' && libraryGroup === 'Recent' && !e.recentItems?.length) libraryGroup = 'Buildings';
     if (name === 'library' && !data.group && libraryGroup === 'Groups' && !e.prefabs.length)
       libraryGroup = 'Buildings';
     if (name === 'help') data.section ||= 'Camera';
     if (e.transaction && name !== 'error') {
-      e.toast('Apply or Cancel the current edit');
+      e.toast('Release to finish the edit');
       return;
     }
     e.cancelInteraction?.();
@@ -92,6 +93,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
     show('choice', { title, values, current, set });
   }
   function editText(title, value, apply, numeric = false) {
+    if (!screen) show('groupName');
     keyboard = {
       title,
       value: String(value),
@@ -110,6 +112,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
     try {
       k.apply(k.draft);
       keyboard = null;
+      if (screen?.name === 'groupName') reset();
       e.syncUI();
     } catch (error) {
       k.error = error.message;
@@ -119,7 +122,13 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
   function setProperty(key, value) {
     const before = selection().map(clone),
       after = before.map((o) => ({ ...o, [key]: value }));
-    if (before.length) e.commands.execute(new PatchCommand(e.doc, before, after, 'Property'));
+    if (!before.length) return;
+    const checked = e.candidate(after, before);
+    if (!checked.valid) {
+      e.toast(checked.reason);
+      return;
+    }
+    e.commands.execute(new PatchCommand(e.doc, before, checked.objects, 'Property'));
   }
   function changeSetting(change) {
     const before = e.settingsSnapshot(),
@@ -150,9 +159,9 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
   function confirm(title, message, run) {
     show('confirm', { title, message, run });
   }
-  function model() {
+  function model(inline = false) {
     actions = new Map();
-    if (!screen) return null;
+    if (!screen && !inline) return null;
     if (keyboard)
       return {
         title: keyboard.error || keyboard.title,
@@ -163,13 +172,15 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
         digits: keyboard.digits,
         scope: screen.scope + ':keyboard:' + keyboard.title,
       };
-    const { name, data } = screen;
+    const { name, data } = inline ? { name: 'edit', data: {} } : screen;
     let title = '',
       items = [],
       description = '';
     if (name === 'working') {
       title = 'Working…';
       description = 'Please wait';
+    } else if (name === 'groupName') {
+      title = 'Group name';
     } else if (name === 'restore') {
       title = 'Restore autosave';
       description = 'Replace this map with the saved local draft?';
@@ -297,6 +308,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
               );
         }
         items.push(...groupActions);
+        return items;
       }
     } else if (name === 'library' || name === 'objects') {
       title = 'Objects';
@@ -337,27 +349,6 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
       if (group === 'Groups')
         items = e.prefabs.map((p) =>
           item(p.name, () => e.choose({ type: 'prefab', label: p.name, prefabId: p.id }), { tile: true }),
-        );
-      if (group === 'Starts')
-        items.push(
-          item(
-            'Auto setup',
-            () =>
-              confirm(
-                'Auto setup',
-                'Add missing team starts and rebuild bot routes? You can undo this change.',
-                () => e.autoGameplay(),
-              ),
-            { icon: 'players', tile: true },
-          ),
-          item(
-            'Rebuild routes',
-            () => {
-              dismiss();
-              e.autoFlow();
-            },
-            { icon: 'bot', tile: true },
-          ),
         );
       if (group === 'Groups')
         items.push(item('Remove groups', () => show('prefabs'), { icon: 'settings', tile: true }));
@@ -687,9 +678,9 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
         Camera:
           'Drag to orbit. Right-drag or use two fingers to pan. Pinch or scroll to zoom. Fit shows the entire play area. Open the map name for map and snapping settings.',
         Editing:
-          'Choose an object, pick a spot, then Place. Select an object to adjust it. Multi lets you select several. Tap points to build a road, then Finish. Choose Ground, then drag to shape or pick Paint. Done returns to selection.',
+          'Pick an object and tap to place it. Drag to move. Hold to select several. Tap empty ground to clear. Use Repeat for multiple copies. Tap points and Finish to draw roads. Ground opens shaping and paint.',
         Controller:
-          'Left stick pans, right stick orbits. LB and RB zoom or switch tabs. LT focuses tools. A selects, B cancels, X rotates, Y opens objects or properties.',
+          'Left stick moves the cursor and pans at the edges. Click it for tools. Right stick orbits. Click it for multi-select. Triggers zoom. LB / RB rotate or switch tabs. A selects, places or paints. B cancels. X copies. Y opens Objects. D-pad adjusts.',
         Keyboard:
           'Q opens objects. E places. Shift-click adds to selection. F focuses. R rotates. Tab focuses tools. Esc goes back. Ctrl or Cmd with Z undoes, S saves.',
       };
@@ -814,6 +805,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
     if (id === 'close') {
       if (keyboard) {
         keyboard = null;
+        if (screen?.name === 'groupName') reset();
         e.syncUI();
       } else close();
       return true;
@@ -824,6 +816,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
       if (key === 'done') commitText();
       else if (key === 'cancel') {
         keyboard = null;
+        if (screen?.name === 'groupName') reset();
       } else if (key === 'back') {
         keyboard.draft = keyboard.selectAll ? '' : Array.from(keyboard.draft).slice(0, -1).join('');
         keyboard.selectAll = false;
@@ -895,6 +888,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
     dismiss,
     reset,
     model,
+    properties: () => model(true),
     action,
     key,
     paste,

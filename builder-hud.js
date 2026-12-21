@@ -1,7 +1,7 @@
 // One canvas owns builder painting, hit testing, focus, text keys and scrolling.
 // Document edits still go through EditorSession's command/preview pipeline.
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.11.1';
-import { hudLayout, paintHUD } from './builder-view.js?v=4.11.1';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.12.0';
+import { hudLayout, paintHUD } from './builder-view.js?v=4.12.0';
 export { hudLayout, paintHUD };
 // Keep fixed actions above and below the scroll area in navigation order, even
 // when the virtual rows lie outside the viewport. Horizontal input stays in-row.
@@ -319,28 +319,24 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, im
     const p = frame.pressed || [];
     if (p.some(Boolean)) navigating = true;
     const m = model();
-    if (!m.panel && m.building && p[B.LT]) {
+    if (!m.panel && m.building && p[B.LS]) {
       toolbarFocus = !toolbarFocus;
       // Menu already has a dedicated pad button. Land near the current edit.
       focus = !toolbarFocus
         ? ''
-        : m.pending
-          ? m.valid
-            ? 'apply'
-            : 'cancel'
-          : m.selected
-            ? 'move'
-            : m.placing
-              ? m.roadMode
-                ? 'road-smooth'
-                : m.footprintMode
-                  ? 'floor-up'
-                  : 'place'
-              : m.mode === 'terrain'
-                ? 'brush-tool:' + m.brush.tool
-                : m.mode === 'paint'
-                  ? 'brush-radius'
-                  : 'menu';
+        : m.selected
+          ? 'move'
+          : m.placing
+            ? m.roadMode
+              ? 'road-smooth'
+              : m.footprintMode
+                ? 'floor-up'
+                : 'repeat'
+            : m.mode === 'terrain'
+              ? 'brush-tool:' + m.brush.tool
+              : m.mode === 'paint'
+                ? 'brush-radius'
+                : 'menu';
       pause?.();
       render();
       return true;
@@ -379,6 +375,10 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, im
     else if (p[B.A] && current) {
       if (!current.slider) {
         action(current.command || current.id);
+        if (!m.panel && current.id === 'edit' && !m.details) {
+          render();
+          focus = layout.buttons.find((b) => b.id.startsWith('ui:'))?.id || 'edit';
+        }
         if (
           !m.panel &&
           [
@@ -386,7 +386,7 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, im
             'ground',
             'terrain',
             'cancel',
-            'apply',
+            'copy',
             'move',
             'rotate-tool',
             'scale-tool',

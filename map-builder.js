@@ -1,9 +1,9 @@
-import { EditorSession } from './editor-session.js?v=4.11.1';
-import { MapDocument, Storage, Validator, templateToDoc } from './builder-model.js?v=4.11.1';
-import { createBuilderPanels } from './builder-panels.js?v=4.11.1';
-import { createBuilderHUD } from './builder-hud.js?v=4.11.1';
-import { createEditorInput } from './editor-input.js?v=4.11.1';
-import { installCanvasInteractionGuards } from './canvas-input.js?v=4.11.1';
+import { EditorSession } from './editor-session.js?v=4.12.0';
+import { MapDocument, Storage, Validator, templateToDoc } from './builder-model.js?v=4.12.0';
+import { createBuilderPanels } from './builder-panels.js?v=4.12.0';
+import { createBuilderHUD } from './builder-hud.js?v=4.12.0';
+import { createEditorInput } from './editor-input.js?v=4.12.0';
+import { installCanvasInteractionGuards } from './canvas-input.js?v=4.12.0';
 export function createIntegratedMapBuilder({
   host,
   apiBase,
@@ -49,6 +49,7 @@ export function createIntegratedMapBuilder({
           : editor.saveState === 'error'
             ? 'Autosave failed'
             : 'Unsaved';
+  editor.propertyItems = panels.properties;
   editor.clearPanel = () => panels.reset();
   editor.onUIAction = (id) => panels.action(id);
   editor.loadTemplate = (k) => editor.setDoc(templateToDoc(k));
@@ -148,6 +149,7 @@ export function createIntegratedMapBuilder({
     return data;
   }
   async function publishServerMap() {
+    editor.ensureTeamStarts();
     const issues = await editor.validate();
     if (!Validator.statusFrom(issues).exportable) {
       panels.show('check', {}, false);

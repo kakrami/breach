@@ -1,10 +1,40 @@
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.11.1';
-import { clamp } from './builder-model.js?v=4.11.1';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.12.0';
+import { clamp } from './builder-model.js?v=4.12.0';
 // Screen navigation is independent of document tools. Editing actions share one dispatcher.
 export function createEditorInput(e, active, panels) {
   const pointers = new Map();
   let gesture = null,
     pinch = null;
+  let longPress;
+  function stopHold() {
+    clearTimeout(longPress);
+  }
+  function beginMove(g) {
+    const hit = g.hit;
+    if (!hit?.object || e.layerLocked(e.layerFor(hit.object))) return false;
+    g.previous = {
+      selected: e.selected,
+      tool: e.state.tool,
+      precision: e.precision,
+      showDetails: e.showDetails,
+    };
+    if (!e.selected.has(hit.object.id)) {
+      e.selected = new Set(e.expandGroupSelection(hit.object.id));
+      e.showDetails = e.precision = false;
+    }
+    e.state.tool = 'move';
+    if (!e.beginTransform()) {
+      restoreSelection(g);
+      return false;
+    }
+    e.dragging = true;
+    g.direct = true;
+    return true;
+  }
+  function drag(g, p) {
+    const target = planeAt(p, g.hit.y);
+    if (target) e.dragSelection(target.x - g.hit.x, target.z - g.hit.z);
+  }
   const point = (ev) => {
     const r = e.stage.getBoundingClientRect();
     return { x: ev.clientX - r.left, y: ev.clientY - r.top };
@@ -32,7 +62,19 @@ export function createEditorInput(e, active, panels) {
     const t = (y - r.origin.y) / r.dir.y;
     return t > 0 ? { x: r.origin.x + r.dir.x * t, z: r.origin.z + r.dir.z * t } : null;
   }
-  function cancel() {
+  function restoreSelection(g) {
+    if (!g?.previous) return;
+    const { selected, tool, showDetails, precision } = g.previous;
+    Object.assign(e, { selected, showDetails, precision });
+    e.state.tool = tool;
+    e.previewKey = '';
+  }
+  // A pinch, pointer cancellation or blur must also restore the previous selection.
+  function abortGesture() {
+    stopHold();
+    restoreSelection(gesture);
+    if (gesture?.footprintStarted) e.footprintStart = null;
+    if (gesture?.placing) e.placementHit = null;
     if (gesture?.roadBefore) e.roadPoints = gesture.roadBefore;
     e.roadNodeDragging = false;
     e.endBrush?.(false);
@@ -40,6 +82,9 @@ export function createEditorInput(e, active, panels) {
       e.gameRuntime.cancelTransform?.();
       e.cancel();
     }
+  }
+  function cancel() {
+    abortGesture();
     const captured = [...pointers.keys()];
     pointers.clear();
     gesture = null;
@@ -57,13 +102,7 @@ export function createEditorInput(e, active, panels) {
     pointers.set(ev.pointerId, p);
     e.stage.setPointerCapture(ev.pointerId);
     if (pointers.size >= 2) {
-      if (gesture?.roadBefore) e.roadPoints = gesture.roadBefore;
-      e.roadNodeDragging = false;
-      e.endBrush(false);
-      if (e.dragging) {
-        e.gameRuntime.cancelTransform?.();
-        e.cancel();
-      }
+      abortGesture();
       const [a, b] = [...pointers.values()],
         mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       gesture = null;
@@ -100,7 +139,33 @@ export function createEditorInput(e, active, panels) {
         return;
       }
     }
-    if (ev.button === 0 && e.gameRuntime.transformPointer?.('down', ev)) {
+    if (['move', 'select', 'rotate', 'scale'].includes(e.state.tool)) {
+      const hit = e.pick(e.gameRuntime.ray(p));
+      if (hit?.object && !e.layerLocked(e.layerFor(hit.object))) {
+        gesture.hit = hit;
+        if (ev.pointerType === 'touch') {
+          const g = gesture;
+          longPress = setTimeout(() => {
+            if (gesture !== g || g.moved || pinch || e.panel) return;
+            if (g.handle) {
+              e.gameRuntime.cancelTransform?.();
+              if (e.transaction) e.cancel();
+              g.handle = false;
+            }
+            g.blocked = true;
+            e.multiSelect = true;
+            for (const id of e.expandGroupSelection(hit.object.id)) e.selected.add(id);
+            e.state.tool = 'move';
+            e.previewKey = '';
+            e.notice = null;
+            e.update();
+          }, 460);
+        }
+      }
+    }
+    // A surface drag stays on the ground plane, even over the central move handle.
+    const bodyMove = gesture.hit && (e.state.tool === 'move' || e.multiSelect);
+    if (!bodyMove && ev.button === 0 && e.gameRuntime.transformPointer?.('down', ev)) {
       gesture.handle = true;
       return;
     }
@@ -123,6 +188,10 @@ export function createEditorInput(e, active, panels) {
   function move(ev) {
     if (!active() || e.panel || e.state.phase !== 'edit') return;
     const p = point(ev);
+    if (gesture?.id === ev.pointerId && Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > 6) {
+      stopHold();
+      gesture.moved = true;
+    }
     if (overChrome(p) && !pinch) {
       if (gesture?.brush) {
         e.endBrush(true);
@@ -171,7 +240,6 @@ export function createEditorInput(e, active, panels) {
         e.gameRuntime.transformPointer?.('move', ev);
         return;
       }
-      gesture.moved ||= Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > 6;
       if (gesture.brush) {
         const hit = e.pick(e.gameRuntime.ray(p));
         if (hit && !hit.object) e.extendBrush(hit);
@@ -181,6 +249,11 @@ export function createEditorInput(e, active, panels) {
       if (gesture.placing) {
         e.placementHit = e.pick(e.gameRuntime.ray(p));
         e.update();
+        return;
+      }
+      if (gesture.moved && gesture.hit) {
+        if (gesture.direct || beginMove(gesture)) drag(gesture, p);
+        else gesture.blocked = true;
         return;
       }
       if (gesture.moved) {
@@ -197,38 +270,53 @@ export function createEditorInput(e, active, panels) {
   }
   function up(ev) {
     if (!pointers.has(ev.pointerId)) return;
+    stopHold();
     stop(ev);
-    const g = gesture;
+    const g = gesture,
+      p = point(ev);
+    const outside =
+      overChrome(p) || p.x < 0 || p.y < 0 || p.x > e.stage.clientWidth || p.y > e.stage.clientHeight;
     pointers.delete(ev.pointerId);
+    gesture = null;
     if (g?.id === ev.pointerId) {
       if (g.roadIndex != null) {
+        if (outside) e.roadPoints = g.roadBefore;
         e.roadNodeDragging = false;
         e.previewKey = '';
         e.update();
-      } else if (g.handle) e.gameRuntime.transformPointer?.('up', ev);
-      else if (g.brush) e.endBrush(true);
+      } else if (g.handle || g.direct) {
+        if (g.handle) e.gameRuntime.transformPointer?.('up', ev);
+        if (g.direct && !outside) drag(g, p);
+        e.dragging = false;
+        if (outside || !g.moved) {
+          restoreSelection(g);
+          if (e.transaction) e.cancel();
+        } else e.finishTransform();
+      } else if (g.brush) e.endBrush(true);
       else if (
         !pinch &&
         !g.pan &&
-        !overChrome(point(ev)) &&
-        (!g.multi || ['select', 'move', 'rotate', 'scale'].includes(e.state.tool)) &&
+        !outside &&
         !g.blocked &&
+        (!g.multi || ['select', 'move', 'rotate', 'scale'].includes(e.state.tool)) &&
         !(g.footprintStarted && !g.moved) &&
-        (!g.moved || (g.placing && e.item?.type === 'buildingFootprint' && e.footprintStart))
+        (!g.moved || (g.placing && !['road', 'roadcurve'].includes(e.item?.type)))
       ) {
-        e.pointer = point(ev);
-        if (!g.placing || ['road', 'roadcurve', 'buildingFootprint'].includes(e.item?.type)) {
-          const multi = e.multiSelect;
-          e.multiSelect = multi || g.multi;
-          try {
-            e.primary();
-          } finally {
-            e.multiSelect = multi;
-          }
+        e.pointer = p;
+        if (g.placing) e.placementHit = e.pick(e.gameRuntime.ray(p));
+        const multi = e.multiSelect;
+        if (g.multi) e.multiSelect = true;
+        try {
+          e.primary();
+        } finally {
+          if (g.multi) e.multiSelect = multi;
         }
+      } else if (g.placing && outside) {
+        if (g.footprintStarted) e.footprintStart = null;
+        e.placementHit = null;
+        e.previewKey = '';
       }
     }
-    gesture = null;
     if (!pointers.size) pinch = null;
     if (e.stage.hasPointerCapture?.(ev.pointerId)) e.stage.releasePointerCapture(ev.pointerId);
   }
@@ -254,6 +342,13 @@ export function createEditorInput(e, active, panels) {
   }
   function key(ev) {
     if (!active()) return;
+    if (gesture || pinch) {
+      if (ev.key === 'Escape') {
+        stop(ev);
+        cancel();
+      }
+      return;
+    }
     if (panels.key(ev) || e.hud.key(ev)) {
       stop(ev);
       return;
@@ -290,8 +385,9 @@ export function createEditorInput(e, active, panels) {
   }
   function controller(frame, dt) {
     if (!active()) return false;
+    if (pointers.size) return true;
     if (!frame?.connected) {
-      if (e.controllerAiming || e.brushStroke) {
+      if (e.controllerAiming) {
         cancel();
         e.hud.reset();
       }
@@ -311,9 +407,10 @@ export function createEditorInput(e, active, panels) {
     )
       return true;
     e.controllerAiming = true;
-    // Position the preview under the reticle before a toolbar action can commit it.
     if (!e.panel && e.state.phase === 'edit') {
-      e.pointer = null;
+      const rect = e.stage.getBoundingClientRect();
+      e.padCursor ||= { x: rect.width / 2, y: rect.height / 2 };
+      e.pointer = e.padCursor;
       e.placementHit = null;
     }
     if (e.hud.controller(frame)) {
@@ -323,8 +420,6 @@ export function createEditorInput(e, active, panels) {
     }
     const p = frame.pressed || [],
       s = e.state;
-    s.controllerLift =
-      s.phase === 'edit' && !e.panel ? (frame.held?.[B.RB] ? 1 : 0) - (frame.held?.[B.LB] ? 1 : 0) : 0;
     if (p[B.MENU] || p[B.VIEW]) {
       e.action(p[B.MENU] ? 'menu' : 'playtest');
       return true;
@@ -334,36 +429,56 @@ export function createEditorInput(e, active, panels) {
       else if (p[B.RT]) e.primary();
       return true;
     }
-    if (frame.held?.[B.LB] || frame.held?.[B.RB])
-      e.camera.span = clamp(
-        e.camera.span * Math.exp(((frame.held?.[B.LB] ? 1 : 0) - (frame.held?.[B.RB] ? 1 : 0)) * dt),
-        8,
-        700,
-      );
-    const a = s.camera === 'top' ? 0 : e.camera.yaw || 0,
-      speed = e.camera.span * 0.5 * dt;
-    e.camera.x += ((frame.moveX || 0) * Math.cos(a) + (frame.moveY || 0) * Math.sin(a)) * speed;
-    e.camera.z += (-(frame.moveX || 0) * Math.sin(a) + (frame.moveY || 0) * Math.cos(a)) * speed;
-    if (s.camera !== 'top') {
+    const zoom = (frame.held?.[B.LT] ? 1 : 0) - (frame.held?.[B.RT] ? 1 : 0);
+    if (zoom) e.camera.span = clamp(e.camera.span * Math.exp(zoom * dt * 1.6), 8, 700);
+    const { width, height } = e.stage.getBoundingClientRect();
+    const cursor = e.padCursor;
+    const speed = Math.min(width, height) * dt * 0.82;
+    const vx = frame.moveX || 0,
+      vy = frame.moveY || 0;
+    const panels = e.hud.layout.panels,
+      side = panels.find((p) => p.kind === 'inspector');
+    const right = (side && side.x > width / 2 ? side.x : width) - 14;
+    const bottom =
+      (side && side.x < width / 2 ? side.y : (panels.find((p) => p.kind === 'foot')?.y ?? height - 55)) - 12;
+    const nextX = cursor.x + vx * speed,
+      nextY = cursor.y + vy * speed;
+    cursor.x = clamp(nextX, 14, right);
+    cursor.y = clamp(nextY, 70, bottom);
+    if ((vx && nextX !== cursor.x) || (vy && nextY !== cursor.y))
+      pan(e.camera, vx && nextX !== cursor.x ? -vx * speed : 0, vy && nextY !== cursor.y ? -vy * speed : 0);
+    if (s.camera === 'top') {
+      pan(e.camera, -(frame.lookX || 0) * speed, -(frame.lookY || 0) * speed);
+    } else {
       e.camera.yaw = (e.camera.yaw || 0) - (frame.lookX || 0) * dt * 2;
       e.camera.pitch = clamp((e.camera.pitch || 0.85) + (frame.lookY || 0) * dt * 2, 0.12, 1.48);
     }
+    if (p[B.B]) {
+      e.endBrush(false);
+      e.action('cancel');
+      return true;
+    }
     if (['terrain', 'paint'].includes(s.tool)) {
-      if (frame.held?.[B.RT]) {
-        const hit = e.pick(e.gameRuntime.ray(null));
+      // A held over a menu choice must never paint behind the closing menu.
+      if (frame.held?.[B.A] && (e.brushStroke || p[B.A])) {
+        const hit = e.pick(e.gameRuntime.ray(cursor));
         if (hit && !hit.object) {
           if (!e.brushStroke) e.beginBrush(hit);
           else e.extendBrush(hit);
         }
       } else if (e.brushStroke) e.endBrush(true);
-      if (p[B.A]) e.action('place');
-    } else if (p[B.RT] || p[B.A]) e.action('place');
-    if (p[B.Y]) e.action(e.selected.size ? 'edit' : 'pick');
-    if (p[B.B]) e.action('cancel');
-    if (p[B.X]) e.action('rotate');
+      else if (p[B.A]) e.action('place');
+    } else if (p[B.A]) e.action('place');
+    if (p[B.Y]) {
+      e.action('pick');
+      return true;
+    }
+    if (p[B.X] && e.selected.size) e.action('copy');
+    if (p[B.RS] && ['move', 'select', 'rotate', 'scale'].includes(s.tool)) e.action('multi');
+    if (p[B.LB] || p[B.RB]) e.action(p[B.LB] ? 'turn-left' : 'turn-right');
     if (p[B.DPAD_LEFT] || p[B.DPAD_RIGHT]) {
       const right = p[B.DPAD_RIGHT];
-      if (!e.selected.size) e.action(right ? 'pick' : 'select');
+      if (!e.selected.size) return true;
       else if (s.tool === 'rotate') e.action(right ? 'turn-right' : 'turn-left');
       else if (s.tool === 'scale') e.action(right ? 'scale-up' : 'scale-down');
       else e.action('nudge:x:' + (right ? 1 : -1));

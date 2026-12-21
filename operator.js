@@ -1,6 +1,6 @@
-import { headgear, fieldKit } from './operator-kit.js?v=4.11.1';
-import { handTransfer, placeWeapon } from './carry.js?v=4.11.1';
-import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=4.11.1';
+import { headgear, fieldKit } from './operator-kit.js?v=4.12.0';
+import { handTransfer, placeWeapon } from './carry.js?v=4.12.0';
+import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=4.12.0';
 // One indexed skin per operator. Cloth blends across the joints. All
 // operators using the same uniform and detail tier share immutable buffers.
 const cache = new Map();

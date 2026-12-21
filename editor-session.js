@@ -1,4 +1,4 @@
-import { roadNodes, roadSegments } from './road-path.js?v=4.11.1';
+import { roadNodes, roadSegments } from './road-path.js?v=4.12.0';
 import {
   DocumentOperations,
   MapDocument,
@@ -24,10 +24,10 @@ import {
   templateToDoc,
   MATERIAL_KEYS,
   MATERIALS,
-} from './builder-model.js?v=4.11.1';
-import { assetResizeMode } from './object-catalog.js?v=4.11.1';
-import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.11.1';
-import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.11.1';
+} from './builder-model.js?v=4.12.0';
+import { assetResizeMode } from './object-catalog.js?v=4.12.0';
+import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.12.0';
+import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.12.0';
 const box = (p) => (p.type === 'round' ? { ...p, w: p.r * 2, d: p.r * 2 } : p);
 const pose = (p) => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch });
 
@@ -180,8 +180,8 @@ export class EditorSession extends DocumentOperations {
         throw new Error(`This map supports up to ${limit} ${field}. Remove an object before adding another.`);
     ModelRules.normalizeDocument(this.doc);
     Resolver.resolve(this.doc);
-    const next = RuntimeCompiler.compile(this.doc);
-    this.runtimeCache = next;
+    const runtime = RuntimeCompiler.compile(this.doc);
+    this.runtimeCache = this.maintainRoutes(runtime) ? RuntimeCompiler.compile(this.doc) : runtime;
   }
   committed() {
     this.sceneRev++;
@@ -192,6 +192,7 @@ export class EditorSession extends DocumentOperations {
     this.partsCache = null;
     this.previewKey = '';
     this.selected = new Set([...this.selected].filter((id) => this.doc.get(id)));
+    if (!this.selected.size) this.showDetails = this.precision = false;
     this.onMutation();
     this.scheduleSave();
     this.syncUI();
@@ -220,7 +221,10 @@ export class EditorSession extends DocumentOperations {
   openDocument(doc) {
     this.epoch++;
     this.pointer = this.placementHit = this.notice = this.roadEditingId = null;
-    this.multiSelect = this.controllerAiming = false;
+    this.multiSelect = this.controllerAiming = this.repeatPlacement = this.precision = false;
+    this.showDetails = false;
+    this.padCursor = null;
+    this.showHintUntil = performance.now() + 5500;
     this.saveState = 'saved';
     this.doc = doc instanceof MapDocument ? doc : new MapDocument(doc);
     this.prepareCommit();
@@ -276,7 +280,7 @@ export class EditorSession extends DocumentOperations {
         typeof Worker === 'undefined'
           ? Promise.resolve().then(() => Validator.validate(new MapDocument(data), true))
           : new Promise((resolve, reject) => {
-              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.11.1', import.meta.url), {
+              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.12.0', import.meta.url), {
                 type: 'module',
               });
               worker.onmessage = ({ data }) => {
@@ -333,7 +337,7 @@ export class EditorSession extends DocumentOperations {
       return false;
     }
     if (this.transaction) {
-      this.toast('Apply or Cancel the current edit');
+      this.toast('Release to finish the edit');
       return false;
     }
     if (this.state.phase === 'test') return false;
@@ -351,13 +355,16 @@ export class EditorSession extends DocumentOperations {
             : {};
     this.roadEditingId = null;
     this.roadSmooth = item.type === 'roadcurve';
-    this.pointer = this.placementHit = null;
+    this.pointer = this.controllerAiming ? this.padCursor : null;
+    this.lastStamp = this.placementHit = null;
     this.item = { ...defaults, ...item };
     if (item.type === 'buildingFootprint') this.buildingLevels = item.levels || this.buildingLevels;
-    this.recentItems = [
-      item,
-      ...(this.recentItems || []).filter((o) => (o.key || o.label) !== (item.key || item.label)),
-    ].slice(0, 5);
+    this.showDetails = this.repeatPlacement = this.multiSelect = this.precision = false;
+    if (!item.clipboard)
+      this.recentItems = [
+        item,
+        ...(this.recentItems || []).filter((o) => (o.key || o.label) !== (item.key || item.label)),
+      ].slice(0, 5);
     this.state.tool = 'place';
     this.rotation = 0;
     this.placementHeight = 0;
@@ -377,6 +384,8 @@ export class EditorSession extends DocumentOperations {
       this.allSelected().some((o) => o.type === 'road' || assetResizeMode(o) !== 'parametric')
     )
       return false;
+    if (tool === 'select') this.multiSelect = this.precision = false;
+    this.showDetails = false;
     this.state.tool = tool;
     this.roadEditingId = null;
     this.roadNodeDragging = false;
@@ -394,6 +403,8 @@ export class EditorSession extends DocumentOperations {
       this.toast('Ground locked · unlock it in Layer locks');
       return;
     }
+    this.multiSelect = this.precision = false;
+    this.showDetails = false;
     this.state.tool = paint ? 'paint' : 'terrain';
     this.selected.clear();
     this.roadPoints = [];
@@ -424,6 +435,7 @@ export class EditorSession extends DocumentOperations {
     this.closeDrawers();
     this.selected = new Set(this.expandGroupSelection(id));
     this.state.tool = 'move';
+    this.precision = this.showDetails = false;
     this.camera.x = o.x;
     this.camera.z = o.z;
     this.camera.y = Resolver.objectTop(this.doc, o) * 0.5;
@@ -438,6 +450,7 @@ export class EditorSession extends DocumentOperations {
     }
     this.closeDrawers();
     if (this.state.phase === 'edit') {
+      this.ensureTeamStarts();
       const issues = Validator.validate(this.doc, false),
         blocked = issues.filter((i) => i.tone === 'bad');
       if (blocked.length) {
@@ -648,6 +661,7 @@ export class EditorSession extends DocumentOperations {
         base = hit.ny > 0 ? hit.y : Resolver.objectBase(this.doc, hit.object);
       for (const o of objects) o.yOffset = base - ground + this.placementHeight;
     }
+    if (item.clipboard && objects.length === 1) delete objects[0].groupId;
     return objects;
   }
   candidate(objects, before = []) {
@@ -719,7 +733,9 @@ export class EditorSession extends DocumentOperations {
       }
     const others = d
       .all()
-      .filter((other) => !skip.has(other.id) && !objects.some((o) => o.id === other.id))
+      .filter(
+        (other) => other.type !== 'flow' && !skip.has(other.id) && !objects.some((o) => o.id === other.id),
+      )
       .map((o) => ({
         o,
         parts: this.placementParts.call({ doc: d, runtimePhysical: () => runtime }, [o], true),
@@ -763,10 +779,26 @@ export class EditorSession extends DocumentOperations {
     if (this.transaction) {
       this.ghost = this.transaction.preview;
       this.valid = this.ghost?.valid !== false;
-      this.tip = this.ghost?.reason || 'Preview · Apply or Cancel';
+      this.tip = this.ghost?.reason || '';
       this.syncUI();
       return;
     }
+    // In repeat mode the previous drop is now occupied. Wait for a new aim
+    // before previewing the next piece there.
+    if (
+      tool === 'place' &&
+      this.lastStamp &&
+      this.pointer &&
+      Math.hypot(this.pointer.x - this.lastStamp.x, this.pointer.y - this.lastStamp.y) < 2 &&
+      !this.placementHit
+    ) {
+      this.valid = false;
+      this.tip = '';
+      this.ghost = null;
+      this.syncUI();
+      return;
+    }
+    this.lastStamp = null;
     const planned = tool === 'place' && t ? this.plan(t) : null;
     const placementKey = planned?.length
       ? JSON.stringify(
@@ -890,7 +922,7 @@ export class EditorSession extends DocumentOperations {
   primary() {
     if (this.panel) return;
     if (this.state.phase === 'test') return this.gameRuntime.testShot?.();
-    if (this.transaction) return this.apply();
+    if (this.transaction) return;
     this.update();
     const t = this.target;
     if (['select', 'move', 'rotate', 'scale'].includes(this.state.tool)) {
@@ -899,13 +931,20 @@ export class EditorSession extends DocumentOperations {
         if (this.multiSelect)
           for (const id of ids) this.selected.has(id) ? this.selected.delete(id) : this.selected.add(id);
         else this.selected = new Set(ids);
-      } else this.selected.clear();
+      } else {
+        this.selected.clear();
+        this.multiSelect = false;
+      }
+      this.showDetails = this.precision = false;
       this.state.tool = this.selected.size ? 'move' : 'select';
       this.previewKey = '';
       this.update();
       return;
     }
-    if (!this.valid) return;
+    if (!this.valid) {
+      if (this.state.tool === 'place') this.placementHit = null;
+      return;
+    }
     if (this.state.tool === 'place') {
       if (this.item.type === 'buildingFootprint') {
         if (!this.footprintStart) {
@@ -921,7 +960,7 @@ export class EditorSession extends DocumentOperations {
           this.selected = new Set(objects.map((o) => o.id));
           this.footprintStart = null;
           this.placementHit = null;
-          this.selectTool();
+          this.selectTool('move');
         }
         return;
       }
@@ -938,7 +977,14 @@ export class EditorSession extends DocumentOperations {
           return;
         this.roadPoints.push({ x: p.x, z: p.z });
       } else {
-        this.commands.execute(new AddManyCommand(this.doc, this.ghost.objects));
+        const objects = this.ghost.objects;
+        if (!objects.length || !this.commands.execute(new AddManyCommand(this.doc, objects))) return;
+        if (this.repeatPlacement && this.pointer) this.lastStamp = { ...this.pointer };
+        if (!this.repeatPlacement) {
+          this.placementHit = null;
+          this.selected = new Set(objects.map((o) => o.id));
+          return this.selectTool('move');
+        }
       }
       this.placementHit = null;
     } else this.stroke(t.x, t.z);
@@ -991,7 +1037,7 @@ export class EditorSession extends DocumentOperations {
     this.roadEditingId = null;
     this.roadPoints = [];
     this.selected = new Set([o.id]);
-    this.selectTool();
+    this.selectTool('move');
   }
   minimumBrushRadius() {
     if (!this.doc) return 2;
@@ -1156,41 +1202,28 @@ export class EditorSession extends DocumentOperations {
     });
     if (!changed) this.toast('This ground is protected or at its safe limit');
   }
-  beginTransform(copy = false) {
+  beginTransform() {
     if (this.transaction) return true;
     const before = this.allSelected().map(clone);
-    if (copy) {
-      const parents = new Set(before.map((o) => o.id));
-      for (const ladder of this.doc.ladders)
-        if (parents.has(ladder.parentId) && !parents.has(ladder.id)) before.push(clone(ladder));
-    }
     if (!before.length) return false;
-    if (!copy && before.some((o) => o.type === 'ladder' && o.parentId)) {
+    if (before.some((o) => o.type === 'ladder' && o.parentId && !this.selected.has(o.parentId))) {
       this.toast('Detach the ladder in Properties before moving it');
       return false;
     }
-    let after = clone(before);
-    if (copy) {
-      const ids = new Map(after.map((o) => [o.id, uid(o.type)])),
-        groups = new Map();
-      for (const o of after) {
-        o.id = ids.get(o.id);
-        if (o.groupId) {
-          if (!groups.has(o.groupId)) groups.set(o.groupId, uid('group'));
-          o.groupId = groups.get(o.groupId);
-        }
-        if (o.parentId) o.parentId = ids.get(o.parentId) || null;
-      }
-    }
-    this.transaction = {
-      before: copy ? [] : before,
-      source: before,
-      after,
-      copy,
-      preview: null,
-    };
-    this.previewTransform(after);
+    this.transaction = { before, after: clone(before), preview: null };
     return true;
+  }
+  dragSelection(dx, dz) {
+    const t = this.transaction;
+    if (!t) return;
+    const center = this.groupCenter(t.before);
+    const p = this.snapPoint(center.x + dx, center.z + dz, this.selected);
+    const x = p.x - center.x,
+      z = p.z - center.z;
+    if (x === t.dx && z === t.dz) return;
+    t.dx = x;
+    t.dz = z;
+    this.previewTransform(t.before.map((o) => ({ ...o, x: o.x + x, z: o.z + z })));
   }
   previewTransform(objects) {
     if (!this.transaction) return;
@@ -1209,6 +1242,7 @@ export class EditorSession extends DocumentOperations {
       else if (axis === 'x' || axis === 'z') o[axis] += delta;
     }
     this.previewTransform(objects);
+    this.finishTransform();
   }
   turn(delta) {
     if (this.state.tool === 'place' && !this.transaction) {
@@ -1230,6 +1264,7 @@ export class EditorSession extends DocumentOperations {
       if ('yaw' in o) o.yaw = (o.yaw + delta + 360) % 360;
     }
     this.previewTransform(objects);
+    this.finishTransform();
   }
   scale(factor) {
     if (
@@ -1241,27 +1276,29 @@ export class EditorSession extends DocumentOperations {
     for (const o of objects)
       for (const key of ['w', 'd', 'h', 'rise']) if (key in o) o[key] = clamp(o[key] * factor, 0.2, 80);
     this.previewTransform(objects);
+    this.finishTransform();
   }
   duplicateSelected() {
     if (!this.ready()) return;
-    this.beginTransform(true);
-    this.state.tool = 'move';
-    this.toast('Copy preview · move it, then Apply');
+    const objects = this.allSelected().map(clone);
+    if (!objects.length) return;
+    const center = this.groupCenter(objects);
+    const parents = new Set(objects.map((o) => o.id));
+    for (const l of this.doc.ladders) if (parents.has(l.parentId) && !parents.has(l.id)) objects.push(clone(l));
+    for (const o of objects) {
+      o.x -= center.x;
+      o.z -= center.z;
+    }
+    this.choose({ type: 'prefab', label: 'Copy', clipboard: { objects } });
   }
-  apply() {
+  finishTransform() {
     const t = this.transaction;
     if (!t) return;
-    if (!t.preview?.valid) {
-      this.toast(t.preview?.reason || 'Cannot apply this edit');
-      return;
-    }
     this.transaction = null;
-    const after = t.preview.objects;
-    this.commands.execute(
-      t.copy ? new AddManyCommand(this.doc, after) : new PatchCommand(this.doc, t.before, after, 'Transform'),
-    );
-    this.selected = new Set(after.map((o) => o.id));
     this.previewKey = '';
+    if (t.preview?.valid) {
+      this.commands.execute(new PatchCommand(this.doc, t.before, t.preview.objects, 'Transform'));
+    } else if (t.preview?.reason) this.toast(t.preview.reason);
     this.update();
   }
   cancel() {
@@ -1286,6 +1323,11 @@ export class EditorSession extends DocumentOperations {
       this.placementHit = null;
       this.previewKey = '';
       this.update();
+      return;
+    }
+    if (this.showDetails) {
+      this.showDetails = false;
+      this.syncUI();
       return;
     }
     if (this.selected.size) this.selected.clear();
@@ -1366,7 +1408,7 @@ export class EditorSession extends DocumentOperations {
       return;
     }
     if (
-      this.panel &&
+      (this.panel || this.showDetails) &&
       (id === 'close' || id.startsWith('ui:') || id.startsWith('text:') || id.startsWith('value:'))
     )
       return this.onUIAction(id);
@@ -1377,7 +1419,21 @@ export class EditorSession extends DocumentOperations {
     }
     if (id === 'cancel') return this.cancel();
     if (this.state.phase === 'test' && !['playtest', 'build', 'place', 'menu'].includes(id)) return;
-    if (id === 'place' || id === 'apply') return this.primary();
+    if (id === 'edit' && this.selected.size && !this.transaction) {
+      this.showDetails = !this.showDetails;
+      this.precision = false;
+      return this.syncUI();
+    }
+    if (id === 'precision') {
+      this.showDetails = false;
+      this.precision = !this.precision;
+      return this.syncUI();
+    }
+    if (id === 'repeat') {
+      this.repeatPlacement = !this.repeatPlacement;
+      return this.syncUI();
+    }
+    if (id === 'place') return this.primary();
     if (id === 'overview') return this.switchView();
     if (id === 'playtest' || id === 'build') return this.toggleTest();
     if (id === 'undo' || id === 'redo') {
@@ -1402,12 +1458,18 @@ export class EditorSession extends DocumentOperations {
     if (id === 'select' || id === 'done') return this.selectTool();
     if (['move', 'rotate-tool', 'scale-tool'].includes(id))
       return this.selectTool({ move: 'move', 'rotate-tool': 'rotate', 'scale-tool': 'scale' }[id]);
-    if (id === 'rotate' || id === 'turn-right') {
+    if (this.transaction) return;
+    if (id === 'rotate' || id === 'turn-right' || id === 'turn-left') {
       if (this.state.tool === 'place' && !['building', 'prop', 'elevation', 'prefab'].includes(this.item?.type))
         return;
-      return this.turn(this.snapConfig.angle);
+      if (
+        this.state.tool !== 'place' &&
+        this.selected.size <= 1 &&
+        !this.allSelected().some((o) => 'rot' in o || 'yaw' in o)
+      )
+        return;
+      return this.turn((id === 'turn-left' ? -1 : 1) * this.snapConfig.angle);
     }
-    if (id === 'turn-left') return this.turn(-this.snapConfig.angle);
     if (id === 'scale-up' || id === 'scale-down') return this.scale(id === 'scale-up' ? 1.1 : 1 / 1.1);
     if (id === 'raise-object' || id === 'lower-object') return this.nudge('y', id === 'raise-object' ? 1 : -1);
     if (id.startsWith('nudge:')) {
@@ -1443,6 +1505,12 @@ export class EditorSession extends DocumentOperations {
     activeBrush.radius = Math.max(activeBrush.radius, this.minimumBrushRadius());
     return {
       mapName: this.doc?.meta.name,
+      details:
+        !this.panel && this.showDetails && selected.length && !this.transaction ? this.propertyItems?.() : null,
+      repeat: this.repeatPlacement,
+      precision: this.precision,
+      cursor: this.controllerAiming && s.phase === 'edit' ? this.padCursor : null,
+      intro: performance.now() < this.showHintUntil && !this.commands.undoStack.length,
       angle: this.snapConfig.angle,
       touch: globalThis.navigator?.maxTouchPoints > 0,
       saveLabel: this.draftLabel?.(),
@@ -1470,7 +1538,7 @@ export class EditorSession extends DocumentOperations {
         s.phase === 'test'
           ? 'TEST · Game controls'
           : this.transaction
-            ? 'PREVIEW · Apply or Cancel'
+            ? 'Moving'
             : s.tool === 'place' && ['road', 'roadcurve'].includes(this.item?.type)
               ? 'ROAD'
               : s.tool.toUpperCase(),
@@ -1485,7 +1553,7 @@ export class EditorSession extends DocumentOperations {
       placing: s.tool === 'place',
       valid: this.valid,
       primary: this.transaction
-        ? 'Apply'
+        ? 'Release'
         : s.tool === 'place'
           ? 'Place'
           : s.tool === 'terrain'
