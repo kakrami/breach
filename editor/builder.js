@@ -1,7 +1,7 @@
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.10.1';
-import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.10.1';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.10.1';
-import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.10.1';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.11.0';
+import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.11.0';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.11.0';
+import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.11.0';
 export function installBuilderSystem({
   widgetsSystem,
   builderSystem,
@@ -109,8 +109,8 @@ export function installBuilderSystem({
     try {
       const [ready, editor, scene] = await Promise.all([
         graphicsSystem.ensureThreeEngine(),
-        import('../map-builder.js?v=4.10.1'),
-        import('../editor-scene.js?v=4.10.1'),
+        import('../map-builder.js?v=4.11.0'),
+        import('../editor-scene.js?v=4.11.0'),
       ]);
       if (!canOpenBuilder() || room !== sessionSystem.currentRoom) return;
       if (!ready)
@@ -235,7 +235,7 @@ export function installBuilderSystem({
       parts = candidate.parts,
       previewScene = new graphicsSystem.THREE.Scene(),
       group = new graphicsSystem.THREE.Group();
-    previewScene.background = new graphicsSystem.THREE.Color(0x253137);
+    previewScene.background = null;
     previewScene.add(group);
     previewScene.add(new graphicsSystem.THREE.AmbientLight(0xffffff, 3));
     previewScene.add(new graphicsSystem.THREE.HemisphereLight(0xffffff, 0x555566, 2));
@@ -323,7 +323,7 @@ export function installBuilderSystem({
     const bytes = new Uint8Array(192 * 144 * 4);
     try {
       graphicsSystem.renderer.setRenderTarget(target);
-      graphicsSystem.renderer.setClearColor(0x253137, 1);
+      graphicsSystem.renderer.setClearColor(0x000000, 0);
       graphicsSystem.renderer.clear();
       graphicsSystem.renderer.render(previewScene, cam);
       graphicsSystem.renderer.readRenderTargetPixels(target, 0, 0, 192, 144, bytes);

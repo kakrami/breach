@@ -1,5 +1,5 @@
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.10.1';
-import { durations, targets } from './benchmark.js?v=4.10.1';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.11.0';
+import { durations, targets } from './benchmark.js?v=4.11.0';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -19,53 +19,12 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.10.1';
-import { INFECTION } from './infection-rules.js?v=4.10.1';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.10.1';
-import { retainedMatchPresentation } from './match-results.js?v=4.10.1';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.10.1';
-const paths = new Map();
-const icons = {
-  aimMark: 'M12 2v6m0 8v6M2 12h6m8 0h6',
-  back: 'M20 12H4m7-7-7 7 7 7',
-  arrow: 'M3 12h18M13 4l8 8-8 8',
-  next: 'M8 4l8 8-8 8',
-  prev: 'M16 4l-8 8 8 8',
-  down: 'M5 9l7 7 7-7',
-  close: 'M5 5l14 14M19 5L5 19',
-  settings: 'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',
-  room: 'M3 4h18v16H3zM8 9h8M8 14h4',
-  builder: 'M12 2l10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',
-  kit: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18M9 10v5h6v-5',
-  user: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
-  players: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M16 4q7 4 0 8m1 2q5 1 5 7',
-  bot: 'M3 7h18v13H3zM12 7V3M8 12v3m8-3v3',
-  copy: 'M8 8h13v13H8zM4 16H3V3h13v2',
-  check: 'M3 12l6 6L21 5',
-  exit: 'M10 3H3v18h7M8 12h13m-6-6 6 6-6 6',
-  swap: 'M3 7h17l-5-5m6 15H4l5 5',
-  play: 'M6 3l14 9-14 9z',
-  invite: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M19 5v8m-4-4h8',
-  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
-  gear: 'M12 2l9 5v10l-9 5-9-5V7zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
-  wordmark:
-    'M1 1H49L57 9V32L50 38L58 45V68L49 77H1ZM19 16V31H39V16ZM19 46V62H40V46ZM64 1H113L121 9V40L111 49L124 77H104L92 50H82V77H64ZM82 16V35H103V16ZM129 1H181V17H147V31H176L170 46H147V61H181V77H129ZM185 77L204 1H233L252 77H233L230 62H207L204 77ZM210 47H227L219 12ZM257 10L266 1H306L314 9V28H296V17H275V61H296V50H314V69L306 77H266L257 68ZM321 1H339V30H357V1H375V77H357V46H339V77H321Z',
-};
-function artPath(key) {
-  if (typeof Path2D === 'undefined' || !icons[key]) return null;
-  if (!paths.has(key)) paths.set(key, new Path2D(icons[key]));
-  return paths.get(key);
-}
-const T = {
-  bg: '#0a1015',
-  panel: '#19252e',
-  line: '#31424e',
-  accent: '#d0ff43',
-  text: '#edf0e8',
-  muted: '#a1b4c0',
-  blue: '#98c9db',
-  red: '#eb927e',
-};
+} from './game-config.js?v=4.11.0';
+import { INFECTION } from './infection-rules.js?v=4.11.0';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.11.0';
+import { retainedMatchPresentation } from './match-results.js?v=4.11.0';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.11.0';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.11.0';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -1280,16 +1239,8 @@ export function createGameMenu({ ui, adapter, preview }) {
         }
       selectionRail(railKey, items, selected, x + (arrows ? 52 : 0), y, room, h, paint, cols);
     }
-    function glyph(key, x, y, size = 20, color = T.text) {
-      const path = artPath(key);
-      if (!path) return;
-      ctx.save();
-      ctx.translate(x - size / 2, y - size / 2);
-      ctx.scale(size / 24, size / 24);
-      ctx.lineWidth = 1.9;
-      ctx.strokeStyle = color;
-      ctx.stroke(path);
-      ctx.restore();
+    function glyph(...args) {
+      menuGlyph(ctx, ...args);
     }
     function command(
       id,
@@ -3522,20 +3473,6 @@ export function createGameMenu({ ui, adapter, preview }) {
     return true;
   }
 
-  function drawBrand(c, x, y, width) {
-    const path = artPath('wordmark');
-    c.save();
-    c.translate(x, y);
-    c.scale(width / 375, width / 375);
-    c.fillStyle = T.text;
-    if (path) c.fill(path, 'evenodd');
-    else {
-      c.font = '700 72px "Breach Display", sans-serif';
-      c.textBaseline = 'top';
-      c.fillText('BREACH', 0, 0, 375);
-    }
-    c.restore();
-  }
   function draw({
     context,
     viewport,

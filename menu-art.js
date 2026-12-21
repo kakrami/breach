@@ -1,0 +1,90 @@
+// Shared artwork for the front end, lobby and map editor.
+const paths = new Map();
+const icons = {
+  aimMark: 'M12 2v6m0 8v6M2 12h6m8 0h6',
+  back: 'M20 12H4m7-7-7 7 7 7',
+  arrow: 'M3 12h18M13 4l8 8-8 8',
+  next: 'M8 4l8 8-8 8',
+  prev: 'M16 4l-8 8 8 8',
+  down: 'M5 9l7 7 7-7',
+  close: 'M5 5l14 14M19 5L5 19',
+  settings: 'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',
+  room: 'M3 4h18v16H3zM8 9h8M8 14h4',
+  builder: 'M12 2l10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',
+  kit: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18M9 10v5h6v-5',
+  user: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+  players: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M16 4q7 4 0 8m1 2q5 1 5 7',
+  bot: 'M3 7h18v13H3zM12 7V3M8 12v3m8-3v3',
+  copy: 'M8 8h13v13H8zM4 16H3V3h13v2',
+  check: 'M3 12l6 6L21 5',
+  exit: 'M10 3H3v18h7M8 12h13m-6-6 6 6-6 6',
+  swap: 'M3 7h17l-5-5m6 15H4l5 5',
+  play: 'M6 3l14 9-14 9z',
+  invite: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M19 5v8m-4-4h8',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+  gear: 'M12 2l9 5v10l-9 5-9-5V7zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  menu: 'M3 5h18M3 12h13M3 19h18',
+  undo: 'M9 4l-6 6 6 6M3 10h11a7 7 0 0 1 7 7v3',
+  redo: 'M15 4l6 6-6 6M21 10H10a7 7 0 0 0-7 7v3',
+  save: 'M4 3h13l4 4v14H3V3zM8 3v6h8V3M8 21v-8h8v8',
+  verify: 'M9 5h11M9 12h11M9 19h11M2 4l2 2 3-4M2 11l2 2 3-4M2 18l2 2 3-4',
+  cube: 'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10',
+  terrain: 'M2 19l8-15 5 9 3-5 5 11zM7 10l3 2 2-3',
+  select: 'M5 3l15 10-7 1-4 7z',
+  multi: 'M4 11V4h7M4 16v4h5M16 4h4v5M11 11h10v10H11z',
+  snap: 'M4 3h5v10a3 3 0 0 0 6 0V3h5v10a8 8 0 0 1-16 0zM4 8h5M15 8h5',
+  fit: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M9 9h6v6H9z',
+  top: 'M3 3h18v18H3zM12 3v18M3 12h18',
+  pen: 'M4 15L16 3l5 5L9 20l-6 1zM13 6l5 5',
+  weather:
+    'M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+  paint: 'M3 4h15v6H3zM18 7h3v6h-9v3M10 16h4v6h-4z',
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3l-1 1v2m0 2v2',
+  publish: 'M12 16V3M5 10l7-7 7 7M3 15v6h18v-6',
+  delete: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  move: 'M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4',
+  turn: 'M4 9a9 9 0 1 1 0 7M4 3v6h6',
+  warning: 'M12 3L2 21h20zM12 9v6m0 2v2',
+  wordmark:
+    'M1 1H49L57 9V32L50 38L58 45V68L49 77H1ZM19 16V31H39V16ZM19 46V62H40V46ZM64 1H113L121 9V40L111 49L124 77H104L92 50H82V77H64ZM82 16V35H103V16ZM129 1H181V17H147V31H176L170 46H147V61H181V77H129ZM185 77L204 1H233L252 77H233L230 62H207L204 77ZM210 47H227L219 12ZM257 10L266 1H306L314 9V28H296V17H275V61H296V50H314V69L306 77H266L257 68ZM321 1H339V30H357V1H375V77H357V46H339V77H321Z',
+};
+function artPath(key) {
+  if (typeof Path2D === 'undefined' || !icons[key]) return null;
+  if (!paths.has(key)) paths.set(key, new Path2D(icons[key]));
+  return paths.get(key);
+}
+export const T = {
+  bg: '#0a1015',
+  panel: '#19252e',
+  line: '#31424e',
+  accent: '#d0ff43',
+  text: '#edf0e8',
+  muted: '#a1b4c0',
+  blue: '#98c9db',
+  red: '#eb927e',
+};
+export function drawBrand(c, x, y, width) {
+  const path = artPath('wordmark');
+  c.save();
+  c.translate(x, y);
+  c.scale(width / 375, width / 375);
+  c.fillStyle = T.text;
+  if (path) c.fill(path, 'evenodd');
+  else {
+    c.font = '700 72px "Breach Display", sans-serif';
+    c.textBaseline = 'top';
+    c.fillText('BREACH', 0, 0, 375);
+  }
+  c.restore();
+}
+export function menuGlyph(ctx, key, x, y, size = 20, color = T.text) {
+  const path = artPath(key);
+  if (!path) return;
+  ctx.save();
+  ctx.translate(x - size / 2, y - size / 2);
+  ctx.scale(size / 24, size / 24);
+  ctx.lineWidth = 1.9;
+  ctx.strokeStyle = color;
+  ctx.stroke(path);
+  ctx.restore();
+}
