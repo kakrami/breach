@@ -1,4 +1,4 @@
-import { createTraversalPlan, traversalPose } from './movement-model.js?v=4.14.21';
+import { createTraversalPlan, traversalPose } from './movement-model.js?v=4.14.22';
 
 const TRAVERSE_PROBE = 1.65;
 const VAULT_MAX_RISE = 1.1;
@@ -23,6 +23,12 @@ const MANTLE_ROLES = new Set([
   'overpass',
   'box',
   'crate',
+  'woodenCrate',
+  'supplyCase',
+  'lowwall',
+  'ochreWall',
+  'plasterWall',
+  'stoneTrim',
   'pipe',
   'tank',
   'shed',
