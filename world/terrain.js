@@ -1,9 +1,9 @@
-import { finishCover, dressPlants } from './field-art.js?v=4.14.12';
-import { finishWalls } from './finish.js?v=4.14.12';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.12';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.12';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.12';
-import { ladderFrame } from '../movement-model.js?v=4.14.12';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.13';
+import { finishWalls } from './finish.js?v=4.14.13';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.13';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.13';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.13';
+import { ladderFrame } from '../movement-model.js?v=4.14.13';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -368,12 +368,19 @@ export function installTerrainSystem({
           sz: part.d,
           ry: authoredYaw(part.rot),
         });
-    if (elevationTransforms.length)
+    if (elevationTransforms.length) {
+      // Masonry map templates retain a matching stair/terrace finish when
+      // opened, edited, or uploaded as a custom map.
+      const masonry = (mapsSystem.worldGeometry.STATIC_BOXES || []).some(
+        (part) => part.kind === 'stoneArch' || part.kind === 'sandstonePillar',
+      );
       scenerySystem.addStaticInstancedMesh(
         unitBox,
-        scenerySystem.worldMat(0x68757c, 'concrete', 0.92, 0.03),
+        masonry ? scenerySystem.worldMat(0xc8ad86, 'stone', 0.96, 0)
+                : scenerySystem.worldMat(0x68757c, 'concrete', 0.92, 0.03),
         elevationTransforms,
       );
+    }
   }
   function addMarkersBatch(mat) {
     const transforms = [];

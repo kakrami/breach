@@ -1,11 +1,11 @@
-import { resolveLadderAttachment } from './movement-model.js?v=4.14.12';
-import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.12';
-import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.12';
-import { boxesOverlap } from './editor-spatial.js?v=4.14.12';
-import { safeTerrainBrush } from './safe-terrain.js?v=4.14.12';
-import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.12';
-import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.12';
-import { geometrySignature } from './geometry-contract.js?v=4.14.12';
+import { resolveLadderAttachment } from './movement-model.js?v=4.14.13';
+import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.13';
+import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.13';
+import { boxesOverlap } from './editor-spatial.js?v=4.14.13';
+import { safeTerrainBrush } from './safe-terrain.js?v=4.14.13';
+import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.13';
+import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.13';
+import { geometrySignature } from './geometry-contract.js?v=4.14.13';
 import {
   BUILDING_MATERIALS,
   BUILDING_ASSETS,
@@ -13,11 +13,11 @@ import {
   ELEVATION_ASSETS,
   resolveAsset,
   assetResizeMode,
-} from './object-catalog.js?v=4.14.12';
-import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.12';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.12';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.12';
-import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.12';
+} from './object-catalog.js?v=4.14.13';
+import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.13';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.13';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.13';
+import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.13';
 const DEFAULT_SPAWN_POLICY = {
   allowTeamFlip: true,
   minActorSeparation: 2.2,
@@ -521,7 +521,7 @@ const releaseTemplates = () =>
       { ...d, ...templateMetadata[id], naturals: d.naturalObstacles, flowNodes: d.combatFlowNodes },
     ]),
   ));
-const VERSION = '4.14.12';
+const VERSION = '4.14.13';
 const QUALITY_BASELINE = Object.freeze({
   spawnSlopeWarn: 0.45,
   roadGradeWarn: 0.22,
