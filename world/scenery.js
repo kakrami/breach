@@ -1,16 +1,17 @@
-import { addTreeLine } from './field-art.js?v=4.14.19';
-import { addMeadow } from './finish.js?v=4.14.19';
-import { createLabelPicker } from '../presentation.js?v=4.14.19';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.19';
-import { sunlight } from '../lighting.js?v=4.14.19';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.19';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.19';
-import { createMoonSky } from '../mod-environment.js?v=4.14.19';
-import { gameModSpec } from '../game-config.js?v=4.14.19';
+import { addTreeLine } from './field-art.js?v=4.14.20';
+import { addMeadow } from './finish.js?v=4.14.20';
+import { createLabelPicker } from '../presentation.js?v=4.14.20';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.20';
+import { sunlight } from '../lighting.js?v=4.14.20';
+import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.20';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.20';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.20';
+import { createMoonSky } from '../mod-environment.js?v=4.14.20';
+import { gameModSpec } from '../game-config.js?v=4.14.20';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.14.19';
+} from '../authored-world-geometry.js?v=4.14.20';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -34,7 +35,7 @@ export function installScenerySystem({
   terrainSystem,
   rewardEffectsSystem,
 }) {
-  let worldTextureLoader, groundLight, sunField, panorama, scree;
+  let worldTextureLoader, groundLight, sunField, panorama, scree, shelterLight;
   function landscapeTexture(file, wrap) {
     worldTextureLoader ||= new graphicsSystem.THREE.TextureLoader();
     const t = worldTextureLoader.load('textures/' + file);
@@ -334,11 +335,14 @@ export function installScenerySystem({
     terrainSystem.addLaddersBatch();
     const markerMat = worldMat(depot ? 0x303a40 : 0x49606f, 'paintedMetal', 0.78, 0.15);
     if (!yard && !rig) terrainSystem.addMarkersBatch(markerMat);
+    shelterLight?.map.dispose();
+    shelterLight = interiorLight(graphicsSystem.THREE,bakeInteriorLight(mapsSystem.worldGeometry.STATIC_BOXES || [],mapsSystem.terrainHeight,mapsSystem.TERRAIN_SIZE/2));
     const lit = new Set();
     graphicsSystem.worldRoot.traverse((node) => {
       const mat = node.material;
       if (!mat?.isMeshStandardMaterial || lit.has(mat)) return;
       lit.add(mat);
+      shelterLight?.attach(mat);
       effectsSystem.sceneLight.attach(mat);
     });
     minimapSystem.minimapStaticCache = null;
