@@ -1,6 +1,6 @@
-import { EDITOR_ITEMS } from './editor-library.js?v=4.14.16';
+import { EDITOR_ITEMS } from './editor-library.js?v=4.14.17';
 // Canvas panel descriptions and commands. No DOM controls or browser prompts.
-import { assetResizeMode, BUILDING_MATERIALS, ARCHITECTURAL_PROP_MIN } from './object-catalog.js?v=4.14.16';
+import { assetResizeMode, BUILDING_MATERIALS, ARCHITECTURAL_PROP_MIN } from './object-catalog.js?v=4.14.17';
 import {
   CATALOG,
   MATERIALS,
@@ -14,7 +14,7 @@ import {
   clone,
   uid,
   clamp,
-} from './builder-model.js?v=4.14.16';
+} from './builder-model.js?v=4.14.17';
 export function createBuilderPanels({ editor: e, save, publish, exit, restore }) {
   let screen = null,
     history = [],
@@ -264,7 +264,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
           if (o.type !== 'road' && assetResizeMode(o) === 'parametric')
             for (const [key, label, min, max, step] of [
               ['w', 'Width', o.type === 'building' ? 8 : o.type === 'prop' ? ARCHITECTURAL_PROP_MIN : 2, 80, 0.05],
-              ['d', 'Depth', o.type === 'building' ? 6 : o.type === 'prop' ? ARCHITECTURAL_PROP_MIN : 2, 80, 0.05],
+              ['d', 'Depth', o.type === 'building' ? 6 : o.type === 'prop' ? ARCHITECTURAL_PROP_MIN : o.kind === 'stairs' ? .75 : 2, 80, 0.05],
               ['h', 'Height', 0.2, 40, 0.05],
               ['lean', 'Top offset', -8, 8, 0.05],
               ['opening', 'Opening width ratio', 0.35, 0.95, 0.01],

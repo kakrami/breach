@@ -1,11 +1,11 @@
-import { resolveLadderAttachment } from './movement-model.js?v=4.14.16';
-import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.16';
-import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.16';
-import { boxesOverlap } from './editor-spatial.js?v=4.14.16';
-import { safeTerrainBrush } from './safe-terrain.js?v=4.14.16';
-import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.16';
-import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.16';
-import { geometrySignature } from './geometry-contract.js?v=4.14.16';
+import { resolveLadderAttachment } from './movement-model.js?v=4.14.17';
+import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.17';
+import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.17';
+import { boxesOverlap } from './editor-spatial.js?v=4.14.17';
+import { safeTerrainBrush } from './safe-terrain.js?v=4.14.17';
+import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.17';
+import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.17';
+import { geometrySignature } from './geometry-contract.js?v=4.14.17';
 import {
   BUILDING_MATERIALS,
   BUILDING_ASSETS,
@@ -13,11 +13,11 @@ import {
   ELEVATION_ASSETS,
   resolveAsset,
   assetResizeMode,
-} from './object-catalog.js?v=4.14.16';
-import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.16';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.16';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.16';
-import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.16';
+} from './object-catalog.js?v=4.14.17';
+import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.17';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.17';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.17';
+import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.17';
 const DEFAULT_SPAWN_POLICY = {
   allowTeamFlip: true,
   minActorSeparation: 2.2,
@@ -521,7 +521,7 @@ const releaseTemplates = () =>
       { ...d, ...templateMetadata[id], naturals: d.naturalObstacles, flowNodes: d.combatFlowNodes },
     ]),
   ));
-const VERSION = '4.14.16';
+const VERSION = '4.14.17';
 const QUALITY_BASELINE = Object.freeze({
   spawnSlopeWarn: 0.45,
   roadGradeWarn: 0.22,
@@ -1155,7 +1155,7 @@ class MapDocument {
       x: num(o.x),
       z: num(o.z),
       w: clamp(num(o.w, d.w), 2, 80),
-      d: clamp(num(o.d, d.d), 2, 100),
+      d: clamp(num(o.d, d.d), kind==='stairs' ? .75 : 2, 100),
       rise: clamp(num(o.rise, d.rise), 0.2, 24),
       ...(kind === 'stairs' ? {steps: Number.isFinite(+o.steps) ? clamp(Math.round(+o.steps),1,64) : Math.max(4,Math.ceil(clamp(num(o.rise,d.rise),0.2,24)/.34))} : {}),
       rot: normalizeRot(o.rot),
@@ -1374,7 +1374,7 @@ class ModelRules {
       o.yOffset = clamp(num(o.yOffset), -12, 30);
     } else if (o.type === 'elevation') {
       o.w = clamp(num(o.w, 8), 2, 80);
-      o.d = clamp(num(o.d, 10), 2, 100);
+      o.d = clamp(num(o.d, 10), o.kind==='stairs' ? .75 : 2, 100);
       o.rise = clamp(num(o.rise, 3), 0.2, 24);
       if(o.kind==='stairs' && o.steps!=null)o.steps=clamp(Math.round(num(o.steps,4)),1,64);
       o.yOffset = clamp(num(o.yOffset), -8, 20);

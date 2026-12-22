@@ -1,5 +1,5 @@
-import { cleanRoadPath } from './road-path.js?v=4.14.16';
-import { resolveAsset, AUTHORED_PROP_LIMIT, ARCHITECTURAL_PROP_MIN, exactArchitecturalBase } from './object-catalog.js?v=4.14.16';
+import { cleanRoadPath } from './road-path.js?v=4.14.17';
+import { resolveAsset, AUTHORED_PROP_LIMIT, ARCHITECTURAL_PROP_MIN, exactArchitecturalBase } from './object-catalog.js?v=4.14.17';
 const finite = (v, f = 0) => (Number.isFinite(Number(v)) ? Number(v) : f);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const text = (v, max = 64, f = '') =>
@@ -205,7 +205,7 @@ export function sanitizeUploadedMapDefinition(raw) {
       x: clamp(finite(o?.x), -arena, arena),
       z: clamp(finite(o?.z), -arena, arena),
       w: clamp(finite(o?.w, 8), 2, 80),
-      d: clamp(finite(o?.d, 10), 2, 100),
+      d: clamp(finite(o?.d, 10), o.kind==='stairs' ? .75 : 2, 100),
       rise: clamp(finite(o?.rise, 3), 0.2, 24),
       ...(o.kind === 'stairs' && Number.isFinite(+o.steps) ? {steps: Math.round(clamp(finite(o.steps),1,64))} : {}),
       rot: rot(o?.rot),

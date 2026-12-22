@@ -1,8 +1,8 @@
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.16';
-import { resolveLadderAttachment, ladderPathClear, legacyLadderAttachment } from './movement-model.js?v=4.14.16';
-import { supportProfile as canonicalSupportProfile, supportWeight } from './terrain-support.js?v=4.14.16';
-import { roadSegments } from './road-path.js?v=4.14.16';
-import { resolveAsset, ARCHITECTURAL_PROP_MIN, exactArchitecturalBase } from './object-catalog.js?v=4.14.16';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.17';
+import { resolveLadderAttachment, ladderPathClear, legacyLadderAttachment } from './movement-model.js?v=4.14.17';
+import { supportProfile as canonicalSupportProfile, supportWeight } from './terrain-support.js?v=4.14.17';
+import { roadSegments } from './road-path.js?v=4.14.17';
+import { resolveAsset, ARCHITECTURAL_PROP_MIN, exactArchitecturalBase } from './object-catalog.js?v=4.14.17';
 const finite = (v, f = 0) => (Number.isFinite(Number(v)) ? Number(v) : f);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clampNumber = (v, a, b, f) => clamp(finite(v, f), a, b);
@@ -230,7 +230,7 @@ function sanitizeElevation(list) {
       x: finite(o?.x),
       z: finite(o?.z),
       w: clampNumber(o?.w, 2, 80, 8),
-      d: clampNumber(o?.d, 2, 100, 10),
+      d: clampNumber(o?.d, o.kind==='stairs' ? .75 : 2, 100, 10),
       rise: clampNumber(o?.rise, 0.2, 24, 3),
       ...(o.kind === 'stairs' && Number.isFinite(+o.steps) ? {steps: Math.round(clampNumber(o.steps,1,64,4))} : {}),
       rot: normalizeRot(o?.rot),
