@@ -1,11 +1,13 @@
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.13.0';
-import { durations, targets } from './benchmark.js?v=4.13.0';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.0';
+import { durations, targets } from './benchmark.js?v=4.14.0';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
  */
 import {
   APP_VERSION,
+  OFFICIAL_MAP_ORDER,
+  mapSpec,
   WEAPON_SPECS,
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
@@ -19,12 +21,12 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.13.0';
-import { INFECTION } from './infection-rules.js?v=4.13.0';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.13.0';
-import { retainedMatchPresentation } from './match-results.js?v=4.13.0';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.13.0';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.13.0';
+} from './game-config.js?v=4.14.0';
+import { INFECTION } from './infection-rules.js?v=4.14.0';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.0';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.0';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.0';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.0';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -2679,8 +2681,8 @@ export function createGameMenu({ ui, adapter, preview }) {
         },
         'maps-',
       );
-      const items = mine ? S.maps : ['highlands', 'depot', 'yard', 'rig'];
-      const count = mine && small ? 3 : 4,
+      const items = mine ? S.maps : OFFICIAL_MAP_ORDER;
+      const count = mine ? (small ? 3 : 4) : (full >= 560 ? OFFICIAL_MAP_ORDER.length : 4),
         start = pages('maps', items.length, count, pad + free - 144, fy);
       const cw = (full + 6) / count;
       items.slice(start, start + count).forEach((item, i) => {
@@ -2717,7 +2719,7 @@ export function createGameMenu({ ui, adapter, preview }) {
             glyph('check', x + 21, top + 21, 18, T.bg);
           }
           text(
-            item === 'moon' ? 'LUNAR OUTPOST' : item.toUpperCase(),
+            mapSpec(item).name,
             x + 8,
             end - 34,
             small ? 15 : 19,
@@ -2741,7 +2743,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       });
       if (mine && !items.length)
         text(S.mapsLoading ? 'Loading…' : 'No saved maps', pad, top + 14, 18, muted, full);
-      if (!mine || items.length <= count)
+      if (items.length <= count)
         b('new-map', 'Create map   ↗', pad + free - 142, fy, 142, () => adapter.actions.newMap());
       else
         b('new-map', '+', pad + free - 198, fy, 48, () => adapter.actions.newMap(), {

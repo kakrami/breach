@@ -1,16 +1,16 @@
-import { addTreeLine } from './field-art.js?v=4.13.0';
-import { addMeadow } from './finish.js?v=4.13.0';
-import { createLabelPicker } from '../presentation.js?v=4.13.0';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.13.0';
-import { sunlight } from '../lighting.js?v=4.13.0';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.13.0';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.13.0';
-import { createMoonSky } from '../mod-environment.js?v=4.13.0';
-import { gameModSpec } from '../game-config.js?v=4.13.0';
+import { addTreeLine } from './field-art.js?v=4.14.0';
+import { addMeadow } from './finish.js?v=4.14.0';
+import { createLabelPicker } from '../presentation.js?v=4.14.0';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.0';
+import { sunlight } from '../lighting.js?v=4.14.0';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.0';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.0';
+import { createMoonSky } from '../mod-environment.js?v=4.14.0';
+import { gameModSpec } from '../game-config.js?v=4.14.0';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.13.0';
+} from '../authored-world-geometry.js?v=4.14.0';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -154,7 +154,7 @@ export function installScenerySystem({
       yard = mapsSystem.currentMapId === 'yard',
       rig = mapsSystem.currentMapId === 'rig',
       custom =
-        mapsSystem.currentMapId === 'custom-map' &&
+        (mapsSystem.currentMapId === 'custom-map' || mapsSystem.currentMapId === 'switchback') &&
         mapsSystem.authoredEnvironment &&
         Object.keys(mapsSystem.authoredEnvironment).length;
     let sky = moon ? 0x02040b : rig ? 0xb9a27f : yard ? 0x7e878d : depot ? 0x89979d : 0x9acde6,
