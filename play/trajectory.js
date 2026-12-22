@@ -1,5 +1,5 @@
-import { modGravity, TACTICAL_GRAVITY, equipmentCollisionRadius } from '../game-config.js?v=4.14.15';
-import { createProjectileCollisionGrid } from '../collision-grid.js?v=4.14.15';
+import { modGravity, TACTICAL_GRAVITY, equipmentCollisionRadius } from '../game-config.js?v=4.14.16';
+import { createProjectileCollisionGrid } from '../collision-grid.js?v=4.14.16';
 export function installTrajectorySystem({
   mapsSystem,
   graphicsSystem,

@@ -1,23 +1,23 @@
-import { resolveLadderAttachment } from './movement-model.js?v=4.14.15';
-import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.15';
-import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.15';
-import { boxesOverlap } from './editor-spatial.js?v=4.14.15';
-import { safeTerrainBrush } from './safe-terrain.js?v=4.14.15';
-import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.15';
-import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.15';
-import { geometrySignature } from './geometry-contract.js?v=4.14.15';
+import { resolveLadderAttachment } from './movement-model.js?v=4.14.16';
+import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.16';
+import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.16';
+import { boxesOverlap } from './editor-spatial.js?v=4.14.16';
+import { safeTerrainBrush } from './safe-terrain.js?v=4.14.16';
+import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.16';
+import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.16';
+import { geometrySignature } from './geometry-contract.js?v=4.14.16';
 import {
   BUILDING_MATERIALS,
   BUILDING_ASSETS,
-  PROP_ASSETS, ARCHITECTURAL_PROP_MIN,
+  PROP_ASSETS, ARCHITECTURAL_PROP_MIN, exactArchitecturalBase,
   ELEVATION_ASSETS,
   resolveAsset,
   assetResizeMode,
-} from './object-catalog.js?v=4.14.15';
-import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.15';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.15';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.15';
-import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.15';
+} from './object-catalog.js?v=4.14.16';
+import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.16';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.16';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.16';
+import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.16';
 const DEFAULT_SPAWN_POLICY = {
   allowTeamFlip: true,
   minActorSeparation: 2.2,
@@ -521,7 +521,7 @@ const releaseTemplates = () =>
       { ...d, ...templateMetadata[id], naturals: d.naturalObstacles, flowNodes: d.combatFlowNodes },
     ]),
   ));
-const VERSION = '4.14.15';
+const VERSION = '4.14.16';
 const QUALITY_BASELINE = Object.freeze({
   spawnSlopeWarn: 0.45,
   roadGradeWarn: 0.22,
@@ -594,6 +594,8 @@ const COLORS = {
   crosswalk: '#d9d6c2',
   building: '#aeb7bd',
   crate: '#8d6b4b',
+  woodenCrate: '#8d6b4b',
+  supplyCase: '#687258',
   barrier: '#707b83',
   lowwall: '#87929a',
   pillar: '#79838a',
@@ -743,6 +745,7 @@ const MATERIALS = {
   mud: { label: 'Mud', color: '#5f4c3d' },
   rock: { label: 'Rock', color: '#696a65' },
   snow: { label: 'Snow', color: '#d9e1e2' },
+  sandstone: { label: 'Sandstone paving', color: '#b49b7a' },
 };
 const MATERIAL_KEYS = Object.keys(MATERIALS);
 const ENV_PRESETS = {
@@ -885,6 +888,10 @@ class EnvironmentRules {
     } else if (key === 'rock') {
       shade += n3 * 0.18 + n2 * 0.07;
       add = [2, 2, 0];
+    } else if (key === 'sandstone') {
+      shade += n2 * 0.07;
+      const gx = Math.abs((((x % 1.6) + 1.6) % 1.6) - .8), gz = Math.abs((((z % .8) + .8) % .8) - .4);
+      if (gx > .77 || gz > .37) shade -= .14;
     } else if (key === 'snow') {
       shade += n1 * 0.035 + n2 * 0.02;
       add = [2, 5, 9];
@@ -1128,6 +1135,7 @@ class MapDocument {
       w: clamp(num(o.w, d.w), ARCHITECTURAL_PROP_MIN, 80),
       d: clamp(num(o.d, d.d), ARCHITECTURAL_PROP_MIN, 80),
       h: clamp(num(o.h, d.h), 0.2, 40),
+      ...(exactArchitecturalBase(o) ? {exactBase:true} : {}),
       ...(kind==='slopedWall' ? {lean:clamp(num(o.lean,1),-8,8)} : {}),
       ...(kind==='stoneArch' ? {opening:clamp(num(o.opening,.72),.35,.95),spring:clamp(num(o.spring,.66),.25,.86),crown:clamp(num(o.crown,.22),.05,.50)} : {}),
       rot: normalizeRot(o.rot),
@@ -2901,7 +2909,7 @@ class RuntimeCompiler {
           'h',
           'r',
           'base',
-          'rise', 'steps', 'opening', 'spring', 'crown',
+          'rise', 'steps', 'opening', 'spring', 'crown', 'exactBase',
           'rot',
           'yOffset',
           'yaw',

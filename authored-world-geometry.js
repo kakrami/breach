@@ -1,8 +1,8 @@
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.15';
-import { resolveLadderAttachment, ladderPathClear, legacyLadderAttachment } from './movement-model.js?v=4.14.15';
-import { supportProfile as canonicalSupportProfile, supportWeight } from './terrain-support.js?v=4.14.15';
-import { roadSegments } from './road-path.js?v=4.14.15';
-import { resolveAsset, ARCHITECTURAL_PROP_MIN } from './object-catalog.js?v=4.14.15';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.16';
+import { resolveLadderAttachment, ladderPathClear, legacyLadderAttachment } from './movement-model.js?v=4.14.16';
+import { supportProfile as canonicalSupportProfile, supportWeight } from './terrain-support.js?v=4.14.16';
+import { roadSegments } from './road-path.js?v=4.14.16';
+import { resolveAsset, ARCHITECTURAL_PROP_MIN, exactArchitecturalBase } from './object-catalog.js?v=4.14.16';
 const finite = (v, f = 0) => (Number.isFinite(Number(v)) ? Number(v) : f);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clampNumber = (v, a, b, f) => clamp(finite(v, f), a, b);
@@ -112,6 +112,7 @@ function sanitizeStaticBoxes(list) {
       rot: normalizeRot(o?.rot),
       yOffset: clampNumber(o?.yOffset, -12, 30, 0),
       kind: canonicalPropKind(o?.kind),
+      ...(exactArchitecturalBase(o) ? {exactBase:true} : {}),
       ...(o.kind==='slopedWall' ? {lean:clampNumber(o.lean,-8,8,1)} : {}),
       ...(o.kind==='stoneArch' ? { opening:clampNumber(o.opening,.35,.95,.72), spring:clampNumber(o.spring,.25,.86,.66), crown:clampNumber(o.crown,.05,.50,.22) } : {}),
     }));
@@ -206,7 +207,7 @@ function sanitizeAuthoredMaterials(raw, arena) {
   return Object.freeze({
     size,
     extent,
-    values: Object.freeze(values.map((v) => Math.max(0, Math.min(8, Math.round(finite(v, 0)))))),
+    values: Object.freeze(values.map((v) => Math.max(0, Math.min(9, Math.round(finite(v, 0)))))),
   });
 }
 function sampleAuthoredMaterial(surface, x, z) {
@@ -554,7 +555,7 @@ export function createAuthoredWorldGeometry(def = {}) {
       parts = [];
     const toWorld = (lx, lz) => worldPoint(o, lx, lz);
     const groundedBottom = (shape, bottom) =>
-      Math.abs(o.yOffset) < 0.05 && Math.abs(bottom - base) < 0.001
+      !exactArchitecturalBase(o) && Math.abs(o.yOffset) < 0.05 && Math.abs(bottom - base) < 0.001
         ? Math.min(bottom, canonicalSupportProfile(shape, terrainHeight).min - 0.02)
         : bottom;
     const addBox = (role, lx, lz, w, d, bottomY, topY, flags = {}) => {

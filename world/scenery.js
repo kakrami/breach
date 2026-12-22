@@ -1,16 +1,16 @@
-import { addTreeLine } from './field-art.js?v=4.14.15';
-import { addMeadow } from './finish.js?v=4.14.15';
-import { createLabelPicker } from '../presentation.js?v=4.14.15';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.15';
-import { sunlight } from '../lighting.js?v=4.14.15';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.15';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.15';
-import { createMoonSky } from '../mod-environment.js?v=4.14.15';
-import { gameModSpec } from '../game-config.js?v=4.14.15';
+import { addTreeLine } from './field-art.js?v=4.14.16';
+import { addMeadow } from './finish.js?v=4.14.16';
+import { createLabelPicker } from '../presentation.js?v=4.14.16';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.16';
+import { sunlight } from '../lighting.js?v=4.14.16';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.16';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.16';
+import { createMoonSky } from '../mod-environment.js?v=4.14.16';
+import { gameModSpec } from '../game-config.js?v=4.14.16';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.14.15';
+} from '../authored-world-geometry.js?v=4.14.16';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -195,7 +195,8 @@ export function installScenerySystem({
         ? 0.55
         : Math.max(0.65, 2.25 * (0.55 + Math.max(0, Number(e.sunElevation) || 0) / 120));
       hemiColor = night ? 0x889bc2 : overcast ? 0xd5e1e4 : 0xdaf4ff;
-      groundColor = night ? 0x283044 : 0x52604c;
+      const warmMasonry=(mapsSystem.worldGeometry?.STATIC_BOXES||[]).some(o=>o.kind==='ochreWall'||o.kind==='stoneArch');
+      groundColor = night ? 0x283044 : warmMasonry ? 0xa88f73 : 0x52604c;
       sunColor = night ? 0xc9d8eb : Number(e.sunElevation) < 20 ? 0xffbe73 : 0xffedbe;
       if (graphicsSystem.worldSunLight) {
         const az = ((Number(e.sunAzimuth) || 0) * Math.PI) / 180,
@@ -366,7 +367,7 @@ export function installScenerySystem({
       segments = mapsSystem.TERRAIN_SEGMENTS,
       geo = new graphicsSystem.THREE.PlaneGeometry(size, size, segments, segments),
       pos = geo.attributes.position,
-      colors = [];
+      colors = [], groundMaterials = [];
     const theme = mapsSystem.worldGeometry.TERRAIN_THEME || mapsSystem.currentMapId,
       moon = theme === 'moon',
       depot = theme === 'depot',
@@ -388,7 +389,7 @@ export function installScenerySystem({
         moon ? 0xb4b6ba : rig ? 0xc0a77c : yard ? 0x858888 : depot ? 0x8b8375 : 0x9a9586,
       ),
       materialPalette = [
-        0x6c7b62, 0x557947, 0x80664a, 0xb79b6b, 0x777a76, 0x858b8c, 0x5f4c3d, 0x696a65, 0xd9e1e2,
+        0x6c7b62, 0x557947, 0x80664a, 0xb79b6b, 0x777a76, 0x858b8c, 0x5f4c3d, 0x696a65, 0xd9e1e2, 0xb49b7a,
       ];
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
@@ -396,8 +397,10 @@ export function installScenerySystem({
         h = mapsSystem.terrainHeight(x, z);
       pos.setZ(i, h);
       let color;
+      let materialCode = 0;
       if (customMaterials) {
-        const code = Math.max(0, Math.min(8, Math.round(mapsSystem.groundMaterialCode(x, z) || 0)));
+        const code = Math.max(0, Math.min(9, Math.round(mapsSystem.groundMaterialCode(x, z) || 0)));
+        materialCode = code;
         if (code) {
           color = new graphicsSystem.THREE.Color(materialPalette[code]);
           const noise = 0.94 + (Math.sin(x * 1.73 + z * 2.91) + Math.cos(x * 0.57 - z * 1.31)) * 0.025;
@@ -427,8 +430,10 @@ export function installScenerySystem({
         color.multiplyScalar(1.07 + zone * 0.15);
       }
       colors.push(color.r, color.g, color.b);
+      groundMaterials.push(materialCode === 9 ? 1 : 0);
     }
     geo.setAttribute('color', new graphicsSystem.THREE.Float32BufferAttribute(colors, 3));
+    geo.setAttribute('sandstone', new graphicsSystem.THREE.Float32BufferAttribute(groundMaterials, 1));
     geo.computeVertexNormals();
     const terrainTexture = makeTerrainTexture(),
       mat = new graphicsSystem.THREE.MeshStandardMaterial({
@@ -445,6 +450,26 @@ export function installScenerySystem({
         ? (scree ??= landscapeTexture('scree.webp', true))
         : null,
     );
+    if (groundMaterials.includes(1)) {
+      const previous = mat.onBeforeCompile, cache = mat.customProgramCacheKey();
+      mat.customProgramCacheKey = () => cache + '-sandstone-paving-v1';
+      mat.onBeforeCompile = function(shader, ...args) {
+        previous.call(this, shader, ...args);
+        shader.vertexShader = 'attribute float sandstone; varying float vSandstone; varying vec2 vPaving;\n' +
+          shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvSandstone=sandstone;vPaving=(modelMatrix*vec4(transformed,1.)).xz;');
+        shader.fragmentShader = 'varying float vSandstone; varying vec2 vPaving;\n' +
+          shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+            vec2 p=vPaving/vec2(1.24,.82);
+            p.x+=mod(floor(p.y),2.)*.5;
+            vec2 tile=floor(p), q=fract(p);
+            float grain=fract(sin(dot(tile,vec2(127.1,311.7)))*43758.5453);
+            float edge=min(min(q.x,1.-q.x),min(q.y,1.-q.y));
+            float joint=smoothstep(.006,.025,edge);
+            float paving=mix(.73,.91+grain*.17,joint);
+            diffuseColor.rgb*=mix(1.,paving,smoothstep(.38,.62,vSandstone));
+          `);
+      };
+    }
     ground.receiveShadow = !identitySystem.isTouch;
     scenerySystem.terrain = ground;
     graphicsSystem.worldRoot.add(ground);
@@ -563,7 +588,7 @@ export function installScenerySystem({
         x.lineTo(x0 + rand() * 3 - 1, y0 + rand() * 3);
         x.stroke();
       }
-    } else {
+    } else if (!customMaterials) {
       x.globalAlpha = depot ? 0.28 : 0.22;
       x.strokeStyle = depot ? '#575d5b' : '#758064';
       x.lineWidth = 1;

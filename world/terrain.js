@@ -1,9 +1,9 @@
-import { finishCover, dressPlants } from './field-art.js?v=4.14.15';
-import { finishWalls } from './finish.js?v=4.14.15';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.15';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.15';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.15';
-import { ladderFrame } from '../movement-model.js?v=4.14.15';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.16';
+import { finishWalls } from './finish.js?v=4.14.16';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.16';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.16';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.16';
+import { ladderFrame } from '../movement-model.js?v=4.14.16';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -63,7 +63,7 @@ export function installTerrainSystem({
   }
   function authoredPropRole(role) {
     const r = String(role || '');
-    if (['plasterWall', 'blueGate', 'stoneTrim', 'woodShutter', 'ochreWall', 'fabricCanopy', 'wallLantern'].includes(r)) return r;
+    if (['plasterWall', 'blueGate', 'stoneTrim', 'woodShutter', 'ochreWall', 'fabricCanopy', 'wallLantern', 'woodenCrate','supplyCase'].includes(r)) return r;
     if (r.includes('Wheel')) return 'wheel';
     if (r.startsWith('burntCar') || r.startsWith('burntBus'))
       return r.includes('Cabin') || r.includes('Upper') ? 'vehicleUpper' : 'vehicleBody';
@@ -86,11 +86,11 @@ export function installTerrainSystem({
   function authoredPropMaterials() {
     return {
       wallLantern: scenerySystem.worldMat(0xffdfa5, null, 0.8, 0, { emissive: 0x704622, emissiveIntensity: 1.35 }),
-      ochreWall: scenerySystem.worldMat(0xe6c69b, 'plaster', 0.96, 0),
+      ochreWall: scenerySystem.worldMat(0xf4e1cc, 'plaster', 0.96, 0),
       fabricCanopy: scenerySystem.worldMat(0x667d87, 'sandbag', 1, 0),
-      stoneTrim: scenerySystem.worldMat(0xd8ba91, 'stone', 0.96, 0),
-      woodShutter: scenerySystem.worldMat(0x6d5239, 'wood', 0.9, 0),
-      plasterWall: scenerySystem.worldMat(0xf3d6b1, 'plaster', 0.96, 0),
+      stoneTrim: scenerySystem.worldMat(0xe5d5be, 'stone', 0.96, 0),
+      woodShutter: scenerySystem.worldMat(0xa89076, 'wood', 0.9, 0),
+      plasterWall: scenerySystem.worldMat(0xfff0df, 'plaster', 0.96, 0),
       blueGate: scenerySystem.worldMat(0x356279, 'wood', 0.86, 0),
       wheel: new graphicsSystem.THREE.MeshStandardMaterial({
         color: 0x111213,
@@ -104,6 +104,8 @@ export function installTerrainSystem({
       sandbag: scenerySystem.worldMat(0x8b7753, 'sandbag', 1, 0),
       brokenWall: scenerySystem.worldMat(0x8e8a80, 'concrete', 0.98, 0),
       crate: scenerySystem.worldMat(0x755437, 'wood', 0.96, 0),
+      woodenCrate: scenerySystem.worldMat(0xffffff, 'wood',.96,0),
+      supplyCase: scenerySystem.worldMat(0xffffff, 'paintedMetal',.92,.05),
       pipe: scenerySystem.worldMat(0x6d665d, 'rustedMetal', 0.76, 0.18),
       tank: scenerySystem.worldMat(0x82755f, 'rustedMetal', 0.8, 0.12),
       shed: scenerySystem.worldMat(0x765744, 'corrugatedMetal', 0.88, 0.08),
@@ -119,9 +121,20 @@ export function installTerrainSystem({
     const parts = mapsSystem.worldGeometry?.STATIC_PARTS;
     if (!Array.isArray(parts) || !parts.length) return false;
     const unitBox = new graphicsSystem.THREE.BoxGeometry(1, 1, 1),
+      architecturalBox = unitBox.clone(),
       unitRound = new graphicsSystem.THREE.CylinderGeometry(1, 1, 1, COVER.round.sides),
       boxGroups = new Map(),
       roundGroups = new Map(), inclinedGroups = new Map(), archGroups = new Map();
+    // Architectural faces have continuous light and material across separately
+    // editable modules. The generic cover gradient is appropriate for crates,
+    // but makes every horizontal masonry segment look like a separate block.
+    const architecturalRoles = new Set(['plasterWall','ochreWall','stoneTrim','woodShutter','blueGate']);
+    const flatTint = geometry => {
+      const colors = new Float32Array(geometry.getAttribute('position').count * 3).fill(1);
+      geometry.setAttribute('color', new graphicsSystem.THREE.Float32BufferAttribute(colors, 3));
+      return geometry;
+    };
+    flatTint(architecturalBox);
     const roleKey = authoredPropRole,
       materials = authoredPropMaterials();
     const push = (map, key, t) => {
@@ -167,7 +180,7 @@ export function installTerrainSystem({
     }
     for (const [key, transforms] of boxGroups) {
       const batch = scenerySystem.addStaticInstancedMesh(
-        unitBox,
+        architecturalRoles.has(key) ? architecturalBox : unitBox,
         materials[key] || materials.default,
         transforms,
       );
@@ -182,7 +195,7 @@ export function installTerrainSystem({
       shape.closePath();
       const geo=new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false,curveSegments:1});
       geo.translate(0,0,-.5);geo.computeBoundingBox();geo.computeBoundingSphere();
-      const batch=scenerySystem.addStaticInstancedMesh(geo,materials.stoneTrim,transforms);
+      const batch=scenerySystem.addStaticInstancedMesh(flatTint(geo),materials.stoneTrim,transforms);
       finishCover(T,batch,'stoneTrim');
     }
     for(const [ratio,transforms] of inclinedGroups){
@@ -190,7 +203,7 @@ export function installTerrainSystem({
       const pos=geo.getAttribute('position');
       for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)+pos.getY(i)*ratio);
       pos.needsUpdate=true; geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
-      const batch=scenerySystem.addStaticInstancedMesh(geo,materials.stoneTrim,transforms);
+      const batch=scenerySystem.addStaticInstancedMesh(flatTint(geo),materials.stoneTrim,transforms);
       finishCover(graphicsSystem.THREE,batch,'stoneTrim');
     }
     for (const [key, transforms] of roundGroups)

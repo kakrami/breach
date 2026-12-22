@@ -194,10 +194,49 @@ export function finishCover(T, batch, key) {
     }
     return;
   }
-  if (key === 'plasterWall' || key === 'stoneTrim' || key === 'ochreWall') {
-    // Project architecture in world space: no restarted courses, stretched
-    // mortar at joins, or inconsistent texture density on extruded arches.
-    mat.customProgramCacheKey = () => 'breach-architectural-world-uv-v2';
+  if (['plasterWall','stoneTrim','ochreWall','woodShutter','blueGate'].includes(key)) {
+    // Map modular architecture onto continuous world coordinates. Stone courses
+    // retain their scale and grain rather than repeating on every wall segment.
+    const stone=key==='ochreWall'||key==='stoneTrim', wood=key==='woodShutter'||key==='blueGate';
+    const variant=wood?'timber':stone?(key==='stoneTrim'?'cut-stone':'rough-stone'):'stucco';
+    mat.map=paint(T,'architecture-'+variant,512,512,(c,r)=>{
+      const base=wood?[151,120,87]:stone?[200,177,143]:[226,207,178];
+      c.fillStyle='rgb('+base.join(',')+')';c.fillRect(0,0,512,512);
+      const color=(k)=>'rgb('+base.map(v=>Math.max(0,Math.min(255,Math.round(v*k)))).join(',')+')';
+      if(stone){
+        const rows=8;
+        for(let y=0;y<rows;y++)for(let x=-1;x<4;x++){
+          const h=512/rows,w=128,xx=x*w+(y%2)*w/2,yy=y*h;
+          c.fillStyle=color(.87+r()*.22);c.fillRect(xx+1.5,yy+1.5,w-3,h-3);
+          c.strokeStyle='rgba(62,43,29,.27)';c.lineWidth=2;c.strokeRect(xx+1,yy+1,w-2,h-2);
+          c.strokeStyle='rgba(255,237,194,.24)';c.beginPath();c.moveTo(xx+2,yy+h-2);c.lineTo(xx+2,yy+2);c.lineTo(xx+w-2,yy+2);c.stroke();
+          for(let i=0;i<38;i++){
+            c.fillStyle=r()>.48?'rgba(255,242,214,.12)':'rgba(67,52,39,.11)';
+            c.fillRect(xx+4+r()*(w-12),yy+4+r()*(h-9),1+r()*12,.5+r()*2);
+          }
+        }
+      }else if(wood){
+        for(let i=0;i<8;i++){
+          const xx=i*64;c.fillStyle=color(.78+r()*.28);c.fillRect(xx+1,0,62,512);
+          c.fillStyle='rgba(31,21,17,.34)';c.fillRect(xx,0,2,512);
+          for(let j=0;j<95;j++){
+            c.fillStyle=r()>.5?'rgba(242,207,165,.16)':'rgba(43,30,22,.17)';
+            c.fillRect(xx+3+r()*58,r()*512,.5+r()*1.6,4+r()*90);
+          }
+        }
+        for(const yy of [97,415]){
+          c.fillStyle='rgba(38,30,26,.68)';c.fillRect(0,yy,512,10);
+          for(let xx=18;xx<512;xx+=64){c.fillStyle='#a18e72';c.fillRect(xx,yy+3,3,3);}
+        }
+      }else{
+        for(let i=0;i<2200;i++){
+          c.fillStyle=r()>.46?'rgba(255,244,222,.075)':'rgba(84,69,54,.06)';
+          c.fillRect(r()*512,r()*512,.6+r()*9,.7+r()*6);
+        }
+      }
+    });
+    // All pieces use the same anchor, including door fills and bevels.
+    mat.customProgramCacheKey = () => 'breach-architectural-world-uv-v3-'+variant;
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>',
       `#include <uv_vertex>
@@ -210,9 +249,34 @@ export function finishCover(T, batch, key) {
         vec2 tangent=normalize(vec2(n.z,-n.x));
         worldUv=vec2(dot(p.xz,tangent),p.y);
       }
-      vMapUv=worldUv*.52;
+      vMapUv=worldUv*${wood?'.48':'.25'};
       #endif`);
     };
+    return;
+  }
+  if(key==='woodenCrate'||key==='supplyCase'){
+    const wood=key==='woodenCrate';
+    mat.map=paint(T,key,512,512,(c,r)=>{
+      const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+      rect(0,0,512,512,wood?'#82694c':'#686c58');
+      if(wood){
+        for(let x=0;x<512;x+=64){
+          const v=Math.floor(117+r()*37);rect(x+2,0,60,512,`rgb(${v},${v-25},${v-47})`);
+          for(let k=0;k<120;k++)rect(x+3+r()*57,r()*512,1+r()*1.6,4+r()*82,r()>.5?'#e8c49a24':'#3b261923');
+        }
+        const beam=(x,y,w,h)=>{
+          rect(x,y,w,h,'#997e59');rect(x+3,y+3,w-6,h-6,'#ad9067');rect(x+3,y+3,w-6,2,'#dcc09a');
+        };
+        c.save();c.translate(256,256);c.rotate(-Math.PI/4);beam(-24,-370,48,740);c.restore();
+        beam(0,0,512,37);beam(0,475,512,37);beam(0,0,37,512);beam(475,0,37,512);
+      }else{
+        rect(12,14,488,484,'#777c61');rect(19,21,474,470,'#889075');
+        for(const x of [44,222,400]){rect(x,55,69,402,'#505743');rect(x+6,59,56,392,'#999b80');rect(x+13,66,38,377,'#6b735a');}
+        for(const y of [16,463]){rect(0,y,512,33,'#474d40');rect(0,y,512,3,'#a7a78d');}
+        for(const x of [94,384]){rect(x,28,34,41,'#353c32');rect(x+5,31,24,32,'#828978');}
+      }
+      for(let k=0;k<1800;k++)rect(r()*512,r()*512,.5+r()*3,.5+r()*3,r()>.5?'#ffffff10':'#17160f12');
+    });
     return;
   }
   const wood = key === 'crate';
