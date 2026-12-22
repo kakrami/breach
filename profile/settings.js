@@ -1,6 +1,6 @@
-import { readButtons } from '../touch-layout.js?v=4.14.18';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.18';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.18';
+import { readButtons } from '../touch-layout.js?v=4.14.19';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.19';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.19';
 export function installSettingsSystem({
   preferencesSystem,
   graphicsSystem,
