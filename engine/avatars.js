@@ -1,16 +1,17 @@
-import { syncFlash } from '../muzzle.js?v=4.14.22';
-import { recoil } from '../carry.js?v=4.14.22';
-import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.22';
-import { advanceDrive } from '../locomotion.js?v=4.14.22';
-import { poseOperator } from '../operator.js?v=4.14.22';
-import { gaitStep } from '../game-feel.js?v=4.14.22';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.22';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.22';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.22';
-import { actorScale } from '../actor-rules.js?v=4.14.22';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.22';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.22';
-import { traversalPose } from '../movement-model.js?v=4.14.22';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.23';
+import { syncFlash } from '../muzzle.js?v=4.14.23';
+import { recoil } from '../carry.js?v=4.14.23';
+import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.23';
+import { advanceDrive } from '../locomotion.js?v=4.14.23';
+import { poseOperator } from '../operator.js?v=4.14.23';
+import { gaitStep } from '../game-feel.js?v=4.14.23';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.23';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.23';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.23';
+import { actorScale } from '../actor-rules.js?v=4.14.23';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.23';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.23';
+import { traversalPose } from '../movement-model.js?v=4.14.23';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,
@@ -74,6 +75,8 @@ export function installAvatarsSystem({
       empty: actor ? pose?.empty : r.ammo[r.weapon] === 0,
       air,
       special: !actor && !!(r.traversal || r.ladder),
+      climbing: !actor && r.traversal ? traversalPresentation(r.traversal,
+        traversalPose(r.traversal,now-snapshotSystem.currentRemoteViewDelayMs()).progress) : null,
       pitch: actor?.pitch ?? r.renderPitch ?? 0,
       zombie: actor ? !!actor.zombie : r.zombie,
       dead: actor ? actor.dead : r.hp <= 0,
@@ -286,13 +289,13 @@ export function installAvatarsSystem({
         }
         if (traversing) {
           const p = traversalPoseNow.progress,
-            wave = Math.sin(Math.PI * p);
-          r.armL.rotation.x = -1.55 - wave * 0.35;
-          r.armR.rotation.x = -1.55 - wave * 0.35;
+            pose = traversalPresentation(r.traversal,p);
+          r.armL.rotation.x = -0.65 - pose.reach*1.22;
+          r.armR.rotation.x = -0.65 - pose.reach*1.22;
           r.armL.rotation.z = -0.24;
           r.armR.rotation.z = 0.24;
-          r.legL.rotation.x = 0.48 * wave;
-          r.legR.rotation.x = -0.3 * wave;
+          r.legL.rotation.x = 0.48 * pose.knee;
+          r.legR.rotation.x = -0.3 * pose.knee;
         }
         if (laddering) {
           const phase = (now * 0.01) % (Math.PI * 2),

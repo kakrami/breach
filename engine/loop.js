@@ -1,8 +1,9 @@
-import { movementClock } from '../character-motion.js?v=4.14.22';
-import { advanceDrive } from '../locomotion.js?v=4.14.22';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.22';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.22';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.22';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.23';
+import { movementClock } from '../character-motion.js?v=4.14.23';
+import { advanceDrive } from '../locomotion.js?v=4.14.23';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.23';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.23';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.23';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -324,7 +325,7 @@ export function installLoopSystem({
       viewY = movementSystem.updateViewVertical(dt),
       stanceEase = playerSystem.smoothstep01(movementSystem.crouchBlend),
       traversePose = traversalSystem.traversal ? traversalPose(traversalSystem.traversal, now) : null,
-      traverseWave = traversePose ? Math.sin(Math.PI * traversePose.progress) : 0;
+      traverseView = traversePose ? traversalPresentation(traversalSystem.traversal,traversePose.progress) : null;
     const stanceHeight = graphicsSystem.THREE.MathUtils.lerp(
       mapsSystem.PLAYER_HEIGHT,
       CROUCH_HEIGHT,
@@ -341,13 +342,8 @@ export function installLoopSystem({
       // from the previous free-movement frame must not shift the camera sideways
       // into a wall/window frame. Duck the first-person eye through the opening
       // and also respect the exact portal ceiling supplied by collision geometry.
-      const duck =
-        traversalSystem.traversal?.role === 'window'
-          ? 0.24
-          : traversalSystem.traversal?.mode === 'mantle'
-            ? 0.15
-            : 0.11;
-      cameraY -= duck * traverseWave;
+      const duck = traverseView.cameraDip * (avatarsSystem.reduceMotion?.matches ? .6 : 1);
+      cameraY -= duck;
       if (
         traversalSystem.traversal?.viewMaxY != null &&
         Number.isFinite(Number(traversalSystem.traversal.viewMaxY))
@@ -393,8 +389,8 @@ export function installLoopSystem({
         1.4,
       );
     graphicsSystem.camera.rotation.x = graphicsSystem.THREE.MathUtils.clamp(
-      (playerSystem.hp <= 0 ? deathPitch : livePitch) -
-        0.045 * traverseWave +
+      (playerSystem.hp <= 0 ? deathPitch : livePitch) +
+        (traverseView?.cameraPitch || 0) * (avatarsSystem.reduceMotion?.matches ? .25 : 1) +
         quakeFade * Math.sin(now * 0.057) * 0.028,
       -1.4,
       1.4,

@@ -1,7 +1,7 @@
 // Temporary objects use the same catalog/compiler and collision services as the map.
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.22';
-import { createAuthoredServerCollision } from './authored-server-collision.js?v=4.14.22';
-import { resolveLadderAttachment, ladderPathClear } from './movement-model.js?v=4.14.22';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.23';
+import { createAuthoredServerCollision } from './authored-server-collision.js?v=4.14.23';
+import { resolveLadderAttachment, ladderPathClear } from './movement-model.js?v=4.14.23';
 export function compileInfectionWorld(base, state = {}) {
   const props = (state.barricades || [])
     .filter((p) => p.hp > 0)

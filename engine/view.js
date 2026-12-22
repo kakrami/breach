@@ -1,12 +1,13 @@
-import { fadeFlash } from '../muzzle.js?v=4.14.22';
-import { reloadPose } from '../carry.js?v=4.14.22';
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.22';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.22';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.22';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.22';
-import { INFECTION } from '../infection-rules.js?v=4.14.22';
-import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.22';
-import { traversalPose } from '../movement-model.js?v=4.14.22';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.23';
+import { fadeFlash } from '../muzzle.js?v=4.14.23';
+import { reloadPose } from '../carry.js?v=4.14.23';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.23';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.23';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.23';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.23';
+import { INFECTION } from '../infection-rules.js?v=4.14.23';
+import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.23';
+import { traversalPose } from '../movement-model.js?v=4.14.23';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,
@@ -252,7 +253,8 @@ export function installViewSystem({
           ? traversalPose(traversalSystem.traversal, now)
           : null,
       traverseP = traversePoseNow ? traversePoseNow.progress : 0,
-      traverseCurve = traversePoseNow ? Math.sin(Math.PI * traverseP) : 0;
+      traversalPlan = traversePoseNow ? traversalSystem.traversal : null,
+      traverseCurve = traversalPlan ? traversalPresentation(traversalPlan, traverseP).lower : 0;
     const equipment = actor ? null : equipmentPose(combatSystem.combatAction, now, EQUIPMENT_THROW_COMMIT_MS);
     const equipmentLower = equipment?.weight || 0,
       mobilityLower = run * (1 - kickAds),
@@ -269,7 +271,7 @@ export function installViewSystem({
       kickLift -
       reloadPoseNow.drop -
       deathEase * 0.55 -
-      traverseCurve * 0.42 -
+      traverseCurve * 0.73 -
       mobilityLower * 0.082 -
       slideLower * 0.068 -
       equipmentLower * 0.3;
@@ -277,7 +279,7 @@ export function installViewSystem({
       motion.z +
       reloadPoseNow.z +
       deathEase * 0.18 +
-      traverseCurve * 0.16 +
+      traverseCurve * 0.10 +
       mobilityLower * 0.038 +
       slideLower * 0.045 +
       equipmentLower * 0.07;
@@ -631,43 +633,44 @@ export function installViewSystem({
       });
     }
     const traversalViewActive = !!traversePoseNow;
+    const traversalGunHidden = traversalViewActive && traverseCurve > .94;
     graphicsSystem.battleRifleGroup.visible =
-      !traversalViewActive && playerSystem.currentWeapon === 'battleRifle';
+      !traversalGunHidden && playerSystem.currentWeapon === 'battleRifle';
     graphicsSystem.sniperGroup.visible =
-      !traversalViewActive &&
+      !traversalGunHidden &&
       playerSystem.currentWeapon === 'sniper' &&
       !opticsSystem.sniperWeaponHiddenForScope();
     graphicsSystem.shotgunGroup.visible =
-      !traversalViewActive &&
+      !traversalGunHidden &&
       playerSystem.currentWeapon === 'shotgun' &&
       !opticsSystem.weaponHiddenForScope('shotgun');
     graphicsSystem.semiShotgunGroup.visible =
-      !traversalViewActive && playerSystem.currentWeapon === 'semiShotgun';
+      !traversalGunHidden && playerSystem.currentWeapon === 'semiShotgun';
     graphicsSystem.assaultGroup.visible =
-      !traversalViewActive &&
+      !traversalGunHidden &&
       playerSystem.currentWeapon === 'assault' &&
       !opticsSystem.weaponHiddenForScope('assault');
     graphicsSystem.umpGroup.visible =
-      !traversalViewActive &&
+      !traversalGunHidden &&
       playerSystem.currentWeapon === 'ump' &&
       !opticsSystem.weaponHiddenForScope('ump');
     graphicsSystem.machineGunGroup.visible =
-      !traversalViewActive &&
+      !traversalGunHidden &&
       playerSystem.currentWeapon === 'machineGun' &&
       !opticsSystem.weaponHiddenForScope('machineGun');
     graphicsSystem.grenadeLauncherGroup.visible =
-      !traversalViewActive && playerSystem.currentWeapon === 'grenadeLauncher';
+      !traversalGunHidden && playerSystem.currentWeapon === 'grenadeLauncher';
     graphicsSystem.rpgGroup.visible =
-      !traversalViewActive &&
+      !traversalGunHidden &&
       playerSystem.currentWeapon === 'rpg' &&
       !opticsSystem.weaponHiddenForScope('rpg');
-    graphicsSystem.pistolGroup.visible = !traversalViewActive && playerSystem.currentWeapon === 'pistol';
+    graphicsSystem.pistolGroup.visible = !traversalGunHidden && playerSystem.currentWeapon === 'pistol';
     if (graphicsSystem.akimboLeftGroup)
       graphicsSystem.akimboLeftGroup.visible =
-        !traversalViewActive && playerSystem.currentWeapon === 'akimbo1887';
+        !traversalGunHidden && playerSystem.currentWeapon === 'akimbo1887';
     if (graphicsSystem.akimboRightGroup)
       graphicsSystem.akimboRightGroup.visible =
-        !traversalViewActive && playerSystem.currentWeapon === 'akimbo1887';
+        !traversalGunHidden && playerSystem.currentWeapon === 'akimbo1887';
     if (reloadPoseNow.yaw) modelsSystem.activeFirstPersonWeaponGroup().rotation.y += reloadPoseNow.yaw;
     const shown = presentExchange(
       now,
@@ -687,6 +690,7 @@ export function installViewSystem({
       traversalViewActive || !shown,
       shown,
       equipment,
+      traversalPlan ? { plan: traversalPlan, progress: traverseP } : null,
     );
     if (
       replaysSystem.replayPlayback
@@ -711,13 +715,12 @@ export function installViewSystem({
     }
     if (graphicsSystem.mantleHands) {
       graphicsSystem.mantleHands.visible =
-        !!traversePoseNow || (infectionSystem.localInfected && playerSystem.hp > 0);
+        infectionSystem.localInfected && playerSystem.hp > 0;
       graphicsSystem.mantleHands.children.forEach((limb) => {
         if (limb.userData.claws) limb.userData.claws.visible = infectionSystem.localInfected;
       });
       if (infectionSystem.localInfected && !traversePoseNow) {
-        const gun = false,
-          age = now - infectionSystem.clawStrikeAt,
+        const age = now - infectionSystem.clawStrikeAt,
           windup = Number(INFECTION.clawWindupMs) || 200,
           strike = age >= 0 && age < windup ? -0.35 * (age / windup) : Math.max(0, 1 - (age - windup) / 400);
         graphicsSystem.mantleHands.position.set(0, -0.03, -strike * 0.15);
@@ -725,14 +728,14 @@ export function installViewSystem({
         graphicsSystem.mantleHands.children.forEach((limb) => {
           const side = limb.userData.side;
           limb.position.set(
-            gun ? (side > 0 ? 0.23 : 0.02) : side * (0.27 - strike * 0.1),
-            gun ? -0.34 : -0.27 + strike * 0.15,
-            gun ? (side > 0 ? -0.48 : -0.76) : -0.65,
+            side * (0.27 - strike * 0.1),
+            -0.27 + strike * 0.15,
+            -0.65,
           );
           limb.rotation.set(0, 0, side * 0.25);
         });
       }
-      if (traversePoseNow) {
+      if (traversePoseNow && infectionSystem.localInfected) {
         const reach = playerSystem.smoothstep01(Math.min(1, traverseP / 0.42)),
           pull = playerSystem.smoothstep01(Math.max(0, (traverseP - 0.42) / 0.58)),
           vault = traversalSystem.traversal?.mode === 'vault';

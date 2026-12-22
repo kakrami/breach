@@ -1,6 +1,6 @@
-import { headgear, fieldKit } from './operator-kit.js?v=4.14.22';
-import { handTransfer, placeWeapon } from './carry.js?v=4.14.22';
-import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=4.14.22';
+import { headgear, fieldKit } from './operator-kit.js?v=4.14.23';
+import { handTransfer, placeWeapon } from './carry.js?v=4.14.23';
+import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=4.14.23';
 // One indexed skin per operator. Cloth blends across the joints. All
 // operators using the same uniform and detail tier share immutable buffers.
 const cache = new Map();
@@ -942,6 +942,7 @@ export function poseOperator(
     action,
     air,
     special,
+    climbing = null,
     pitch,
     zombie,
     dead,
@@ -984,7 +985,7 @@ export function poseOperator(
   const base =
     0.876 -
     0.022 * settle -
-    0.474 * squat -
+    0.474 * squat - (climbing?.knee || 0) * .14 -
     (0.057 * weight + 0.049 * pace + 0.111 * landing) * (1 - 0.88 * squat) +
     lift;
   const height = Math.min(
@@ -1016,7 +1017,7 @@ export function poseOperator(
   b.armL.position.set(-0.231, 0.402 + 0.018 * ads, armed ? -0.043 - 0.036 * ads - 0.023 * loading : 0);
   b.armR.position.set(0.231, 0.402 + 0.022 * ads, armed ? -0.019 + 0.022 * kick : 0);
   b.head.position.set(0.034 * ads, 0.57 - 0.024 * ads - 0.01 * loading, -0.04 * ads - 0.014 * loading);
-  b.body.rotation.set(lean + (special ? -0.2 : 0), twist, bank, 'ZXY');
+  b.body.rotation.set(lean + (climbing ? -climbing.lean : special ? -0.2 : 0), twist, bank, 'ZXY');
   b.head.rotation.set(
     0.87 * elevation - 0.032 - 0.35 * loading - 0.032 * landing,
     0.035 * turn,
@@ -1046,10 +1047,11 @@ export function poseOperator(
     feetYaw - 0.105,
   );
   if (special) {
-    b.legL.rotation.x = 0.68 + climbL;
-    b.legR.rotation.x = 0.68 + climbR;
-    b.kneeL.rotation.x = -0.9 - climbL;
-    b.kneeR.rotation.x = -0.9 - climbR;
+    const bend = climbing ? climbing.knee : 1;
+    b.legL.rotation.x = 0.68*bend + climbL;
+    b.legR.rotation.x = 0.68*bend + climbR;
+    b.kneeL.rotation.x = -0.9*bend - climbL;
+    b.kneeR.rotation.x = -0.9*bend - climbR;
     b.footL.rotation.set(0.22, 0.12, 0);
     b.footR.rotation.set(0.22, -0.12, 0);
   }

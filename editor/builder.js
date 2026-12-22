@@ -1,7 +1,7 @@
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.22';
-import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.14.22';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.22';
-import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.14.22';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.23';
+import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.14.23';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.23';
+import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.14.23';
 export function installBuilderSystem({
   widgetsSystem,
   builderSystem,
@@ -109,8 +109,8 @@ export function installBuilderSystem({
     try {
       const [ready, editor, scene] = await Promise.all([
         graphicsSystem.ensureThreeEngine(),
-        import('../map-builder.js?v=4.14.22'),
-        import('../editor-scene.js?v=4.14.22'),
+        import('../map-builder.js?v=4.14.23'),
+        import('../editor-scene.js?v=4.14.23'),
       ]);
       if (!canOpenBuilder() || room !== sessionSystem.currentRoom) return;
       if (!ready)

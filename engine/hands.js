@@ -1,5 +1,6 @@
-import { handTransfer } from '../carry.js?v=4.14.22';
-import { createHands, createEquipmentToken } from '../operator.js?v=4.14.22';
+import { traversalGrip, traversalPresentation } from '../traversal-presentation.js?v=4.14.23';
+import { handTransfer } from '../carry.js?v=4.14.23';
+import { createHands, createEquipmentToken } from '../operator.js?v=4.14.23';
 export function installHandsSystem({
   replaysSystem,
   graphicsSystem,
@@ -66,7 +67,7 @@ export function installHandsSystem({
     mesh.scale.set(1, length, 1);
     mesh.quaternion.setFromUnitVectors(graphicsSystem.fpRigScratch.unitY, dir);
   }
-  function updateFirstPersonHandRig(now, reloading, reloadP, traversalViewActive, shown, equipment) {
+  function updateFirstPersonHandRig(now, reloading, reloadP, traversalViewActive, shown, equipment, traversal = null) {
     if (!graphicsSystem.firstPersonHands || !graphicsSystem.fpRigScratch) return;
     const uniform = rulesSystem.remoteUniformMeta(
       replaysSystem.replayPlayback?.actor?.team || sessionSystem.myTeam,
@@ -82,8 +83,8 @@ export function installHandsSystem({
         (replaysSystem.replayPlayback
           ? Number(replaysSystem.replayPlayback.actor?.hp) > 0 && !replaysSystem.replayPlayback.actor?.zombie
           : playerSystem.hp > 0 && !infectionSystem.localInfected) &&
-        !traversalViewActive &&
-        !scopedHidden;
+        (!traversalViewActive || !!traversal) &&
+        (!scopedHidden || !!traversal);
     graphicsSystem.firstPersonHands.visible = alive;
     if (!alive) {
       if (graphicsSystem.fpEquipmentProp) graphicsSystem.fpEquipmentProp.visible = false;
@@ -120,7 +121,17 @@ export function installHandsSystem({
       targetQ = graphicsSystem.fpRigScratch.q2;
     anchorPoseInCamera(leftAnchor, lp, lq);
     anchorPoseInCamera(rightAnchor, rp, rq);
-    if (reloading && reloadLeft) {
+    if (traversal) {
+      const { plan, progress } = traversal;
+      const blend = traversalPresentation(plan,progress).reach;
+      traversalGrip(graphicsSystem.THREE, graphicsSystem.camera, plan, progress, -1, targetP, targetQ);
+      lp.lerp(targetP,blend);
+      lq.slerp(targetQ,blend);
+      traversalGrip(graphicsSystem.THREE, graphicsSystem.camera, plan, progress, 1, targetP, targetQ);
+      rp.lerp(targetP,blend);
+      rq.slerp(targetQ,blend);
+    }
+    if (!traversal && reloading && reloadLeft) {
       const w = handTransfer(shown, reloadP, -1);
       if (w > 0 && anchorPoseInCamera(reloadLeft, targetP, targetQ)) {
         lp.lerp(targetP, w);
@@ -129,7 +140,7 @@ export function installHandsSystem({
         lq.slerp(targetQ, w);
       }
     }
-    if (reloading && reloadRight && shown !== 'battleRifle') {
+    if (!traversal && reloading && reloadRight && shown !== 'battleRifle') {
       const w = handTransfer(
         shown,
         reloadP,
@@ -142,7 +153,7 @@ export function installHandsSystem({
         rq.slerp(targetQ, w);
       }
     }
-    if (shown === 'battleRifle' && reloadRight) {
+    if (!traversal && shown === 'battleRifle' && reloadRight) {
       const cycle = graphicsSystem.battleRifleView.cycle || {
         hand: 0,
       };

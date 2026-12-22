@@ -5,7 +5,7 @@ import {
   ladderTopExitPoint,
   findLadderEntry,
   ladderClimbStep,
-} from '../movement-model.js?v=4.14.22';
+} from '../movement-model.js?v=4.14.23';
 export function installTraversalSystem({
   builderSystem,
   mapsSystem,
@@ -50,6 +50,10 @@ export function installTraversalSystem({
       endY: Number(m.endY) || 0,
       endZ: Number(m.endZ) || 0,
       peakY: Number(m.peakY) || Number(m.endY) || 0,
+      contactX: m.contactX != null && Number.isFinite(Number(m.contactX)) ? Number(m.contactX) : null,
+      contactY: m.contactY != null && Number.isFinite(Number(m.contactY)) ? Number(m.contactY) : null,
+      contactZ: m.contactZ != null && Number.isFinite(Number(m.contactZ)) ? Number(m.contactZ) : null,
+      approachDistance: Math.max(0, Number(m.approachDistance) || 0),
       durationMs,
       startedAt: performance.now() - Math.min(durationMs, elapsed),
       endGrounded: m.endGrounded !== false,
@@ -72,7 +76,18 @@ export function installTraversalSystem({
         return;
       }
       traversalSystem.ladderState = null;
-      traversalSystem.traversal = traversalPlanFromServer(m);
+      const incoming = traversalPlanFromServer(m), local = traversalSystem.traversal;
+      // Keep the locally displayed clock when the authority confirms precisely
+      // the same trajectory. Different plans still reconcile to the server.
+      if (local && local.seq === incoming.seq && local.durationMs === incoming.durationMs &&
+          Math.hypot(local.startX-incoming.startX,local.startY-incoming.startY,local.startZ-incoming.startZ,
+            local.endX-incoming.endX,local.endY-incoming.endY,local.endZ-incoming.endZ) < 0.035 &&
+          Math.abs(local.approachDistance-incoming.approachDistance)<0.035) {
+        incoming.startedAt = local.startedAt;
+      }
+      if (!local && incoming.seq <= traversalSystem.traversalSeq &&
+          performance.now() >= incoming.startedAt + incoming.durationMs) return;
+      traversalSystem.traversal = incoming;
       playerSystem.clearCorrectionView();
       playerSystem.resetViewVertical();
       playerSystem.verticalVelocity = 0;
