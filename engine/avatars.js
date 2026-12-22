@@ -1,16 +1,16 @@
-import { syncFlash } from '../muzzle.js?v=4.14.20';
-import { recoil } from '../carry.js?v=4.14.20';
-import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.20';
-import { advanceDrive } from '../locomotion.js?v=4.14.20';
-import { poseOperator } from '../operator.js?v=4.14.20';
-import { gaitStep } from '../game-feel.js?v=4.14.20';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.20';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.20';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.20';
-import { actorScale } from '../actor-rules.js?v=4.14.20';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.20';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.20';
-import { traversalPose } from '../movement-model.js?v=4.14.20';
+import { syncFlash } from '../muzzle.js?v=4.14.21';
+import { recoil } from '../carry.js?v=4.14.21';
+import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.21';
+import { advanceDrive } from '../locomotion.js?v=4.14.21';
+import { poseOperator } from '../operator.js?v=4.14.21';
+import { gaitStep } from '../game-feel.js?v=4.14.21';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.21';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.21';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.21';
+import { actorScale } from '../actor-rules.js?v=4.14.21';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.21';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.21';
+import { traversalPose } from '../movement-model.js?v=4.14.21';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,

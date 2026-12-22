@@ -1,8 +1,8 @@
-import { dragAim } from '../touch-layout.js?v=4.14.20';
-import { dragStick } from './stick.js?v=4.14.20';
-import { touchStick } from '../game-feel.js?v=4.14.20';
-import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.20';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.20';
+import { dragAim } from '../touch-layout.js?v=4.14.21';
+import { dragStick } from './stick.js?v=4.14.21';
+import { touchStick } from '../game-feel.js?v=4.14.21';
+import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.21';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.21';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
