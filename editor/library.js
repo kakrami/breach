@@ -1,5 +1,5 @@
-import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.14.0';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.0';
+import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.14.12';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.12';
 export function installLibrarySystem({
   widgetsSystem,
   mapsSystem,
@@ -258,6 +258,7 @@ export function installLibrarySystem({
       detail: 'Close quarters',
       source: 'official',
     },
+    { id: 'switchback', name: 'SWITCHBACK', detail: 'Desert streets', source: 'official' },
   ]);
   Object.assign(librarySystem, {
     refreshMapLibrary,

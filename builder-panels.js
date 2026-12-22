@@ -1,6 +1,6 @@
-import { EDITOR_ITEMS } from './editor-library.js?v=4.14.0';
+import { EDITOR_ITEMS } from './editor-library.js?v=4.14.12';
 // Canvas panel descriptions and commands. No DOM controls or browser prompts.
-import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.14.0';
+import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.14.12';
 import {
   CATALOG,
   MATERIALS,
@@ -14,7 +14,7 @@ import {
   clone,
   uid,
   clamp,
-} from './builder-model.js?v=4.14.0';
+} from './builder-model.js?v=4.14.12';
 export function createBuilderPanels({ editor: e, save, publish, exit, restore }) {
   let screen = null,
     history = [],
@@ -597,7 +597,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
       ];
     } else if (name === 'templates') {
       title = 'Starting maps';
-      items = ['blank', 'highlands', 'depot', 'yard', 'rig'].map((k) =>
+      items = ['blank', 'highlands', 'depot', 'yard', 'rig', 'switchback'].map((k) =>
         item(k === 'blank' ? 'Flat map' : k, () =>
           confirm('Replace current map', 'Save first if you need this draft.', () => e.loadTemplate(k)),
         ),

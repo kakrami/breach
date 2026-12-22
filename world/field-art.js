@@ -194,6 +194,21 @@ export function finishCover(T, batch, key) {
     }
     return;
   }
+  if (key === 'plasterWall' || key === 'stoneTrim' || key === 'ochreWall') {
+    // Scale UVs in metres, not once per building: stacked stone and plaster
+    // retain their grain size on both small trim pieces and entire facades.
+    mat.customProgramCacheKey = () => 'breach-architectural-material';
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>',
+      `#include <uv_vertex>
+      #ifdef USE_MAP
+      float wx = length(instanceMatrix[0].xyz), wy = length(instanceMatrix[1].xyz), wz = length(instanceMatrix[2].xyz);
+      vMapUv.x *= max(.35,(abs(normal.x)>.5?wz:wx)/4.);
+      vMapUv.y *= max(.35,(abs(normal.y)>.5?wz:wy)/4.);
+      #endif`);
+    };
+    return;
+  }
   const wood = key === 'crate';
   if (!wood && !key.startsWith('container')) return;
   mat.map = paint(T, wood ? 'crate' : 'steel', 512, 512, (c, r) => panel(c, r, wood));

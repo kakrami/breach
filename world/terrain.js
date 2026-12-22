@@ -1,9 +1,9 @@
-import { finishCover, dressPlants } from './field-art.js?v=4.14.0';
-import { finishWalls } from './finish.js?v=4.14.0';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.0';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.0';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.0';
-import { ladderFrame } from '../movement-model.js?v=4.14.0';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.12';
+import { finishWalls } from './finish.js?v=4.14.12';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.12';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.12';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.12';
+import { ladderFrame } from '../movement-model.js?v=4.14.12';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -63,6 +63,7 @@ export function installTerrainSystem({
   }
   function authoredPropRole(role) {
     const r = String(role || '');
+    if (['plasterWall', 'blueGate', 'stoneTrim', 'woodShutter', 'ochreWall', 'fabricCanopy', 'wallLantern'].includes(r)) return r;
     if (r.includes('Wheel')) return 'wheel';
     if (r.startsWith('burntCar') || r.startsWith('burntBus'))
       return r.includes('Cabin') || r.includes('Upper') ? 'vehicleUpper' : 'vehicleBody';
@@ -84,6 +85,13 @@ export function installTerrainSystem({
   }
   function authoredPropMaterials() {
     return {
+      wallLantern: scenerySystem.worldMat(0xffdfa5, null, 0.8, 0, { emissive: 0x704622, emissiveIntensity: 1.35 }),
+      ochreWall: scenerySystem.worldMat(0xcba479, 'stone', 0.96, 0),
+      fabricCanopy: scenerySystem.worldMat(0x667d87, 'sandbag', 1, 0),
+      stoneTrim: scenerySystem.worldMat(0xd5bb92, 'stone', 0.96, 0),
+      woodShutter: scenerySystem.worldMat(0x6d5239, 'wood', 0.9, 0),
+      plasterWall: scenerySystem.worldMat(0xf3d6b1, 'plaster', 0.96, 0),
+      blueGate: scenerySystem.worldMat(0x356279, 'wood', 0.86, 0),
       wheel: new graphicsSystem.THREE.MeshStandardMaterial({
         color: 0x111213,
         roughness: 1,

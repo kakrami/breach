@@ -1,16 +1,16 @@
-import { addTreeLine } from './field-art.js?v=4.14.0';
-import { addMeadow } from './finish.js?v=4.14.0';
-import { createLabelPicker } from '../presentation.js?v=4.14.0';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.0';
-import { sunlight } from '../lighting.js?v=4.14.0';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.0';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.0';
-import { createMoonSky } from '../mod-environment.js?v=4.14.0';
-import { gameModSpec } from '../game-config.js?v=4.14.0';
+import { addTreeLine } from './field-art.js?v=4.14.12';
+import { addMeadow } from './finish.js?v=4.14.12';
+import { createLabelPicker } from '../presentation.js?v=4.14.12';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.12';
+import { sunlight } from '../lighting.js?v=4.14.12';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.12';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.12';
+import { createMoonSky } from '../mod-environment.js?v=4.14.12';
+import { gameModSpec } from '../game-config.js?v=4.14.12';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.14.0';
+} from '../authored-world-geometry.js?v=4.14.12';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -373,7 +373,7 @@ export function installScenerySystem({
       yard = theme === 'yard',
       rig = theme === 'rig',
       customMaterials =
-        mapsSystem.currentMapId === 'custom-map' && mapsSystem.worldGeometry.AUTHORED_MATERIAL_SURFACE,
+        ['custom-map','switchback'].includes(mapsSystem.currentMapId) && mapsSystem.worldGeometry.AUTHORED_MATERIAL_SURFACE,
       wet = Math.max(0, Math.min(1, Number(mapsSystem.authoredEnvironment?.wetness) || 0)),
       low = new graphicsSystem.THREE.Color(
         moon ? 0x565b62 : rig ? 0x8f7957 : yard ? 0x686c6d : depot ? 0x62655f : 0x587552,
@@ -414,7 +414,7 @@ export function installScenerySystem({
         else if (h < 7) color.lerpColors(mid, high, (h - 1.5) / 5.5);
         else color.lerpColors(high, peak, graphicsSystem.THREE.MathUtils.clamp((h - 7) / 6.8, 0, 1));
       }
-      if (!moon && mapsSystem.currentMapId !== 'custom-map') {
+      if (!moon && !customMaterials && mapsSystem.currentMapId !== 'custom-map') {
         const zone =
           Math.sin(0.24 * x + Math.cos(0.27 * z) * 1.1) +
           0.71 * Math.sin(0.19 * z - 0.13 * x) +
@@ -441,7 +441,7 @@ export function installScenerySystem({
     ground.rotation.x = -Math.PI / 2;
     groundLight.apply(
       mat,
-      !moon && mapsSystem.currentMapId !== 'custom-map'
+      !moon && !customMaterials && mapsSystem.currentMapId !== 'custom-map'
         ? (scree ??= landscapeTexture('scree.webp', true))
         : null,
     );
@@ -464,7 +464,7 @@ export function installScenerySystem({
       yard = theme === 'yard',
       rig = theme === 'rig',
       customMaterials =
-        mapsSystem.currentMapId === 'custom-map' && mapsSystem.worldGeometry.AUTHORED_MATERIAL_SURFACE;
+        ['custom-map','switchback'].includes(mapsSystem.currentMapId) && mapsSystem.worldGeometry.AUTHORED_MATERIAL_SURFACE;
     let seed = rig ? 0x9f5e2b : yard ? 0x413c37 : depot ? 0x6d4f23 : 0x51f15e;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -479,7 +479,7 @@ export function installScenerySystem({
           const v = Math.max(202, Math.min(246, 226 + (n - 0.5) * 20 + wave * 0.18));
           image.data[i] = image.data[i + 1] = image.data[i + 2] = v;
           image.data[i + 3] = 255;
-        } else if (rig) {
+        } else if (rig && !customMaterials) {
           const v = Math.max(142, Math.min(205, 176 + (n - 0.5) * 34 + wave * 0.42));
           image.data[i] = v;
           image.data[i + 1] = Math.round(v * 0.86);
@@ -512,7 +512,7 @@ export function installScenerySystem({
           r = 0.4 + rand() * 1.2;
         x.fillRect(px, py, r, r);
       }
-    } else if (rig) {
+    } else if (rig && !customMaterials) {
       x.globalAlpha = 0.18;
       x.strokeStyle = '#8a7251';
       x.lineWidth = 1;

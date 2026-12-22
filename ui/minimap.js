@@ -1,5 +1,5 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.0';
-import { RELATIONSHIP, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.0';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.12';
+import { RELATIONSHIP, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.12';
 export function installMinimapSystem({
   widgetsSystem,
   mapsSystem,
@@ -29,7 +29,8 @@ export function installMinimapSystem({
   }
   function minimapObstacles(geometry = mapsSystem.worldGeometry) {
     const out = [];
-    for (const o of geometry.STATIC_BOXES || [])
+    for (const o of geometry.STATIC_BOXES || []) {
+      if (o.kind === 'ceilingSlab' || o.kind === 'wallLantern' || o.kind === 'fabricCanopy' || o.kind === 'woodShutter' || o.kind === 'framedShutter' || o.kind === 'bazaarDoor' || o.kind === 'stoneTrim' && o.yOffset>2) continue;
       out.push({
         type: 'box',
         x: o.x,
@@ -39,6 +40,7 @@ export function installMinimapSystem({
         rot: o.rot || 0,
         kind: o.kind || 'cover',
       });
+    }
     for (const b of geometry.BUILDINGS || [])
       out.push({
         type: 'building',
