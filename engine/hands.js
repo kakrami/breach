@@ -1,5 +1,5 @@
-import { handTransfer } from '../carry.js?v=4.14.17';
-import { createHands, createEquipmentToken } from '../operator.js?v=4.14.17';
+import { handTransfer } from '../carry.js?v=4.14.18';
+import { createHands, createEquipmentToken } from '../operator.js?v=4.14.18';
 export function installHandsSystem({
   replaysSystem,
   graphicsSystem,

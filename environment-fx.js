@@ -1,4 +1,4 @@
-import { coverPlanes, naturalParts } from './collision-primitives.js?v=4.14.17';
+import { coverPlanes, naturalParts } from './collision-primitives.js?v=4.14.18';
 // Visual events only. Index authored surfaces once per world, in eight-unit cells.
 const cell = (x) => Math.floor(x / 8);
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));

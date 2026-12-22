@@ -1,4 +1,4 @@
-import { createAuthoredServerCollision } from './authored-server-collision.js?v=4.14.17';
+import { createAuthoredServerCollision } from './authored-server-collision.js?v=4.14.18';
 export function createProjectileCollisionGrid({
   staticBoxes = [],
   staticColliders = null,
