@@ -1,23 +1,23 @@
-import { resolveLadderAttachment } from './movement-model.js?v=4.14.14';
-import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.14';
-import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.14';
-import { boxesOverlap } from './editor-spatial.js?v=4.14.14';
-import { safeTerrainBrush } from './safe-terrain.js?v=4.14.14';
-import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.14';
-import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.14';
-import { geometrySignature } from './geometry-contract.js?v=4.14.14';
+import { resolveLadderAttachment } from './movement-model.js?v=4.14.15';
+import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.15';
+import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.15';
+import { boxesOverlap } from './editor-spatial.js?v=4.14.15';
+import { safeTerrainBrush } from './safe-terrain.js?v=4.14.15';
+import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.15';
+import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.15';
+import { geometrySignature } from './geometry-contract.js?v=4.14.15';
 import {
   BUILDING_MATERIALS,
   BUILDING_ASSETS,
-  PROP_ASSETS,
+  PROP_ASSETS, ARCHITECTURAL_PROP_MIN,
   ELEVATION_ASSETS,
   resolveAsset,
   assetResizeMode,
-} from './object-catalog.js?v=4.14.14';
-import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.14';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.14';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.14';
-import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.14';
+} from './object-catalog.js?v=4.14.15';
+import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.15';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.15';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.15';
+import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.15';
 const DEFAULT_SPAWN_POLICY = {
   allowTeamFlip: true,
   minActorSeparation: 2.2,
@@ -521,7 +521,7 @@ const releaseTemplates = () =>
       { ...d, ...templateMetadata[id], naturals: d.naturalObstacles, flowNodes: d.combatFlowNodes },
     ]),
   ));
-const VERSION = '4.14.14';
+const VERSION = '4.14.15';
 const QUALITY_BASELINE = Object.freeze({
   spawnSlopeWarn: 0.45,
   roadGradeWarn: 0.22,
@@ -558,7 +558,7 @@ const uid = (p) => {
   const r = globalThis.crypto?.randomUUID?.();
   return `${p}_${r ? r.replace(/-/g, '').slice(0, 10) : Math.random().toString(36).slice(2, 12)}`;
 };
-const normalizeRot = (v) => ((num(v) % 360) + 360) % 360;
+const normalizeRot = (v) => { const r=num(v)%360; return r<0?r+360:r; };
 const rad = (d) => (d * Math.PI) / 180;
 const ladderSideNormal = (side) =>
   side === 'w'
@@ -993,8 +993,8 @@ class TerrainSurface {
     const cell = (this.extent * 2) / (this.size - 1);
     return { x: -this.extent + ix * cell, z: -this.extent + iz * cell };
   }
-  resample(extent) {
-    const n = this.size,
+  resample(extent, size = this.size) {
+    const n = size,
       next = new TerrainSurface(n, extent),
       cell = (extent * 2) / (n - 1);
     for (let z = 0; z < n; z++)
@@ -1125,9 +1125,11 @@ class MapDocument {
       kind,
       x: num(o.x),
       z: num(o.z),
-      w: clamp(num(o.w, d.w), 0.3, 80),
-      d: clamp(num(o.d, d.d), 0.3, 80),
+      w: clamp(num(o.w, d.w), ARCHITECTURAL_PROP_MIN, 80),
+      d: clamp(num(o.d, d.d), ARCHITECTURAL_PROP_MIN, 80),
       h: clamp(num(o.h, d.h), 0.2, 40),
+      ...(kind==='slopedWall' ? {lean:clamp(num(o.lean,1),-8,8)} : {}),
+      ...(kind==='stoneArch' ? {opening:clamp(num(o.opening,.72),.35,.95),spring:clamp(num(o.spring,.66),.25,.86),crown:clamp(num(o.crown,.22),.05,.50)} : {}),
       rot: normalizeRot(o.rot),
       yOffset: clamp(num(o.yOffset), -12, 30),
     };
@@ -1146,7 +1148,8 @@ class MapDocument {
       z: num(o.z),
       w: clamp(num(o.w, d.w), 2, 80),
       d: clamp(num(o.d, d.d), 2, 100),
-      rise: clamp(num(o.rise, d.rise), 0.5, 24),
+      rise: clamp(num(o.rise, d.rise), 0.2, 24),
+      ...(kind === 'stairs' ? {steps: Number.isFinite(+o.steps) ? clamp(Math.round(+o.steps),1,64) : Math.max(4,Math.ceil(clamp(num(o.rise,d.rise),0.2,24)/.34))} : {}),
       rot: normalizeRot(o.rot),
       yOffset: clamp(num(o.yOffset), -8, 20),
     };
@@ -1355,14 +1358,17 @@ class ModelRules {
       o.balcony = clamp(num(o.balcony), 0, 10);
       o.yOffset = clamp(num(o.yOffset), -12, 30);
     } else if (o.type === 'prop') {
-      o.w = clamp(num(o.w, 4), 0.3, 80);
-      o.d = clamp(num(o.d, 4), 0.3, 80);
+      o.w = clamp(num(o.w, 4), ARCHITECTURAL_PROP_MIN, 80);
+      o.d = clamp(num(o.d, 4), ARCHITECTURAL_PROP_MIN, 80);
       o.h = clamp(num(o.h, 2), 0.2, 40);
+      if(o.kind==='slopedWall')o.lean=clamp(num(o.lean,1),-8,8);
+      if(o.kind==='stoneArch'){o.opening=clamp(num(o.opening,.72),.35,.95);o.spring=clamp(num(o.spring,.66),.25,.86);o.crown=clamp(num(o.crown,.22),.05,.50);}
       o.yOffset = clamp(num(o.yOffset), -12, 30);
     } else if (o.type === 'elevation') {
       o.w = clamp(num(o.w, 8), 2, 80);
       o.d = clamp(num(o.d, 10), 2, 100);
-      o.rise = clamp(num(o.rise, 3), 0.5, 24);
+      o.rise = clamp(num(o.rise, 3), 0.2, 24);
+      if(o.kind==='stairs' && o.steps!=null)o.steps=clamp(Math.round(num(o.steps,4)),1,64);
       o.yOffset = clamp(num(o.yOffset), -8, 20);
     } else if (o.type === 'spawn') {
       o.yaw = normalizeRot(o.yaw);
@@ -1496,13 +1502,15 @@ class Resolver {
     const q = this.localPoint(e, x, z),
       t = clamp(q.z / e.d + 0.5, 0, 1);
     if (e.kind === 'stairs') {
-      const steps = Math.max(2, Math.round(e.rise / 0.3)),
+      const steps = e.steps || Math.max(4, Math.ceil(e.rise / 0.34)),
         k = Math.ceil(t * steps) / steps;
       return base + e.rise * k;
     }
     return base + e.rise * t;
   }
   static walkSurfaces(doc, x, z) {
+    const g=this.supportData(doc).geometry;
+    if(g.AUTHORED_HEIGHTFIELD?.size>129) return g.worldSurfaceHeights(x,z);
     const a = [this.terrainHeight(doc, x, z)];
     for (const e of doc.elevation) {
       const y = this.elevationSurface(doc, e, x, z);
@@ -1827,7 +1835,7 @@ class Validator {
     const outsideMini = doc
       .all()
       .find(
-        (o) => o.type !== 'ladder' && (Math.abs(o.x) > doc.minimapLimit || Math.abs(o.z) > doc.minimapLimit),
+        (o) => o.type !== 'ladder' && o.kind !== 'playerBoundary' && (Math.abs(o.x) > doc.minimapLimit || Math.abs(o.z) > doc.minimapLimit),
       );
     if (outsideMini) push('warn', 'Some playable content is outside the minimap extent.', outsideMini.id);
     if (!doc.flow.length)
@@ -2893,7 +2901,7 @@ class RuntimeCompiler {
           'h',
           'r',
           'base',
-          'rise',
+          'rise', 'steps', 'opening', 'spring', 'crown',
           'rot',
           'yOffset',
           'yaw',

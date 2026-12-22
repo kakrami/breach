@@ -1,9 +1,9 @@
-import { finishCover, dressPlants } from './field-art.js?v=4.14.14';
-import { finishWalls } from './finish.js?v=4.14.14';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.14';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.14';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.14';
-import { ladderFrame } from '../movement-model.js?v=4.14.14';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.15';
+import { finishWalls } from './finish.js?v=4.14.15';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.15';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.15';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.15';
+import { ladderFrame } from '../movement-model.js?v=4.14.15';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -86,9 +86,9 @@ export function installTerrainSystem({
   function authoredPropMaterials() {
     return {
       wallLantern: scenerySystem.worldMat(0xffdfa5, null, 0.8, 0, { emissive: 0x704622, emissiveIntensity: 1.35 }),
-      ochreWall: scenerySystem.worldMat(0xcba479, 'stone', 0.96, 0),
+      ochreWall: scenerySystem.worldMat(0xe6c69b, 'plaster', 0.96, 0),
       fabricCanopy: scenerySystem.worldMat(0x667d87, 'sandbag', 1, 0),
-      stoneTrim: scenerySystem.worldMat(0xd5bb92, 'stone', 0.96, 0),
+      stoneTrim: scenerySystem.worldMat(0xd8ba91, 'stone', 0.96, 0),
       woodShutter: scenerySystem.worldMat(0x6d5239, 'wood', 0.9, 0),
       plasterWall: scenerySystem.worldMat(0xf3d6b1, 'plaster', 0.96, 0),
       blueGate: scenerySystem.worldMat(0x356279, 'wood', 0.86, 0),
@@ -121,7 +121,7 @@ export function installTerrainSystem({
     const unitBox = new graphicsSystem.THREE.BoxGeometry(1, 1, 1),
       unitRound = new graphicsSystem.THREE.CylinderGeometry(1, 1, 1, COVER.round.sides),
       boxGroups = new Map(),
-      roundGroups = new Map();
+      roundGroups = new Map(), inclinedGroups = new Map(), archGroups = new Map();
     const roleKey = authoredPropRole,
       materials = authoredPropMaterials();
     const push = (map, key, t) => {
@@ -130,6 +130,16 @@ export function installTerrainSystem({
     };
     for (const part of parts) {
       if (part.role === 'arenaBoundary') continue;
+      if(part.inclinedVisual){
+        const p=part.inclinedVisual, ratio=Math.round(p.lean/p.d*1000)/1000;
+        push(inclinedGroups,ratio,{x:p.x,y:p.base+p.h/2,z:p.z,sx:p.w,sy:p.h,sz:p.d,ry:authoredYaw(p.rot)});
+      }
+      if(part.archVisual){
+        const a=part.archVisual,key=[a.spring,a.rise].join(',');
+        push(archGroups,key,{x:a.x,y:a.base,z:a.z,sx:a.w,sy:a.h,sz:a.d,ry:authoredYaw(a.rot)});
+      }
+      // Editor uses its own placement and selection overlays for invisible volumes.
+      if(part.hideRender)continue;
       const key = roleKey(part.role),
         bottom = Number(part.minY ?? part.bottomY),
         top = Number(part.maxY ?? part.topY),
@@ -162,6 +172,26 @@ export function installTerrainSystem({
         transforms,
       );
       finishCover(graphicsSystem.THREE, batch, key);
+    }
+    for(const [key,transforms] of archGroups){
+      const [spring,rise]=key.split(',').map(Number),T=graphicsSystem.THREE,shape=new T.Shape();
+      shape.moveTo(-.5,1);shape.lineTo(.5,1);
+      for(let i=0;i<=48;i++){
+        const x=.5-i/48;shape.lineTo(x,spring+rise*Math.sqrt(Math.max(0,1-4*x*x)));
+      }
+      shape.closePath();
+      const geo=new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false,curveSegments:1});
+      geo.translate(0,0,-.5);geo.computeBoundingBox();geo.computeBoundingSphere();
+      const batch=scenerySystem.addStaticInstancedMesh(geo,materials.stoneTrim,transforms);
+      finishCover(T,batch,'stoneTrim');
+    }
+    for(const [ratio,transforms] of inclinedGroups){
+      const geo=new graphicsSystem.THREE.BoxGeometry(1,1,1);
+      const pos=geo.getAttribute('position');
+      for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)+pos.getY(i)*ratio);
+      pos.needsUpdate=true; geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+      const batch=scenerySystem.addStaticInstancedMesh(geo,materials.stoneTrim,transforms);
+      finishCover(graphicsSystem.THREE,batch,'stoneTrim');
     }
     for (const [key, transforms] of roundGroups)
       scenerySystem.addStaticInstancedMesh(unitRound, materials[key] || materials.default, transforms);

@@ -1,6 +1,6 @@
-import { EDITOR_ITEMS } from './editor-library.js?v=4.14.14';
+import { EDITOR_ITEMS } from './editor-library.js?v=4.14.15';
 // Canvas panel descriptions and commands. No DOM controls or browser prompts.
-import { assetResizeMode, BUILDING_MATERIALS } from './object-catalog.js?v=4.14.14';
+import { assetResizeMode, BUILDING_MATERIALS, ARCHITECTURAL_PROP_MIN } from './object-catalog.js?v=4.14.15';
 import {
   CATALOG,
   MATERIALS,
@@ -14,7 +14,7 @@ import {
   clone,
   uid,
   clamp,
-} from './builder-model.js?v=4.14.14';
+} from './builder-model.js?v=4.14.15';
 export function createBuilderPanels({ editor: e, save, publish, exit, restore }) {
   let screen = null,
     history = [],
@@ -231,10 +231,10 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
         items = [];
         if (objects.length === 1) {
           for (const [key, label, min, max, step] of [
-            ['x', 'X', -e.doc.arenaLimit, e.doc.arenaLimit, 0.5],
-            ['z', 'Z', -e.doc.arenaLimit, e.doc.arenaLimit, 0.5],
-            ['rot', 'Rotation', 0, 359, 15],
-            ['yOffset', 'Elevation', -8, 20, 0.25],
+            ['x', 'X', -e.doc.arenaLimit, e.doc.arenaLimit, 0.05],
+            ['z', 'Z', -e.doc.arenaLimit, e.doc.arenaLimit, 0.05],
+            ['rot', 'Rotation', 0, 359, 1],
+            ['yOffset', 'Elevation', o.type === 'prop' ? -12 : -8, o.type === 'prop' ? 30 : 20, 0.05],
             ['yaw', 'Facing', 0, 359, 15],
           ])
             if (key in o && !(o.type === 'road' && key === 'yOffset'))
@@ -245,17 +245,33 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
                   step,
                 }),
               );
+          if (['building','prop','elevation'].includes(o.type)) {
+            const specs = [['x','X',-e.doc.arenaLimit,e.doc.arenaLimit],['z','Z',-e.doc.arenaLimit,e.doc.arenaLimit],['rot','Rotation',0,359.99],['yOffset','Elevation',-12,30],['w','Width',0.15,80],['d','Depth',0.15,100],['h','Height',.2,40],['rise','Rise',.2,24],['steps','Steps',1,64],['lean','Top offset',-8,8],['opening','Opening width ratio',.35,.95],['spring','Arch shoulder ratio',.25,.86],['crown','Arch curve ratio',.05,.50]];
+            items.push(item('Enter exact dimensions',()=>choice('Exact dimension',specs.filter(([key])=>key in o).map(([key,label])=>[key,label]),null,key=>{
+              const spec=specs.find(v=>v[0]===key);
+              // Defer opening the numeric editor until the choice panel closes.
+              queueMicrotask(()=>editText(spec[1],o[key],v=>{
+                if(!v.trim()||!Number.isFinite(Number(v)))throw Error('Enter a valid number');
+                setProperty(key,clamp(Number(v),spec[2],spec[3]));
+              },true));
+            })));
+          }
           if (o.type === 'road')
             items.push(field('Road width', o.d, (v) => setProperty('d', v), { min: 1, max: 40, step: 0.5 }));
           if (o.type !== 'road' && assetResizeMode(o) === 'parametric')
             for (const [key, label, min, max, step] of [
-              ['w', 'Width', o.type === 'building' ? 8 : 1, 80, 0.5],
-              ['d', 'Depth', o.type === 'building' ? 6 : 1, 80, 0.5],
-              ['h', 'Height', 0.2, 40, 0.25],
+              ['w', 'Width', o.type === 'building' ? 8 : o.type === 'prop' ? ARCHITECTURAL_PROP_MIN : 2, 80, 0.05],
+              ['d', 'Depth', o.type === 'building' ? 6 : o.type === 'prop' ? ARCHITECTURAL_PROP_MIN : 2, 80, 0.05],
+              ['h', 'Height', 0.2, 40, 0.05],
+              ['lean', 'Top offset', -8, 8, 0.05],
+              ['opening', 'Opening width ratio', 0.35, 0.95, 0.01],
+              ['spring', 'Arch shoulder ratio', 0.25, 0.86, 0.01],
+              ['crown', 'Arch curve ratio', 0.05, 0.50, 0.01],
               ['levels', 'Floors', 1, 8, 1],
               ['floorH', 'Floor height', 2.2, 5, 0.1],
               ['balcony', 'Balcony', 0, 10, 0.5],
-              ['rise', 'Rise', 0.5, 24, 0.25],
+              ['rise', 'Rise', 0.2, 24, 0.05],
+              ['steps', 'Steps', 1, 64, 1],
               ['base', 'Base', 2, 60, 0.5],
             ])
               if (key in o)
@@ -446,7 +462,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
           (v) => {
             e.snapConfig.gridSize = v;
           },
-          { min: 0.25, max: 10, step: 0.25 },
+          { min: 0.05, max: 10, step: 0.05 },
         ),
         field(
           'Rotation step',
@@ -454,7 +470,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
           (v) => {
             e.snapConfig.angle = v;
           },
-          { min: 1, max: 90, step: 5 },
+          { min: 1, max: 90, step: 1 },
         ),
       );
     } else if (name === 'layers') {
@@ -525,6 +541,13 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
               a.terrain.materials = e.doc.materials.resample(v).serialize();
             }),
           { min: Math.ceil(e.minimumArena()), max: 300, step: 5 },
+        ),
+        item('Terrain detail: ' + (e.doc.terrain.size > 129 ? 'Fine' : 'Standard'), () =>
+          choice('Terrain detail', ['Standard', 'Fine'], e.doc.terrain.size > 129 ? 'Fine' : 'Standard', (v) =>
+            changeSetting((a) => {
+              a.terrain.heightfield = e.doc.terrain.resample(a.arenaLimit, v === 'Fine' ? 257 : 129).serialize();
+            }),
+          ),
         ),
         field(
           'Minimap area',

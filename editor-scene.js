@@ -1,7 +1,7 @@
-import * as THREE from './vendor/three.module.min.js?v=4.14.14';
-import { TransformControls } from './vendor/TransformControls.js?v=4.14.14';
-import { clone, rad, Resolver } from './builder-model.js?v=4.14.14';
-import { assetResizeMode } from './object-catalog.js?v=4.14.14';
+import * as THREE from './vendor/three.module.min.js?v=4.14.15';
+import { TransformControls } from './vendor/TransformControls.js?v=4.14.15';
+import { clone, rad, Resolver } from './builder-model.js?v=4.14.15';
+import { assetResizeMode } from './object-catalog.js?v=4.14.15';
 // Scene adapters own no document state. The game supplies its existing scene/camera.
 export class EditorScene {
   constructor(editor, scene, camera, canvas) {
@@ -231,6 +231,16 @@ export class EditorScene {
         this.markers.remove(m);
         m.traverse((node) => node.geometry?.dispose());
         m.material?.dispose();
+      }
+      for(const o of e.doc.props.filter(p=>p.kind==='playerBoundary')){
+        const base=e.runtimePhysical().geometry.terrainHeight(o.x,o.z)+(o.yOffset||0),
+          box=new THREE.BoxGeometry(o.w,Math.min(o.h,.12),o.d),
+          mat=new THREE.MeshBasicMaterial({color:0xf5a34e,wireframe:true,transparent:true,opacity:.5}),
+          m=new THREE.Mesh(box,mat);
+        // A low outline lets the builder identify/adjust invisible play-area
+        // boundaries without visual objects obscuring the edit view.
+        m.position.set(o.x,base+Math.min(o.h,12)+.12,o.z);
+        m.rotation.y=-rad(o.rot||0);this.markers.add(m);
       }
       for (const o of e.doc.spawns) {
         const mat = new THREE.MeshBasicMaterial({

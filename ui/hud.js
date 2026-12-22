@@ -1,6 +1,6 @@
-import { fitButtons } from '../touch-layout.js?v=4.14.14';
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.14';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.14';
+import { fitButtons } from '../touch-layout.js?v=4.14.15';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.15';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.15';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,

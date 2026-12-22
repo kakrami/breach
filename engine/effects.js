@@ -9,8 +9,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.14';
-import { dressLight } from '../lighting.js?v=4.14.14';
+} from '../game-config.js?v=4.14.15';
+import { dressLight } from '../lighting.js?v=4.14.15';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,

@@ -1,4 +1,4 @@
-import { roadNodes, roadSegments } from './road-path.js?v=4.14.14';
+import { roadNodes, roadSegments } from './road-path.js?v=4.14.15';
 import {
   DocumentOperations,
   MapDocument,
@@ -24,10 +24,10 @@ import {
   templateToDoc,
   MATERIAL_KEYS,
   MATERIALS,
-} from './builder-model.js?v=4.14.14';
-import { assetResizeMode, OBJECT_LIBRARY } from './object-catalog.js?v=4.14.14';
-import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.14.14';
-import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.14.14';
+} from './builder-model.js?v=4.14.15';
+import { assetResizeMode, OBJECT_LIBRARY, AUTHORED_PROP_LIMIT } from './object-catalog.js?v=4.14.15';
+import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.14.15';
+import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.14.15';
 const box = (p) => (p.type === 'round' ? { ...p, w: p.r * 2, d: p.r * 2 } : p);
 const pose = (p) => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch });
 
@@ -168,7 +168,7 @@ export class EditorSession extends DocumentOperations {
   prepareCommit() {
     for (const [field, limit] of Object.entries({
       roads: 256,
-      props: 512,
+      props: AUTHORED_PROP_LIMIT,
       buildings: 128,
       elevation: 128,
       mounds: 128,
@@ -280,7 +280,7 @@ export class EditorSession extends DocumentOperations {
         typeof Worker === 'undefined'
           ? Promise.resolve().then(() => Validator.validate(new MapDocument(data), true))
           : new Promise((resolve, reject) => {
-              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.14.14', import.meta.url), {
+              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.14.15', import.meta.url), {
                 type: 'module',
               });
               worker.onmessage = ({ data }) => {
@@ -715,9 +715,11 @@ export class EditorSession extends DocumentOperations {
       )
         reason = 'Choose clear, walkable ground for this start';
       const size = Math.hypot(o.w || o.r * 2 || 1, o.d || o.r * 2 || 1) / 2;
-      if (Math.abs(o.x) + size > this.doc.arenaLimit - 1 || Math.abs(o.z) + size > this.doc.arenaLimit - 1)
+      if (['building','prop','elevation'].includes(o.type) ?
+        Resolver.rectCorners(o).some(p=>Math.abs(p.x)>this.doc.arenaLimit || Math.abs(p.z)>this.doc.arenaLimit) :
+        Math.abs(o.x)+size>this.doc.arenaLimit-1 || Math.abs(o.z)+size>this.doc.arenaLimit-1)
         reason = 'Keep objects inside the map';
-      if ((o.yOffset || 0) > 30 || (o.yOffset || 0) < -8) reason = 'Choose a lower height';
+      if ((o.yOffset || 0) > 30 || (o.yOffset || 0) < (o.type==='prop'?-12:-8)) reason = 'Choose a lower height';
     }
     for (const spawn of d.spawns)
       if (
@@ -741,11 +743,14 @@ export class EditorSession extends DocumentOperations {
         o,
         parts: this.placementParts.call({ doc: d, runtimePhysical: () => runtime }, [o], true),
       }));
+    const joins = new Set(['plasterWall','ochreWall','stoneTrim','slopedWall','playerBoundary','stoneArch','ceilingSlab','sandstonePillar','framedShutter','bazaarDoor','woodShutter']);
+    const structural = objects.every(o=>o.type==='prop'&&joins.has(o.kind));
     if (!reason)
       outer: for (const pa0 of parts) {
         if (pa0.decorative) continue;
         const pa = box(pa0);
         for (const entry of others) {
+          if(structural && entry.o.type==='prop' && joins.has(entry.o.kind))continue;
           const bounds = entry.bounds ?? (entry.bounds = partsBounds(entry.parts));
           if (bounds && !boxesOverlap(pa, bounds)) continue;
           for (const pb0 of entry.parts) {
