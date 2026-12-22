@@ -1,6 +1,6 @@
-import { markerShape } from '../game-feel.js?v=4.14.23';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.23';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.23';
+import { markerShape } from '../game-feel.js?v=4.14.24';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.24';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.24';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -519,7 +519,7 @@ export function installReticleSystem({
           ? n / cap
           : 1;
       c.strokeStyle = ammo && fraction < 0.25 && !reloading ? '#ff8368' : tuningSystem.HUD_ACCENT;
-      if (reloading) c.strokeStyle = '#15202a';
+      if (reloading) c.strokeStyle = tuningSystem.HUD_ACCENT;
       c.lineWidth = reloading ? 3 : hot ? 2.5 : 2;
       const start = hot ? 0.14 : -Math.PI / 2;
       for (let i = 0; i < (hot ? 2 : 1); i++) {

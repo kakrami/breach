@@ -1,6 +1,6 @@
-import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.14.23';
-import { relationshipFor, relationshipColor } from '../team-model.js?v=4.14.23';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.23';
+import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.14.24';
+import { relationshipFor, relationshipColor } from '../team-model.js?v=4.14.24';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.24';
 export function installChatSystem({
   widgetsSystem,
   tuningSystem,

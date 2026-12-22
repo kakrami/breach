@@ -1,13 +1,13 @@
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.23';
-import { fadeFlash } from '../muzzle.js?v=4.14.23';
-import { reloadPose } from '../carry.js?v=4.14.23';
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.23';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.23';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.23';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.23';
-import { INFECTION } from '../infection-rules.js?v=4.14.23';
-import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.23';
-import { traversalPose } from '../movement-model.js?v=4.14.23';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.24';
+import { fadeFlash } from '../muzzle.js?v=4.14.24';
+import { reloadPose } from '../carry.js?v=4.14.24';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.24';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.24';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.24';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.24';
+import { INFECTION } from '../infection-rules.js?v=4.14.24';
+import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.24';
+import { traversalPose } from '../movement-model.js?v=4.14.24';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,
@@ -243,6 +243,9 @@ export function installViewSystem({
     }
     const reloadPoseNow = reloadPose(reloadW, reloadP);
     const reloadCurve = reloadPoseNow.turn;
+    const reloadRelease = reloading
+      ? playerSystem.smoothstep01(reloadP / .11) * playerSystem.smoothstep01((1-reloadP)/.12)
+      : 0;
     const deathP =
         !replaysSystem.replayPlayback && playerSystem.hp <= 0
           ? graphicsSystem.THREE.MathUtils.clamp((now - (soundSystem.deathAnimStartedAt || now)) / 650, 0, 1)
@@ -286,9 +289,12 @@ export function installViewSystem({
     const reloadRoll = reloadPoseNow.roll,
       deathRoll = deathEase * 0.58;
     const mobilityRoll = (mobilityLower * 0.35 + slideLower * 0.16) * amount + equipmentLower * 0.1;
-    const a = kickAds,
-      ironCommonX = commonX * (1 - sightLock),
-      ironCommonY = commonY * (1 - sightLock);
+    // Keep the camera aim intact while a visible weapon moves out of the
+    // sight line for its existing reload animation.
+    const a = kickAds * (1 - .68 * reloadRelease),
+      visualSightLock = sightLock * (1-reloadRelease),
+      ironCommonX = commonX * (1 - visualSightLock),
+      ironCommonY = commonY * (1 - visualSightLock);
     const sightPose = (group, weapon, fallback) => {
         const mods = loadoutSystem.attachmentsForWeapon(weapon),
           opticId = String(mods?.optic || ''),
@@ -671,7 +677,8 @@ export function installViewSystem({
     if (graphicsSystem.akimboRightGroup)
       graphicsSystem.akimboRightGroup.visible =
         !traversalGunHidden && playerSystem.currentWeapon === 'akimbo1887';
-    if (reloadPoseNow.yaw) modelsSystem.activeFirstPersonWeaponGroup().rotation.y += reloadPoseNow.yaw;
+    const activeReloadGroup = modelsSystem.activeFirstPersonWeaponGroup();
+    if (reloadPoseNow.yaw && activeReloadGroup) activeReloadGroup.rotation.y += reloadPoseNow.yaw;
     const shown = presentExchange(
       now,
       motion,

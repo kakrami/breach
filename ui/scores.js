@@ -1,18 +1,18 @@
-import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.23';
+import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.24';
 import {
   infectionBuildSite,
   infectionClass,
   INFECTION_SHOP as INFECTION_CATALOG,
-} from '../infection-rules.js?v=4.14.23';
-import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.23';
+} from '../infection-rules.js?v=4.14.24';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.24';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.23';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.23';
+} from '../team-model.js?v=4.14.24';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.24';
 export function installScoresSystem({
   widgetsSystem,
   tuningSystem,
@@ -788,6 +788,14 @@ export function installScoresSystem({
     c.fillStyle = '#aab5bd';
     c.font = '700 11px system-ui';
     c.fillText(capacity, x + currentW, y + 2);
+    if (!unlimited && playerSystem.reloadUntil) {
+      const progress = Math.max(0,Math.min(1,(matchSystem.serverNow()-playerSystem.reloadStartedAt) /
+        Math.max(1,playerSystem.reloadUntil-playerSystem.reloadStartedAt)));
+      c.fillStyle = 'rgba(255,255,255,.24)';
+      c.fillRect(x,y+12,currentW+capacityW,2);
+      c.fillStyle = tuningSystem.HUD_ACCENT;
+      c.fillRect(x,y+12,(currentW+capacityW)*progress,2);
+    }
     c.restore();
   }
   function minimapDotColor(rmt) {

@@ -7,9 +7,9 @@ import {
   EQUIPMENT_WEAPON_RECOVER_MS,
   TACTICAL_THROW_SPEED,
   TACTICAL_THROW_LOFT,
-} from '../game-config.js?v=4.14.23';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.23';
-import { tacticalThrowVelocity } from '../movement-model.js?v=4.14.23';
+} from '../game-config.js?v=4.14.24';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.24';
+import { tacticalThrowVelocity } from '../movement-model.js?v=4.14.24';
 export function installEquipmentSystem({
   preferencesSystem,
   graphicsSystem,
@@ -64,7 +64,7 @@ export function installEquipmentSystem({
     if (playerSystem.reloadRequestPending) return;
     if (playerSystem.reloadUntil) return;
     combatSystem.endRecoilBurst();
-    setAim(false);
+    // Reload is independent of aim. Keep both toggle and held ADS input intact.
     const predictedStart = matchSystem.serverNow(),
       predictedMs = Math.max(1, Number(rulesSystem.weaponRules(playerSystem.currentWeapon).reloadMs) || 1);
     playerSystem.startReload(playerSystem.currentWeapon, predictedStart, predictedMs);
@@ -125,7 +125,6 @@ export function installEquipmentSystem({
       lifecycleSystem.shell.canPlay &&
       matchAllowsCombat(matchSystem.matchState) &&
       playerSystem.hp > 0 &&
-      !playerSystem.reloadUntil &&
       !traversalSystem.traversal &&
       !traversalSystem.ladderState &&
       combatSystem.combatWeaponAvailable();

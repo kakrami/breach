@@ -9,12 +9,11 @@ export function traversalPresentation(plan, progress) {
     lower = ease(p / .18) * (1-ease((p-.77)/.23)),
     reach = ease(p / .17) * (1-ease((p-.39)/.40)),
     rise = Math.max(0, plan.endY-plan.startY),
-    brace = Math.sin(Math.PI*p)**2,
-    gripLook = ease(p/.18)*(1-ease((p-.32)/.50));
+    brace = Math.sin(Math.PI*p)**2;
   return {
     lower, reach,
-    cameraDip: mantle ? Math.min(.53,.33+rise*.17)*gripLook : (plan.role==='window'?.24:.12)*brace,
-    cameraPitch: mantle ? -(Math.min(.62,.43+Math.max(0,1.15-rise)*.22))*gripLook : -.055*brace,
+    cameraDip: mantle ? Math.min(.085,.04+rise*.025)*brace : (plan.role==='window'?.24:.065)*brace,
+    cameraPitch: 0, // Preserve the player-controlled look direction.
     knee: (mantle?.8:.55)*brace,
     lean: (mantle?.35:.25)*brace,
   };
