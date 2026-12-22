@@ -1,9 +1,9 @@
-import { finishCover, dressPlants } from './field-art.js?v=4.14.13';
-import { finishWalls } from './finish.js?v=4.14.13';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.13';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.13';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.13';
-import { ladderFrame } from '../movement-model.js?v=4.14.13';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.14';
+import { finishWalls } from './finish.js?v=4.14.14';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.14';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.14';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.14';
+import { ladderFrame } from '../movement-model.js?v=4.14.14';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
