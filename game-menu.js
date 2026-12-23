@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.40';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.40';
-import { durations, targets } from './benchmark.js?v=4.14.40';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.41';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.41';
+import { durations, targets } from './benchmark.js?v=4.14.41';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -25,13 +25,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.40';
-import { INFECTION } from './infection-rules.js?v=4.14.40';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.40';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.40';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.40';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.40';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.40';
+} from './game-config.js?v=4.14.41';
+import { INFECTION } from './infection-rules.js?v=4.14.41';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.41';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.41';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.41';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.41';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.41';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -1061,7 +1061,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     ctx.lineWidth = 2;
     ctx.stroke();
   }
-  function drawMenu(vp, registerScroll) {
+  function drawMenu(vp, registerScroll, registerDialog) {
     const aw = vp.width - vp.safe.left - vp.safe.right,
       ah = vp.height - vp.safe.top - vp.safe.bottom;
     scale = Math.min(Math.max(1, Math.min(aw / 940, ah / 434)), aw / 520, ah / 284);
@@ -1468,7 +1468,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       glyph('user', x + 17, 24, 18, muted);
       text(S.name, x + 34, 17, 13, T.text, width - 59);
       ctx.font='600 13px Inter, Arial, sans-serif';
-      controlIcon('✎', x+Math.min(width-15,42+ctx.measureText(S.name||'').width),24,muted);
+      glyph('pen', x+Math.min(width-10,41+ctx.measureText(S.name||'').width),24,13,muted);
     }
     function heading(title, width, action = back) {
       command('back', '', 'back', pad, 0, 48, action);
@@ -1932,8 +1932,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       if(note) text(note,margin,fy-15,10,S.spawnProblem?T.red:accent,totalW);
       const options=(title,selected,items,apply)=>()=>{state.pending={
         kind:'lobby-choice',title,selected,items,apply};};
-      const range=(title,key,min,max,step,unit)=>()=>{state.pending={
-        kind:'lobby-range',title,key,min,max,step,unit,value:S.rules[key]};};
+      const range=(title,key,min,max,step,unit,apply)=>()=>{state.pending={
+        kind:'lobby-range',title,key,min,max,step,unit,value:S.rules[key],apply,mode:S.mode};};
       const modeOptions=['tdm','ffa','infection','zombies','moon','sandbox'].map(id=>{const m=GAME_MODES[id];return [id,m.name,m.short];});
       const difficulty=['easy','normal','hard','elite'];
       const mapsEnabled=S.mode!=='moon';
@@ -1959,18 +1959,18 @@ export function createGameMenu({ ui, adapter, preview }) {
       setup('minimap','MINIMAP',S.mode==='infection'?'Mode fixed':({'standard':'Standard','all':'Always on','directional':'Directional'}[S.rules.minimap]||'Standard'),5,
         S.host&&S.mode!=='infection'?options('Minimap',S.rules.minimap||'standard',
           [['standard','Standard'],['all','Always on'],['directional','Directional']],v=>adapter.rule('minimap',v)):null);
-      const total = Math.max(...rows.map((list) => list.length)),
+      const total = Math.max(...rows.map((list) => grouped?list.filter(p=>!p.self).length:list.length)),
         quickBots = S.host && !spec.cooperative,
         showCount = !spec.cooperative,
-        rosterHead = showCount ? 97 : 48,
-        capacity = Math.max(1, Math.floor((avail - rosterHead) / 32)),
+        rosterHead = 48,
+        capacity = Math.max(1, Math.floor((avail - rosterHead) / 48)),
         split = !grouped && cardW >= 338,
-        count = capacity * (split ? 2 : 1),
+        count = Math.max(1,(capacity - (grouped?1:0)) * (split ? 2 : 1)),
         paged = total > count,
         visible = capacity,
         height = avail,
         y = baseY,
-        pitch = (height - rosterHead) / visible,
+        pitch = Math.max(48,Math.min(56,(height - rosterHead) / visible)),
         startW = small ? 114 : 162,
         startX = W - margin - startW,
         start = pages('roster', total, count, startX - 150, fy);
@@ -2005,36 +2005,27 @@ export function createGameMenu({ ui, adapter, preview }) {
           name = grouped ? (k ? 'BRAVO' : 'ALPHA') : spec.cooperative ? 'OPERATORS' : 'PLAYERS';
         box(x, y, w, height, '#071019e8');
         box(x, y, w, 3, tone);
-        text(name, x + 10, y + 15, small ? 17 : 20, tone, w - 84, 'display');
-        if (grouped) {
-          if (S.team === t)
-            text(w < 192 ? 'YOU' : 'YOUR TEAM', x + w - (w < 192 ? 38 : 81), y + 18, 11, accent, 80);
-          else
-            b('team-' + t, 'JOIN', x + w - 75, y, 75, () => adapter.team(t), {
-              quiet: false,
-              ariaLabel: 'Join ' + name,
-            });
-        } else text(total, x + w - 36, y + 15, 18, tone, 32, 'display');
+        const botTeam=grouped?t:'ffa',
+          qty=Number(grouped?S.rules[t+'Bots']:S.rules.ffaBots)||0,
+          max=grouped?MAX_BOTS_PER_TEAM:MAX_MATCH_BOTS,
+          aiW=showCount?Math.min(78,Math.max(54,w*.42)):0;
+        text(name,x+8,y+15,w<145?14:small?17:20,tone,w-aiW-14,'display');
         if(showCount){
-          const botTeam=grouped?t:'ffa',qty=Number(grouped?S.rules[t+'Bots']:S.rules.ffaBots)||0,
-            max=grouped?MAX_BOTS_PER_TEAM:MAX_MATCH_BOTS,by=y+49;
-          line(x+6,by,x+w-6,by,T.line);
-          const groupW=Math.min(w,168),gx=x+(w-groupW)/2,centerW=groupW-96;
-          if(quickBots){
-            b('quick-bots-'+botTeam+'-minus','−',gx,by,48,()=>adapter.bots(botTeam,-1),
-              {quiet:true,size:18,disabled:qty<=0,ariaLabel:'Remove bot from '+name});
-            b('quick-bots-'+botTeam+'-plus','+',gx+groupW-48,by,48,()=>adapter.bots(botTeam,1),
-              {quiet:true,size:18,disabled:qty>=max,ariaLabel:'Add bot to '+name});
-            const label=centerW<46?String(qty):qty+' AI', tx=gx+48;
-            ctx.font='700 13px Inter, Arial';
-            text(label,tx+Math.max(0,(centerW-ctx.measureText(label).width)/2),by+17,13,tone,centerW,'sans',700);
-          }else text(qty+' AI',x+9,by+16,13,tone,w-18,'display');
+          if(quickBots)b('quick-bots-'+botTeam,qty+' AI',x+w-aiW,y,aiW,
+            range(name+' AI',botTeam+'Bots',0,max,1,'AI',v=>adapter.botCount(botTeam,v)),
+            {quiet:true,size:13,ariaLabel:'Set '+name+' AI count: '+qty});
+          else text(qty+' AI',x+w-aiW+5,y+17,13,tone,aiW-9);
+          if(quickBots && aiW>=72)glyph('down',x+w-8,y+24,10,muted);
         }
+        line(x+6,y+48,x+w-6,y+48,T.line);
         const col = split ? w / 2 : w;
-        rows[k].slice(start, start + count).forEach((p, i) => {
+        const own=grouped?rows[k].find(p=>p.self):null;
+        const others=own?rows[k].filter(p=>p!==own):rows[k];
+        const list=own?[own,...others.slice(start, start+count)]:others.slice(start,start+count);
+        list.forEach((p, i) => {
           const px = x + Math.floor(i / visible) * col,
             py = y + rosterHead + (i % visible) * pitch;
-          const role = p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : '';
+          const role = p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : '', switchable=grouped&&p.self;
           if (p.self) box(px, py, col, pitch, '#caff4514');
           line(px + 8, py, px + col - 8, py, '#ffffff20');
           glyph('user', px + 16, py + pitch / 2, 14, tone);
@@ -2044,9 +2035,15 @@ export function createGameMenu({ ui, adapter, preview }) {
             py + pitch / 2 - 7,
             13,
             p.self ? accent : T.text,
-            col - (role ? 79 : 36),
+            Math.max(12,col - (switchable?(col>=190?122:78):role?79:36)),
           );
-          text(role, px + col - 44, py + pitch / 2 - 5, 10, muted, 43);
+          if(switchable){
+            const dest=t==='blue'?'red':'blue';
+            b('team-'+dest,'',px+col-48,py,48,()=>adapter.team(dest),
+              {quiet:true,ariaLabel:'Switch to '+(dest==='blue'?'Alpha':'Bravo')},pitch);
+            glyph('swap',px+col-24,py+pitch/2,17,tone);
+            if(col>=190)text(role,px+col-88,py+pitch/2-5,10,muted,40);
+          }else text(role,px+col-44,py+pitch/2-5,10,muted,43);
         });
       });
     }
@@ -2078,15 +2075,21 @@ export function createGameMenu({ ui, adapter, preview }) {
         text('EDIT CLASSES',pad+5,top+4,13,muted,full,'display');
         S.classes.forEach((item,i)=>{
           const x=pad+(i%cols)*cw,y=gridY+Math.floor(i/cols)*rh,w=cw-6,h=rh-6,
-            mainW=w-48;
+            mainW=w-48, nameSize=small?13:15;
           box(x,y,w,h,'#16293564','#ffffff20');
-          b('class-'+item.id,'',x,y,mainW,()=>editClass(item.id),{quiet:true,ariaLabel:'Edit '+item.name},h);
-          text(item.name,x+8,y+12,small?13:15,T.text,mainW-16,'display',700);
+          const card=b('class-'+item.id,'',x,y,w,()=>editClass(item.id),{quiet:true,ariaLabel:'Edit '+item.name},h);
+          // Rename is a small nested target; the whole remaining card edits the class.
+          // Give controller navigation an independent main-card focus anchor.
+          mark(card,physical(r(x,y+Math.min(48,h/2),w,Math.max(1,h-Math.min(48,h/2)))));
+          text(item.name,x+8,y+12,nameSize,T.text,mainW-16,'display',700);
+          ctx.font=`700 ${Math.max(nameSize,10/scale)}px "Breach Display", "Arial Narrow", sans-serif`;
+          const penX=x+Math.min(w-48,ctx.measureText(item.name).width+10);
           const primary=WEAPON_SPECS[item.primaryWeapon]?.short||item.primaryWeapon,
             secondary=WEAPON_SPECS[item.secondaryWeapon]?.short||item.secondaryWeapon;
           text(primary+'  /  '+secondary,x+8,y+32,11,muted,mainW-16);
           if(h>=78)thumb('weapon',item.primaryWeapon,item.primaryAttachments,x+6,y+42,mainW-12,Math.max(1,h-48));
-          b('rename-'+item.id,'✎',x+mainW,y,48,()=>adapter.rename(item.id),{quiet:true,ariaLabel:'Rename '+item.name},48);
+          b('rename-'+item.id,'',penX,y,48,()=>adapter.rename(item.id),{quiet:true,ariaLabel:'Rename '+item.name},48);
+          glyph('pen',penX+9,y+19,13,muted);
         });
       } else if (slot === 'streaks') {
         const equipped = S.streaks,
@@ -2458,9 +2461,13 @@ export function createGameMenu({ ui, adapter, preview }) {
         box(x+3,y+5,w,h,'#00000055');
         box(x,y,w,h,'#101d28','#536c7c');
         box(x,y,w,2,T.blue);
-        text((pending.title||'Restore defaults').toUpperCase(),x+12,y+15,18,T.text,w-70,'display');
-        if(kind!=='confirm'&&kind!=='range')b(kind==='scope'?'cancel-reset':'choice-close','×',x+w-48,y,48,back,
-          {quiet:true,size:20,ariaLabel:'Close'});
+        text((pending.title||'Restore defaults').toUpperCase(),x+12,y+15,18,T.text,w-(kind==='confirm'||kind==='range'?24:103),'display');
+        // Every modal has a cancellation route, including touch on its backdrop.
+        if(kind!=='confirm'&&kind!=='range'){
+          const n=b(kind==='scope'?'cancel-reset':'choice-close','Cancel',x+w-84,y,84,back,
+            {quiet:true,size:12,ariaLabel:'Cancel'});
+          registerDialog(physical(r(x,y,w,h)),n,back);
+        }
         return d;
       }
       if (pending.kind === 'scope') {
@@ -2501,9 +2508,10 @@ export function createGameMenu({ ui, adapter, preview }) {
         text(String(max),trackX+trackW-25,mid+55,10,muted,25);
         // Commit the draft once; Cancel or B leaves the lobby setting unchanged.
         b('range-done','Done',right-100,y+h-60,100,()=>{
-          adapter.rule(key,pending.value);state.pending=null;
+          if(pending.apply) pending.apply(pending.value);else adapter.rule(key,pending.value);state.pending=null;
         },{primary:true});
-        b('range-cancel','Cancel',left,y+h-60,100,back,{quiet:true});
+        const cancel=b('range-cancel','Cancel',left,y+h-60,100,back,{quiet:true});
+        registerDialog(physical(r(x,y,w,h)),cancel,back);
         if(S.inputMode==='controller')text('A adjust · B back',left+104,y+h-43,10,muted,Math.max(0,w-232));
       } else if (pending.kind === 'weapons') {
         command('back', '', 'back', pad, 0, 48, back);
@@ -2526,7 +2534,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       } else {
         const {x,y,w,h,pad}=dialog('confirm',0,3);
         wrap(pending.detail,x+pad,y+48,w-2*pad,14,muted,3);
-        b('confirm-stay','Cancel',x+pad,y+h-60,(w-32)/2,back,{quiet:true});
+        const cancel=b('confirm-stay','Cancel',x+pad,y+h-60,(w-32)/2,back,{quiet:true});
+        registerDialog(physical(r(x,y,w,h)),cancel,back);
         b(
           pending.id || 'confirm-reset',
           pending.label || 'Reset',
@@ -3504,6 +3513,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     mark: markNode,
     hit: hitNode,
     registerScroll = () => {},
+    registerDialog = () => {},
   }) {
     if (!['menu', 'lobbyScreen', 'loadoutPanel', 'settingsPanel', 'adminPanel', 'pause', 'connectionOverlay'].includes(root.id))
       return false;
@@ -3563,7 +3573,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (root.id === 'lobbyScreen') {
       if (['lobby-choice','lobby-range'].includes(state.pending?.kind)) {
         const p=state.pending, limited=['team','player'].includes(gameModeSpec(S.mode).scoreType);
-        if(!S.host || (p.kind==='lobby-range'&&!limited) || (p.title==='Minimap'&&S.mode==='infection'))
+        if(!S.host || (p.kind==='lobby-range'&&!p.apply&&!limited) || (p.kind==='lobby-range'&&p.apply&&p.mode!==S.mode) || (p.title==='Minimap'&&S.mode==='infection'))
           state.pending=null;
       }
       if (
@@ -3581,7 +3591,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       drawLastResults(viewport, registerScroll);
       return true;
     }
-    return drawMenu(viewport, registerScroll);
+    return drawMenu(viewport, registerScroll, registerDialog);
   }
   function visible() {
     return (

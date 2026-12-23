@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.40';
+import { mergeRoomResult } from '../match-results.js?v=4.14.41';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -9,10 +9,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.40';
-import { teamLabel } from '../team-model.js?v=4.14.40';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.40';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.40';
+} from '../game-config.js?v=4.14.41';
+import { teamLabel } from '../team-model.js?v=4.14.41';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.41';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.41';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,

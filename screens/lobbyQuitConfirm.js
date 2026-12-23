@@ -18,7 +18,7 @@ export default {
               id: 'lobbyQuitStayBtn',
               classes: ['secondary-btn'],
               attrs: { 'data-controller-default': 'true', type: 'button' },
-              children: [{ type: '#text', text: 'STAY' }],
+              children: [{ type: '#text', text: 'CANCEL' }],
             },
             {
               type: 'button',
@@ -32,7 +32,7 @@ export default {
         {
           type: 'div',
           classes: ['controller-menu-hint'],
-          children: [{ type: '#text', text: 'A SELECT · B STAY' }],
+          children: [{ type: '#text', text: 'A SELECT · B CANCEL' }],
         },
       ],
     },

@@ -8,10 +8,10 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.40';
-import { menuGlyph } from './menu-art.js?v=4.14.40';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.40';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.40';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.41';
+import { menuGlyph } from './menu-art.js?v=4.14.41';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.41';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.41';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -150,6 +150,7 @@ export function createNativeRenderer({
     painted = [],
     activeScreen = null,
     pointer = null,
+    dialogDismiss = null,
     clip = null;
   const previewPointers = new Map();
   const artwork = new Map(),
@@ -495,6 +496,7 @@ export function createNativeRenderer({
     panel(r,C.surface,C.line,0);
     panel(rect(r.left,r.top,r.width,2),C.red,null,0);
     mark(n,r);
+    dialogDismiss={rect:r,node:buttons[0],action:()=>buttons[0]?.click()};
     txt(text(title)||'Confirm',r.left+pad,r.top+15,r.width-2*pad,20,C.text,750);
     if(copy) simpleText(copy,rect(r.left+pad,r.top+48,r.width-2*pad,Math.max(38,r.height-120)),{
       color:C.muted,maxLines:Math.max(1,Math.min(detailLines,4)),size:14
@@ -780,6 +782,7 @@ export function createNativeRenderer({
       activeScreen = n;
       hits = [];
       scrolls = [];
+      dialogDismiss = null;
       if (
         menuScene?.draw({
           context: ctx,
@@ -788,6 +791,7 @@ export function createNativeRenderer({
           mark,
           hit,
           registerScroll: (s) => scrolls.push(s),
+          registerDialog: (rect,node,action)=>{dialogDismiss={rect,node,action};},
         })
       )
         return;
@@ -837,6 +841,8 @@ export function createNativeRenderer({
   function hitTest(x, y) {
     for (let i = hits.length - 1; i >= 0; i--)
       if (inside(hits[i].rect, x, y) && enabled(hits[i].node)) return hits[i];
+    if(dialogDismiss && !inside(dialogDismiss.rect,x,y) && dialogDismiss.node)
+      return {node:dialogDismiss.node,rect:viewRect(),action:dialogDismiss.action,screen:activeScreen};
     return null;
   }
   function scrollAt(x, y) {

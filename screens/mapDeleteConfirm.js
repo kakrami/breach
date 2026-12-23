@@ -23,7 +23,7 @@ export default {
               id: 'mapDeleteCancelBtn',
               classes: ['secondary-btn'],
               attrs: { 'data-controller-default': 'true', type: 'button' },
-              children: [{ type: '#text', text: 'KEEP MAP' }],
+              children: [{ type: '#text', text: 'CANCEL' }],
             },
             {
               type: 'button',
@@ -37,7 +37,7 @@ export default {
         {
           type: 'div',
           classes: ['controller-menu-hint'],
-          children: [{ type: '#text', text: 'A SELECT · B KEEP MAP' }],
+          children: [{ type: '#text', text: 'A SELECT · B CANCEL' }],
         },
       ],
     },

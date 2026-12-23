@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.40';
+} from '../game-config.js?v=4.14.41';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.40';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.40';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.40';
+} from '../team-model.js?v=4.14.41';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.41';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.41';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -219,12 +219,12 @@ export function installLobbySystem({
     }
     return result;
   }
-  function adjustLobbyBotDraft(team, delta) {
+  function setLobbyBotDraft(team, value, relative=false) {
     if (
       !lifecycleSystem.shell.inLobby ||
       !sessionSystem.isMatchAdmin ||
       !matchAllowsLobbyEdits(matchSystem.matchState) ||
-      !delta
+      !Number.isFinite(Number(value))
     )
       return;
     refreshLobbyDraftOwnership();
@@ -238,12 +238,12 @@ export function installLobbySystem({
         key = normalized === 'red' ? 'redBots' : 'blueBots';
       draft[key] = Math.max(
         0,
-        Math.min(MAX_BOTS_PER_TEAM, Math.floor(Number(draft[key]) || 0) + Math.sign(delta)),
+        Math.min(MAX_BOTS_PER_TEAM, relative ? Math.floor(Number(draft[key]) || 0) + Math.sign(value) : Math.round(Number(value))),
       );
     } else
       draft.ffaBots = Math.max(
         0,
-        Math.min(MAX_MATCH_BOTS, Math.floor(Number(draft.ffaBots) || 0) + Math.sign(delta)),
+        Math.min(MAX_MATCH_BOTS, relative ? Math.floor(Number(draft.ffaBots) || 0) + Math.sign(value) : Math.round(Number(value))),
       );
     if (spec.teamBased && draft.mode!=='infection') draft.ffaBots=draft.blueBots+draft.redBots;
     else {draft.blueBots=Math.ceil(draft.ffaBots/2);draft.redBots=Math.floor(draft.ffaBots/2);}
@@ -256,6 +256,7 @@ export function installLobbySystem({
     renderLobbySetupControls();
     setLobbyActionState();
   }
+  function adjustLobbyBotDraft(team,delta) { if(delta) setLobbyBotDraft(team,delta,true); }
   function renderLobbyRoster(modeOverride = rulesSystem.currentGameMode()) {
     if (!widgetsSystem.lobbyRoster) return;
     const mode = normalizeGameMode(modeOverride),
@@ -1249,6 +1250,7 @@ export function installLobbySystem({
     syncLobbyBots,
     lobbyRosterSnapshot,
     adjustLobbyBotDraft,
+    setLobbyBotDraft,
     renderLobbyRoster,
     committedLobbyMatchDraft,
     stableKillstreakDraft,

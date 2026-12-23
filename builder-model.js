@@ -1,12 +1,12 @@
-import { resolveLadderAttachment } from './movement-model.js?v=4.14.40';
-import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.40';
-import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.40';
-import { boxesOverlap } from './editor-spatial.js?v=4.14.40';
-import { safeTerrainBrush } from './safe-terrain.js?v=4.14.40';
-import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.40';
-import { FOUNDRY_MAP } from './authored-map-foundry.js?v=4.14.40';
-import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.40';
-import { geometrySignature } from './geometry-contract.js?v=4.14.40';
+import { resolveLadderAttachment } from './movement-model.js?v=4.14.41';
+import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.41';
+import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.41';
+import { boxesOverlap } from './editor-spatial.js?v=4.14.41';
+import { safeTerrainBrush } from './safe-terrain.js?v=4.14.41';
+import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.41';
+import { FOUNDRY_MAP } from './authored-map-foundry.js?v=4.14.41';
+import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.41';
+import { geometrySignature } from './geometry-contract.js?v=4.14.41';
 import {
   BUILDING_MATERIALS,
   BUILDING_ASSETS,
@@ -14,11 +14,11 @@ import {
   ELEVATION_ASSETS,
   resolveAsset,
   assetResizeMode,
-} from './object-catalog.js?v=4.14.40';
-import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.40';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.40';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.40';
-import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.40';
+} from './object-catalog.js?v=4.14.41';
+import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.41';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.41';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.41';
+import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.41';
 const DEFAULT_SPAWN_POLICY = {
   allowTeamFlip: true,
   minActorSeparation: 2.2,
@@ -522,7 +522,7 @@ const releaseTemplates = () =>
       { ...d, ...templateMetadata[id], naturals: d.naturalObstacles, flowNodes: d.combatFlowNodes },
     ]),
   ));
-const VERSION = '4.14.40';
+const VERSION = '4.14.41';
 const QUALITY_BASELINE = Object.freeze({
   spawnSlopeWarn: 0.45,
   roadGradeWarn: 0.22,
