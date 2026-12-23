@@ -8,10 +8,10 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.41';
-import { menuGlyph } from './menu-art.js?v=4.14.41';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.41';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.41';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.42';
+import { menuGlyph } from './menu-art.js?v=4.14.42';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.42';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.42';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -339,7 +339,7 @@ export function createNativeRenderer({
       radius: 0,
     });
     if (!isTab && active) panel(rect(r.left, r.top, 2, r.height), C.lime, null, 0);
-    if (n === hover && !disabled) panel(r, 'rgba(255,255,255,.045)', null, 2);
+    if (n === hover && !disabled && get('appRoot')?.dataset.inputMode === 'keyboardMouse') panel(r, 'rgba(255,255,255,.045)', null, 2);
     const color = primary ? '#111605' : cls(n, 'danger') ? C.red : active ? C.lime : C.text;
     const caption = options.label ?? label(n);
     const aria = attr(n, 'aria-label') || '';

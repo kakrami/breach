@@ -3,9 +3,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.41';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.41';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.41';
+} from '../game-config.js?v=4.14.42';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.42';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.42';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -164,7 +164,7 @@ export function installRewardsSystem({
     rewardsSystem.killstreakTargetConfirmRect = null;
     rewardsSystem.killstreakTargetCancelRect = null;
     hudSystem.invalidate();
-    if (recapture && devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE)
+    if (recapture && devicesSystem.mouseCaptureRequired())
       void lifecycleSystem.shell.capturePointerFromGesture();
   }
   function openKillstreakTargeting(kind) {

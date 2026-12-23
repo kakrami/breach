@@ -1,6 +1,6 @@
-import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.14.41';
-import { relationshipFor, relationshipColor } from '../team-model.js?v=4.14.41';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.41';
+import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.14.42';
+import { relationshipFor, relationshipColor } from '../team-model.js?v=4.14.42';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.42';
 export function installChatSystem({
   widgetsSystem,
   tuningSystem,
@@ -442,7 +442,7 @@ export function installChatSystem({
     equipmentSystem.cancelEquipmentAction();
     const recapture =
       restorePointer &&
-      devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE &&
+      devicesSystem.mouseCaptureRequired() &&
       lifecycleSystem.shell.inMatch &&
       !lifecycleSystem.shell.paused &&
       !lifecycleSystem.shell.panel &&

@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.41';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.41';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.42';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.42';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -211,18 +211,16 @@ export function installControllerNavigationSystem({
     if (!surface) return [];
     // Use the same clipped, enabled controls as pointer input. The backing
     // tree also contains legacy panels and cached controls from earlier pages.
-    const hits = frameSystem.nativeRenderer?.hits;
-    if (hits?.length && hits[0].screen === surface && hits[0].node.dataset?.integratedControl)
-      return hits
-        .filter(
-          ({ node }) =>
-            node.dataset?.integratedControl &&
-            !node.hidden &&
-            !node.disabled &&
-            node.dataset.menuPreview !== 'true' &&
-            node.dataset.sliderStepper !== 'true',
-        )
-        .map(({ node }) => node);
+    const renderer = frameSystem.nativeRenderer;
+    // Never navigate cached backing widgets. The same visible, clipped hits
+    // that drive touch are the authoritative targets for every canvas screen.
+    if (renderer) {
+      if (renderer.visibleScreens?.at(-1) !== surface.id) return [];
+      return [...new Set(renderer.hits.filter(({node,screen}) =>
+        screen === surface && controllerElementVisible(node,surface) &&
+        node.dataset.menuPreview !== 'true' && node.dataset.sliderStepper !== 'true'
+      ).map(({node}) => node))];
+    }
     const selector =
       'button:not([disabled]):not(.game-control-arrow):not(.gunsmith-ads-preview),[role="button"][tabindex="0"],[role="tab"]:not([disabled]),[data-game-control][tabindex="0"]:not(.disabled),[data-controller-focusable="true"],select:not([disabled]),input[type="range"]:not([disabled]),input[type="number"]:not([disabled]),input[type="checkbox"]:not([disabled]),input[type="radio"]:not([disabled])';
     return [...new Set(surface.querySelectorAll(selector))].filter((el) =>
@@ -387,11 +385,6 @@ export function installControllerNavigationSystem({
         resetControllerUiAxis();
         clearControllerUiEditing();
       }
-      const returning =
-        controllerFocusScope.endsWith(':scope') ||
-        controllerFocusScope.endsWith(':confirm') ||
-        controllerFocusScope.endsWith(':picker') ||
-        /:lobby-(choice|range):/.test(controllerFocusScope);
       controllerFocusScope = scope;
       const remembered = controllerUiFocusMemory.get(scope);
       const prior = view.modal ? null : list.find((el) => controllerFocusKey(el) === remembered);
@@ -400,11 +393,11 @@ export function installControllerNavigationSystem({
         list.find((el) => el.dataset.controllerDefault === 'true') ||
         list.find((el) => el.classList.contains('active')) ||
         list[0];
-      const chrome = /^(done|back|reset.*|section-.*)$/.test(prior?.dataset.integratedControl);
-      setControllerUiFocus((!returning && chrome && preferred) || prior || preferred || fallback);
+      setControllerUiFocus(prior || preferred || fallback);
       return controllerNavigationSystem.controllerUiFocus;
     }
     if (scope !== controllerFocusScope || !list.includes(controllerNavigationSystem.controllerUiFocus)) {
+      if (scope !== controllerFocusScope) { resetControllerUiAxis(); clearControllerUiEditing(); }
       controllerFocusScope = scope;
       const rememberedKey = controllerUiFocusMemory.get(controllerUiScopeId(surface)) || '',
         priorKey = controllerUiFocusKey || controllerFocusKey(controllerNavigationSystem.controllerUiFocus);
@@ -516,6 +509,8 @@ export function installControllerNavigationSystem({
     return null;
   }
   function moveControllerUiFocus(dx, dy) {
+    const current = ensureControllerUiFocus();
+    if (!current) return false;
     if (frameSystem.integratedMenu.nudgeHud(dx, dy)) return true;
     const railTarget = frameSystem.integratedMenu.moveRailFocus(dx, dy);
     if (railTarget) {
@@ -525,8 +520,6 @@ export function installControllerNavigationSystem({
     }
     const list = controllerFocusableElements();
     if (!list.length) return false;
-    const current = ensureControllerUiFocus();
-    if (!current) return false;
     // The weapon pins sit at different heights. Traverse in screen order
     // so that a raised optic or a low magazine can never be skipped.
     if (dx && controllerFocusScope.includes(':kit-')) {
@@ -542,11 +535,11 @@ export function installControllerNavigationSystem({
     // The action list is offset from the profile strip by the cover art.
     if (controllerFocusScope === 'menu:home') {
       const key = current.dataset.integratedControl;
-      const rows = [['profile', 'Settings'], ['create'], ['rooms'], ['code'], ['armory', 'builder']];
+      const rows = [['profile', 'home-fullscreen', 'Settings'].filter(id => list.some(el => el.dataset.integratedControl === id)), ['create'], ['rooms'], ['code'], ['armory', 'builder']];
       const i = rows.findIndex((row) => row.includes(key));
       if (i >= 0) {
         const to = rows[i + dy];
-        const id = dy ? to?.[0] : to[rows[i].indexOf(key) + dx];
+        const id = dy ? to?.[0] : to?.[rows[i].indexOf(key) + dx];
         const next = list.find((el) => el.dataset.integratedControl === id);
         if (next) setControllerUiFocus(next);
         return true;
@@ -655,7 +648,10 @@ export function installControllerNavigationSystem({
         threshold = latched ? releaseThreshold : enterThreshold;
       if (Math.max(Math.abs(x), Math.abs(y)) >= threshold) {
         source = 's';
-        if (Math.abs(x) >= Math.abs(y)) dx = x > 0 ? 1 : -1;
+        const [oldX,oldY] = latched ? controllerUiAxisDirection.slice(2).split(',').map(Number) : [0,0];
+        if (oldX && x*oldX >= releaseThreshold && Math.abs(y) < Math.abs(x)+0.25) dx=oldX;
+        else if (oldY && y*oldY >= releaseThreshold && Math.abs(x) < Math.abs(y)+0.25) dy=oldY;
+        else if (Math.abs(x) >= Math.abs(y)) dx = x > 0 ? 1 : -1;
         else dy = y > 0 ? 1 : -1;
       }
     }
@@ -684,8 +680,7 @@ export function installControllerNavigationSystem({
     // A slow frame during a screen change can outlast the repeat delay.
     // Require a third held sample before repeating a directional press.
     if (++controllerUiAxisSamples >= 3 && now >= controllerUiAxisNextAt) {
-      const heldFor = now - controllerUiAxisStartedAt,
-        delay = heldFor >= 2400 ? 55 : heldFor >= 1200 ? 80 : 115;
+      const delay = 150;
       controllerUiAxisNextAt = now + delay;
       return {
         dx,

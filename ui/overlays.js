@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.41';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.42';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.41';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.41';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.41';
+} from '../match-menu-ui.js?v=4.14.42';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.42';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.42';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.41';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.41';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.41';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.41';
+} from '../game-config.js?v=4.14.42';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.42';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.42';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.42';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -666,10 +666,10 @@ export function installOverlaysSystem({
         opticsSystem.adsBlend,
         headshotHit,
       );
-    if (!identitySystem.isTouch && devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE
+    if (!identitySystem.isTouch && (devicesSystem.mouseCaptureRequired() || (devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.CONTROLLER && !devicesSystem.gamepadFrame.connected))
       && lifecycleSystem.shell.canPlay && matchAllowsMovement(matchSystem.matchState)
       && !lifecycleSystem.playerPointerLocked() && !chatSystem.chatOpen) {
-      const hint='CLICK GAME TO CAPTURE MOUSE';
+      const hint=devicesSystem.mouseCaptureRequired()?'CLICK GAME TO CAPTURE MOUSE':'PRESS A BUTTON TO CONNECT CONTROLLER';
       c.save();
       c.font='750 12px system-ui'; c.textAlign='center';
       const bw=Math.min(w-16,c.measureText(hint).width+28), bx=(w-bw)/2, by=h/2+42;

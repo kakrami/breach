@@ -73,6 +73,7 @@ const zero = () => Array(18).fill(0),
   off = () => Array(18).fill(false);
 const EMPTY_FRAME = Object.freeze({
   connected: false,
+  console: false,
   index: -1,
   id: '',
   mapping: '',
@@ -166,6 +167,28 @@ export function matchesConsoleNativeInput(event,pad,previousFrame) {
   if(held(i))return true;
   const x=Number(pad.axes[0])||0,y=Number(pad.axes[1])||0;
   return (i===12&&y<-.52)||(i===13&&y>.52)||(i===14&&x<-.52)||(i===15&&x>.52);
+}
+// Console browsers can emit navigation/pointer events out of phase with
+// Gamepad API samples (including after the button is released). Once the
+// console pad owns input, use one stream, not frame-matched deduplication.
+export function consoleOwnsNativeInput(event, { textEntry = false } = {}) {
+  const type = String(event?.type || '');
+  if (/^(pointer|mouse|click|dblclick|wheel|contextmenu)/.test(type))
+    return !event.pointerType || event.pointerType === 'mouse';
+  if (!/^key/.test(type)) return false;
+  const key = String(event.key || event.code || '');
+  // Allow real text entry for a connected physical keyboard, without routing
+  // Enter/Back/Space/arrow aliases through the browser navigation layer.
+  if (textEntry && !event.ctrlKey && !event.metaKey && !event.altKey &&
+    /^[^\s]$/u.test(key)) return false;
+  if (textEntry && key === 'Backspace') return false;
+  return true;
+}
+export function consoleControllerDevice(pad, navigator = globalThis.navigator) {
+  return supported(pad) && consolePlatform(pad, navigator);
+}
+export function isXboxBrowser(navigator = globalThis.navigator) {
+  return /\bXbox\b/i.test(String(navigator?.userAgent || ''));
 }
 export function controllerConnectionSummary(sample, activeIndex=-1) {
   const list=(sample?.pads||[]).filter(p=>p&&p.connected!==false);
@@ -296,6 +319,7 @@ export function createGamepadInput({
       return Object.freeze({
         ...EMPTY_FRAME,
         connected: true,
+        console: consoleControllerDevice(pad),
         index: pad.index,
         id: String(pad.id),
         mapping: normalizedMapping(pad),
@@ -309,6 +333,7 @@ export function createGamepadInput({
       look = radial(axes[2], axes[3], lookDeadzone, lookCurve);
     return Object.freeze({
       connected: true,
+      console: consoleControllerDevice(pad),
       index: pad.index,
       id: String(pad.id),
       mapping: normalizedMapping(pad),
@@ -337,6 +362,9 @@ export function createGamepadInput({
     // arrive immediately before the next RAF poll.
     return pads().some(p=>matchesConsoleNativeInput(event,p,frame));
   }
+  function hasConsoleController() {
+    return !destroyed && pads().some(p=>consoleControllerDevice(p));
+  }
   function hasConnected() {
     return !destroyed && pads().some(supported);
   }
@@ -352,5 +380,5 @@ export function createGamepadInput({
     globalThis.removeEventListener?.('gamepadconnected', connected);
     globalThis.removeEventListener?.('gamepaddisconnected', disconnected);
   }
-  return Object.freeze({ poll, hasConnected, unsupported, status,nativeDuplicate, reset, destroy });
+  return Object.freeze({ poll, hasConnected, unsupported, status,nativeDuplicate, hasConsoleController, reset, destroy });
 }

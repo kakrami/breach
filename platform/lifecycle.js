@@ -1,7 +1,7 @@
-import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.41';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.41';
-import { createSessionShell } from '../app-lifecycle.js?v=4.14.41';
-import { createControllerRecording } from '../controller-recording.js?v=4.14.41';
+import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.42';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.42';
+import { createSessionShell } from '../app-lifecycle.js?v=4.14.42';
+import { createControllerRecording } from '../controller-recording.js?v=4.14.42';
 export function installLifecycleSystem({
   widgetsSystem,
   replaysSystem,
@@ -130,7 +130,7 @@ export function installLifecycleSystem({
         !!rewardsSystem.killstreakTargeting ||
         matchSystem.matchState.status === MATCH_STATUS.ENDED ||
         infectionSystem.infectionBuying(),
-      pointerInputRequired: () => devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE,
+      pointerInputRequired: () => devicesSystem.mouseCaptureRequired(),
       gameplayAvailable: () => graphicsSystem.graphicsContextAvailable,
       gameplayOrientationRequired: () => true,
     });

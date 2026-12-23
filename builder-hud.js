@@ -1,7 +1,7 @@
 // One canvas owns builder painting, hit testing, focus, text keys and scrolling.
 // Document edits still go through EditorSession's command/preview pipeline.
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.14.41';
-import { hudLayout, paintHUD } from './builder-view.js?v=4.14.41';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.14.42';
+import { hudLayout, paintHUD } from './builder-view.js?v=4.14.42';
 export { hudLayout, paintHUD };
 // Keep fixed actions above and below the scroll area in navigation order, even
 // when the virtual rows lie outside the viewport. Horizontal input stays in-row.

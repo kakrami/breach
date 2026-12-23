@@ -1,7 +1,7 @@
-import { compileInfectionWorld } from '../infection-world.js?v=4.14.41';
-import { createInfectionFieldPresentation } from '../infection-presentation.js?v=4.14.41';
-import { createInfectionVisuals } from '../infection-models.js?v=4.14.41';
-import { roleMovement } from '../actor-rules.js?v=4.14.41';
+import { compileInfectionWorld } from '../infection-world.js?v=4.14.42';
+import { createInfectionFieldPresentation } from '../infection-presentation.js?v=4.14.42';
+import { createInfectionVisuals } from '../infection-models.js?v=4.14.42';
+import { roleMovement } from '../actor-rules.js?v=4.14.42';
 import {
   isInfectionPrimaryWeapon,
   infectionClass,
@@ -9,14 +9,14 @@ import {
   infectionPurchaseAvailability,
   infectionShopItems,
   infectionPublicState,
-} from '../infection-rules.js?v=4.14.41';
+} from '../infection-rules.js?v=4.14.42';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
   normalizeTactical,
   normalizeLethal,
-} from '../game-config.js?v=4.14.41';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.41';
+} from '../game-config.js?v=4.14.42';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.42';
 export function installInfectionSystem({
   replaysSystem,
   widgetsSystem,
@@ -173,11 +173,10 @@ export function installInfectionSystem({
     infectionSystem.infectionShopOpen = false;
     hudSystem.invalidate();
     if (
-      devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE &&
+      devicesSystem.mouseCaptureRequired() &&
       !lifecycleSystem.playerPointerLocked()
     ) {
-      const request = widgetsSystem.canvas.requestPointerLock?.();
-      request?.catch?.(() => lifecycleSystem.shell.pause('shop-complete'));
+      void lifecycleSystem.shell.capturePointerFromGesture().then(ok => {if (!ok) lifecycleSystem.shell.pause('shop-complete');});
     }
     overlaysSystem.matchCanvasShopReleasedPointer = false;
   }

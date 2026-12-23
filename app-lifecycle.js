@@ -365,7 +365,7 @@ export function createSessionShell({
     } catch {}
   }
   async function requestPointerLock() {
-    if (pointerLocked()) return true;
+    if (!pointerInputRequired() || pointerLocked()) return true;
     const fn = canvas.requestPointerLock || canvas.webkitRequestPointerLock;
     if (!fn) {
       onPointerLockUnavailable();
