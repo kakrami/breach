@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.44';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.44';
-import { durations, targets } from './benchmark.js?v=4.14.44';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.45';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.45';
+import { durations, targets } from './benchmark.js?v=4.14.45';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -25,13 +25,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.44';
-import { INFECTION } from './infection-rules.js?v=4.14.44';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.44';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.44';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.44';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.44';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.44';
+} from './game-config.js?v=4.14.45';
+import { INFECTION } from './infection-rules.js?v=4.14.45';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.45';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.45';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.45';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.45';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.45';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -432,6 +432,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     }
     const preferred = {
       home: 'create',
+      pause: 'pause-resume',
       players: S.host ? 'start' : S.mode === 'infection' ? 'invite' : 'tab-loadout',
       hud: 'hud-' + state.hud?.id,
       rooms: page === 'rooms' ? state.firstRoom || 'refresh' : null,
@@ -1867,6 +1868,11 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
       section('PLAYER', personal, x);
       section('MATCH', room, right);
+      const recovery = S.resumeAvailable===false ? 'Graphics interrupted · reload if it does not recover'
+        : S.inputMode==='controller' && S.controllerConnected===false ? 'Controller disconnected · reconnect and press a button'
+        : S.pauseReason==='controller-disconnect' ? 'Controller connected · resume when ready'
+        : '';
+      if(recovery) text(recovery,x,65,12,muted,width);
       command(
         'pause-leave',
         S.host ? 'End match' : 'Leave match',
@@ -1886,7 +1892,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         fy,
         Math.min(178, half),
         () => adapter.actions.resumeFromGesture(),
-        { primary: true },
+        { primary: true, disabled: S.resumeAvailable===false },
       );
     }
     function staging() {

@@ -1,4 +1,4 @@
-import { WEAPON_ORDER, equipmentForLoadout, MOVEMENT_FEEL } from '../game-config.js?v=4.14.44';
+import { WEAPON_ORDER, equipmentForLoadout, MOVEMENT_FEEL } from '../game-config.js?v=4.14.45';
 export function installTuningSystem({ tuningSystem, loadoutSystem }) {
   let HUD_MUTED;
   tuningSystem.MOBILE_MOVE_ZONE_RATIO = 0.35;

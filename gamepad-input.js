@@ -69,16 +69,17 @@ export function controllerPausePressed(frame) {
 // Start is a short-tap game action. Long holds belong to the browser.
 // Track physical release independently of menu/lifecycle context.
 export function createMenuTapInput({holdMs=500}={}) {
-  let began=null;
+  let began=null, origin=null;
   return {
-    reset(){began=null;},
-    read(frame,now=performance.now()){
-      if(!frame?.connected){began=null;return false;}
+    reset(){began=null;origin=null;},
+    read(frame,now=performance.now(),context=null){
+      if(!frame?.connected){began=null;origin=null;return false;}
+      if(began!==null && origin!==context){began=null;origin=null;}
       const held=!!frame.physicalHeld?.[GAMEPAD_BUTTON.MENU];
-      if(frame.pressed?.[GAMEPAD_BUTTON.MENU])began=now;
+      if(frame.pressed?.[GAMEPAD_BUTTON.MENU]){began=now;origin=context;}
       if(held)return false;
       const tap=began!==null && now-began<holdMs;
-      began=null;
+      began=null;origin=null;
       return tap;
     }
   };
@@ -388,6 +389,7 @@ export function createGamepadInput({
         index: pad.index,
         id: String(pad.id),
         mapping: normalizedMapping(pad),
+        meaningful,
       });
     }
     const held = buttons.map((v, i) => v >= (previous[i] ? buttonThreshold * 0.75 : buttonThreshold));

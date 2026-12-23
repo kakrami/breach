@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.44';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.44';
+import { weaponFamily } from '../game-config.js?v=4.14.45';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.45';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.44';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.44';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.44';
+} from '../game-config.js?v=4.14.45';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.45';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.45';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -196,6 +196,9 @@ export function installMenuSystem({
           preferFullscreen: display.preferFullscreen,
           standalone: display.standalone,
           screenNotice: display.screenNotice,
+          pauseReason: display.pauseReason,
+          resumeAvailable: graphicsSystem.graphicsContextAvailable && !display.resumeOrientationBlocked,
+          controllerConnected: !!devicesSystem.gamepadFrame.connected,
           clock:
             lifecycleSystem.shell.inMatch && lifecycleSystem.shell.paused ? matchSystem.matchClockText() : '',
           score:

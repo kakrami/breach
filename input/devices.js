@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.44';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.44';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.44';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.44';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.44';
+import { weaponFamily } from '../game-config.js?v=4.14.45';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.45';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.45';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.45';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.45';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -159,11 +159,28 @@ export function installDevicesSystem({
   }
   function updateGamepadInput(dt) {
     const previousConnected = !!lastGamepadKey;
-    const enabled = !widgetsSystem.tree.hidden && lifecycleSystem.shell.snapshot().focused;
+    let enabled = !widgetsSystem.tree.hidden && lifecycleSystem.shell.snapshot().focused;
+    // A missed browser focus event must not permanently strand a visible tab.
+    if(!enabled && !widgetsSystem.tree.hidden && widgetsSystem.tree.hasFocus?.()) {
+      lifecycleSystem.shell.recoverControllerFocus?.();
+      enabled = lifecycleSystem.shell.snapshot().focused;
+    }
+    const context = controllerNavigationSystem.controllerInputContext();
     devicesSystem.gamepadFrame = devicesSystem.gamepadInput.poll({
-      context: controllerNavigationSystem.controllerInputContext(),
-      enabled,
+      context, enabled,
     });
+    // An actual fresh physical button/axis activation can recover a visible
+    // console page when Edge fails to emit its focus event. Rebaseline before
+    // routing; this gesture must never leak into gameplay or confirm a menu.
+    if(!enabled && !widgetsSystem.tree.hidden && consoleControllerOwned() &&
+       devicesSystem.gamepadFrame.meaningful) {
+      lifecycleSystem.shell.recoverControllerFocus?.();
+      enabled = lifecycleSystem.shell.snapshot().focused;
+      if(enabled) {
+        devicesSystem.gamepadInput.reset();
+        devicesSystem.gamepadFrame=devicesSystem.gamepadInput.poll({context:controllerNavigationSystem.controllerInputContext(),enabled:true});
+      }
+    }
     if (devicesSystem.gamepadFrame.connected) consoleMissingAt=null;
     if (!mousePreferred && devicesSystem.gamepadFrame.connected && (xboxBrowser || consoleOwned || devicesSystem.gamepadFrame.console)) {
       const first = !consoleOwned || !previousConnected;
@@ -182,6 +199,14 @@ export function installDevicesSystem({
       : '';
     if (devicesSystem.gamepadFrame.connected && key !== lastGamepadKey) {
       lastGamepadKey = key;
+      menuTap.reset();
+      controllerNavigationSystem.clearControllerUiFocus();
+      controllerNavigationSystem.resetControllerUiAxis();
+      if(lifecycleSystem.shell.snapshot().pauseReason==='controller-disconnect') {
+        // Preserve pause until explicit Resume; make the recovered status visible.
+        lifecycleSystem.shell.render?.('controller-reconnected');
+        feedbackSystem.showToast?.('CONTROLLER CONNECTED · RESUME WHEN READY',{duration:2400,key:'controller-disconnect'});
+      }
     } else if (!devicesSystem.gamepadFrame.connected && previousConnected) {
       // A brief empty Gamepad API sample must not transfer control to Edge's
       // virtual mouse. Clear held gameplay immediately, but debounce disconnect.
@@ -223,7 +248,7 @@ export function installDevicesSystem({
       });
     if (!controllerInputActive()) {menuTap.reset();return;}
     const frame=devicesSystem.gamepadFrame,
-      menuPressed=menuTap.read(frame),
+      menuPressed=menuTap.read(frame,performance.now(),context),
       pressed=frame.pressed.map((v,i)=>i===GAMEPAD_BUTTON.MENU?menuPressed:v),
       released = devicesSystem.gamepadFrame.released,
       buttons = devicesSystem.gamepadFrame.buttons;
@@ -517,8 +542,8 @@ export function installDevicesSystem({
       // input source, even if its user agent looks like desktop Edge.
       // With a disconnected controller the menu remains operable using a
       // real mouse to change the input preference.
-      const disconnectedMenu = consoleControllerOwned() && !xboxBrowser && !devicesSystem.gamepadFrame.connected &&
-        !lifecycleSystem.shell?.inMatch && !devicesSystem.gamepadInput.hasConnected() &&
+      const disconnectedMenu = consoleControllerOwned() && !devicesSystem.gamepadFrame.connected &&
+        (!lifecycleSystem.shell?.inMatch || lifecycleSystem.shell?.paused || lifecycleSystem.shell?.connecting) && !devicesSystem.gamepadInput.hasConnected() &&
         (lastGamepadKey === '' || (consoleMissingAt !== null && performance.now()-consoleMissingAt>=600));
       const blocked = consoleControllerOwned() && !disconnectedMenu
         ? consoleOwnsNativeInput(event,{textEntry:!!chatSystem.gameTextEditorTarget || !!chatSystem.chatOpen, allowTouch:identitySystem.isTouch && !xboxBrowser})

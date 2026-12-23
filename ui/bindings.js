@@ -1,5 +1,5 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.44';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.44';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.45';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.45';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,

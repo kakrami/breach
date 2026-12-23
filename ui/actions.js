@@ -1,6 +1,6 @@
-import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.44';
-import { otherTeam } from '../team-model.js?v=4.14.44';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.44';
+import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.45';
+import { otherTeam } from '../team-model.js?v=4.14.45';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.45';
 export function installActionsSystem({
   widgetsSystem,
   builderSystem,
@@ -90,7 +90,7 @@ export function installActionsSystem({
       lifecycleSystem.shell.enterLobby();
       button.disabled = false;
       controlsSystem.$('lobbyStatus').textContent =
-        'Game runtime could not be prepared. Your lobby is still available.';
+        graphicsSystem.graphicsContextAvailable===false ? 'Graphics unavailable. Reload Breach to recover.' : 'Game runtime could not be prepared. Your lobby is still available.';
       return;
     }
     gearSystem.loadoutClasses = normalizeLoadoutClasses(setup.loadoutClasses, loadoutSystem.selectedLoadout());

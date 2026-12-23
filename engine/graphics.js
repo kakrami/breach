@@ -1,4 +1,4 @@
-import { createAdaptiveQuality, baseGameplayQuality } from './adaptive-quality.js?v=4.14.44';
+import { createAdaptiveQuality, baseGameplayQuality } from './adaptive-quality.js?v=4.14.45';
 export function installGraphicsSystem({
   graphicsSystem,
   identitySystem,
@@ -73,7 +73,7 @@ export function installGraphicsSystem({
   graphicsSystem.fpEquipmentProp = undefined;
   graphicsSystem.fpRigScratch = undefined;
   graphicsSystem.graphicsContextAvailable = true;
-  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=4.14.44';
+  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=4.14.45';
   graphicsSystem.engineReady = false;
   engineLoadPromise = null;
   graphicsSystem.engineInitialized = false;
@@ -119,7 +119,7 @@ export function installGraphicsSystem({
     // weapon set is warmed before play; everything else stays lazy on first use.
     const unlockPromise = soundSystem.ensureAudio();
     const engineOk = await ensureThreeEngine();
-    if (!engineOk) return false;
+    if (!engineOk || !graphicsSystem.graphicsContextAvailable || graphicsSystem.renderer?.getContext?.()?.isContextLost?.()) return false;
     void unlockPromise
       .then((unlocked) => {
         if (unlocked) return soundSystem.warmGameplayAudio(playerSystem.currentWeapon);

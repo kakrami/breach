@@ -582,6 +582,15 @@ export function createSessionShell({
     render('resume-alternate');
     return true;
   }
+  function recoverControllerFocus() {
+    if (ownerDocument.hidden || focused) return false;
+    // A fresh physical gamepad activation or actual document focus can repair
+    // a missed focus event. Never revive a hidden tab or resume gameplay here.
+    focused = true;
+    syncViewport(true);
+    render('controller-focus');
+    return true;
+  }
   function openPanel(name) {
     revision++;
     if (name !== SHELL_PANEL.SETTINGS && name !== SHELL_PANEL.ADMIN && name !== SHELL_PANEL.LOADOUT)
@@ -736,6 +745,7 @@ export function createSessionShell({
     pause,
     resumeFromGesture,
     resumeFromAlternateInput,
+    recoverControllerFocus,
     openPanel,
     closePanel,
     leaveToMenu,

@@ -1,9 +1,9 @@
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.44';
-import { movementClock } from '../character-motion.js?v=4.14.44';
-import { advanceDrive } from '../locomotion.js?v=4.14.44';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.44';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.44';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.44';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.45';
+import { movementClock } from '../character-motion.js?v=4.14.45';
+import { advanceDrive } from '../locomotion.js?v=4.14.45';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.45';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.45';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.45';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
