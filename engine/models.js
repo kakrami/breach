@@ -1,13 +1,13 @@
-import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.48';
-import { dressProp } from '../prop-art.js?v=4.14.48';
-import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.48';
+import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.49';
+import { dressProp } from '../prop-art.js?v=4.14.49';
+import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.49';
 import {
   WEAPON_ORDER,
   weaponFamily,
   normalizeWeaponAttachments,
   attachmentOptionsForWeapon,
   weaponHasAttachment,
-} from '../game-config.js?v=4.14.48';
+} from '../game-config.js?v=4.14.49';
 export function installModelsSystem({
   replaysSystem,
   graphicsSystem,
@@ -1185,6 +1185,11 @@ export function installModelsSystem({
   }
   function syncWeaponAttachmentVisuals(group, weapon, attachments) {
     if (!group) return;
+    if(weapon==='soccerBall'){
+      const foot=normalizeWeaponAttachments(weapon,attachments).foot;
+      for(const [id,obj] of Object.entries(group.userData.attachmentVisuals||{}))obj.visible=id===foot;
+      return;
+    }
     const normalized = normalizeWeaponAttachments(weapon, attachments),
       visuals = group.userData.attachmentVisuals || {};
     for (const [id, obj] of Object.entries(visuals))
@@ -1284,8 +1289,13 @@ export function installModelsSystem({
   function buildArsenalWeapon(weapon, scale = 1) {
     const v = createWeaponModel(graphicsSystem.THREE, weapon),
       g = v.group,
-      m = v.mount,
-      options = {
+      m = v.mount;
+    if(weapon==='soccerBall'){
+      g.userData.attachmentVisuals=v.legs;g.userData.componentView=v;
+      g.scale.setScalar(scale);
+      return v;
+    }
+    const options = {
         flash: v.flash,
         mag: v.mag,
         barrelMesh: v.barrel,

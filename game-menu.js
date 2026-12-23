@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.48';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.48';
-import { durations, targets } from './benchmark.js?v=4.14.48';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.49';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.49';
+import { durations, targets } from './benchmark.js?v=4.14.49';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -26,13 +26,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.48';
-import { INFECTION } from './infection-rules.js?v=4.14.48';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.48';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.48';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.48';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.48';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.48';
+} from './game-config.js?v=4.14.49';
+import { INFECTION } from './infection-rules.js?v=4.14.49';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.49';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.49';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.49';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.49';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.49';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -367,7 +367,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     let im = images.get(key);
     if (!im) {
       im = new Image();
-      const variant = key.startsWith('weapon-') && WEAPON_VARIANTS[key.slice(7, -4)];
+      const variant = key.startsWith('weapon-') && (WEAPON_VARIANTS[key.slice(7, -4)] || key==='weapon-soccerBall.png');
       const asset = variant ? key.replace(/\.png$/, '.svg') : key === 'world-foundry.jpg' ? 'world-foundry.svg' : key;
       im.src = new URL('./menu-assets/' + asset + '?v=' + APP_VERSION, import.meta.url).href;
       images.set(key, im);
@@ -2228,7 +2228,7 @@ export function createGameMenu({ ui, adapter, preview }) {
           });
         }
         if (part) {
-          const choices = [{ id: '', name: stockLabel(id, part) }, ...attachmentOptionsForWeapon(id, part)];
+          const choices = [...(part==='foot'?[]:[{ id: '', name: stockLabel(id, part) }]), ...attachmentOptionsForWeapon(id, part)];
           const count = Math.max(2, Math.floor(sw / 135)) * Math.max(1, Math.floor((space - 55) / 66));
           const start = pages('part-' + id + part, choices.length, count, pad + sw - 144, top);
           command('close-part', cap(part), 'back', pad, top, sw - 148, () => (state.drawer = ''));
@@ -2279,12 +2279,14 @@ export function createGameMenu({ ui, adapter, preview }) {
           return;
         }
         const titleSize = small ? 24 : 33;
+        const soccerFoot = id==='soccerBall' && !state.inspect;
         const displayAvailable = parts.includes('display') && !state.inspect;
-        const titleRight = state.inspect ? 165 : displayAvailable ? 154 : 68;
+        const titleRight = state.inspect ? 165 : (displayAvailable||soccerFoot) ? 154 : 68;
         text(S.className.toUpperCase(), pad + 10, top + 2, 10, accent, sw - titleRight);
         text(name, pad + 9, top + 15, titleSize, T.text, sw - titleRight, 'display', 700);
         if (state.inspect) previewTools(kind, pad + sw - 152, top, 152);
         else command('inspect', '', 'search', pad + sw - 48, top, 48, inspect);
+        if(soccerFoot)b('part-foot',a.foot==='cristianoFoot'?'7 · RIGHT':'10 · LEFT',pad+sw-132,top,80,()=>state.drawer='foot',{active:true,ariaLabel:'Choose soccer kicking foot',size:11});
         if (displayAvailable)
           b('part-display', 'HUD', pad + sw - 104, top, 52, () => (state.drawer = 'display'), { active: !!a.display, ariaLabel: 'HUD display' });
         const px = pad + 48,
@@ -2350,6 +2352,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         });
         // Snap projected anchors apart only where touch targets would collide.
         const fallback = {
+          foot: [0.70,0.57],
           stock: [0.12, 0.57],
           optic: [0.43, 0.23],
           magazine: [0.46, 0.77],
@@ -2365,7 +2368,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         }));
         function project(snap) {
           const pins = [];
-          for (const part of parts.filter((slot) => slot !== 'display')) {
+          for (const part of parts.filter((slot) => slot !== 'display' && slot!=='foot')) {
             const [u, v] = fallback[part],
               point = anchors[part] || { x: px + pw * u, y: py + ph * v };
             const candidates = snap

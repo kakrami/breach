@@ -1,4 +1,5 @@
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.48';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.49';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.49';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
@@ -11,8 +12,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.48';
-import { dressLight } from '../lighting.js?v=4.14.48';
+} from '../game-config.js?v=4.14.49';
+import { dressLight } from '../lighting.js?v=4.14.49';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -161,6 +162,7 @@ export function installEffectsSystem({
     });
   }
   function localMuzzleObject(weapon, hand = 'right') {
+    if(weapon==='soccerBall')return null;
     if (weapon === 'akimbo1887')
       return hand === 'left' ? graphicsSystem.akimboLeftFlash : graphicsSystem.akimboRightFlash;
     return graphicsSystem.weaponViews?.[weapon]?.flash || graphicsSystem.pistolFlash;
@@ -327,14 +329,15 @@ export function installEffectsSystem({
   }
   function createLauncherProjectile(m) {
     if (!graphicsSystem.scene || !graphicsSystem.THREE) return null;
-    const weapon = m.weapon === 'rpg' ? 'rpg' : 'grenadeLauncher',
+    const weapon = m.weapon === 'soccerBall' ? 'soccerBall' : m.weapon === 'rpg' ? 'rpg' : 'grenadeLauncher',
       root = new graphicsSystem.THREE.Group(),
       bodyColor = weapon === 'grenadeLauncher' ? 0x536140 : 0x50534d,
       bandColor = weapon === 'grenadeLauncher' ? 0xc5aa62 : 0x8a8d87;
     // Launcher rounds are intentionally oversized in first/third person so the
     // player can read their arc and impact point, like an arcade/CoD-style 40 mm
     // grenade rather than a thin rifle tracer.
-    if (weapon === 'grenadeLauncher') {
+    if(weapon==='soccerBall')root.add(soccerBallModel(graphicsSystem.THREE));
+    else if (weapon === 'grenadeLauncher') {
       const body = new graphicsSystem.THREE.Mesh(
         new graphicsSystem.THREE.CylinderGeometry(0.115, 0.125, 0.34, 12),
         new graphicsSystem.THREE.MeshBasicMaterial({
@@ -387,7 +390,7 @@ export function installEffectsSystem({
     const serverPos = new graphicsSystem.THREE.Vector3(Number(m.x) || 0, Number(m.y) || 0, Number(m.z) || 0),
       velocity = new graphicsSystem.THREE.Vector3(Number(m.vx) || 0, Number(m.vy) || 0, Number(m.vz) || 0),
       visualStart = serverPos.clone();
-    if (m.ownerId === identitySystem.clientId) {
+    if (m.ownerId === identitySystem.clientId && weapon!=='soccerBall') {
       const muzzle = localMuzzleObject(weapon);
       if (muzzle) {
         graphicsSystem.camera.updateMatrixWorld(true);
@@ -437,7 +440,7 @@ export function installEffectsSystem({
             visualAgeMs: packetAge,
           }
         : m;
-    const projectile = ['grenadeLauncher', 'rpg'].includes(m.weapon)
+    const projectile = ['grenadeLauncher', 'rpg','soccerBall'].includes(m.weapon)
       ? createLauncherProjectile(visualPacket)
       : createTracer(visualPacket);
     if (projectile) effectsSystem.bullets.set(m.id, projectile);
@@ -533,7 +536,8 @@ export function installEffectsSystem({
         b.root.position.lerp(target, blend);
         b.visualVelocity.copy(b.snapshotVel);
         b.visualVelocity.y -= b.gravity * predictionAge;
-        if (b.visualVelocity.lengthSq() > 0.0001)
+        if(b.weapon==='soccerBall'){b.root.rotation.x-=dt*12;b.root.rotation.y+=dt*5;}
+        else if (b.visualVelocity.lengthSq() > 0.0001)
           b.root.quaternion.setFromUnitVectors(
             launcherUpScratch,
             launcherDirectionScratch.copy(b.visualVelocity).normalize(),

@@ -1,21 +1,23 @@
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.48';
-import { meleePose } from '../melee-presentation.js?v=4.14.48';
-import { buildMeleeModel } from '../melee-model.js?v=4.14.48';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.48';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.48';
-import { syncFlash } from '../muzzle.js?v=4.14.48';
-import { recoil } from '../carry.js?v=4.14.48';
-import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.48';
-import { advanceDrive } from '../locomotion.js?v=4.14.48';
-import { poseOperator } from '../operator.js?v=4.14.48';
-import { gaitStep } from '../game-feel.js?v=4.14.48';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.48';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.48';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.48';
-import { actorScale } from '../actor-rules.js?v=4.14.48';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.48';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.48';
-import { traversalPose } from '../movement-model.js?v=4.14.48';
+import { soccerStyle,soccerTarget } from '../soccer-rules.js?v=4.14.49';
+import { createAuthoredServerCollision } from '../authored-server-collision.js?v=4.14.49';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.49';
+import { meleePose } from '../melee-presentation.js?v=4.14.49';
+import { buildMeleeModel } from '../melee-model.js?v=4.14.49';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.49';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.49';
+import { syncFlash } from '../muzzle.js?v=4.14.49';
+import { recoil } from '../carry.js?v=4.14.49';
+import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.49';
+import { advanceDrive } from '../locomotion.js?v=4.14.49';
+import { poseOperator } from '../operator.js?v=4.14.49';
+import { gaitStep } from '../game-feel.js?v=4.14.49';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.49';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.49';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.49';
+import { actorScale } from '../actor-rules.js?v=4.14.49';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.49';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.49';
+import { traversalPose } from '../movement-model.js?v=4.14.49';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,
@@ -41,7 +43,7 @@ export function installAvatarsSystem({
   scenerySystem,
   avatarsSystem,
 }) {
-  let infectedUniform;
+  let infectedUniform,soccerGeometry,soccerCollision;
   avatarsSystem.REMOTE_HIT_FLASH_MS = 120;
   function syncRemoteBodyVisual(r, now = performance.now()) {
     const distance =
@@ -98,7 +100,7 @@ export function installAvatarsSystem({
   function remoteNameTagVisible(r) {
     if (!r || r.hp <= 0) return false;
     const role = rulesSystem.gameplayRelation(r.team, r.bot);
-    return role !== RELATIONSHIP.ENEMY || identitySystem.samePlayerId(r.id, hudSystem.aimedRemoteId);
+    return role !== RELATIONSHIP.ENEMY || identitySystem.samePlayerId(r.id, hudSystem.aimedRemoteId) || hudSystem.soccerLock?.id===r.id;
   }
   function updateRemoteNameTagPresentation(r) {
     if (!r?.tag) return;
@@ -192,21 +194,14 @@ export function installAvatarsSystem({
     // operator pose restores the assembled group when the swing ends.
     if(r[r.weapon])r[r.weapon].visible=false;
     prop.visible=true;
-    prop.scale.setScalar(m.kind==='sword'?.62:m.kind==='soccerBall'?.25:.44);
+    prop.scale.setScalar(m.kind==='sword'?.62:.44);
     // The actor faces its local -Z; pose is applied after the regular rig pose.
     const a=p.strike,w=p.weight;
-    if(m.kind==='soccerBall'){
-      prop.position.set(.05,1.20-.5*a,-.4-a*1.4);
-      prop.rotation.set(-a*6,0,0);
-      r.rig.legR.rotation.x=-a*1.9;r.rig.kneeR.rotation.x=-a*.3;
-      r.rig.armR.rotation.x=-.7*w;r.rig.armL.rotation.x=-1.0*w;
-    }else{
-      prop.position.set(.35-(m.kind==='sword'?a*.7:a*.22),1.2+a*.18,-.35-a*.45);
-      prop.rotation.set(p.rx,0,p.rz);
-      r.rig.armR.rotation.set(-.8-a*1.1, m.kind==='sword'?-a*1.1:0,.35-a*.3);
-      r.rig.elbowR.rotation.x=.35*(1-a);
-      r.rig.armL.rotation.x=-.7*w;
-    }
+    prop.position.set(.35-(m.kind==='sword'?a*.7:a*.22),1.2+a*.18,-.35-a*.45);
+    prop.rotation.set(p.rx,0,p.rz);
+    r.rig.armR.rotation.set(-.8-a*1.1, m.kind==='sword'?-a*1.1:0,.35-a*.3);
+    r.rig.elbowR.rotation.x=.35*(1-a);
+    r.rig.armL.rotation.x=-.7*w;
   }
   function updateRemoteVisuals(dt) {
     const now = performance.now(),
@@ -470,6 +465,13 @@ export function installAvatarsSystem({
       }
       if (r.bossView) updateBossPresentation(r, srv);
       updateOperatorPose(r, now);
+      if(!dead && r.weapon==='soccerBall' && r.weaponViews.soccerBall){
+        const view=r.weaponViews.soccerBall, age=now-(r.shotAt||-10000),p=age<500?Math.sin(Math.PI*Math.max(0,age)/500):0;
+        view.group.position.set(0,.18,-.55);view.group.rotation.set(0,0,0);view.ball.position.set(0,0,0);view.group.visible=!traversing&&!laddering;
+        for(const leg of Object.values(view.legs))leg.visible=false;
+        const left=r.primaryAttachments?.foot!=='cristianoFoot';
+        if(p>0){const leg=left?r.rig.legL:r.rig.legR;leg.rotation.x=-p*1.7;}
+      }
       presentRemoteMelee(r,remoteRenderAt,dead,traversing,laddering);
       if (r.godRing?.visible) {
         r.godRing.rotation.z += dt * 1.8;
@@ -488,12 +490,23 @@ export function installAvatarsSystem({
       !matchAllowsMovement(matchSystem.matchState) ||
       playerSystem.hp <= 0
     ) {
-      hudSystem.aimedRemoteId = '';
+      hudSystem.aimedRemoteId = '';hudSystem.soccerLock=null;
       for (const r of actorsSystem.remotes.values()) updateRemoteNameTagPresentation(r);
       return;
     }
     if (now < hudSystem.nextAimTagCheckAt) return;
     hudSystem.nextAimTagCheckAt = now + 70;
+    hudSystem.soccerLock=null;
+    if(playerSystem.currentWeapon==='soccerBall' && mapsSystem.worldGeometry && lifecycleSystem.shell.canPlay){
+      if(soccerGeometry!==mapsSystem.worldGeometry){soccerGeometry=mapsSystem.worldGeometry;soccerCollision=createAuthoredServerCollision(soccerGeometry);}
+      const camera=graphicsSystem.camera, direction=camera.getWorldDirection(new graphicsSystem.THREE.Vector3());
+      const style=soccerStyle(loadoutSystem.attachmentsForWeapon('soccerBall'));
+      const hit=soccerTarget(camera.position.toArray(),direction.toArray(),
+        [...actorsSystem.remotes.values()].filter(r=>r.hp>0&&!r.godMode&&rulesSystem.gameplayRelation(r.team,r.bot)===RELATIONSHIP.ENEMY)
+         .map(r=>({id:r.id,hp:r.hp,x:r.group.position.x,y:r.group.position.y,z:r.group.position.z,crouched:r.crouched,boss:r.boss,bossScale:r.bossScale})),
+        soccerCollision,style);
+      if(hit){const projected=new graphicsSystem.THREE.Vector3(...hit.target).project(camera);hudSystem.soccerLock={id:hit.actor.id,x:projected.x,y:projected.y,hidden:hit.hidden};}
+    }
     const actor = hudSystem.labelPicker?.pick(
       graphicsSystem.camera,
       graphicsSystem.worldRoot,

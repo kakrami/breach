@@ -1,5 +1,5 @@
-import { ignite } from '../muzzle.js?v=4.14.48';
-import { INFECTION } from '../infection-rules.js?v=4.14.48';
+import { ignite } from '../muzzle.js?v=4.14.49';
+import { INFECTION } from '../infection-rules.js?v=4.14.49';
 import {
   WEAPON_ORDER,
   MELEE_SPECS, normalizeMelee,
@@ -10,9 +10,9 @@ import {
   weaponHasAttachment,
   weaponHeatAfterDelay,
   weaponHeatAfterShot,
-} from '../game-config.js?v=4.14.48';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.48';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.48';
+} from '../game-config.js?v=4.14.49';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.49';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.49';
 export function installCombatSystem({
   graphicsSystem,
   gearSystem,
@@ -338,6 +338,7 @@ export function installCombatSystem({
   function weaponVisualKickProfile(weapon = playerSystem.currentWeapon) {
     return (
       {
+        soccerBall:{impulse:0,stiffness:250,damping:23,maxTravel:0,rear:0,lift:0,pitch:0,yaw:0,roll:0,adsRear:0,actionMs:500},
         pistol: {
           impulse: 1.62,
           stiffness: 330,
@@ -731,6 +732,7 @@ export function installCombatSystem({
       soundSystem.shotgunPumpStartedAt = now;
       soundSystem.shotgunPumpSoundPlayed = false;
     }
+    if(weapon==='soccerBall')return;
     const flash = effectsSystem.localMuzzleObject(weapon, hand);
     ignite(
       flash,
@@ -756,7 +758,7 @@ export function installCombatSystem({
     if(!connectionSystem.send({t:'melee',round:matchSystem.matchState.infectionRound}))return false;
     combatSystem.meleeReadyAt=now+spec.cooldownMs;
     combatSystem.meleePresentation={kind,startedAt:now,session:matchSystem.matchState.sessionId};
-    soundSystem.playSoundCue('infectionClaw',kind==='soccerBall'?.75:.4);
+    soundSystem.playSoundCue('infectionClaw',.4);
     return true;
   }
   function applyMeleeAck(m) {

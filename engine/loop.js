@@ -1,10 +1,10 @@
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.48';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.48';
-import { movementClock } from '../character-motion.js?v=4.14.48';
-import { advanceDrive } from '../locomotion.js?v=4.14.48';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.48';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.48';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.48';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.49';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.49';
+import { movementClock } from '../character-motion.js?v=4.14.49';
+import { advanceDrive } from '../locomotion.js?v=4.14.49';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.49';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.49';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.49';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,

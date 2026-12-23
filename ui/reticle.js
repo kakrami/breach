@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.48';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.48';
-import { markerShape } from '../game-feel.js?v=4.14.48';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.48';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.48';
+import { weaponFamily } from '../game-config.js?v=4.14.49';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.49';
+import { markerShape } from '../game-feel.js?v=4.14.49';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.49';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.49';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -759,6 +759,7 @@ export function installReticleSystem({
   }
   function weaponShotSoundId(weapon = 'pistol', suppressed = false) {
     weapon = weaponFamily(weapon);
+    if(weapon==='soccerBall')return 'infectionClaw';
     if (suppressed) {
       if (weapon === 'pistol') return 'shotPistolSuppressed';
       if (weapon === 'akimbo1887') return 'shot1887Suppressed';

@@ -1,8 +1,8 @@
-import { buildMeleeModel } from './melee-model.js?v=4.14.48';
-import { infectionModel } from './infection-models.js?v=4.14.48';
+import { buildMeleeModel } from './melee-model.js?v=4.14.49';
+import { infectionModel } from './infection-models.js?v=4.14.49';
 // One renderer; cached thumbnails have their own pose and camera framing.
 // Weapon meshes borrow neutral armory templates, independent of live action.
-import { equipmentModel, streakModel } from './menu-equipment.js?v=4.14.48';
+import { equipmentModel, streakModel } from './menu-equipment.js?v=4.14.49';
 export function createMenuScene({ ready, weaponModel, partModel }) {
   let G,
     renderer,
@@ -120,7 +120,7 @@ export function createMenuScene({ ready, weaponModel, partModel }) {
       // Cache the current selection's local bounds, independent of rotation.
       frame = kind === 'weapon' ? new G.Box3().setFromObject(current) : null;
       pivot.add(current);
-      if (previous[0] !== kind || previous[1] !== id) reset(kind);
+      if (previous[0] !== kind || previous[1] !== id) {reset(kind);if(id==='soccerBall')yaw=.27;}
       key = next;
     }
     if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false);
@@ -177,7 +177,7 @@ export function createMenuScene({ ready, weaponModel, partModel }) {
     pose.add(model);
     pose.rotation.set(
       -0.16,
-      kind === 'infection'
+      id==='soccerBall' ? .28 : kind === 'infection'
         ? Math.PI + 0.45
         : kind === 'equipment' || kind === 'streak' || kind === 'melee'
           ? 0.5

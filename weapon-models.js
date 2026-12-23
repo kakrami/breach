@@ -1,10 +1,11 @@
-import { createMuzzle } from './muzzle.js?v=4.14.48';
-import { styleVariantModel } from './weapon-variant-models.js?v=4.14.48';
+import {soccerWeaponView} from './soccer-model.js?v=4.14.49';
+import { createMuzzle } from './muzzle.js?v=4.14.49';
+import { styleVariantModel } from './weapon-variant-models.js?v=4.14.49';
 // Shared physical models. Coordinates, component replacements and action poses
 // are identical in the armory, first person, remote players and replay.
-import { installWeaponIronSights } from './iron-sights.js?v=4.14.48';
-import { WEAPON_SPECS, WEAPON_VARIANTS, weaponFamily } from './game-config.js?v=4.14.48';
-import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.14.48';
+import { installWeaponIronSights } from './iron-sights.js?v=4.14.49';
+import { WEAPON_SPECS, WEAPON_VARIANTS, weaponFamily } from './game-config.js?v=4.14.49';
+import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.14.49';
 
 const smooth = (p, a, b) => {
   const t = Math.max(0, Math.min(1, (p - a) / (b - a)));
@@ -13,6 +14,7 @@ const smooth = (p, a, b) => {
 const pulse = (p, a, b, c, d) => smooth(p, a, b) * (1 - smooth(p, c, d));
 
 export function createWeaponModel(T, id) {
+  if(id==='soccerBall')return soccerWeaponView(T);
   const variant = WEAPON_VARIANTS[id];
   if (variant) {
     const v = createWeaponModel(T, variant.family);
@@ -824,6 +826,11 @@ export function poseWeaponModel(
 ) {
   const p = Math.max(0, Math.min(1, reload)),
     id = weaponFamily(view.id);
+  if(id==='soccerBall'){
+    view.ball.visible=loaded&&!empty;
+    for(const leg of Object.values(view.legs)){leg.rotation.x=-shot*1.55;leg.position.z=.22-shot*.38;}
+    return;
+  }
   if (id === 'battleRifle') {
     poseBattleRifle(view, cycle || battleRifleCycle(0, 0), p);
     return;

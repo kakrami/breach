@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.48';
-import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.48';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.49';
+import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.49';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -1008,6 +1008,7 @@ export function installControllerNavigationSystem({
     return `${lifecycleSystem.shell.location}:${rewardsSystem.killstreakTargeting ? 'target' : scoresSystem.scoreboardOpen ? 'scoreboard' : infectionSystem.infectionBuying() ? 'shop' : 'play'}:${matchSystem.matchState.status}:${playerSystem.hp > 0 ? 'alive' : 'dead'}:${rulesSystem.currentGameMode()}:${matchSystem.matchState.sessionId || ''}:${matchSystem.matchState.infectionRound || 0}:${matchSystem.matchState.infectionPhase || ''}:${infectionSystem.localInfected ? 'infected' : 'human'}`;
   }
   GUNSMITH_CONTROLLER_POINTS = Object.freeze({
+    foot: [1, 1],
     optic: [1, 0],
     display: [2, 0],
     muzzle: [0, 1],

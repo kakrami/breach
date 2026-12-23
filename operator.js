@@ -1,6 +1,6 @@
-import { headgear, fieldKit } from './operator-kit.js?v=4.14.48';
-import { handTransfer, placeWeapon } from './carry.js?v=4.14.48';
-import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=4.14.48';
+import { headgear, fieldKit } from './operator-kit.js?v=4.14.49';
+import { handTransfer, placeWeapon } from './carry.js?v=4.14.49';
+import { surfaceMaterial, TILE, uvTile } from './finishes.js?v=4.14.49';
 // One indexed skin per operator. Cloth blends across the joints. All
 // operators using the same uniform and detail tier share immutable buffers.
 const cache = new Map();
@@ -959,7 +959,7 @@ export function poseOperator(
   const climbL = special ? b.legL.rotation.x : 0,
     climbR = special ? b.legR.rotation.x : 0;
   const gait = dead || special ? null : drive;
-  const armed = !(dead || special || zombie);
+  const armed = !(dead || special || zombie || weapon==='soccerBall');
   const loading = Math.sin(Math.PI * reload);
   const ads = armed ? Number(aim || 0) * (1 - loading) * (1 - Math.min(1, action * 4)) : 0;
   const carry = armed ? run * (1 - ads) * (1 - loading) : 0;
