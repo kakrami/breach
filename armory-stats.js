@@ -1,4 +1,4 @@
-import {soccerStyle} from './soccer-rules.js?v=4.14.53';
+import {soccerStyle} from './soccer-rules.js?v=4.14.54';
 import {
   WEAPON_SPECS,
   ATTACHMENTS,
@@ -6,7 +6,7 @@ import {
   resolveWeaponAccuracy,
   weaponHasAttachment,
   weaponFamily,
-} from './game-config.js?v=4.14.53';
+} from './game-config.js?v=4.14.54';
 
 // Actual units come from the same resolved rules as firing/reloading. Display
 // scales are constants, never inferred from the hovered or equipped build.
@@ -14,7 +14,7 @@ const METRICS = {
   damage: ['DAMAGE', 90, false, 'damage'],
   coverPass: ['COVER PASS', 1, false, 'panels'],
   soccerRecovery:['RECOVERY',2000,true,'s'],
-  soccerCurve:['CURVE',2.3,false,'m'],
+  soccerCurve:['CURVE',3.8,false,'m'],
   soccerLockAngle:['TARGET CONE',23,false,'deg'],
   falloffEnd: ['RANGE', 150, false, 'm'],
   recoilPitch: ['V. RECOIL', 0.035, true, 'rad'],
