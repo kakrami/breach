@@ -1,9 +1,9 @@
-import { finishCover, dressPlants } from './field-art.js?v=4.14.25';
-import { finishWalls } from './finish.js?v=4.14.25';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.25';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.25';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.25';
-import { ladderFrame } from '../movement-model.js?v=4.14.25';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.26';
+import { finishWalls } from './finish.js?v=4.14.26';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.26';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.26';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.26';
+import { ladderFrame } from '../movement-model.js?v=4.14.26';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -72,9 +72,10 @@ export function installTerrainSystem({
     if (r.startsWith('checkpoint')) return 'checkpoint';
     if (r === 'sandbag') return 'sandbag';
     if (r === 'brokenWall') return 'brokenWall';
+    if (['habitatPanel','habitatFrame','industrialPanel','steelFrame'].includes(r)) return r;
     if (r === 'crate') return 'crate';
     if (r === 'pipe') return 'pipe';
-    if (r === 'tank') return 'tank';
+    if (r === 'tank' || r === 'tankCap') return 'tank';
     if (r === 'shed') return 'shed';
     if (r === 'barrier' || r === 'boundary') return 'concrete';
     if (r === 'containerBlue') return 'containerBlue';
@@ -92,6 +93,10 @@ export function installTerrainSystem({
       woodShutter: scenerySystem.worldMat(0xa89076, 'wood', 0.9, 0),
       plasterWall: scenerySystem.worldMat(0xfff0df, 'plaster', 0.96, 0),
       blueGate: scenerySystem.worldMat(0x356279, 'wood', 0.86, 0),
+      habitatPanel: scenerySystem.worldMat(0xd9e0e1, 'paintedMetal', .62, .19),
+      habitatFrame: scenerySystem.worldMat(0x546973, 'paintedMetal', .7, .24),
+      industrialPanel: scenerySystem.worldMat(0x657e82, 'corrugatedMetal', .79, .14),
+      steelFrame: scenerySystem.worldMat(0x39484c, 'paintedMetal', .73, .23),
       wheel: new graphicsSystem.THREE.MeshStandardMaterial({
         color: 0x111213,
         roughness: 1,
@@ -152,7 +157,7 @@ export function installTerrainSystem({
         push(archGroups,key,{x:a.x,y:a.base,z:a.z,sx:a.w,sy:a.h,sz:a.d,ry:authoredYaw(a.rot)});
       }
       // Editor uses its own placement and selection overlays for invisible volumes.
-      if(part.hideRender)continue;
+      if(part.hideRender||part.breakableId)continue;
       const key = roleKey(part.role),
         bottom = Number(part.minY ?? part.bottomY),
         top = Number(part.maxY ?? part.topY),

@@ -3,11 +3,11 @@
  * Only the space below each slab is darkened; the upper walkable level remains outdoors.
  */
 export function bakeInteriorLight(boxes, terrainHeight, extent, size=256) {
-  const roofs=boxes.filter(p=>p.kind==='ceilingSlab' && p.yOffset>=2);
+  const roofs=boxes.filter(p=>(p.kind==='ceilingSlab' && p.yOffset>=2) || p.kind.startsWith('openContainer') || ['stoneShelter','loadingShelter','serviceShelter','lunarHabitat'].includes(p.kind));
   if (!roofs.length) return null;
   const lights=boxes.filter(p=>p.kind==='wallLantern');
   const step=2*extent/size, rgba=new Uint8Array(size*size*4), heights=new Float32Array(size*size);
-  const footprints=roofs.map(o=>({...o,c:Math.cos(o.rot*Math.PI/180),s:Math.sin(o.rot*Math.PI/180),base:terrainHeight(o.x,o.z)+o.yOffset}));
+  const footprints=roofs.map(o=>({...o,c:Math.cos(o.rot*Math.PI/180),s:Math.sin(o.rot*Math.PI/180),base:terrainHeight(o.x,o.z)+o.yOffset+(o.kind==='ceilingSlab'?0:o.h-.20)}));
   for(let iz=0;iz<size;iz++)for(let ix=0;ix<size;ix++){
     const x=(ix+.5)*step-extent,z=(iz+.5)*step-extent;
     for(const o of footprints){

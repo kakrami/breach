@@ -1,4 +1,4 @@
-import { createTraversalPlan, traversalPose } from './movement-model.js?v=4.14.25';
+import { createTraversalPlan, traversalPose } from './movement-model.js?v=4.14.26';
 
 const TRAVERSE_PROBE = 1.65;
 const VAULT_MAX_RISE = 1.1;

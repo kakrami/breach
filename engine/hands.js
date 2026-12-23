@@ -1,6 +1,6 @@
-import { traversalGrip, traversalPresentation } from '../traversal-presentation.js?v=4.14.25';
-import { handTransfer } from '../carry.js?v=4.14.25';
-import { createHands, createEquipmentToken } from '../operator.js?v=4.14.25';
+import { traversalGrip, traversalPresentation } from '../traversal-presentation.js?v=4.14.26';
+import { handTransfer } from '../carry.js?v=4.14.26';
+import { createHands, createEquipmentToken } from '../operator.js?v=4.14.26';
 export function installHandsSystem({
   replaysSystem,
   graphicsSystem,

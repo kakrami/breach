@@ -1,5 +1,5 @@
-import { createAuthoredWorldGeometry } from './authored-world-geometry.js?v=4.14.25';
-import { MOON_MAP_DEFINITION } from './authored-map-moon.js?v=4.14.25';
+import { createAuthoredWorldGeometry } from './authored-world-geometry.js?v=4.14.26';
+import { MOON_MAP_DEFINITION } from './authored-map-moon.js?v=4.14.26';
 export const MAP_DEFINITION = MOON_MAP_DEFINITION;
 export const {
   TERRAIN_THEME,
@@ -21,6 +21,7 @@ export const {
   groundMaterialCode,
   TERRAIN_MODIFIERS,
   ELEVATION_OBJECTS,
+  ELEVATION_GEOMETRY,
   PYRAMIDS,
   PYRAMID_PLAYER_COLLIDERS,
   NATURAL_OBSTACLES,
@@ -50,6 +51,7 @@ export const {
   NATURAL_SUPPORTS,
   BUILDING_PLAYER_COLLIDERS,
   WORLD_PLAYER_COLLIDERS,
+  worldSurfaceHeights,
   worldSupportHeight,
   worldStepUpHeight,
   resolveCeilingCollision,

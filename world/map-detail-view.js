@@ -1,4 +1,4 @@
-import { mapDetails } from '../map-detail.js?v=4.14.25';
+import { mapDetails } from '../map-detail.js?v=4.14.26';
 
 const words={
  highlands:['GENERAL STORE','POST OFFICE','NORTH ROAD','LOCAL MARKET','REPAIR SHOP','KEEP CLEAR'],
@@ -70,6 +70,7 @@ export function buildMapDetails(T,root,world,state={}) {
   const shardGeo=new T.BufferGeometry();
   shardGeo.setAttribute('position',new T.Float32BufferAttribute([-.5,-.3,0,.5,-.5,0,.1,.5,0],3));shardGeo.computeVertexNormals();
   const shardKeeper=new T.Mesh(shardGeo,new T.MeshBasicMaterial());shardKeeper.visible=false;group.add(shardKeeper);
+  const plankMat=new T.MeshStandardMaterial({color:theme==='moon'?0x8297a0:0x8f6944,roughness:.95}),beamMat=new T.MeshStandardMaterial({color:theme==='moon'?0xc1cacc:0xb29267,roughness:.9});
   const packMat=new T.MeshStandardMaterial({color:theme==='moon'?0xb3bec1:0x9c805a,roughness:.92});
   const tapeMat=new T.MeshStandardMaterial({color:theme==='moon'?0x425a65:0xbca789,roughness:.85});
   const glassMat=new T.MeshStandardMaterial({color:0x96bdc5,transparent:true,opacity:.42,roughness:.17,metalness:.09,depthWrite:false,side:T.DoubleSide});
@@ -79,6 +80,16 @@ export function buildMapDetails(T,root,world,state={}) {
     const obj=new T.Group();obj.position.set(d.x,d.y,d.z);obj.rotation.y=d.yaw;
     if(d.kind==='glass'){
       const pane=new T.Mesh(box,glassMat);pane.scale.set(d.w,d.h,d.d);obj.add(pane);
+    }else if(d.kind==='cover'){
+      const frame=(x,y,z,w,h,depth,mat)=>{const m=new T.Mesh(box,mat);m.position.set(x,y,z);m.scale.set(w,h,depth);obj.add(m);};
+      frame(0,0,0,d.w*.98,d.h*.97,d.d*.98,plankMat);
+      // Raised battens/pallet frame stay inside the canonical collision dimensions.
+      const tw=Math.min(.12,d.w*.045),th=Math.min(.12,d.h*.12),td=Math.min(.035,d.d*.12);
+      for(const sign of [-1,1]){
+        for(const x of [-1,1])frame(x*(d.w/2-tw/2),0,sign*(d.d/2-td/2),tw,d.h,td,beamMat);
+        for(const y of [-1,1])frame(0,y*(d.h/2-th/2),sign*(d.d/2-td/2),d.w,th,td,beamMat);
+        for(let i=1;i<Math.min(14,Math.ceil(d.w/.40));i++)frame(-d.w/2+i*d.w/Math.min(14,Math.ceil(d.w/.40)),0,sign*(d.d/2-td/2),.028,d.h*.76,td*.8,beamMat);
+      }
     }else{
       const pack=new T.Mesh(box,packMat);pack.scale.set(d.w,d.h,d.d);obj.add(pack);
       for(const x of [-d.w*.28,d.w*.28]){
@@ -87,7 +98,9 @@ export function buildMapDetails(T,root,world,state={}) {
     }
     group.add(obj);obj.visible=state[d.id]!==0;pieces.set(d.id,{obj,def:d});
   }
+  const overheadMat=new T.MeshStandardMaterial({color:0xffedca,emissive:theme==='moon'?0xb0dbed:0xd1a878,emissiveIntensity:1.4,roughness:.45});
   for(const d of data.fixtures){
+    if(d.kind==='ceilingLight'){placed(T,group,box,overheadMat,d);continue;}
     const base=placed(T,group,box,metal,d);
     for(let i=0;i<4;i++){
       const slat=new T.Mesh(box,slatMat);slat.position.set(-.30+i*.20,.08,.503);slat.scale.set(.09,.60,.025);base.add(slat);
@@ -106,14 +119,14 @@ export function buildMapDetails(T,root,world,state={}) {
     for(const [id,{obj,def:d}] of pieces){
       const visible=next[id]!==0;
       if(animate&&obj.visible&&!visible){
-        const count=d.kind==='glass'?10:7;
+        const count=d.kind==='cover'?16:d.kind==='glass'?10:7;
         for(let i=0;i<count;i++){
           if(fragments.length>=72){const old=fragments.shift();group.remove(old.mesh);}
           const mesh=new T.Mesh(d.kind==='glass'?shardGeo:box,d.kind==='glass'?glassMat:packMat);
           const q=(i*2.399963);mesh.position.copy(obj.position);
           mesh.position.x+=Math.cos(q)*d.w*.21;mesh.position.y+=(i%3-1)*d.h*.23;
           mesh.position.z+=Math.sin(q)*d.d*.21;
-          mesh.scale.set(d.kind==='glass'?.10:.08,d.kind==='glass'?.17:.14,.035);mesh.raycast=()=>{};group.add(mesh);
+          mesh.scale.set(d.kind==='cover'?.32:d.kind==='glass'?.10:.08,d.kind==='cover'?.5:d.kind==='glass'?.17:.14,d.kind==='cover'?.09:.035);mesh.raycast=()=>{};group.add(mesh);
           fragments.push({mesh,t:0,vx:Math.cos(q)*1.7,vy:1.8+(i%4)*.55,vz:Math.sin(q)*1.7});
         }
       }

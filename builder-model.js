@@ -1,11 +1,11 @@
-import { resolveLadderAttachment } from './movement-model.js?v=4.14.25';
-import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.25';
-import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.25';
-import { boxesOverlap } from './editor-spatial.js?v=4.14.25';
-import { safeTerrainBrush } from './safe-terrain.js?v=4.14.25';
-import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.25';
-import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.25';
-import { geometrySignature } from './geometry-contract.js?v=4.14.25';
+import { resolveLadderAttachment } from './movement-model.js?v=4.14.26';
+import { supportProfile as canonicalSupportProfile } from './terrain-support.js?v=4.14.26';
+import { cleanRoadPath, roadNodes, roadSegments } from './road-path.js?v=4.14.26';
+import { boxesOverlap } from './editor-spatial.js?v=4.14.26';
+import { safeTerrainBrush } from './safe-terrain.js?v=4.14.26';
+import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.26';
+import { SWITCHBACK_MAP } from './authored-map-switchback.js?v=4.14.26';
+import { geometrySignature } from './geometry-contract.js?v=4.14.26';
 import {
   BUILDING_MATERIALS,
   BUILDING_ASSETS,
@@ -13,11 +13,11 @@ import {
   ELEVATION_ASSETS,
   resolveAsset,
   assetResizeMode,
-} from './object-catalog.js?v=4.14.25';
-import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.25';
-import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.25';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.25';
-import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.25';
+} from './object-catalog.js?v=4.14.26';
+import { sanitizeUploadedMapDefinition, canonicalPropKind } from './uploaded-map.js?v=4.14.26';
+import { createAuthoredWorldGeometry, authoredRoadSurfacePolicy } from './authored-world-geometry.js?v=4.14.26';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.26';
+import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.26';
 const DEFAULT_SPAWN_POLICY = {
   allowTeamFlip: true,
   minActorSeparation: 2.2,
@@ -521,7 +521,7 @@ const releaseTemplates = () =>
       { ...d, ...templateMetadata[id], naturals: d.naturalObstacles, flowNodes: d.combatFlowNodes },
     ]),
   ));
-const VERSION = '4.14.25';
+const VERSION = '4.14.26';
 const QUALITY_BASELINE = Object.freeze({
   spawnSlopeWarn: 0.45,
   roadGradeWarn: 0.22,
@@ -663,7 +663,7 @@ const runtimePropKind = (value) => PROP_RUNTIME_KIND[String(value || '')] || can
 const propDef = (kind) =>
   PROPS[kind] || PROPS[PROP_ALIASES[kind]] || PROPS[String(kind || '').toLowerCase()] || PROPS.crate;
 const propColor = (kind) =>
-  COLORS[kind] || COLORS[PROP_ALIASES[kind]] || COLORS[String(kind || '').toLowerCase()] || '#777';
+  ({breakableCrate:'#94734d',breakableFence:'#94734d',stoneShelter:'#c8ab82',loadingShelter:'#687d81',serviceShelter:'#667b80',lunarHabitat:'#b8c4ca',openContainerBlue:'#426e8b',openContainerRed:'#99564b',openContainerGreen:'#5e7866',openContainerTan:'#a29a74'}[kind] || null) || COLORS[kind] || COLORS[PROP_ALIASES[kind]] || COLORS[String(kind || '').toLowerCase()] || '#777';
 const ELEVATION = ELEVATION_ASSETS;
 const CATALOG = {
   roads: Object.entries(ROAD_TYPES).map(([kind, d]) => ({
