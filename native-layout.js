@@ -8,10 +8,10 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.39';
-import { menuGlyph } from './menu-art.js?v=4.14.39';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.39';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.39';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.40';
+import { menuGlyph } from './menu-art.js?v=4.14.40';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.40';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.40';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -322,7 +322,7 @@ export function createNativeRenderer({
   function button(n, r, options = {}) {
     if (!n || !shown(n)) return;
     mark(n, r);
-    const primary = options.primary ?? (cls(n, 'primary') || n.id === 'enterFullscreenBtn'),
+    const primary = options.primary ?? cls(n, 'primary'),
       active =
         options.active ??
         (cls(n, 'active') || attr(n, 'aria-pressed') === 'true' || attr(n, 'aria-selected') === 'true');
@@ -501,33 +501,6 @@ export function createNativeRenderer({
     });
     const bw=(r.width-pad*2-8*(buttons.length-1))/Math.max(1,buttons.length);
     buttons.forEach((a,i)=>button(a,rect(r.left+pad+i*(bw+8),r.bottom-60,bw,48),{center:true,primary:false}));
-  }
-  function entryScreen(n) {
-    background();
-    mark(n, viewRect());
-    const area = viewRect(),
-      w = Math.min(380, vp.content.width * 0.54),
-      x = vp.safe.left + Math.max(24, vp.content.width * 0.06),
-      h = vp.height - vp.safe.top - vp.safe.bottom,
-      y = vp.safe.top + (h - (w * 78) / 375 - 68) / 2;
-    fade(area, '#020910e8', '#02091000', true);
-    menuScene.drawBrand(ctx, x, y, w);
-    const by = y + (w * 78) / 375 + 20;
-    button(get('enterFullscreenBtn'), rect(x, by, w, 56), {
-      primary: true,
-      label: 'ENTER BREACH',
-      center: true,
-      fontSize: 16,
-    });
-    const version = q('[data-app-version]', n);
-    if (version) simpleText(version, rect(x, y - 34, w, 22), { color: C.muted, maxLines: 1 });
-    const status = get('entryStatus');
-    if (text(status))
-      simpleText(status, rect(x, by + 63, w, 50), {
-        color: cls(status, 'error') ? C.red : C.muted,
-        maxLines: 2,
-        size: 12,
-      });
   }
   function connectionScreen(n) {
     ctx.fillStyle = 'rgba(3,6,8,.88)';
@@ -746,7 +719,7 @@ export function createNativeRenderer({
       x = vp.safe.left + (vp.content.width - w) / 2,
       action = get('rotateFullscreenBtn'),
       hasAction = shown(action),
-      status = get('entryStatus'),
+      status = get('rotateStatus'),
       notice = text(status),
       h = 166 + (hasAction ? 64 : 0) + (notice ? 45 : 0),
       y = vp.safe.top + Math.max(0, (vp.content.height - h) / 2),
@@ -780,7 +753,7 @@ export function createNativeRenderer({
     clip = viewRect();
     zero(ui.root);
     const screens = NATIVE_SCREEN_IDS.map(get).filter(shown),
-      gates = ['entryScreen', 'rotateGate'],
+      gates = ['rotateGate'],
       overlayIds = [
         'lobbyQuitConfirm',
         'mapDeleteConfirm',
@@ -819,9 +792,6 @@ export function createNativeRenderer({
       )
         return;
       switch (n.id) {
-        case 'entryScreen':
-          entryScreen(n);
-          break;
         case 'rotateGate':
           rotateScreen(n);
           break;

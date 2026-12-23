@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.39';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.39';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.40';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.40';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -140,7 +140,6 @@ export function installControllerNavigationSystem({
   }
   function controllerUiSurface() {
     if (!widgetsSystem.rotateGate.classList.contains('hide')) return widgetsSystem.rotateGate;
-    if (!widgetsSystem.entryScreen.classList.contains('hide')) return widgetsSystem.entryScreen;
     if (librarySystem.mapDeletePromptOpen()) return widgetsSystem.mapDeleteConfirm;
     if (navigationSystem.lobbyQuitPromptOpen()) return widgetsSystem.lobbyQuitConfirm;
     if (lifecycleSystem.shell.connecting) return widgetsSystem.connectionOverlay;
@@ -190,7 +189,6 @@ export function installControllerNavigationSystem({
     if (surface === widgetsSystem.pause) return 'pause';
     if (surface === widgetsSystem.chatComposer) return 'chat';
     if (surface === widgetsSystem.gameTextEditor) return 'editor';
-    if (surface === widgetsSystem.entryScreen) return 'entry';
     return surface.id ? `surface:${surface.id}` : 'surface';
   }
   function controllerRememberFocus(el, surface = controllerUiSurface()) {

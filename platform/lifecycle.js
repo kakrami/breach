@@ -1,7 +1,7 @@
-import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.39';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.39';
-import { createSessionShell } from '../app-lifecycle.js?v=4.14.39';
-import { createControllerRecording } from '../controller-recording.js?v=4.14.39';
+import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.40';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.40';
+import { createSessionShell } from '../app-lifecycle.js?v=4.14.40';
+import { createControllerRecording } from '../controller-recording.js?v=4.14.40';
 export function installLifecycleSystem({
   widgetsSystem,
   replaysSystem,
@@ -74,7 +74,7 @@ export function installLifecycleSystem({
     }
     if (
       (state.location === 'menu' || state.location === 'lobby') &&
-      (!state.touchControls || state.surfaceReady) &&
+      !state.orientationBlocked &&
       !widgetsSystem.tree.hidden
     )
       reticleSystem.startIntroMusic();
@@ -106,9 +106,7 @@ export function installLifecycleSystem({
       canvas: widgetsSystem.canvas,
       platform: identitySystem.platform,
       elements: {
-        entry: widgetsSystem.entryScreen,
-        entryButton: controlsSystem.$('enterFullscreenBtn'),
-        entryStatus: controlsSystem.$('entryStatus'),
+        rotateStatus: controlsSystem.$('rotateStatus'),
         menu: widgetsSystem.menu,
         lobby: widgetsSystem.lobbyScreen,
         builder: controlsSystem.$('mapBuilderScreen'),

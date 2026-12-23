@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=4.14.39';
+import { createRoomBrowser } from '../room-discovery.js?v=4.14.40';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -7,9 +7,9 @@ import {
   loadoutClassById,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=4.14.39';
-import { createBotDecoder } from './botDecoder.js?v=4.14.39';
-import { createMessageHandler } from './messages.js?v=4.14.39';
+} from '../game-config.js?v=4.14.40';
+import { createBotDecoder } from './botDecoder.js?v=4.14.40';
+import { createMessageHandler } from './messages.js?v=4.14.40';
 export function installRoomsSystem(game) {
   const handleMessage = createMessageHandler(game);
   const {
@@ -108,6 +108,7 @@ export function installRoomsSystem(game) {
     }
   }
   async function createMatch() {
+    void lifecycleSystem.shell.preferFullscreenFromGesture?.();
     const attempt = connectionSystem.beginInitialConnectionAttempt('Creating lobby…');
     sessionSystem.myName = identitySystem.safeName();
     sessionSystem.setLocalTeam(identitySystem.preferredTeam, {
@@ -165,6 +166,7 @@ export function installRoomsSystem(game) {
       setStatus('Enter a 4-character room code.', 'error');
       return;
     }
+    void lifecycleSystem.shell.preferFullscreenFromGesture?.();
     const attempt = connectionSystem.beginInitialConnectionAttempt(`Joining ${code}…`);
     sessionSystem.myName = identitySystem.safeName();
     sessionSystem.setLocalTeam(identitySystem.preferredTeam, {

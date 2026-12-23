@@ -98,7 +98,6 @@ export function createSessionShell({
   sizeSurface();
   let viewport = measure(viewportElement, eventTarget);
   let lastCanPlay = false;
-  let entered = platform.standalone || !platform.touchControls;
   // Keep the player's display preference separate from actual browser state.
   let preferFullscreen = platform.touchControls, fullscreenPending = false;
   let screenNotice = '';
@@ -148,7 +147,6 @@ export function createSessionShell({
       !awaitingLandscape &&
       !fullscreenPending &&
       platform.touchControls &&
-      entered &&
       !landscapeReady() &&
       requiresGameplayOrientation() &&
       !paused &&
@@ -168,14 +166,13 @@ export function createSessionShell({
       !!(fullscreenTarget?.requestFullscreen || fullscreenTarget?.webkitRequestFullscreen));
 
   function snapshot() {
-    const surfaceReady = entered || immersive(),
-      landscape = landscapeReady(),
+    const landscape = landscapeReady(),
       match = inMatch(),
       orientationRequired = requiresGameplayOrientation();
     const resumeOrientationBlocked = match && platform.touchControls && orientationRequired && !landscape,
       blocked = !inBuilder() && platform.touchControls && !landscape;
     const inputReady = !pointerInputRequired() || pointerLocked() || alternateReady();
-    const playSurfaceReady = !platform.touchControls || (surfaceReady && (!orientationRequired || landscape));
+    const playSurfaceReady = !platform.touchControls || !orientationRequired || landscape;
     return Object.freeze({
       location,
       inMatch: match,
@@ -186,7 +183,6 @@ export function createSessionShell({
       panel,
       connecting,
       connectionText,
-      surfaceReady,
       immersive: immersive(),
       fullscreen: fullscreen(),
       preferFullscreen,
@@ -220,9 +216,8 @@ export function createSessionShell({
   function render(reason = 'sync') {
     pauseForOrientation();
     const s = snapshot(),
-      frontUsable = (!platform.touchControls || s.surfaceReady) && !s.orientationBlocked;
-    // Direct builder links have their own responsive canvas and no entry gate.
-    visible(elements.entry, !s.inBuilder && platform.touchControls && !s.surfaceReady && !s.orientationBlocked);
+      frontUsable = !s.orientationBlocked;
+    // Menus are immediately available in landscape; only orientation gates play.
     visible(elements.rotate, s.orientationBlocked);
     visible(elements.menu, frontUsable && s.location === 'menu' && !s.panel && !s.connecting);
     visible(elements.lobby, frontUsable && s.location === 'lobby' && !s.panel && !s.connecting);
@@ -237,13 +232,7 @@ export function createSessionShell({
     visible(elements.connection, frontUsable && s.connecting);
     if (elements.connectionText) elements.connectionText.textContent = s.connectionText || 'Connecting…';
     if (elements.orientationMessage) elements.orientationMessage.textContent = s.orientationMessage;
-    if (elements.entryButton) {
-      const label = elements.entryButton.querySelector('span');
-      if (label) label.textContent = 'ENTER BREACH';
-      elements.entryButton.disabled = false;
-    }
-
-    if (elements.entryStatus) elements.entryStatus.textContent = s.screenNotice;
+    if (elements.rotateStatus) elements.rotateStatus.textContent = s.screenNotice;
     if (elements.fullscreenButton) elements.fullscreenButton.disabled = s.fullscreenPending || s.standalone || !s.fullscreenSupported;
     root.dataset.location = s.location;
     root.dataset.paused = String(s.paused);
@@ -394,7 +383,6 @@ export function createSessionShell({
   // All entry points use the same transition and browser capability state.
   async function enterFullscreenFromGesture({ explicit = true } = {}) {
     if (fullscreenPending) return false;
-    entered = true;
     if (explicit) preferFullscreen = true;
     screenNotice = '';
     const epoch = revision;
@@ -502,14 +490,18 @@ export function createSessionShell({
     connectionText = '';
     return render('builder-exit');
   }
+  function preferFullscreenFromGesture() {
+    if (!platform.touchControls || !preferFullscreen || immersive() || fullscreenPending ||
+        !fullscreenSupported() || eventTarget.navigator?.userActivation?.isActive === false)
+      return Promise.resolve(false);
+    return enterFullscreenFromGesture({explicit:false});
+  }
   async function prepareInputFromGesture() {
     if (platform.touchControls) {
       // Invoke fullscreen before the first await, while the tap is still active.
-      entered = true;
       const epoch = revision;
-      if (preferFullscreen && !immersive() && fullscreenSupported() && eventTarget.navigator?.userActivation?.isActive !== false)
-        await enterFullscreenFromGesture({ explicit: false });
-      else if (immersive()) await lockLandscape();
+      if (immersive()) await lockLandscape();
+      else await preferFullscreenFromGesture();
       if (destroyed || epoch !== revision) {
         unlockLandscape();
         return false;
@@ -528,10 +520,10 @@ export function createSessionShell({
     connecting = false;
     connectionText = '';
     // Network-driven match entry cannot request browser-gated capabilities.
-    if (platform.touchControls && (!entered || (requiresGameplayOrientation() && !landscapeReady()))) {
-      awaitingLandscape = entered;
-      paused = !entered;
-      pauseReason = !entered ? 'entry' : '';
+    if (platform.touchControls && requiresGameplayOrientation() && !landscapeReady()) {
+      awaitingLandscape = true;
+      paused = false;
+      pauseReason = '';
       return render('match-blocked');
     }
     paused = false;
@@ -564,10 +556,8 @@ export function createSessionShell({
     if (!inMatch() || panel || ownerDocument.hidden || !focused || !gameplayAvailable()) return false;
     const epoch = revision;
     if (platform.touchControls) {
-      entered = true;
-      if (preferFullscreen && !immersive() && fullscreenSupported() && eventTarget.navigator?.userActivation?.isActive !== false)
-        await enterFullscreenFromGesture({ explicit: false });
-      else if (immersive()) await lockLandscape();
+      if (immersive()) await lockLandscape();
+      else await preferFullscreenFromGesture();
       syncViewport(true);
       if (requiresGameplayOrientation() && !landscapeReady()) {
         render('resume-orientation');
@@ -585,7 +575,7 @@ export function createSessionShell({
   function resumeFromAlternateInput() {
     if (!inMatch() || panel || !alternateReady() || ownerDocument.hidden || !focused || !gameplayAvailable())
       return false;
-    if (platform.touchControls && (!entered || (requiresGameplayOrientation() && !landscapeReady())))
+    if (platform.touchControls && requiresGameplayOrientation() && !landscapeReady())
       return false;
     paused = false;
     pauseReason = '';
@@ -628,10 +618,7 @@ export function createSessionShell({
 
   function fullscreenChanged() {
     screenNotice = '';
-    if (fullscreen()) {
-      entered = true;
-      preferFullscreen = true;
-    }
+    if (fullscreen()) preferFullscreen = true;
     if (!immersive()) {
       if (inMatch() && !paused) {
         paused = true;
@@ -741,6 +728,7 @@ export function createSessionShell({
     enterLobby,
     enterBuilder,
     exitBuilder,
+    preferFullscreenFromGesture,
     prepareInputFromGesture,
     capturePointerFromGesture,
     enterMatch,

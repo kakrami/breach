@@ -1,7 +1,7 @@
-import * as THREE from './vendor/three.module.min.js?v=4.14.39';
-import { TransformControls } from './vendor/TransformControls.js?v=4.14.39';
-import { clone, rad, Resolver } from './builder-model.js?v=4.14.39';
-import { assetResizeMode } from './object-catalog.js?v=4.14.39';
+import * as THREE from './vendor/three.module.min.js?v=4.14.40';
+import { TransformControls } from './vendor/TransformControls.js?v=4.14.40';
+import { clone, rad, Resolver } from './builder-model.js?v=4.14.40';
+import { assetResizeMode } from './object-catalog.js?v=4.14.40';
 // Scene adapters own no document state. The game supplies its existing scene/camera.
 export class EditorScene {
   constructor(editor, scene, camera, canvas) {

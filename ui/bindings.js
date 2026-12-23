@@ -1,5 +1,5 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.39';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.39';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.40';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.40';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -116,10 +116,6 @@ export function installBindingsSystem({
       ?.addEventListener('click', () => lobbySystem.switchLobbySide('loadout'));
     controlsSystem.$('createBtn').addEventListener('click', roomsSystem.createMatch);
     controlsSystem.$('refreshBtn').addEventListener('click', actionsSystem.refreshRooms);
-    controlsSystem.$('enterFullscreenBtn').addEventListener('click', () => {
-      soundSystem.ensureAudio();
-      void lifecycleSystem.shell.enterFullscreenFromGesture();
-    });
     controlsSystem.$('musicBtn').addEventListener('click', () => {
       soundSystem.ensureAudio();
       soundSystem.toggleMasterMute();
