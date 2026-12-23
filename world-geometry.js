@@ -1,5 +1,5 @@
-import { createAuthoredWorldGeometry } from './authored-world-geometry.js?v=4.14.55';
-import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.55';
+import { createAuthoredWorldGeometry } from './authored-world-geometry.js?v=4.14.56';
+import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.56';
 export const MAP_DEFINITION = OFFICIAL_MAP_DEFINITIONS.highlands;
 export const {
   TERRAIN_THEME,

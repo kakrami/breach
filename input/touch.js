@@ -1,10 +1,10 @@
-import { weaponFamily } from '../game-config.js?v=4.14.55';
-import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.55';
-import { dragAim } from '../touch-layout.js?v=4.14.55';
-import { dragStick } from './stick.js?v=4.14.55';
-import { touchStick } from '../game-feel.js?v=4.14.55';
-import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.55';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.55';
+import { weaponFamily } from '../game-config.js?v=4.14.56';
+import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.56';
+import { dragAim } from '../touch-layout.js?v=4.14.56';
+import { dragStick } from './stick.js?v=4.14.56';
+import { touchStick } from '../game-feel.js?v=4.14.56';
+import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.56';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.56';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -572,9 +572,7 @@ export function installTouchSystem({
   }
   function updateJoy(x, y, center) {
     const radius = center.r * 0.46;
-    const { dx, dy } = dragStick(center, x, y, radius);
-    devicesSystem.joy.centerX = center.x;
-    devicesSystem.joy.centerY = center.y;
+    const { dx, dy } = dragStick(center, x, y, radius, { w: hudSystem.viewW, h: hudSystem.viewH });
     const stick = touchStick(dx, dy, radius);
     devicesSystem.joy.x = stick.x;
     devicesSystem.joy.y = stick.y;
