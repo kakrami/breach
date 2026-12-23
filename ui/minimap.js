@@ -1,5 +1,5 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.56';
-import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.56';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.57';
+import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.57';
 export function installMinimapSystem({
   widgetsSystem,
   mapsSystem,
@@ -436,8 +436,8 @@ export function installMinimapSystem({
       c.fillStyle = '#152a22';
       c.fillRect(point.x - 5, point.y - 5, 10, 10);
       c.fillStyle = '#9bffbb';
-      c.fillRect(point.x - 1, point.y - 4, 2, 8);
-      c.fillRect(point.x - 4, point.y - 1, 8, 2);
+      c.font = 'bold 9px system-ui';
+      c.textAlign='center';c.textBaseline='middle';c.fillText('?',point.x,point.y);
       c.restore();
     }
     if (rulesSystem.currentGameMode() === 'moon') {

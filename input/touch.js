@@ -1,10 +1,10 @@
-import { weaponFamily } from '../game-config.js?v=4.14.56';
-import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.56';
-import { dragAim } from '../touch-layout.js?v=4.14.56';
-import { dragStick } from './stick.js?v=4.14.56';
-import { touchStick } from '../game-feel.js?v=4.14.56';
-import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.56';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.56';
+import { weaponFamily } from '../game-config.js?v=4.14.57';
+import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.57';
+import { dragAim } from '../touch-layout.js?v=4.14.57';
+import { dragStick } from './stick.js?v=4.14.57';
+import { touchStick } from '../game-feel.js?v=4.14.57';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.57';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.57';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -285,7 +285,7 @@ export function installTouchSystem({
           ? layout.streak.slots.findIndex((slot) => pointInRect(p.x, p.y, slot))
           : -1;
       if (streakSlot >= 0) {
-        const kind = normalizeKillstreakSelection(gearSystem.killstreakSelection)[streakSlot];
+        const kind = displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus)[streakSlot];
         armCanvasAction(e, layout.streak.slots[streakSlot], () => rewardsSystem.requestKillstreak(kind));
         return;
       }

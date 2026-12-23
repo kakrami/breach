@@ -1,7 +1,7 @@
-import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.56';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.56';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.56';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.56';
+import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.57';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.57';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.57';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.57';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -1090,7 +1090,7 @@ export function installRewardEffectsSystem({
   }
   function buildResupplyVisual(m) {
     const G = graphicsSystem.THREE, root = new G.Group(),
-      rings = new G.Group(), radius = Math.max(1, Number(m.radius) || 14);
+      rings = new G.Group(), radius = Math.max(1, Number(m.radius) || SUPPLY_CLAIM_RADIUS);
     root.position.set(Number(m.x) || 0, Number(m.y) || 0, Number(m.z) || 0);
     root.add(rings);
     for (let i = 0; i < 2; i++) {
@@ -1118,21 +1118,32 @@ export function installRewardEffectsSystem({
     box(1.67, .1, 1.07, 0, .72, 0, trimMat);
     box(.16, .76, 1.08, -.53, .4, 0, darkMat);
     box(.16, .76, 1.08, .53, .4, 0, darkMat);
-    box(.5, .13, 1.09, 0, .41, 0, trimMat);
-    box(.13, .5, 1.09, 0, .41, 0, trimMat);
+    box(.45, .09, 1.09, 0, .53, 0, trimMat);
+    box(.09, .20, 1.09, .18, .40, 0, trimMat);
+    box(.23, .09, 1.09, .08, .31, 0, trimMat);
+    box(.09, .09, 1.09, -.03, .17, 0, trimMat);
     root.add(crate);
     // Tall, non-blocking beacon and persistent boundary identify the claim area.
     const marker = new G.Group(),
       markMaterial = new G.MeshBasicMaterial({ color: 0xa4ffe1, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
-    marker.add(new G.Mesh(new G.BoxGeometry(0.77, 0.22, 0.13), markMaterial),
-      new G.Mesh(new G.BoxGeometry(0.22, 0.77, 0.13), markMaterial));
+    const question = (w,h,x,y)=>{const m=new G.Mesh(new G.BoxGeometry(w,h,.13),markMaterial);m.position.set(x,y,0);marker.add(m);};
+    question(.62,.14,0,.38);question(.14,.34,.24,.17);
+    question(.38,.14,.06,.01);question(.14,.16,-.06,-.12);question(.15,.15,-.06,-.39);
     marker.position.y = 3.1;
     root.add(marker);
     const beacon = new G.Mesh(new G.CylinderGeometry(.035, .17, 3.1, 12),
       new G.MeshBasicMaterial({color: 0x79efaa, transparent: true, opacity: .38, depthWrite: false, toneMapped: false}));
     beacon.position.y = 1.55;
     root.add(beacon);
-    return { root, rings, marker, markMaterial, radius, crate, beacon };
+    const craft = effectsSystem.makeUfoVisual();
+    craft.scale.setScalar(.9);
+    root.add(craft);
+    craft.position.set(-28,22,20);
+    const beam = new G.Mesh(new G.CylinderGeometry(.45,1.6,9,20,1,true),
+      new G.MeshBasicMaterial({color:0x90ffc9,transparent:true,opacity:.25,side:G.DoubleSide,depthWrite:false}));
+    beam.position.y=-4.5;craft.add(beam);beam.visible=false;
+    return { root, rings, marker, markMaterial, radius, crate, beacon, craft, beam };
+
   }
   // UFO pose is deterministic at a server/clip timestamp. Replay evaluates
   // the same visual rather than the generic sideways collapse.
@@ -1309,18 +1320,18 @@ export function installRewardEffectsSystem({
       removeResupplyVisuals(f => f.id === String(m.id || ''));
       return;
     }
+    if (kind === 'resupply' && m.phase === 'claimed') {
+      const zone=effectsSystem.killstreakFx.find(f=>f.type==='resupply'&&f.id===String(m.id||''));
+      if(zone){zone.claimedLocally=true;zone.end=Number(m.endsAt)||zone.end;}
+      return;
+    }
     if (kind === 'resupply' && m.phase === 'receipt') {
       const zone = effectsSystem.killstreakFx.find(f => f.type === 'resupply' && f.id === String(m.id || ''));
       if (zone) zone.claimedLocally = true;
-      if (!replaysSystem.replayPlayback) {
-        const restored = [];
-        if (Number(m.healthRestored) > 0) restored.push('+' + Math.ceil(m.healthRestored) + ' HP');
-        if (Number(m.ammoRestored) > 0) restored.push('AMMO +' + m.ammoRestored);
-        if (Number(m.equipmentRestored) > 0) restored.push('GEAR +' + m.equipmentRestored);
-        if (restored.length) {
-          scoresSystem.queueAnnouncer('SUPPLY REPLENISHED', restored.join(' · '), 2300, 9);
-          feedbackSystem.showToast(restored.join(' · '), { duration: 2200, priority: 7, key: 'supply-' + m.id });
-        }
+      if (!replaysSystem.replayPlayback && KILLSTREAK_SPECS[m.reward]) {
+        const name=KILLSTREAK_SPECS[m.reward].name;
+        scoresSystem.queueAnnouncer('SUPPLY DROP CLAIMED', name+' READY', 2400, 9);
+        feedbackSystem.showToast(name+' READY', { duration: 2200, priority: 7, key: 'supply-' + m.id });
       }
       return;
     }
@@ -1345,13 +1356,14 @@ export function installRewardEffectsSystem({
           return;
         }
         if (mine && !replayMuted && !m.quiet)
-          scoresSystem.queueAnnouncer('SUPPLY ZONE ACTIVE', '12s · ONE REFILL PER PLAYER', 2000, 6);
+          scoresSystem.queueAnnouncer('SUPPLY UFO INBOUND', 'COLLECT THE MYSTERY CRATE', 2000, 6);
         if (!graphicsSystem.scene || !graphicsSystem.THREE) return;
         addKillstreakVisual({
           type: 'resupply', id: String(m.id || ''), ...buildResupplyVisual(m),
           claimedLocally: m.claimedLocally === true,
           start: Number(m.startedAt) || matchSystem.serverNow(),
-          end: Number(m.endsAt) || matchSystem.serverNow() + 12000,
+          landedAt: Number(m.landedAt) || (Number(m.startedAt) || matchSystem.serverNow()) + SUPPLY_FLIGHT_MS,
+          end: Number(m.endsAt) || matchSystem.serverNow() + 28000,
         });
       } else if (kind === 'ufo') {
         if (!replayMuted)
@@ -1659,7 +1671,18 @@ export function installRewardEffectsSystem({
         f.marker.rotation.y = now * 0.0018;
         f.markMaterial.opacity = .9 * fade;
         f.beacon.material.opacity = .36 * fade;
-        f.crate.position.y = Math.max(0, 1.3 * (1 - age / 240));
+        const dropStart=f.landedAt-1400, landed=srv>=f.landedAt;
+        const approach=Math.min(1,age/2000), flight=playerSystem.smoothstep01(approach);
+        const depart=playerSystem.smoothstep01(Math.max(0,Math.min(1,(srv-f.landedAt)/1350)));
+        const dropping=Math.max(0,Math.min(1,(srv-dropStart)/1400));
+        f.craft.visible=depart<1;
+        f.craft.position.set(-28*(1-flight)+30*depart,10+12*(1-flight)+24*depart,20*(1-flight)-25*depart);
+        f.craft.rotation.y=age*.001;
+        f.beam.visible=srv>=dropStart && !landed;
+        f.crate.visible=srv>=dropStart&&!f.claimedLocally;
+        f.crate.position.y=8*(1-dropping*dropping);
+        f.rings.visible=f.marker.visible=f.beacon.visible=landed&&!f.claimedLocally;
+
         expired = srv >= f.end;
       } else if (f.type === 'ufoFlyby') {
         const duration = Math.max(1, f.end - f.start),

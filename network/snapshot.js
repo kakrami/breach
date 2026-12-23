@@ -1,4 +1,4 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.56';
+import { roleMovement } from '../actor-rules.js?v=4.14.57';
 export function installSnapshotSystem({
   replaysSystem,
   graphicsSystem,
@@ -66,6 +66,10 @@ export function installSnapshotSystem({
       return true;
     }
 
+    if (m.t === 'killstreakState' && pending.self) {
+      pending.self.killstreak = { ...m };
+      return false;
+    }
     if (m.t === 'killstreakFx' && m.kind === 'resupply') {
       const zones = pending.resupplyZones ||= [];
       const index = zones.findIndex(zone => zone.id === m.id);
@@ -73,7 +77,7 @@ export function installSnapshotSystem({
         if (index < 0) zones.push({ ...m, quiet: true });
         return true;
       }
-      if (m.phase === 'end') {
+      if (m.phase === 'end' || m.phase === 'claimed') {
         if (index >= 0) zones.splice(index, 1);
         // Also apply the live cleanup if a renderer already exists.
         return false;
@@ -145,7 +149,7 @@ export function installSnapshotSystem({
     actorsSystem.clearTeammateDeathMarkers();
     const self =
       snapshot.self || snapshot.players.find((player) => player?.id === identitySystem.clientId) || null;
-    if (self) matchSystem.handleRespawn(self);
+    if (self) { matchSystem.handleRespawn(self); if(self.killstreak) rewardsSystem.applyKillstreakState?.(self.killstreak); }
     for (const player of snapshot.players) {
       if (player?.id && !identitySystem.samePlayerId(player.id, identitySystem.clientId))
         actorsSystem.upsertRemote(player, true);
