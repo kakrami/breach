@@ -1,9 +1,9 @@
-import { EditorSession } from './editor-session.js?v=4.14.42';
-import { MapDocument, Storage, Validator, templateToDoc } from './builder-model.js?v=4.14.42';
-import { createBuilderPanels } from './builder-panels.js?v=4.14.42';
-import { createBuilderHUD } from './builder-hud.js?v=4.14.42';
-import { createEditorInput } from './editor-input.js?v=4.14.42';
-import { installCanvasInteractionGuards } from './canvas-input.js?v=4.14.42';
+import { EditorSession } from './editor-session.js?v=4.14.43';
+import { MapDocument, Storage, Validator, templateToDoc } from './builder-model.js?v=4.14.43';
+import { createBuilderPanels } from './builder-panels.js?v=4.14.43';
+import { createBuilderHUD } from './builder-hud.js?v=4.14.43';
+import { createEditorInput } from './editor-input.js?v=4.14.43';
+import { installCanvasInteractionGuards } from './canvas-input.js?v=4.14.43';
 export function createIntegratedMapBuilder({
   host,
   apiBase,

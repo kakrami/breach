@@ -171,10 +171,10 @@ export function matchesConsoleNativeInput(event,pad,previousFrame) {
 // Console browsers can emit navigation/pointer events out of phase with
 // Gamepad API samples (including after the button is released). Once the
 // console pad owns input, use one stream, not frame-matched deduplication.
-export function consoleOwnsNativeInput(event, { textEntry = false } = {}) {
+export function consoleOwnsNativeInput(event, { textEntry = false, allowTouch = true } = {}) {
   const type = String(event?.type || '');
   if (/^(pointer|mouse|click|dblclick|wheel|contextmenu)/.test(type))
-    return !event.pointerType || event.pointerType === 'mouse';
+    return !allowTouch || !event.pointerType || event.pointerType === 'mouse';
   if (!/^key/.test(type)) return false;
   const key = String(event.key || event.code || '');
   // Allow real text entry for a connected physical keyboard, without routing
@@ -186,6 +186,46 @@ export function consoleOwnsNativeInput(event, { textEntry = false } = {}) {
 }
 export function consoleControllerDevice(pad, navigator = globalThis.navigator) {
   return supported(pad) && consolePlatform(pad, navigator);
+}
+export function createMenuDirectionInput() {
+  let direction=null, repeatAt=0, neutralFrames=0;
+  return {
+    reset(){direction=null;repeatAt=0;neutralFrames=0;},
+    read(frame, now=performance.now()) {
+      const h=frame?.held||[], p=frame?.pressed||[];
+      const x=(h[15]?1:0)-(h[14]?1:0), y=(h[13]?1:0)-(h[12]?1:0);
+      const dpad=h.slice(12,16).some(Boolean);
+      const sx=Number(frame?.moveX)||0, sy=Number(frame?.moveY)||0;
+      const neutral=!dpad && Math.max(Math.abs(sx),Math.abs(sy))<.35;
+      if(neutral){
+        if(++neutralFrames>=1) this.reset();
+        return null;
+      }
+      neutralFrames=0;
+      if(direction) {
+        const held = direction.source==='dpad'
+          ? (direction.dx ? x===direction.dx && !y : y===direction.dy && !x)
+          : !dpad && (direction.dx ? sx*direction.dx>=.35 : sy*direction.dy>=.35);
+        // D-pad is edge-only. Stick repeats only in its original direction
+        // after a deliberate hold; changing axes requires neutral first.
+        if(held && direction.source==='stick' && now>=repeatAt){
+          repeatAt=now+190;return {dx:direction.dx,dy:direction.dy};
+        }
+        return null;
+      }
+      if(dpad){
+        if(!x&&!y || x&&y) return null;
+        const index=x<0?14:x>0?15:y<0?12:13;
+        if(!p[index])return null;
+        direction={source:'dpad',dx:x,dy:y};
+      } else {
+        if(Math.max(Math.abs(sx),Math.abs(sy))<.7 || Math.abs(Math.abs(sx)-Math.abs(sy))<.15) return null;
+        direction={source:'stick',dx:Math.abs(sx)>Math.abs(sy)?Math.sign(sx):0,dy:Math.abs(sy)>Math.abs(sx)?Math.sign(sy):0};
+      }
+      repeatAt=now+500;
+      return {dx:direction.dx,dy:direction.dy};
+    }
+  };
 }
 export function isXboxBrowser(navigator = globalThis.navigator) {
   return /\bXbox\b/i.test(String(navigator?.userAgent || ''));
@@ -300,7 +340,7 @@ export function createGamepadInput({
       needsBaseline = false;
     }
     const meaningful =
-      (newDevice && active(pad)) || (!changed &&
+      (newDevice && active(pad)) || (!newDevice &&
       (rawButtons.some((v, i) => v >= buttonThreshold && lastButtons[i] < buttonThreshold) ||
         axes.some((v, i) => Math.abs(v) > 0.3 && Math.abs(v - lastAxes[i]) > 0.08)));
     lastButtons = rawButtons.slice();
@@ -365,6 +405,9 @@ export function createGamepadInput({
   function hasConsoleController() {
     return !destroyed && pads().some(p=>consoleControllerDevice(p));
   }
+  function hasActiveController() {
+    return !destroyed && pads().some(p=>supported(p)&&active(p));
+  }
   function hasConnected() {
     return !destroyed && pads().some(supported);
   }
@@ -380,5 +423,5 @@ export function createGamepadInput({
     globalThis.removeEventListener?.('gamepadconnected', connected);
     globalThis.removeEventListener?.('gamepaddisconnected', disconnected);
   }
-  return Object.freeze({ poll, hasConnected, unsupported, status,nativeDuplicate, hasConsoleController, reset, destroy });
+  return Object.freeze({ poll, hasConnected, unsupported, status,nativeDuplicate, hasConsoleController, hasActiveController, reset, destroy });
 }

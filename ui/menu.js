@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.42';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.42';
+import { weaponFamily } from '../game-config.js?v=4.14.43';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.43';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.42';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.42';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.42';
+} from '../game-config.js?v=4.14.43';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.43';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.43';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -274,6 +274,8 @@ export function installMenuSystem({
           recording: diagnosticsSystem.diagnosticsRecordingEnabled(),
           diagnosticsStatus: controlsSystem.$('diagnosticsStatus')?.textContent,
           controllerStatus: devicesSystem.gamepadInput.status(),
+          controllerInputPreferred: devicesSystem.controllerInputPreferred(),
+          controllerInputLocked: devicesSystem.controllerInputLocked(),
           rosterOnly: adminSystem.adminRosterOnly,
           canSwitchTeam:
             rulesSystem.currentModeSpec().teamBased &&
@@ -464,6 +466,7 @@ export function installMenuSystem({
       },
       hudPreview: (vp) => hudSystem.computeHudLayout(vp),
       controlIcon: (...args) => reticleSystem.drawControlIcon(...args),
+      useControllerInput: enabled=>devicesSystem.useControllerInputPreference(enabled),
       settingPreview(key, value) {
         settingPreview.set(key, value);
       },

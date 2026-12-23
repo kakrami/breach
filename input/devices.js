@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.42';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.42';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.42';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.42';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.42';
+import { weaponFamily } from '../game-config.js?v=4.14.43';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.43';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.43';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.43';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.43';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -16,6 +16,7 @@ export function installDevicesSystem({
   adminSystem,
   identitySystem,
   settingsSystem,
+  preferencesSystem,
   hudSystem,
   gearSystem,
   matchSystem,
@@ -39,10 +40,11 @@ export function installDevicesSystem({
 }) {
   let controllerOwnsAim, lastGamepadKey;
   let consoleOwned = false, consoleMissingAt = null;
+  let controllerPreferred = false, mousePreferred = false;
   const xboxBrowser = isXboxBrowser();
-  function consoleControllerOwned() { return consoleOwned; }
+  function consoleControllerOwned() { return consoleOwned || controllerPreferred; }
   function mouseCaptureRequired() {
-    return !xboxBrowser && !consoleOwned && devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE;
+    return !xboxBrowser && !consoleControllerOwned() && devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE;
   }
   const reloadButtonAction = createReloadButtonAction();
   devicesSystem.touchRoles = new Map();
@@ -82,7 +84,8 @@ export function installDevicesSystem({
     if (combatSystem.combatActionActive()) equipmentSystem.cancelEquipmentAction();
   }
   function setActiveInputMode(mode, { quiet = false } = {}) {
-    if (mode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE && (consoleOwned || xboxBrowser)) return false;
+    if (mode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE && (consoleControllerOwned() || xboxBrowser)) return false;
+    if (mode === devicesSystem.INPUT_MODE.TOUCH && controllerPreferred && !identitySystem.isTouch) return false;
     if (!Object.values(devicesSystem.INPUT_MODE).includes(mode) || mode === devicesSystem.activeInputMode)
       return false;
     const previous = devicesSystem.activeInputMode;
@@ -96,6 +99,8 @@ export function installDevicesSystem({
       controllerNavigationSystem.resetControllerUiAxis();
     }
     if (mode === devicesSystem.INPUT_MODE.CONTROLLER) {
+      controllerPreferred=true;
+      preferencesSystem?.preferences?.setItem('breachControllerPreferred','1');
       movementSystem.keys.clear();
       touchSystem.resetTouchInput();
       devicesSystem.mouseFireDown = false;
@@ -106,6 +111,7 @@ export function installDevicesSystem({
       touchSystem.resetTouchInput();
     }
     devicesSystem.activeInputMode = mode;
+    devicesSystem.controllerRecording?.decision?.('input_mode',{previous,mode});
     if (mode === devicesSystem.INPUT_MODE.CONTROLLER && lifecycleSystem.playerPointerLocked?.())
       (widgetsSystem.tree.exitPointerLock || widgetsSystem.tree.webkitExitPointerLock)?.call(widgetsSystem.tree);
     widgetsSystem.appRoot.dataset.inputMode = mode;
@@ -157,7 +163,8 @@ export function installDevicesSystem({
       context: controllerNavigationSystem.controllerInputContext(),
       enabled,
     });
-    if (devicesSystem.gamepadFrame.connected && (xboxBrowser || consoleOwned || devicesSystem.gamepadFrame.console)) {
+    if (devicesSystem.gamepadFrame.connected) consoleMissingAt=null;
+    if (!mousePreferred && devicesSystem.gamepadFrame.connected && (xboxBrowser || consoleOwned || devicesSystem.gamepadFrame.console)) {
       const first = !consoleOwned || !previousConnected;
       consoleOwned = true;
       consoleMissingAt = null;
@@ -176,7 +183,7 @@ export function installDevicesSystem({
     } else if (!devicesSystem.gamepadFrame.connected && previousConnected) {
       // A brief empty Gamepad API sample must not transfer control to Edge's
       // virtual mouse. Clear held gameplay immediately, but debounce disconnect.
-      if (consoleOwned) {
+      if (consoleControllerOwned()) {
         clearControllerGameplayInput();
         if (consoleMissingAt === null) consoleMissingAt = performance.now();
         if (performance.now() - consoleMissingAt < 600) return;
@@ -191,7 +198,7 @@ export function installDevicesSystem({
         clearControllerGameplayInput();
         if (lifecycleSystem.shell.inMatch && !lifecycleSystem.shell.paused && !replaysSystem.replayPresentation?.())
           lifecycleSystem.shell.pause('controller-disconnect');
-        if (!consoleOwned) setActiveInputMode(
+        if (!consoleControllerOwned()) setActiveInputMode(
           identitySystem.isTouch ? devicesSystem.INPUT_MODE.TOUCH : devicesSystem.INPUT_MODE.KEYBOARD_MOUSE,
           {
             quiet: true,
@@ -205,8 +212,8 @@ export function installDevicesSystem({
       }
     }
     if (
-      devicesSystem.gamepadFrame.connected &&
-      devicesSystem.gamepadFrame.meaningful &&
+      !mousePreferred && devicesSystem.gamepadFrame.connected &&
+      (devicesSystem.gamepadFrame.meaningful || (controllerPreferred && devicesSystem.activeInputMode !== devicesSystem.INPUT_MODE.TOUCH)) &&
       devicesSystem.activeInputMode !== devicesSystem.INPUT_MODE.CONTROLLER
     )
       setActiveInputMode(devicesSystem.INPUT_MODE.CONTROLLER, {
@@ -429,6 +436,21 @@ export function installDevicesSystem({
     if (released[GAMEPAD_BUTTON.RB] && combatSystem.equipmentAimKind() === gearSystem.lethalEquipment)
       equipmentSystem.releaseEquipmentAim();
   }
+  function useControllerInputPreference(enabled) {
+    const on=!!enabled;
+    if(xboxBrowser && !on) return true;
+    mousePreferred=!on;
+    controllerPreferred=on;
+    preferencesSystem?.preferences?.setItem('breachControllerPreferred',on?'1':'0');
+    if(on) setActiveInputMode(devicesSystem.INPUT_MODE.CONTROLLER,{quiet:true});
+    else {
+      consoleOwned=false;
+      if(!xboxBrowser) setActiveInputMode(identitySystem.isTouch ? devicesSystem.INPUT_MODE.TOUCH : devicesSystem.INPUT_MODE.KEYBOARD_MOUSE,{quiet:true});
+    }
+    return controllerPreferred;
+  }
+  function controllerInputPreferred(){return controllerPreferred || consoleOwned || xboxBrowser;}
+  function controllerInputLocked(){return xboxBrowser;}
   function configureInput() {
     devicesSystem.joy = {
       x: 0,
@@ -473,16 +495,32 @@ export function installDevicesSystem({
     // Baseline once without consuming a user action. A first active pad
     // enters controller mode; its held confirm is still blocked until release.
     devicesSystem.gamepadFrame = devicesSystem.gamepadInput.poll();
-    consoleOwned = !!(devicesSystem.gamepadFrame.connected && (xboxBrowser || devicesSystem.gamepadFrame.console));
+    const preference=preferencesSystem?.preferences?.getItem('breachControllerPreferred');
+    mousePreferred=preference==='0' && !xboxBrowser;
+    controllerPreferred=!mousePreferred && (preference==='1' || xboxBrowser || devicesSystem.gamepadFrame.meaningful);
+    if(controllerPreferred) preferencesSystem?.preferences?.setItem('breachControllerPreferred','1');
+    consoleOwned = !mousePreferred && !!(devicesSystem.gamepadFrame.connected && (xboxBrowser || devicesSystem.gamepadFrame.console));
     const duplicateBrowserInput = (event) => {
-      if (widgetsSystem.tree.hidden || lifecycleSystem.shell?.snapshot().focused === false) return false;
       // Detect the first pad activation before the next frame, even when its
       // synthesized native event arrives first.
-      if (!consoleOwned && (xboxBrowser || !/move$/.test(event.type)) && devicesSystem.gamepadInput.hasConsoleController()) consoleOwned=true;
-      const blocked = consoleOwned
-        ? consoleOwnsNativeInput(event,{textEntry:!!chatSystem.gameTextEditorTarget || !!chatSystem.chatOpen})
+      if (!mousePreferred && !consoleControllerOwned() && (xboxBrowser || !/move$/.test(event.type)) &&
+          (devicesSystem.gamepadInput.hasConsoleController() || devicesSystem.gamepadInput.hasActiveController())) {
+        controllerPreferred=true;
+        preferencesSystem?.preferences?.setItem('breachControllerPreferred','1');
+        if(lifecycleSystem.shell) setActiveInputMode(devicesSystem.INPUT_MODE.CONTROLLER,{quiet:true});
+      }
+      // In controller mode, Edge's native event stream is never a second menu
+      // input source, even if its user agent looks like desktop Edge.
+      // With a disconnected controller the menu remains operable using a
+      // real mouse to change the input preference.
+      const disconnectedMenu = consoleControllerOwned() && !xboxBrowser && !devicesSystem.gamepadFrame.connected &&
+        !lifecycleSystem.shell?.inMatch && !devicesSystem.gamepadInput.hasConnected() &&
+        (lastGamepadKey === '' || (consoleMissingAt !== null && performance.now()-consoleMissingAt>=600));
+      const blocked = consoleControllerOwned() && !disconnectedMenu
+        ? consoleOwnsNativeInput(event,{textEntry:!!chatSystem.gameTextEditorTarget || !!chatSystem.chatOpen, allowTouch:identitySystem.isTouch && !xboxBrowser})
         : false;
       if (!blocked) return false;
+      devicesSystem.controllerRecording?.decision?.('native_blocked',{type:event.type,key:['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','Tab',' ','PageUp','PageDown'].includes(event.key)?event.key:undefined});
       event.preventDefault?.();
       event.stopImmediatePropagation?.();
       return true;
@@ -490,9 +528,10 @@ export function installDevicesSystem({
     // Native keyboard bridge is registered before input configuration. The
     // predicate is consulted before graph dispatch, including focused buttons.
     widgetsSystem.tree.browserInputGuard=duplicateBrowserInput;
+    for (const type of ['keydown','keyup']) globalThis.addEventListener?.(type,duplicateBrowserInput,{capture:true,passive:false});
     for (const type of ['pointerdown','pointerup','pointermove','mousedown','mouseup','mousemove','click','dblclick','wheel','contextmenu'])
       widgetsSystem.browserDocument.addEventListener(type,duplicateBrowserInput,{capture:true,passive:false});
-    devicesSystem.activeInputMode = (consoleOwned || xboxBrowser || devicesSystem.gamepadFrame.meaningful)
+    devicesSystem.activeInputMode = (consoleControllerOwned() || xboxBrowser || (!mousePreferred && devicesSystem.gamepadFrame.meaningful))
       ? devicesSystem.INPUT_MODE.CONTROLLER
       : identitySystem.isTouch
         ? devicesSystem.INPUT_MODE.TOUCH
@@ -506,6 +545,9 @@ export function installDevicesSystem({
     controllerInputActive,
     consoleControllerOwned,
     mouseCaptureRequired,
+    controllerInputPreferred,
+    controllerInputLocked,
+    useControllerInputPreference,
     touchGameplayControlsVisible,
     clearControllerGameplayInput,
     setActiveInputMode,

@@ -1,4 +1,4 @@
-import { createSafeStorage } from './browser-storage.js?v=4.14.42';
+import { createSafeStorage } from './browser-storage.js?v=4.14.43';
 
 const STORAGE_KEY = 'breachControllerRecording';
 const MAX_EVENTS = 384;
@@ -160,7 +160,7 @@ export function createControllerRecording({
       context: currentContext,
       devices: devices.map(({ axes, timestamp, ...p }) => ({
         ...p,
-        axesActive: axes.some((v) => Math.abs(v) > 0.3),
+        axisDirections: axes.map(v=>Math.abs(v)>.3?Math.sign(v):0),
       })),
     });
     lastPoll = { at, apiAvailable, error, devices, context: currentContext };
@@ -225,6 +225,7 @@ export function createControllerRecording({
   setEnabled(enabled);
   return Object.freeze({
     sample,
+    decision:(action,data={})=>add('input_decision',{action,...data,context:context()}),
     setEnabled,
     clear,
     exportData,

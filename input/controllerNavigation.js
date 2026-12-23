@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.42';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.42';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.43';
+import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.43';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -26,14 +26,11 @@ export function installControllerNavigationSystem({
   previewSystem,
   navigationSystem,
 }) {
+  const menuDirection=createMenuDirectionInput();
   let controllerUiEditing,
     controllerUiFocusKey,
     controllerFocusScope,
     controllerUiFocusMemory,
-    controllerUiAxisDirection,
-    controllerUiAxisNextAt,
-    controllerUiAxisStartedAt,
-    controllerUiAxisSamples,
     controllerUiAdjusting,
     CONTROLLER_NAV_GROUP_SELECTOR,
     GUNSMITH_CONTROLLER_POINTS;
@@ -43,9 +40,6 @@ export function installControllerNavigationSystem({
   controllerFocusScope = '';
   controllerNavigationSystem.controllerScoreboardHeld = false;
   controllerUiFocusMemory = new Map();
-  controllerUiAxisDirection = '';
-  controllerUiAxisNextAt = 0;
-  controllerUiAxisStartedAt = 0;
   controllerUiAdjusting = null;
   CONTROLLER_NAV_GROUP_SELECTOR =
     '.settings-grid,.weapon-fields,.loadout-choice-grid,.attachment-editor,.gunsmith-attachment-options,.loadout-class-list,.class-detail-grid,.gunsmith-callout-overlay,.gunsmith-inspector,.loadout-view-nav,.lobby-mode-picker,.lobby-setup-row,.lobby-team-picker,.lobby-side-tabs,.lobby-header-actions,.lobby-footer-actions,.lobby-player-actions,.admin-bot-controls,.pause-actions,.pause-actions-player,.pause-actions-system,.join-controls,.lobby-map-choice-grid,.killstreak-choice-grid,.lobby-cheat-tabs,.chat-key-row,.game-text-key-row';
@@ -122,9 +116,7 @@ export function installControllerNavigationSystem({
     controllerUiFocusKey = '';
   }
   function resetControllerUiAxis() {
-    controllerUiAxisDirection = '';
-    controllerUiAxisNextAt = 0;
-    controllerUiAxisStartedAt = 0;
+    menuDirection.reset();
   }
   function controllerEditableField(el) {
     return !!el?.matches?.(
@@ -440,10 +432,10 @@ export function installControllerNavigationSystem({
     const aligned =
       crossGap <=
       Math.max(8, (horizontal ? Math.min(a.height, r.height) : Math.min(a.width, r.width)) * 0.18);
-    if (!aligned && angleRatio > 1.0) return null;
+    if (angleRatio > 1.0 && crossCenter > 12) return null;
     const direct = aligned || angleRatio <= 0.55;
     return {
-      score: primary + crossGap * 5.5 + crossCenter * 0.28 + centerPrimary * 0.03,
+      score: primary + crossGap * 5.5 + crossCenter * 0.55 + centerPrimary * 0.25,
       direct,
     };
   }
@@ -616,78 +608,7 @@ export function installControllerNavigationSystem({
     return false;
   }
   function controllerUiDirection(pressed) {
-    const held = devicesSystem.gamepadFrame.held || [],
-      enterThreshold = 0.68,
-      releaseThreshold = 0.4;
-    let dx = 0,
-      dy = 0,
-      source = '';
-    const dl = !!held[GAMEPAD_BUTTON.DPAD_LEFT],
-      dr = !!held[GAMEPAD_BUTTON.DPAD_RIGHT],
-      du = !!held[GAMEPAD_BUTTON.DPAD_UP],
-      dd = !!held[GAMEPAD_BUTTON.DPAD_DOWN];
-    const ddx = (dr ? 1 : 0) - (dl ? 1 : 0),
-      ddy = (dd ? 1 : 0) - (du ? 1 : 0);
-    if (ddx || ddy) {
-      source = 'd';
-      if (ddx && ddy) {
-        const horizontalPressed = pressed[GAMEPAD_BUTTON.DPAD_LEFT] || pressed[GAMEPAD_BUTTON.DPAD_RIGHT],
-          verticalPressed = pressed[GAMEPAD_BUTTON.DPAD_UP] || pressed[GAMEPAD_BUTTON.DPAD_DOWN];
-        if (horizontalPressed && !verticalPressed) dx = ddx;
-        else if (verticalPressed && !horizontalPressed) dy = ddy;
-        else if (controllerUiAxisDirection.endsWith(`${ddx},0`)) dx = ddx;
-        else dy = ddy;
-      } else {
-        dx = ddx;
-        dy = ddy;
-      }
-    } else {
-      const x = Number(devicesSystem.gamepadFrame.moveX) || 0,
-        y = Number(devicesSystem.gamepadFrame.moveY) || 0,
-        latched = controllerUiAxisDirection.startsWith('s:'),
-        threshold = latched ? releaseThreshold : enterThreshold;
-      if (Math.max(Math.abs(x), Math.abs(y)) >= threshold) {
-        source = 's';
-        const [oldX,oldY] = latched ? controllerUiAxisDirection.slice(2).split(',').map(Number) : [0,0];
-        if (oldX && x*oldX >= releaseThreshold && Math.abs(y) < Math.abs(x)+0.25) dx=oldX;
-        else if (oldY && y*oldY >= releaseThreshold && Math.abs(x) < Math.abs(y)+0.25) dy=oldY;
-        else if (Math.abs(x) >= Math.abs(y)) dx = x > 0 ? 1 : -1;
-        else dy = y > 0 ? 1 : -1;
-      }
-    }
-    if (!dx && !dy) {
-      resetControllerUiAxis();
-      return null;
-    }
-    const key = `${source}:${dx},${dy}`,
-      now = performance.now(),
-      justPressed =
-        source === 'd' &&
-        (pressed[GAMEPAD_BUTTON.DPAD_LEFT] ||
-          pressed[GAMEPAD_BUTTON.DPAD_RIGHT] ||
-          pressed[GAMEPAD_BUTTON.DPAD_UP] ||
-          pressed[GAMEPAD_BUTTON.DPAD_DOWN]);
-    if (key !== controllerUiAxisDirection || justPressed) {
-      controllerUiAxisDirection = key;
-      controllerUiAxisStartedAt = now;
-      controllerUiAxisSamples = 1;
-      controllerUiAxisNextAt = now + 360;
-      return {
-        dx,
-        dy,
-      };
-    }
-    // A slow frame during a screen change can outlast the repeat delay.
-    // Require a third held sample before repeating a directional press.
-    if (++controllerUiAxisSamples >= 3 && now >= controllerUiAxisNextAt) {
-      const delay = 150;
-      controllerUiAxisNextAt = now + delay;
-      return {
-        dx,
-        dy,
-      };
-    }
-    return null;
+    return menuDirection.read({...devicesSystem.gamepadFrame,pressed});
   }
   function controllerFieldAdjustHeld() {
     const held = devicesSystem.gamepadFrame.held || [];
@@ -766,7 +687,12 @@ export function installControllerNavigationSystem({
     return true;
   }
   function handleControllerUiNavigation(pressed) {
+    const before=controllerNavigationSystem.controllerUiFocus?.dataset?.integratedControl;
     const handled = navigateController(pressed);
+    const after=controllerNavigationSystem.controllerUiFocus?.dataset?.integratedControl;
+    if(before!==after || pressed?.some(Boolean)) devicesSystem.controllerRecording?.decision?.('menu_action',{
+      before,after,buttons:pressed.map((v,i)=>v?i:-1).filter(i=>i>=0)
+    });
     // A button may replace the entire set of visible controls between menu ticks.
     if (handled) frameSystem.nativeRenderer.invalidate();
     return handled;
@@ -781,6 +707,7 @@ export function installControllerNavigationSystem({
       return false;
     }
     const focus = ensureControllerUiFocus();
+    if (pressed[GAMEPAD_BUTTON.A] && pressed[GAMEPAD_BUTTON.B]) return true;
     // A dialog owns all buttons. Bumpers must never activate underlying tabs.
     if (
       frameSystem.integratedMenu?.controllerView?.(surface)?.modal &&

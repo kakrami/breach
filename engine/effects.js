@@ -1,4 +1,4 @@
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.42';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.43';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
@@ -11,8 +11,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.42';
-import { dressLight } from '../lighting.js?v=4.14.42';
+} from '../game-config.js?v=4.14.43';
+import { dressLight } from '../lighting.js?v=4.14.43';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,
