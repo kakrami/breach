@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=4.14.33';
+import { createRoomBrowser } from '../room-discovery.js?v=4.14.34';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -7,9 +7,9 @@ import {
   loadoutClassById,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=4.14.33';
-import { createBotDecoder } from './botDecoder.js?v=4.14.33';
-import { createMessageHandler } from './messages.js?v=4.14.33';
+} from '../game-config.js?v=4.14.34';
+import { createBotDecoder } from './botDecoder.js?v=4.14.34';
+import { createMessageHandler } from './messages.js?v=4.14.34';
 export function installRoomsSystem(game) {
   const handleMessage = createMessageHandler(game);
   const {

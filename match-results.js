@@ -1,7 +1,7 @@
 /* Match presentation consumes authoritative state. It does not decide winners or
  * infer scores from a roster, whose membership can change during a match. */
-import { gameModeSpec, GAME_MODES } from './game-config.js?v=4.14.33';
-import { normalizeMatchState } from './match-model.js?v=4.14.33';
+import { gameModeSpec, GAME_MODES, MAX_PLAYERS, MAX_MATCH_BOTS } from './game-config.js?v=4.14.34';
+import { normalizeMatchState } from './match-model.js?v=4.14.34';
 
 const count = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0);
 const KDA = Object.freeze([
@@ -141,7 +141,7 @@ export function normalizeRoomResult(value) {
     !Object.hasOwn(GAME_MODES, value.match?.mode) ||
     value.match?.status !== 'ended' ||
     !Array.isArray(value.players) ||
-    value.players.length > 24
+    value.players.length > MAX_PLAYERS + MAX_MATCH_BOTS
   )
     return null;
   const sessionId = String(value.sessionId || '').slice(0, 64),

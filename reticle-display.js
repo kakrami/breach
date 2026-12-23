@@ -1,4 +1,4 @@
-import { attachmentSpec } from './game-config.js?v=4.14.33';
+import { attachmentSpec } from './game-config.js?v=4.14.34';
 
 // This changes only the painted HUD. No camera, aiming, firing or network
 // behavior is changed; the caller supplies the existing presentation radius.

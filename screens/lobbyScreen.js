@@ -1,3 +1,4 @@
+import { MAX_MATCH_BOTS, MAX_PLAYERS } from '../game-config.js?v=4.14.34';
 export default {
   type: 'section',
   id: 'lobbyScreen',
@@ -168,7 +169,7 @@ export default {
                           type: 'span',
                           id: 'lobbyPlayerCount',
                           classes: ['lobby-count'],
-                          children: [{ type: '#text', text: '1/8 PLAYERS · 0/16 BOTS' }],
+                          children: [{ type: '#text', text: `1/${MAX_PLAYERS} PLAYERS · 0/${MAX_MATCH_BOTS} BOTS` }],
                         },
                         {
                           type: 'label',

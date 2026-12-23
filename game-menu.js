@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.33';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.33';
-import { durations, targets } from './benchmark.js?v=4.14.33';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.34';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.34';
+import { durations, targets } from './benchmark.js?v=4.14.34';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -25,12 +25,12 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.33';
-import { INFECTION } from './infection-rules.js?v=4.14.33';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.33';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.33';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.33';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.33';
+} from './game-config.js?v=4.14.34';
+import { INFECTION } from './infection-rules.js?v=4.14.34';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.34';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.34';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.34';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.34';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -1935,14 +1935,16 @@ export function createGameMenu({ ui, adapter, preview }) {
         );
       }
       const total = Math.max(...rows.map((list) => list.length)),
-        capacity = Math.max(1, Math.floor((avail - 48) / 24)),
+        quickBots = S.host && !spec.cooperative,
+        rosterHead = quickBots ? 97 : 48,
+        capacity = Math.max(1, Math.floor((avail - rosterHead) / 24)),
         split = !grouped && total > capacity && cardW >= 338,
         count = capacity * (split ? 2 : 1),
         paged = total > count,
         visible = Math.max(1, Math.min(capacity, Math.ceil(total / (split ? 2 : 1)))),
-        height = Math.min(avail, Math.max(2 * cardH + (showBots ? cardH + 6 : 4), 48 + visible * 32)),
+        height = Math.min(avail, Math.max(2 * cardH + (showBots ? cardH + 6 : 4), rosterHead + visible * 32)),
         y = baseY + (avail - height) / 2,
-        pitch = Math.min(36, (height - 48) / visible),
+        pitch = Math.min(36, (height - rosterHead) / visible),
         startW = small ? 114 : 162,
         startX = W - margin - startW,
         start = pages('roster', total, count, startX - 150, fy);
@@ -1987,10 +1989,24 @@ export function createGameMenu({ ui, adapter, preview }) {
               ariaLabel: 'Join ' + name,
             });
         } else text(total, x + w - 36, y + 15, 18, tone, 32, 'display');
+        if (quickBots) {
+          const botTeam = grouped ? t : 'ffa',
+            qty = grouped ? Number(S.rules[t + 'Bots']) || 0 : Number(S.rules.ffaBots) || 0,
+            max = grouped ? MAX_BOTS_PER_TEAM : MAX_MATCH_BOTS,
+            by = y + 49, size = Math.min(48, (w - 30) / 2);
+          line(x + 6, by, x+w-6, by, T.line);
+          b('quick-bots-' + botTeam + '-minus', '−', x+2, by, size,
+            () => adapter.bots(botTeam,-1),
+            {quiet:true, size:20, disabled:qty<=0, ariaLabel:'Remove bot from '+name}, 48);
+          b('quick-bots-' + botTeam + '-plus', '+', x+w-size-2, by, size,
+            () => adapter.bots(botTeam,1),
+            {quiet:true, size:20, disabled:qty>=max, ariaLabel:'Add bot to '+name}, 48);
+          text(qty + ' AI', x+size+6, by+17, small ? 12 : 14, tone, Math.max(1,w-2*size-12),'display');
+        }
         const col = split ? w / 2 : w;
         rows[k].slice(start, start + count).forEach((p, i) => {
           const px = x + Math.floor(i / visible) * col,
-            py = y + 48 + (i % visible) * pitch;
+            py = y + rosterHead + (i % visible) * pitch;
           const role = p.bot ? 'AI' : p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : '';
           if (p.self) box(px, py, col, pitch, '#caff4514');
           line(px + 8, py, px + col - 8, py, '#ffffff20');
@@ -3236,12 +3252,12 @@ export function createGameMenu({ ui, adapter, preview }) {
           glyph(
             'bot',
             lx + dx * ((i % 8) + 0.5),
-            start + 76 + Math.floor(i / 8) * dx,
+            start + 76 + Math.floor(i / 8) * Math.min(dx, 22),
             Math.min(dx - 3, 25),
             grouped
-              ? i % 8 >= counts[Math.floor(i / 8)]
+              ? i % MAX_BOTS_PER_TEAM >= counts[Math.floor(i / MAX_BOTS_PER_TEAM)]
                 ? '#526473'
-                : i >= 8
+                : i >= MAX_BOTS_PER_TEAM
                   ? '#ff9879'
                   : blue
               : i >= count

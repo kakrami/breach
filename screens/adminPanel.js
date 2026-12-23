@@ -1,3 +1,4 @@
+import { MAX_MATCH_BOTS } from '../game-config.js?v=4.14.34';
 export default {
   type: 'section',
   id: 'adminPanel',
@@ -2761,7 +2762,7 @@ export default {
                   type: 'span',
                   id: 'adminBotSummary',
                   classes: ['admin-bot-summary'],
-                  children: [{ type: '#text', text: '0/16 BOTS' }],
+                  children: [{ type: '#text', text: `0/${MAX_MATCH_BOTS} BOTS` }],
                 },
                 {
                   type: 'label',
