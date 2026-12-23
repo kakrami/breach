@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.37';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.37';
-import { durations, targets } from './benchmark.js?v=4.14.37';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.38';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.38';
+import { durations, targets } from './benchmark.js?v=4.14.38';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -25,12 +25,12 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.37';
-import { INFECTION } from './infection-rules.js?v=4.14.37';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.37';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.37';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.37';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.37';
+} from './game-config.js?v=4.14.38';
+import { INFECTION } from './infection-rules.js?v=4.14.38';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.38';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.38';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.38';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.38';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -1450,6 +1450,13 @@ export function createGameMenu({ ui, adapter, preview }) {
       edge.addColorStop(1, '#030711bc');
       box(x, y, w, h, edge);
     }
+    const displaySlot = !!(S.fullscreenSupported && !S.standalone),
+      canExpand = displaySlot && !S.fullscreen;
+    function expandButton(id, x, y=0) {
+      if (canExpand) command(id, '', 'fullscreen', x, y, 48, () => adapter.fullscreen(), {
+        aria: 'Enter fullscreen', disabled: !!S.fullscreenPending,
+      });
+    }
     function identity(x, width, id = 'profile') {
       b(id, '', x, 0, width, () => adapter.actions.editName(), {
         quiet: true,
@@ -1490,9 +1497,11 @@ export function createGameMenu({ ui, adapter, preview }) {
         half = (w - 6) / 2,
         logoW = Math.min(w, ((start - 16) * 375) / 78);
       drawBrand(ctx, x, start - (logoW * 78) / 375 - (H < 335 ? 12 : 18), logoW);
-      const profileW = Math.min(186, W - w - x - 56);
-      box(W - profileW - 48, 0, profileW + 48, 48, '#07111bd9');
-      identity(W - profileW - 48, profileW);
+      const reserved = displaySlot ? 96 : 48,
+        profileW = Math.min(186, Math.max(98, W - w - x - reserved - 8));
+      box(W - profileW - reserved, 0, profileW + reserved, 48, '#07111bd9');
+      identity(W - profileW - reserved, profileW);
+      expandButton('home-fullscreen', W - 96);
       command('Settings', '', 'settings', W - 48, 0, 48, () => adapter.openSettings());
       command('create', 'Host match', 'arrow', x, start, w, () => adapter.actions.createMatch(), {
         primary: true,
@@ -1551,7 +1560,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       if (S.status) text(S.status, x + 8, fy + 16, 12, T.red, w - 195);
       else text(rooms.length ? 'Select a room to join' : '', x + 8, fy + 16, 12, muted, w - 195);
       command('back', '', 'back', x, 0, 48, back);
-      text('OPEN MATCHES', x + 56, 14, 21, T.text, w - 215, 'display');
+      text('OPEN MATCHES', x + 56, 14, 21, T.text, w - 263, 'display');
+      expandButton('rooms-fullscreen', x + w - 198);
       b('refresh', '↺', x + w - 48, 0, 48, () => adapter.actions.refreshRooms(), {
         quiet: true,
         ariaLabel: 'Refresh matches',
@@ -1863,6 +1873,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         () => adapter.actions.openLobbyQuitConfirm(),
         { glass: true, danger: true },
       );
+      expandButton('pause-fullscreen', x + (width - 48) / 2, fy);
       command(
         'pause-resume',
         'Resume',
@@ -1887,8 +1898,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       box(0, 0, W, 49, '#08121bef');
       box(0, fy - 3, W, 53, '#08121bef');
       heading('LOBBY', 138);
-      const inviteW = small ? 122 : 178,
-        inviteX = W - pad - 48 - inviteW,
+      const inviteW = small ? 104 : 178,
+        inviteX = W - pad - (displaySlot ? 96 : 48) - inviteW,
         nameW = Math.min(178, inviteX - pad - 142);
       identity(inviteX - nameW - 4, nameW, 'lobby-name');
       command(
@@ -1901,6 +1912,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         () => adapter.actions.copyInvite(),
         { glass: true, aria: 'Copy invite for ' + S.room },
       );
+      expandButton('lobby-fullscreen', W - pad - 96);
       command('Settings', '', 'settings', W - pad - 48, 0, 48, () => adapter.openSettings());
       const margin = small ? pad : inset,
         gap = small ? 8 : 14,
@@ -2777,27 +2789,16 @@ export function createGameMenu({ ui, adapter, preview }) {
           T.blue,
           choiceWidth,
         );
-        toggle(
-          'fullscreen',
-          'Fullscreen',
-          pad,
-          choiceY + 2 * choicePitch - 48,
-          choiceWidth,
-          S.fullscreen,
-          () => adapter.fullscreen(),
-          'Toggle fullscreen',
-          !S.fullscreen && !S.fullscreenSupported,
-        );
-        if (!S.fullscreen && !S.fullscreenSupported) {
-          text(
-            'Unavailable on this device',
-            pad + 8,
-            choiceY + choicePitch * 2 + 12,
-            12,
-            muted,
-            choiceWidth - 12,
-          );
-        }
+        const displayLabel = S.standalone ? 'App fullscreen'
+          : S.fullscreenPending ? 'Switching…'
+          : S.fullscreen ? 'Exit fullscreen'
+          : S.fullscreenSupported ? 'Enter fullscreen' : 'Browser mode';
+        command('fullscreen', displayLabel, 'fullscreen',
+          pad, choiceY + 2 * choicePitch - 48, choiceWidth,
+          () => adapter.fullscreen(), {
+            glass: true, typeSize: 14,
+            disabled: !!(S.standalone || S.fullscreenPending || !S.fullscreenSupported),
+          });
         // Sample the same map artwork at the chosen render density.
         const ph = space - 50,
           pw = Math.max(1, Math.round(w * scale * ratio)),

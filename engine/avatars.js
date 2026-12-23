@@ -1,18 +1,18 @@
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.37';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.37';
-import { syncFlash } from '../muzzle.js?v=4.14.37';
-import { recoil } from '../carry.js?v=4.14.37';
-import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.37';
-import { advanceDrive } from '../locomotion.js?v=4.14.37';
-import { poseOperator } from '../operator.js?v=4.14.37';
-import { gaitStep } from '../game-feel.js?v=4.14.37';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.37';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.37';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.37';
-import { actorScale } from '../actor-rules.js?v=4.14.37';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.37';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.37';
-import { traversalPose } from '../movement-model.js?v=4.14.37';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.38';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.38';
+import { syncFlash } from '../muzzle.js?v=4.14.38';
+import { recoil } from '../carry.js?v=4.14.38';
+import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.38';
+import { advanceDrive } from '../locomotion.js?v=4.14.38';
+import { poseOperator } from '../operator.js?v=4.14.38';
+import { gaitStep } from '../game-feel.js?v=4.14.38';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.38';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.38';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.38';
+import { actorScale } from '../actor-rules.js?v=4.14.38';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.38';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.38';
+import { traversalPose } from '../movement-model.js?v=4.14.38';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,

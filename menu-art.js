@@ -38,6 +38,7 @@ const icons = {
   select: 'M5 3l15 10-7 1-4 7z',
   multi: 'M4 11V4h7M4 16v4h5M16 4h4v5M11 11h10v10H11z',
   snap: 'M4 3h5v10a3 3 0 0 0 6 0V3h5v10a8 8 0 0 1-16 0zM4 8h5M15 8h5',
+  fullscreen: 'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',
   fit: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M9 9h6v6H9z',
   top: 'M3 3h18v18H3zM12 3v18M3 12h18',
   pen: 'M4 15L16 3l5 5L9 20l-6 1zM13 6l5 5',

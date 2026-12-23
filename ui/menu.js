@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.37';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.37';
+import { weaponFamily } from '../game-config.js?v=4.14.38';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.38';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.37';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.37';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.37';
+} from '../game-config.js?v=4.14.38';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.38';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.38';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -176,7 +176,8 @@ export function installMenuSystem({
     };
     return {
       snapshot() {
-        const loadingChoice = loadoutSystem.loadingClassChoice,
+        const display = lifecycleSystem.shell.snapshot(),
+          loadingChoice = loadoutSystem.loadingClassChoice,
           loadingClassChoice = !!(lifecycleSystem.shell.connecting && loadingChoice && !loadingChoice.picked
             && matchSystem.matchState.status === 'warmup' && matchSystem.serverNow() < matchSystem.matchState.warmupEndsAt),
           surface = lifecycleSystem.shell.inLobby ? 'lobby' : 'match',
@@ -190,7 +191,11 @@ export function installMenuSystem({
           loadingClasses: loadingClassChoice ? normalizeLoadoutClasses(gearSystem.loadoutClasses, loadoutSystem.selectedLoadout()) : [],
           loadingActiveClass: gearSystem.activeClassId,
           loadingCountdown: loadingClassChoice ? matchSystem.matchClockText() : '',
-          fullscreenSupported: !!lifecycleSystem.shell.snapshot().fullscreenSupported,
+          fullscreenSupported: display.fullscreenSupported,
+          fullscreenPending: display.fullscreenPending,
+          preferFullscreen: display.preferFullscreen,
+          standalone: display.standalone,
+          screenNotice: display.screenNotice,
           clock:
             lifecycleSystem.shell.inMatch && lifecycleSystem.shell.paused ? matchSystem.matchClockText() : '',
           score:
@@ -478,9 +483,11 @@ export function installMenuSystem({
       },
       benchmark: benchmarkSystem.benchmark,
       exportBenchmark: benchmarkSystem.exportBenchmark,
-      fullscreen() {
-        if (lifecycleSystem.shell.fullscreen) void lifecycleSystem.shell.exitFullscreenFromGesture();
-        else void lifecycleSystem.shell.enterFullscreenFromGesture();
+      async fullscreen() {
+        const shell = lifecycleSystem.shell;
+        const result = shell.fullscreen ? await shell.exitFullscreenFromGesture() : await shell.enterFullscreenFromGesture();
+        const notice = shell.snapshot().screenNotice;
+        if (!result && notice) feedbackSystem.showToast(notice);
       },
       diagnostics(action) {
         if (action === 'record') diagnosticsSystem.toggleDiagnosticsRecording();

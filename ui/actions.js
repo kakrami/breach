@@ -1,6 +1,6 @@
-import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.37';
-import { otherTeam } from '../team-model.js?v=4.14.37';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.37';
+import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.38';
+import { otherTeam } from '../team-model.js?v=4.14.38';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.38';
 export function installActionsSystem({
   widgetsSystem,
   builderSystem,
@@ -78,7 +78,7 @@ export function installActionsSystem({
     // Validate first. Fullscreen/input capture happens only for a setup that can actually start.
     if (!(await lifecycleSystem.shell.prepareInputFromGesture())) {
       button.disabled = false;
-      controlsSystem.$('lobbyStatus').textContent = 'Fullscreen / game input is required to start.';
+      controlsSystem.$('lobbyStatus').textContent = 'Game input was interrupted. Try Start again.';
       return;
     }
     if (!(await graphicsSystem.prepareGameRuntime())) {

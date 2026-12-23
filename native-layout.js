@@ -8,8 +8,9 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.37';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.37';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.38';
+import { menuGlyph } from './menu-art.js?v=4.14.38';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.38';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -747,29 +748,29 @@ export function createNativeRenderer({
   function rotateScreen(n) {
     background();
     mark(n, viewRect());
-    const w = Math.min(400, vp.content.width),
-      x = (vp.width - w) / 2,
-      y = vp.height / 2 - 140;
-    panel(rect(vp.width / 2 - 38, y, 76, 44), null, C.lime, 6);
-    panel(rect(vp.width / 2 - 30, y + 7, 60, 30), C.selected, null, 2);
-    txt('ROTATE TO PLAY', x, y + 72, w, 23, C.text, 800, { align: 'center' });
+    const w = Math.min(360, vp.content.width - 32),
+      x = vp.safe.left + (vp.content.width - w) / 2,
+      action = get('rotateFullscreenBtn'),
+      hasAction = shown(action),
+      status = get('entryStatus'),
+      notice = text(status),
+      h = 166 + (hasAction ? 64 : 0) + (notice ? 45 : 0),
+      y = vp.safe.top + Math.max(0, (vp.content.height - h) / 2),
+      cx = x + w / 2;
+    // Phone silhouettes and an arrow communicate the required physical action.
+    panel(rect(cx - 66, y + 1, 31, 55), null, C.muted, 6);
+    panel(rect(cx + 10, y + 13, 56, 31), null, C.lime, 6);
+    menuGlyph(ctx, 'turn', cx - 1, y + 28, 26, C.lime);
+    txt('ROTATE TO LANDSCAPE', x, y + 74, w, 22, C.text, 800, { align: 'center' });
     txt(
-      'Turn your device sideways to continue. Fullscreen is optional.',
-      x + 16,
-      y + 113,
-      w - 32,
-      14,
-      C.muted,
-      500,
+      n.dataset.inMatch === 'true' ? 'Turn your phone sideways to return to your match.' : 'Turn your phone sideways to continue.',
+      x, y + 110, w, 14, C.muted, 500,
       { maxLines: 2, align: 'center' },
     );
-    button(get('rotateFullscreenBtn'), rect(x, y + 180, w, 48), {
-      primary: true,
-      center: true,
-      label: 'Try fullscreen',
-    });
-    const status = get('entryStatus');
-    if (text(status)) simpleText(status, rect(x, y + 242, w, 72), { color: C.muted, maxLines: 3 });
+    if (hasAction)
+      button(action, rect(x, y + 164, w, 48), { primary: true, center: true, fontSize: 14 });
+    if (notice)
+      txt(notice, x, y + (hasAction ? 219 : 158), w, 13, C.muted, 500, { maxLines: 2, align: 'center' });
   }
   const performanceNow = () => globalThis.performance?.now?.() || Date.now();
 

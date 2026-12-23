@@ -1,5 +1,5 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.37';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.37';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.38';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.38';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -165,8 +165,7 @@ export function installBindingsSystem({
       version.addEventListener('click', settingsSystem.registerDeveloperVersionTap);
     controlsSystem.$('rotateFullscreenBtn')?.addEventListener('click', async () => {
       soundSystem.ensureAudio();
-      if (lifecycleSystem.shell.inMatch) await lifecycleSystem.shell.resumeFromGesture();
-      else await lifecycleSystem.shell.enterFullscreenFromGesture();
+      await lifecycleSystem.shell.enterFullscreenFromGesture();
     });
     controlsSystem.$('connectionCancelBtn')?.addEventListener('click', connectionSystem.cancelConnectionScreen);
     controlsSystem.$('settingsResetBtn').addEventListener('click', settingsSystem.resetPlayerSettings);

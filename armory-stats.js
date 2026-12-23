@@ -5,7 +5,7 @@ import {
   resolveWeaponAccuracy,
   weaponHasAttachment,
   weaponFamily,
-} from './game-config.js?v=4.14.37';
+} from './game-config.js?v=4.14.38';
 
 // Actual units come from the same resolved rules as firing/reloading. Display
 // scales are constants, never inferred from the hovered or equipped build.

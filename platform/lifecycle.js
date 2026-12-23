@@ -1,7 +1,7 @@
-import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.37';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.37';
-import { createSessionShell } from '../app-lifecycle.js?v=4.14.37';
-import { createControllerRecording } from '../controller-recording.js?v=4.14.37';
+import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.38';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.38';
+import { createSessionShell } from '../app-lifecycle.js?v=4.14.38';
+import { createControllerRecording } from '../controller-recording.js?v=4.14.38';
 export function installLifecycleSystem({
   widgetsSystem,
   replaysSystem,
@@ -51,15 +51,17 @@ export function installLifecycleSystem({
         'aria-label',
         state.standalone ? 'Fullscreen (app mode)' : on ? 'Exit fullscreen' : 'Enter fullscreen',
       );
-      fsBtn.disabled = state.standalone || (!state.fullscreen && !state.fullscreenSupported);
+      fsBtn.disabled = state.fullscreenPending || state.standalone || !state.fullscreenSupported;
     }
     const rotateFsBtn = controlsSystem.$('rotateFullscreenBtn');
     if (rotateFsBtn) {
-      const supported = !!state.fullscreenSupported && !state.standalone;
-      rotateFsBtn.textContent = 'ENTER FULLSCREEN';
-      rotateFsBtn.setAttribute('aria-label', 'Enter fullscreen; rotate your device to landscape');
+      const supported = !!state.fullscreenSupported && !state.immersive;
+      rotateFsBtn.textContent = state.fullscreenPending ? 'ENTERING FULLSCREEN…' : 'ENTER FULLSCREEN';
+      rotateFsBtn.setAttribute('aria-label', 'Enter fullscreen');
       rotateFsBtn.classList.toggle('hide', !supported);
-      rotateFsBtn.disabled = !supported;
+      rotateFsBtn.disabled = !supported || state.fullscreenPending;
+      controlsSystem.$('rotateGate').dataset.inMatch = String(state.inMatch);
+      controlsSystem.$('rotateGate').dataset.immersive = String(state.immersive);
     }
     const connectionCancel = controlsSystem.$('connectionCancelBtn');
     if (connectionCancel) {
