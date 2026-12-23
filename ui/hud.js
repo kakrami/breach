@@ -1,6 +1,6 @@
-import { fitButtons } from '../touch-layout.js?v=4.14.30';
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.30';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.30';
+import { fitButtons } from '../touch-layout.js?v=4.14.31';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.31';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -456,6 +456,9 @@ export function installHudSystem({
     return scopeAmount < 0.82;
   }
   function matchCanvasCurrentKey() {
+    const replay = replaysSystem.replayPresentation?.();
+    if (lifecycleSystem.shell.inMatch && replay)
+      return `replay:${replay.replay.kind}:${replay.replay.killAt}:${replay.phase === 'respawning' ? 'exit' : 'view'}`;
     if (
       !lifecycleSystem.shell.inMatch ||
       lifecycleSystem.shell.paused ||

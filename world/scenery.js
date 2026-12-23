@@ -1,18 +1,18 @@
-import { buildMapDetails } from './map-detail-view.js?v=4.14.30';
-import { addTreeLine } from './field-art.js?v=4.14.30';
-import { addMeadow } from './finish.js?v=4.14.30';
-import { createLabelPicker } from '../presentation.js?v=4.14.30';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.30';
-import { sunlight } from '../lighting.js?v=4.14.30';
-import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.30';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.30';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.30';
-import { createMoonSky } from '../mod-environment.js?v=4.14.30';
-import { gameModSpec } from '../game-config.js?v=4.14.30';
+import { buildMapDetails } from './map-detail-view.js?v=4.14.31';
+import { addTreeLine } from './field-art.js?v=4.14.31';
+import { addMeadow } from './finish.js?v=4.14.31';
+import { createLabelPicker } from '../presentation.js?v=4.14.31';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.31';
+import { sunlight } from '../lighting.js?v=4.14.31';
+import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.31';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.31';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.31';
+import { createMoonSky } from '../mod-environment.js?v=4.14.31';
+import { gameModSpec } from '../game-config.js?v=4.14.31';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.14.30';
+} from '../authored-world-geometry.js?v=4.14.31';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,

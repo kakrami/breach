@@ -1,4 +1,4 @@
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.30';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.31';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -8,16 +8,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.30';
-import { teamLabel } from '../team-model.js?v=4.14.30';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.30';
+} from '../game-config.js?v=4.14.31';
+import { teamLabel } from '../team-model.js?v=4.14.31';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.31';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.30';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.30';
+} from '../gameplay-phase.js?v=4.14.31';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
 export function installMatchSystem({
   replaysSystem,
   widgetsSystem,
@@ -550,6 +550,7 @@ export function installMatchSystem({
       rewardsSystem.ufoLocalDeath = Number(player.hp) <= 0 && !!player.ufoDeath;
       rewardsSystem.ufoLocalLift = 0;
       rewardsSystem.killstreakControlUntil = 0;
+      if (Number(player.hp) > 0) replaysSystem.replayExit = null;
       if (replaysSystem.replayPending?.kind === 'killcam') replaysSystem.replayPending = null;
       if (replaysSystem.replayPlayback?.kind === 'killcam')
         replaysSystem.stopReplayPlayback({

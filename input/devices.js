@@ -1,7 +1,7 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.30';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.30';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction } from '../gamepad-input.js?v=4.14.30';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.30';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction } from '../gamepad-input.js?v=4.14.31';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.31';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -164,7 +164,7 @@ export function installDevicesSystem({
       lastGamepadKey = '';
       if (devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.CONTROLLER) {
         clearControllerGameplayInput();
-        if (lifecycleSystem.shell.inMatch && !lifecycleSystem.shell.paused)
+        if (lifecycleSystem.shell.inMatch && !lifecycleSystem.shell.paused && !replaysSystem.replayPresentation?.())
           lifecycleSystem.shell.pause('controller-disconnect');
         setActiveInputMode(
           identitySystem.isTouch ? devicesSystem.INPUT_MODE.TOUCH : devicesSystem.INPUT_MODE.KEYBOARD_MOUSE,
@@ -172,7 +172,7 @@ export function installDevicesSystem({
             quiet: true,
           },
         );
-        if (lifecycleSystem.shell.inMatch)
+        if (lifecycleSystem.shell.inMatch && !replaysSystem.replayPresentation?.())
           feedbackSystem.showToast('CONTROLLER DISCONNECTED · GAME PAUSED', {
             duration: 2200,
             key: 'controller-disconnect',
@@ -191,13 +191,10 @@ export function installDevicesSystem({
     const pressed = devicesSystem.gamepadFrame.pressed,
       released = devicesSystem.gamepadFrame.released,
       buttons = devicesSystem.gamepadFrame.buttons;
-    if (replaysSystem.replayPlayback) {
+    if (replaysSystem.replayPresentation?.()) {
       clearControllerGameplayInput();
       controllerNavigationSystem.clearControllerUiFocus();
-      if (
-        replaysSystem.replayPlayback.kind === 'killcam' &&
-        (pressed[GAMEPAD_BUTTON.A] || pressed[GAMEPAD_BUTTON.B])
-      )
+      if (pressed[GAMEPAD_BUTTON.X] && replaysSystem.replayPresentation?.()?.canSkip)
         replaysSystem.skipReplayPlayback();
       return;
     }

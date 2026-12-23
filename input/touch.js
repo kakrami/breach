@@ -1,8 +1,8 @@
-import { dragAim } from '../touch-layout.js?v=4.14.30';
-import { dragStick } from './stick.js?v=4.14.30';
-import { touchStick } from '../game-feel.js?v=4.14.30';
-import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.30';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.30';
+import { dragAim } from '../touch-layout.js?v=4.14.31';
+import { dragStick } from './stick.js?v=4.14.31';
+import { touchStick } from '../game-feel.js?v=4.14.31';
+import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.31';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.31';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -56,11 +56,8 @@ export function installTouchSystem({
   }
   function onCanvasPointerDown(e) {
     if (overlaysSystem.matchCanvasPointerDown(e)) return;
-    if (replaysSystem.replayPlayback) {
-      if (replaysSystem.replayPlayback.kind === 'killcam') {
-        e.preventDefault();
-        replaysSystem.skipReplayPlayback();
-      }
+    if (replaysSystem.replayPresentation?.()) {
+      e.preventDefault();
       return;
     }
     const directTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
@@ -414,6 +411,7 @@ export function installTouchSystem({
   // buttons (for example, aiming while the fire button is already held).
   function onMouseButtonDown(e) {
     if (
+      replaysSystem.replayPresentation?.() ||
       e.target !== widgetsSystem.canvas ||
       (widgetsSystem.tree.pointerLockElement || widgetsSystem.tree.webkitPointerLockElement) !==
         widgetsSystem.canvas ||
@@ -436,6 +434,7 @@ export function installTouchSystem({
   }
   function onCanvasPointerMove(e) {
     if (overlaysSystem.matchCanvasPointerMove(e)) return;
+    if (replaysSystem.replayPresentation?.()) return;
     const gesture = devicesSystem.gameplayPointers.move(e);
     if (!lifecycleSystem.playerMovementActive()) return;
     if (rewardsSystem.killstreakTargeting) {

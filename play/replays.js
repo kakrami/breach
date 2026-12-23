@@ -1,23 +1,24 @@
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.30';
-import { recoil } from '../carry.js?v=4.14.30';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.31';
+import { recoil } from '../carry.js?v=4.14.31';
 import {
   resolveWeaponRules,
   REPLAY_PRE_MS,
   REPLAY_POST_MS,
+  REPLAY_KILLCAM_POST_MS,
   REPLAY_FINAL_SLOW_PRE_MS,
   REPLAY_FINAL_SLOW_POST_MS,
   REPLAY_FINAL_SLOW_RATE,
   WEAPON_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.30';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.30';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.30';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.30';
-import { drawMatchNotice, drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.30';
-import { actorScale } from '../actor-rules.js?v=4.14.30';
-import { normalizeTeam } from '../team-model.js?v=4.14.30';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.30';
+} from '../game-config.js?v=4.14.31';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.31';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.31';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.31';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.31';
+import { actorScale } from '../actor-rules.js?v=4.14.31';
+import { normalizeTeam } from '../team-model.js?v=4.14.31';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.31';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {
@@ -25,7 +26,7 @@ export function replayTiming(kind, killAt, shotAt) {
     final = kind === 'final';
   const focused = Number.isFinite(shotAt) && shotAt >= clipStartAt && shotAt <= killAt;
   const focusAt = focused ? shotAt : undefined;
-  const clipEndAt = killAt + (focused && !final ? 500 : REPLAY_POST_MS);
+  const clipEndAt = killAt + (final ? REPLAY_POST_MS : REPLAY_KILLCAM_POST_MS);
   const slowStartAt = final
     ? killAt - REPLAY_FINAL_SLOW_PRE_MS
     : focused
@@ -34,10 +35,10 @@ export function replayTiming(kind, killAt, shotAt) {
   const slowEndAt = final ? killAt + REPLAY_FINAL_SLOW_POST_MS : focused ? killAt + 140 : killAt;
   const normalBeforeMs = slowStartAt - clipStartAt,
     slowTimelineMs = slowEndAt - slowStartAt;
-  // Reuse up to 1.5s of the former post-kill tail for the approach to impact.
+  // Keep the full aftermath; limit the additional slow-motion time.
   const slowWallMs = final
     ? slowTimelineMs / REPLAY_FINAL_SLOW_RATE
-    : Math.min(slowTimelineMs / 0.35, slowTimelineMs + 1500);
+    : Math.min(slowTimelineMs / 0.35, slowTimelineMs + 1000);
   const slowRate = slowWallMs ? slowTimelineMs / slowWallMs : 1;
   const normalAfterMs = clipEndAt - slowEndAt;
   return {
@@ -169,14 +170,15 @@ export function installReplaysSystem({
 }) {
   let REPLAY_HISTORY_MS, REPLAY_SAMPLE_MS, REPLAY_MAX_FRAMES, REPLAY_EVENT_HISTORY_MS, replayLastCaptureAt;
   replaysSystem.replayPlayback = null;
-  REPLAY_HISTORY_MS = 7200;
+  REPLAY_HISTORY_MS = 10000;
   REPLAY_SAMPLE_MS = 80;
-  REPLAY_MAX_FRAMES = 110;
-  REPLAY_EVENT_HISTORY_MS = 7600;
+  REPLAY_MAX_FRAMES = 140;
+  REPLAY_EVENT_HISTORY_MS = 10500;
   replaysSystem.replayHistory = [];
   replaysSystem.replayEvents = [];
   replayLastCaptureAt = 0;
   replaysSystem.replayPending = null;
+  replaysSystem.replayExit = null;
   replaysSystem.replayLocalActor = null;
   function replayEnvironmentSnapshot() {
     return {
@@ -598,6 +600,18 @@ export function installReplaysSystem({
     });
     if (r.godRing) r.godRing.visible = !!r.godMode;
   }
+  function replayPresentation() {
+    const replay = replaysSystem.replayPlayback || replaysSystem.replayPending || replaysSystem.replayExit;
+    if (!replay || (replaysSystem.replayExit && matchSystem.matchState?.status === MATCH_STATUS.ENDED && !replaysSystem.replayPending && !replaysSystem.replayPlayback)) return null;
+    return { replay, phase: replaysSystem.replayPlayback ? 'playing' : replaysSystem.replayPending ? 'preparing' : 'respawning',
+      canSkip: replay.kind === 'killcam' && !replaysSystem.replayExit };
+  }
+  function beginReplayRespawn(replay) {
+    if (replay?.kind !== 'killcam') return;
+    replaysSystem.replayExit = { kind: replay.kind, killAt: replay.killAt, attacker: replay.attacker, victim: replay.victim };
+    if (connectionSystem.socket?.readyState === WebSocket.OPEN) connectionSystem.send({ t: 'replaySkip' });
+    hudSystem.invalidate();
+  }
   function scheduleReplayFromKill(m, kind) {
     if (!m?.attacker?.id || !m?.victim?.id || rulesSystem.currentModeSpec().cooperative) return false;
     const final = kind === 'final';
@@ -611,15 +625,15 @@ export function installReplaysSystem({
     if (replaysSystem.replayPending?.kind === 'final' && !final) return false;
     const killAt = Number.isFinite(Number(m.at)) ? Number(m.at) : matchSystem.serverNow();
     const shotAt =
-      m.attacker.bot &&
       replaysSystem.replayEvents.some(
-        (e) => e.type === 'shot' && e.botView && e.ownerId === String(m.attacker.id) && e.at === m.shotAt,
+        (e) => e.type === 'shot' && (m.attacker.bot ? e.botView : e.playerView) && e.ownerId === String(m.attacker.id) && e.at === m.shotAt,
       )
         ? m.shotAt
         : undefined;
     const timing = replayTiming(kind, killAt, shotAt);
     const postCaptureMs = timing.clipEndAt - killAt;
     captureReplayFrame(true);
+    replaysSystem.replayExit = null;
     replaysSystem.replayPending = {
       timing,
       kind: final ? 'final' : 'killcam',
@@ -635,6 +649,13 @@ export function installReplaysSystem({
       headshot: !!m.headshot,
       distance: Math.max(0, Number(m.distance) || 0),
     };
+    // Neither the death menu nor a previous scoreboard/modal owns replay capture.
+    touchSystem.resetTouchInput();
+    movementSystem.keys.clear();
+    scoresSystem.scoreboardOpen = false;
+    controllerNavigationSystem.controllerScoreboardHeld = false;
+    if (chatSystem.chatOpen) void chatSystem.dismissChat({ restorePointer: false });
+    lifecycleSystem.shell.showMatchPresentation?.();
     diagnosticsSystem.diagnosticsVisualEvent('replay_scheduled', {
       kind: replaysSystem.replayPending.kind,
       attackerId: String(m.attacker.id),
@@ -655,10 +676,7 @@ export function installReplaysSystem({
       );
     replaysSystem.replayPending = null;
     if (frames.length < 2 || !hasKiller) {
-      if (pending.kind === 'killcam' && connectionSystem.socket?.readyState === WebSocket.OPEN)
-        connectionSystem.send({
-          t: 'replaySkip',
-        });
+      beginReplayRespawn(pending);
       diagnosticsSystem.diagnosticsVisualEvent('replay_unavailable', {
         kind: pending.kind,
         frames: frames.length,
@@ -1024,10 +1042,7 @@ export function installReplaysSystem({
     const replay = replaysSystem.replayPlayback;
     if (!replay) return false;
     feedbackSystem.damageIndicators.length = 0;
-    if (sendSkip && replay.kind === 'killcam' && connectionSystem.socket?.readyState === WebSocket.OPEN)
-      connectionSystem.send({
-        t: 'replaySkip',
-      });
+    if (sendSkip) beginReplayRespawn(replay);
     for (const r of actorsSystem.remotes.values()) restoreRemoteAfterReplay(r);
     if (replaysSystem.replayLocalActor) {
       try {
@@ -1064,7 +1079,7 @@ export function installReplaysSystem({
     actorsSystem.updateTeammateDeathMarkers(performance.now());
     if (
       replay.kind === 'killcam' &&
-      replay.saved.returnPaused &&
+      !sendSkip && replay.saved.returnPaused &&
       matchSystem.matchState.status !== MATCH_STATUS.ENDED
     )
       lifecycleSystem.shell.pause('replay-return');
@@ -1076,6 +1091,12 @@ export function installReplaysSystem({
     return true;
   }
   function skipReplayPlayback() {
+    if (replaysSystem.replayPending?.kind === 'killcam' && !replaysSystem.replayPlayback) {
+      const pending = replaysSystem.replayPending;
+      replaysSystem.replayPending = null;
+      beginReplayRespawn(pending);
+      return true;
+    }
     if (replaysSystem.replayPlayback?.kind !== 'killcam') return false;
     return stopReplayPlayback({
       reason: 'skip',
@@ -1084,6 +1105,7 @@ export function installReplaysSystem({
   }
   function clearReplayState() {
     replaysSystem.replayPending = null;
+    replaysSystem.replayExit = null;
     if (replaysSystem.replayPlayback)
       stopReplayPlayback({
         reason: 'clear',
@@ -1134,23 +1156,29 @@ export function installReplaysSystem({
       ]
         .filter(Boolean)
         .join(' · ');
-    drawMatchReplay(c, {
+    const layout = drawMatchReplay(c, {
       ...overlaysSystem.matchCanvasOptions(),
       title: replay.kind === 'final' ? 'FINAL KILL' : 'KILLCAM',
       players: `${replay.attacker.name || 'Player'} → ${replay.victim.name || 'Player'}`,
-      detail: (replay.attacker.bot ? 'BOT POV' : 'RECONSTRUCTED POV') + ' · ' + detail,
+      detail: (replay.attacker.bot ? 'BOT VIEW' : 'KILLER VIEW') + ' · ' + detail,
       progress: replayProgress(),
       canSkip: replay.kind === 'killcam',
     });
+    overlaysSystem.setMatchCanvasLayout?.(layout);
   }
   function drawReplayPendingHud(c, w, h) {
-    if (replaysSystem.replayPending?.kind !== 'final') return;
-    drawMatchNotice(c, {
-      ...overlaysSystem.matchCanvasOptions(),
-      title: 'FINAL KILL',
-      lines: ['PREPARING REPLAY'],
-      backdrop: true,
+    const state = replayPresentation();
+    if (!state || state.phase === 'playing') return;
+    const replay = state.replay;
+    const layout = drawMatchReplay(c, {
+      ...overlaysSystem.matchCanvasOptions(), w, h,
+      title: replay.kind === 'final' ? 'FINAL KILL' : 'KILLCAM',
+      players: `${replay.attacker?.name || 'Player'} → ${replay.victim?.name || 'Player'}`,
+      detail: state.phase === 'respawning' ? 'RESPAWNING' : 'PREPARING REPLAY',
+      progress: state.phase === 'respawning' ? 1 : 0,
+      canSkip: state.canSkip,
     });
+    overlaysSystem.setMatchCanvasLayout?.(layout);
   }
   Object.assign(replaysSystem, {
     captureReplayFrame,
@@ -1164,6 +1192,7 @@ export function installReplaysSystem({
     updateReplayPlayback,
     stopReplayPlayback,
     skipReplayPlayback,
+    replayPresentation,
     clearReplayState,
     replayProgress,
     drawReplayHud,

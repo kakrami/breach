@@ -1,9 +1,10 @@
-import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.30';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.30';
-import { createSessionShell } from '../app-lifecycle.js?v=4.14.30';
-import { createControllerRecording } from '../controller-recording.js?v=4.14.30';
+import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.31';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
+import { createSessionShell } from '../app-lifecycle.js?v=4.14.31';
+import { createControllerRecording } from '../controller-recording.js?v=4.14.31';
 export function installLifecycleSystem({
   widgetsSystem,
+  replaysSystem,
   builderSystem,
   graphicsSystem,
   infectionSystem,
@@ -84,7 +85,7 @@ export function installLifecycleSystem({
   function playerMovementActive() {
     return builderSystem.builderSession
       ? builderSystem.builderControlsAvailable()
-      : lifecycleSystem.shell.canPlay && matchAllowsMovement(matchSystem.matchState);
+      : !replaysSystem?.replayPresentation?.() && lifecycleSystem.shell.canPlay && matchAllowsMovement(matchSystem.matchState);
   }
   function playerPointerLocked() {
     return (
@@ -123,6 +124,7 @@ export function installLifecycleSystem({
       onViewport: handleViewportChange,
       onPointerLockUnavailable: () => feedbackSystem.showToast('Mouse capture unavailable'),
       alternateInputReady: () =>
+        !!replaysSystem?.replayPresentation?.() ||
         devicesSystem.controllerInputActive() ||
         chatSystem.chatOpen ||
         !!rewardsSystem.killstreakTargeting ||

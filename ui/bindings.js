@@ -1,5 +1,5 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.30';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.30';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -449,6 +449,12 @@ export function installBindingsSystem({
       },
     );
     widgetsSystem.tree.addEventListener('keydown', (e) => {
+      if (replaysSystem.replayPresentation?.()) {
+        if (!e.repeat && e.code === 'Space' && replaysSystem.replayPresentation().canSkip)
+          replaysSystem.skipReplayPlayback();
+        e.preventDefault();
+        return;
+      }
       if (chatSystem.gameTextEditorTarget) {
         chatSystem.handlePhysicalGameTextKey(e);
         return;
@@ -516,17 +522,6 @@ export function installBindingsSystem({
       if (navigationSystem.lobbyQuitPromptOpen() && e.code === 'Escape' && !e.repeat) {
         e.preventDefault();
         navigationSystem.closeLobbyQuitConfirm();
-        return;
-      }
-      if (replaysSystem.replayPlayback) {
-        if (
-          replaysSystem.replayPlayback.kind === 'killcam' &&
-          !e.repeat &&
-          ['Escape', 'Space', 'Enter'].includes(e.code)
-        ) {
-          e.preventDefault();
-          replaysSystem.skipReplayPlayback();
-        } else if (['Escape', 'Space', 'Enter'].includes(e.code)) e.preventDefault();
         return;
       }
       if (chatSystem.isEditableTarget(e.target)) return;

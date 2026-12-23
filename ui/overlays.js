@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.30';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.31';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.30';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.30';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.30';
+} from '../match-menu-ui.js?v=4.14.31';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.31';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.31';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.30';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.30';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.30';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.30';
+} from '../game-config.js?v=4.14.31';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.31';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.31';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -207,6 +207,7 @@ export function installOverlaysSystem({
   }
   function matchCanvasHandleKey(e) {
     if (!matchCanvasReady()) return false;
+    if (overlaysSystem.matchCanvasLayout.kind === 'replay') return false;
     const supported = [
       'ArrowUp',
       'ArrowDown',
@@ -532,7 +533,7 @@ export function installOverlaysSystem({
       hudSystem.hudTexture.needsUpdate = true;
       return;
     }
-    if (replaysSystem.replayPending?.kind === 'final') {
+    if (replaysSystem.replayPresentation?.()) {
       replaysSystem.drawReplayPendingHud(c, w, h);
       hudSystem.hudTexture.needsUpdate = true;
       return;
@@ -779,7 +780,8 @@ export function installOverlaysSystem({
         hudSystem.invalidate();
       },
       onAction(action, target) {
-        if (action === 'shopTab') infectionSystem.setInfectionTab(target.tab);
+        if (action === 'skip') replaysSystem.skipReplayPlayback();
+        else if (action === 'shopTab') infectionSystem.setInfectionTab(target.tab);
         else if (action === 'buy') infectionSystem.buyInfectionItem(target.index);
         else if (action === 'loadout') {
           if (rulesSystem.currentGameMode() === 'infection') infectionSystem.openInfectionArmory();
@@ -792,7 +794,7 @@ export function installOverlaysSystem({
           controllerNavigationSystem.controllerScoreboardHeld = false;
           scoresSystem.scoreboardOpen = false;
         } else if (layout.kind === 'shop') infectionSystem.closeInfectionSupply();
-        else if (layout.kind !== 'results') navigationSystem.openPause();
+        else if (!['results', 'replay'].includes(layout.kind)) navigationSystem.openPause();
         hudSystem.invalidate();
       },
     });

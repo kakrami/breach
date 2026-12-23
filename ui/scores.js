@@ -1,18 +1,18 @@
-import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.30';
+import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.31';
 import {
   infectionBuildSite,
   infectionClass,
   INFECTION_SHOP as INFECTION_CATALOG,
-} from '../infection-rules.js?v=4.14.30';
-import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.30';
+} from '../infection-rules.js?v=4.14.31';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.31';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.30';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.30';
+} from '../team-model.js?v=4.14.31';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
 export function installScoresSystem({
   widgetsSystem,
   tuningSystem,

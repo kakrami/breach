@@ -1,4 +1,4 @@
-import { armoryStatRows } from '../armory-stats.js?v=4.14.30';
+import { armoryStatRows } from '../armory-stats.js?v=4.14.31';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
@@ -22,10 +22,10 @@ import {
   normalizeLoadoutClasses,
   loadoutClassById,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.30';
-import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.30';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.30';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.30';
+} from '../game-config.js?v=4.14.31';
+import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.31';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.31';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
 export function installLoadoutSystem({
   replaysSystem,
   widgetsSystem,
@@ -1140,6 +1140,7 @@ export function installLoadoutSystem({
           : 'NEXT SPAWN · CHANGES SAVE IMMEDIATELY';
   }
   async function openMatchLoadout() {
+    if (replaysSystem.replayPresentation?.()) return;
     if (lifecycleSystem.shell.inMatch && rulesSystem.currentGameMode() === 'infection') {
       if (lifecycleSystem.shell.paused && !(await lifecycleSystem.shell.resumeFromGesture())) return;
       infectionSystem.openInfectionArmory();

@@ -4,8 +4,8 @@ import {
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.30';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.30';
+} from '../game-config.js?v=4.14.31';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.31';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,
@@ -365,6 +365,7 @@ export function installNavigationSystem({
     roomsSystem.refreshMatches();
   }
   function openPause() {
+    if (replaysSystem.replayPresentation?.()) return;
     if (
       !lifecycleSystem.shell.inMatch ||
       lifecycleSystem.shell.paused ||
