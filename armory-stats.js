@@ -1,3 +1,4 @@
+import {soccerStyle} from './soccer-rules.js?v=4.14.51';
 import {
   WEAPON_SPECS,
   ATTACHMENTS,
@@ -5,7 +6,7 @@ import {
   resolveWeaponAccuracy,
   weaponHasAttachment,
   weaponFamily,
-} from './game-config.js?v=4.14.50';
+} from './game-config.js?v=4.14.51';
 
 // Actual units come from the same resolved rules as firing/reloading. Display
 // scales are constants, never inferred from the hovered or equipped build.
@@ -14,6 +15,7 @@ const METRICS = {
   coverPass: ['COVER PASS', 1, false, 'panels'],
   soccerRecovery:['RECOVERY',2000,true,'s'],
   soccerCurve:['CURVE',2.3,false,'m'],
+  soccerLockAngle:['TARGET CONE',23,false,'deg'],
   falloffEnd: ['RANGE', 150, false, 'm'],
   recoilPitch: ['V. RECOIL', 0.035, true, 'rad'],
   recoilYaw: ['H. RECOIL', 0.012, true, 'rad'],
@@ -37,7 +39,7 @@ export function weaponPerformance(weapon, attachments = {}, settings) {
     recoilYaw = spec.recoilYaw * scale;
   return {
     ...spec,
-    soccerRecovery:rules.cooldownMs, soccerCurve:weapon==='soccerBall'&&attachments.foot!=='cristianoFoot'?2.3:0,
+    soccerRecovery:rules.cooldownMs, soccerCurve:weapon==='soccerBall'?soccerStyle(attachments).corner:0, soccerLockAngle:weapon==='soccerBall'?soccerStyle(attachments).lockAngle:0,
     ...resolveWeaponAccuracy(weapon, attachments),
     damage: rules.damage,
     coverPass: weapon==='soccerBall'&&attachments.foot==='cristianoFoot'||weaponHasAttachment(weapon, attachments, 'fmj') ? 1 : 0,
@@ -53,7 +55,7 @@ export function weaponPerformance(weapon, attachments = {}, settings) {
 }
 function metricKeys(weapon, slot, attachments) {
   const keys = ['damage', 'falloffEnd', 'recoilPitch', 'hipDeg', 'adsInMs', 'reloadMs', 'mag', 'bulletSpeed'];
-  if(weapon==='soccerBall')return ['damage','falloffEnd','soccerRecovery','bulletSpeed','soccerCurve'];
+  if(weapon==='soccerBall')return ['damage','falloffEnd','soccerRecovery','bulletSpeed','soccerCurve','soccerLockAngle'];
   if (WEAPON_SPECS[weapon]?.explosionRadius) {
     keys[0] = 'explosionDamage';
     keys[1] = 'explosionRadius';

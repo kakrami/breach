@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.50';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.51';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.50';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.50';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.50';
+} from '../match-menu-ui.js?v=4.14.51';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.51';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.51';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.50';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.50';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.50';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.50';
+} from '../game-config.js?v=4.14.51';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.51';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.51';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.51';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -668,13 +668,13 @@ export function installOverlaysSystem({
         headshotHit,
       );
     if(playerSystem.currentWeapon==='soccerBall'&&playerSystem.hp>0&&lifecycleSystem.shell.canPlay){
-      const lock=hudSystem.soccerLock,cx=w/2,cy=h/2,r=Math.min(w,h)*.12;
+      const lock=hudSystem.soccerLock,cx=w/2,cy=h/2,r=Math.min(h*.45,hudSystem.soccerLockRadius||h*.19);
       c.save();c.strokeStyle=lock?'#8dffb4':'#ffffff80';c.lineWidth=1.6;
       c.beginPath();for(let i=0;i<4;i++){const a=i*Math.PI/2+.22;c.arc(cx,cy,r,a,a+.20);}c.stroke();
       if(lock){
         const x=(lock.x+1)*w/2,y=(1-lock.y)*h/2;
         c.strokeStyle=lock.hidden?'#8ee2ff':'#8dffb4';c.lineWidth=2;c.beginPath();c.moveTo(x-9,y);c.lineTo(x,y-9);c.lineTo(x+9,y);c.lineTo(x,y+9);c.closePath();c.stroke();
-        c.textAlign='center';c.font='700 11px system-ui';c.fillStyle=c.strokeStyle;c.fillText(lock.hidden?(loadoutSystem.attachmentsForWeapon('soccerBall')?.foot==='cristianoFoot'?'COVER LOCK':'EDGE LOCK'):'TARGET LOCK',cx,cy+r+17);
+        c.textAlign='center';c.font='700 11px system-ui';c.fillStyle=c.strokeStyle;c.fillText(lock.hidden?(loadoutSystem.attachmentsForWeapon('soccerBall')?.foot==='cristianoFoot'?'COVER LOCK':'EDGE LOCK'):'TARGET LOCK',cx,Math.min(h-30,cy+r+17));
       }
       c.restore();
     }
