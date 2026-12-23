@@ -1,6 +1,7 @@
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.49';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.49';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.49';
+import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.50';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.50';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.50';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.50';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -348,9 +349,9 @@ export function installRewardEffectsSystem({
   }
   // The falling sun physically meets the surface; the subsequent plasma bloom,
   // spreading molten fragments and ejecta are distinct world-space visuals.
-  function buildSolarNukeVisual(m) {
+  function buildSolarNukeVisual(m, replayOnly=false) {
     const T = graphicsSystem.THREE,
-      baseline = captureSolarEnvironment(),
+      baseline = replayOnly ? (replaysSystem.replayPlayback?.saved?.liveEnvironment||{exposure:1.05,sunIntensity:2.15,hemiIntensity:2.2}) : captureSolarEnvironment(),
       limit = Math.max(72, minimapSystem.minimapWorldLimit()),
       root = new T.Group(),
       sunRoot = new T.Group();
@@ -385,11 +386,17 @@ export function installRewardEffectsSystem({
             float cell = .5+.5*sin(field*2.6+time*.31);
             float filaments = pow(1.-abs(sin(field*3.6)), 4.);
             float limb = pow(max(0.,dot(normalize(vNormal),normalize(vView))), .48);
-            vec3 orange = vec3(.85,.14,.018);
-            vec3 gold = vec3(1.,.66,.16);
-            vec3 hot = vec3(1.,.96,.74);
-            vec3 color = mix(orange,gold,clamp(.13+.66*cell+.20*limb,0.,1.));
-            color = mix(color,hot,clamp(filaments*.7+charge*.24,0.,1.));
+            // Dark volcanic islands separated by incandescent molten seams.
+            float coarse = sin(p.x*7.+p.z*4.+sin(p.y*5.)*2.)
+                         +sin(p.y*9.+p.z*5.+sin(p.x*7.)*1.8)
+                         +.55*sin(p.z*19.+p.x*15.+time*.42);
+            float cracks=1.-smoothstep(.025,.19,abs(coarse));
+            float broken=smoothstep(-.45,.2,coarse);
+            vec3 crust=mix(vec3(.09,.008,.002),vec3(.53,.055,.006),cell);
+            vec3 molten=mix(vec3(.94,.14,.009),vec3(1.,.85,.31),filaments);
+            vec3 color=mix(crust,molten,max(cracks,broken*.72));
+            color=mix(color,vec3(1.,.96,.62),cracks*(.62+.25*charge));
+            color*=.74+.26*limb;
             gl_FragColor = vec4(color,1.);
           }`,
         toneMapped: false,
@@ -425,11 +432,22 @@ export function installRewardEffectsSystem({
     sunRoot.add(halo, core);
     const impactX = 0, impactZ = 0,
       impactY = mapsSystem.worldSupportHeight(impactX, impactZ, 1000, false),
-      impactRadius = Math.max(24, Math.min(38, limit * .32)),
+      impactRadius = solarVisualScale(limit),
       impactPos = new T.Vector3(impactX, Number.isFinite(impactY) ? impactY : 0, impactZ),
       endPos = impactPos.clone().add(new T.Vector3(0, impactRadius, 0));
-    sunRoot.position.set(limit * .53, Math.max(120, limit * 1.5), limit * .39);
-    sunRoot.scale.setScalar(11);
+    const initial=solarVisualApproach(limit,0,impactPos.y);
+    sunRoot.position.set(...initial.position);
+    sunRoot.scale.setScalar(initial.radius);
+    // Tapered, blazing tail behind the approaching sun. Attach it to the
+    // flight direction so it reads as a meteor rather than a floating sphere.
+    const tail=new T.Group(), flight=new T.Vector3(...initial.direction).normalize();
+    tail.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),flight);
+    for(let i=0;i<3;i++){
+      const mat=new T.MeshBasicMaterial({color:[0xff3a05,0xff8528,0xffd67c][i],transparent:true,opacity:[.12,.16,.20][i],depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+      const plume=new T.Mesh(new T.ConeGeometry(.85-i*.16,3.9+i*.30,24,1,true),mat);
+      plume.position.y=2.25+i*.23;tail.add(plume);
+    }
+    sunRoot.add(tail);
     const shell = new T.Mesh(
       new T.SphereGeometry(1, 48, 28),
       new T.ShaderMaterial({
@@ -501,7 +519,7 @@ export function installRewardEffectsSystem({
     bloom.position.copy(impactPos);
     root.add(sunRoot,shell,ring,bloom);
     return {
-      root, sunRoot, core, halo, shell, ring, bloom, limit, impactPos, impactRadius,
+      root, sunRoot, core, halo, tail, shell, ring, bloom, limit, impactPos, impactRadius,
       startPos: sunRoot.position.clone(), endPos,
       baseExposure: baseline.exposure,
       baseSunIntensity: baseline.sunIntensity,
@@ -625,6 +643,19 @@ export function installRewardEffectsSystem({
       }),
       smokeTex = effectsSystem.getSharedSmokeTexture(),
       candidates = [];
+    const magmaMat=new graphicsSystem.THREE.ShaderMaterial({
+      uniforms:{time:{value:0},strength:{value:1}},
+      vertexShader:'varying vec2 p; void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`varying vec2 p;uniform float time;uniform float strength;
+       void main(){float a=atan(p.y,p.x),r=length(p);float edge=.88+.09*sin(a*5.)+.04*sin(a*11.);
+       float fade=1.-smoothstep(edge-.12,edge,r);if(fade<.01)discard;
+       float k=sin(p.x*15.+sin(p.y*11.+time*.6)*3.)+sin(p.y*16.+sin(p.x*12.-time*.38)*2.);
+       float vein=1.-smoothstep(.055,.33,abs(k));float hot=smoothstep(.1,.8,vein);
+       vec3 col=mix(vec3(.29,.018,.001),vec3(1.,.47,.006),vein);
+       col=mix(col,vec3(1.,.92,.31),hot*.75);gl_FragColor=vec4(col,fade*strength);}`,
+      transparent:true,depthWrite:false,side:graphicsSystem.THREE.DoubleSide,toneMapped:false,
+      polygonOffset:true,polygonOffsetFactor:-4,
+    });
     const addCandidate = (x, z, w, d, y, kind, index) => {
       if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(y)) return;
       const width = Math.max(2.2, Math.min(11, Number(w) || 4.2)),
@@ -636,6 +667,9 @@ export function installRewardEffectsSystem({
       mark.scale.set(width * 0.18, depth * 0.18, 1);
       mark.visible = false;
       root.add(mark);
+      const pool=new graphicsSystem.THREE.Mesh(markGeo,magmaMat);
+      pool.rotation.copy(mark.rotation);pool.position.copy(mark.position);pool.position.y+=.035;
+      pool.scale.set(width*.88,depth*.88,1);pool.visible=false;root.add(pool);
       const smoke = [];
       const smokeCount = kind === 'building' && !identitySystem.isTouch ? 2 : 1;
       for (let s = 0; s < smokeCount; s++) {
@@ -666,7 +700,7 @@ export function installRewardEffectsSystem({
         width,
         depth,
         kind,
-        mark,
+        mark,pool,
         smoke,
         heatFactor,
         burnAt: 0,
@@ -774,9 +808,9 @@ export function installRewardEffectsSystem({
       droplets.push({
         x:origin.x, y:origin.y+.45, z:origin.z,
         vx:Math.cos(a)*speed, vz:Math.sin(a)*speed,
-        vy:central ? 16+random(i*7+3)*36 : 8+random(i*7+3)*22,
+        vy:central ? 25+random(i*7+3)*42 : 10+random(i*7+3)*25,
         delay:central ? random(i*7+4)*.20 : Math.hypot(origin.x-solar.impactPos.x,origin.z-solar.impactPos.z)/Math.max(1,solar.limit)*.55+random(i*7+4)*.85,
-        life:1.0+random(i*7+5)*1.95,
+        life:1.6+random(i*7+5)*2.8,
         size:central ? 1.1+random(i*7+6)*2.9 : .55+random(i*7+6)*1.4,
       });
     }
@@ -806,7 +840,7 @@ export function installRewardEffectsSystem({
     lava.frustumCulled=false; lava.visible=false; root.add(lava);
     effectsSystem.addLiveTransient(root, 'solar-aftermath');
     const field = {
-      root,candidates,embers,lava,droplets,blastAt:solar.blastAt,
+      root,candidates,embers,lava,droplets,magmaMat,blastAt:solar.blastAt,
       createdAt: performance.now(),
       seed,
     };
@@ -851,10 +885,11 @@ export function installRewardEffectsSystem({
   }
   function updateSolarBurnAftermath(dt, now = performance.now()) {
     for (const field of effectsSystem.solarBurnFx) {
+      if(field.magmaMat)field.magmaMat.uniforms.time.value=now*.001;
       const lava = field.lava;
       if (lava) {
         const seconds = (matchSystem.serverNow()-field.blastAt)*.001;
-        lava.visible=seconds>=0 && seconds<4;
+        lava.visible=seconds>=0 && seconds<5;
         if (lava.visible) {
           const {position,size,heat}=lava.geometry.attributes;
           for(let j=0;j<field.droplets.length;j++){
@@ -886,6 +921,7 @@ export function installRewardEffectsSystem({
           }
         }
         if (!candidate.burnAt) continue;
+        if(candidate.pool)candidate.pool.visible=matchSystem.serverNow()>=field.blastAt;
         const age = Math.max(0, now - candidate.burnAt),
           grow = playerSystem.smoothstep01(Math.min(1, age / 520));
         candidate.mark.scale.set(
@@ -1420,34 +1456,7 @@ export function installRewardEffectsSystem({
       return;
     }
     if (m.phase === 'asteroidIncoming') {
-      const root = new graphicsSystem.THREE.Group(),
-        flight = new graphicsSystem.THREE.Group(),
-        rock = new graphicsSystem.THREE.Mesh(
-          new graphicsSystem.THREE.IcosahedronGeometry(0.8, 1),
-          new graphicsSystem.THREE.MeshStandardMaterial({
-            color: 0x6c2614,
-            emissive: 0xff4e16,
-            emissiveIntensity: 1.8,
-            roughness: 0.72,
-          }),
-        ),
-        glow = new graphicsSystem.THREE.Mesh(
-          new graphicsSystem.THREE.SphereGeometry(1.4, 10, 8),
-          new graphicsSystem.THREE.MeshBasicMaterial({
-            color: 0xff8b35,
-            transparent: true,
-            opacity: 0.3,
-            depthWrite: false,
-            blending: graphicsSystem.THREE.AdditiveBlending,
-          }),
-        );
-      flight.add(rock, glow);
-      const x = Number(m.x) || 0, y = Number(m.y) || 0, z = Number(m.z) || 0,
-        ring = asteroidWarningRing(x, z, Number(m.radius) || KILLSTREAK_SPECS.asteroids.impactRadius, 0xff8b54, 0.86),
-        start = Number(m.warnAt) || matchSystem.serverNow(),
-        impactAt = Number(m.impactAt) || start + 620;
-      flight.position.set(x + 7, y + 42, z - 6);
-      root.add(flight, ring);
+      const visual=buildAsteroidReplayVisual(m);
       if (!replayMuted)
         soundSystem.playSpatialCue(
           'ksAsteroidIncoming',
@@ -1461,16 +1470,7 @@ export function installRewardEffectsSystem({
             maxDuration: 1.45,
           },
         );
-      addKillstreakVisual({
-        type: 'asteroid',
-        root,
-        flight,
-        ring,
-        id: String(m.id || ''),
-        index: m.impactIndex,
-        x, y, z, start, impactAt,
-        end: impactAt + 180,
-      });
+      addKillstreakVisual(visual);
       return;
     }
     if (m.phase === 'asteroidImpact') {
@@ -1562,6 +1562,85 @@ export function installRewardEffectsSystem({
       return;
     }
   }
+  function buildAsteroidReplayVisual(m) {
+      const root = new graphicsSystem.THREE.Group(),
+        flight = new graphicsSystem.THREE.Group(),
+        rock = new graphicsSystem.THREE.Mesh(
+          new graphicsSystem.THREE.IcosahedronGeometry(0.8, 1),
+          new graphicsSystem.THREE.MeshStandardMaterial({
+            color: 0x6c2614,
+            emissive: 0xff4e16,
+            emissiveIntensity: 1.8,
+            roughness: 0.72,
+          }),
+        ),
+        glow = new graphicsSystem.THREE.Mesh(
+          new graphicsSystem.THREE.SphereGeometry(1.4, 10, 8),
+          new graphicsSystem.THREE.MeshBasicMaterial({
+            color: 0xff8b35,
+            transparent: true,
+            opacity: 0.3,
+            depthWrite: false,
+            blending: graphicsSystem.THREE.AdditiveBlending,
+          }),
+        );
+      flight.add(rock, glow);
+      const x = Number(m.x) || 0, y = Number(m.y) || 0, z = Number(m.z) || 0,
+        ring = asteroidWarningRing(x, z, Number(m.radius) || KILLSTREAK_SPECS.asteroids.impactRadius, 0xff8b54, 0.86),
+        start = Number(m.warnAt) || matchSystem.serverNow(),
+        impactAt = Number(m.impactAt) || start + 620;
+      flight.position.set(x + 7, y + 42, z - 6);
+      root.add(flight, ring);
+    return {type:'asteroid',root,flight,ring,id:String(m.id||''),index:m.impactIndex,x,y,z,start,impactAt,end:impactAt+180};
+  }
+  // Replay effects have their own scene roots and use only recorded clip time;
+  // they never modify live streak state, audio handles, or map destruction.
+  function createReplayStreak(c) {
+    if(!c || !graphicsSystem.THREE || !graphicsSystem.scene || c.kind==='ufo')return null;
+    let f;
+    if(c.kind==='asteroids')f=buildAsteroidReplayVisual({...c,impactAt:c.impact,warnAt:c.warnAt});
+    else if(c.kind==='lightning')f={type:'lightning',...buildLightningVisual(c)};
+    else if(c.kind==='solarnuke')f={type:'solarnuke',...buildSolarNukeVisual(c,true)};
+    else return null;
+    graphicsSystem.scene.add(f.root);
+    return f;
+  }
+  function updateReplayStreak(f,c,at) {
+    if(!f)return;
+    const math=graphicsSystem.THREE.MathUtils,post=Math.max(0,at-c.impact);
+    if(f.type==='asteroid'){
+      const p=math.clamp((at-f.start)/Math.max(1,c.impact-f.start),0,1);
+      f.root.visible=at>=f.start && at<c.impact;
+      f.flight.position.set(f.x+7*(1-p),f.y+42*(1-p*p),f.z-6*(1-p));
+      f.flight.rotation.set(p*8,0,p*6);f.flight.scale.setScalar(.72+.6*p);
+      f.ring.material.opacity=.65;
+    }else if(f.type==='lightning'){
+      f.root.visible=at>=c.impact;
+      f.boltGroup.visible=post<600;
+      f.structureGroup.visible=post<1500;
+      for(const mat of f.boltMaterials)mat.opacity=Math.max(0,1-post/600);
+      for(const mat of f.structureMaterials)mat.opacity=.8*Math.max(0,1-post/1500);
+      if(f.flash)f.flash.material.opacity=.30*Math.max(0,1-post/600);
+      for(const sprite of f.smokeSprites)sprite.material.opacity=.30*Math.max(0,1-post/2100);
+    }else if(f.type==='solarnuke'){
+      const pre=math.clamp((at-(c.startedAt||c.impact-6000))/6000,0,1),approach=pre*pre;
+      f.sunRoot.visible=at<c.impact+160;
+      if(at<c.impact){
+        const v=solarVisualApproach(f.limit,pre,f.impactPos.y);f.sunRoot.position.set(...v.position);f.sunRoot.scale.setScalar(v.radius);f.tail.visible=true;
+        f.core.material.uniforms.time.value=at*.001;f.core.material.uniforms.charge.value=pre;
+        f.halo.material.uniforms.time.value=at*.001;f.halo.material.uniforms.strength.value=.45+.5*pre;
+      }else{
+        const wave=math.clamp(post/2100,0,1),bloom=math.clamp(post/1900,0,1);
+        f.tail.visible=false;f.sunRoot.scale.setScalar(Math.max(.05,f.impactRadius*(1-math.clamp(post/160,0,1))));
+        f.sunRoot.position.copy(f.impactPos);f.sunRoot.position.y+=f.sunRoot.scale.x;
+        f.bloom.visible=post<1900;f.bloom.scale.set(f.impactRadius*(.65+2.8*bloom),f.impactRadius*(.48+1.3*bloom),f.impactRadius*(.65+2.8*bloom));
+        f.bloom.position.y=f.impactPos.y+f.bloom.scale.y*.65;f.bloom.material.uniforms.time.value=post*.001;f.bloom.material.uniforms.opacity.value=Math.pow(1-bloom,1.3)*.92;
+        f.shell.visible=post<2100;f.shell.scale.setScalar(math.lerp(12,f.limit*2.1,wave));f.shell.material.uniforms.opacity.value=.63*(1-wave)**2;
+        f.ring.visible=post>=150&&post<2250;f.ring.scale.setScalar(math.lerp(5,f.limit*1.55,wave));f.ring.material.uniforms.opacity.value=.82*(1-wave);
+      }
+    }
+  }
+  function clearReplayStreak(f){if(f?.root){graphicsSystem.scene?.remove(f.root);effectsSystem.disposeObject3D(f.root);}}
   function updateKillstreakFx(dt) {
     const srv = matchSystem.serverNow(),
       now = performance.now();
@@ -1717,8 +1796,9 @@ export function installRewardEffectsSystem({
           stopKillstreakAudio(f);
         }
         if (!f.blasted) {
-          f.sunRoot.position.lerpVectors(f.startPos,f.endPos,approach);
-          f.sunRoot.scale.setScalar(math.lerp(11,f.impactRadius,approach));
+          const v=solarVisualApproach(f.limit,pre,f.impactPos.y);
+          f.sunRoot.position.set(...v.position);
+          f.sunRoot.scale.setScalar(v.radius);f.tail.visible=true;
           f.sunRoot.rotation.y += dt*.14;
           f.core.material.uniforms.time.value = srv*.001;
           f.core.material.uniforms.charge.value = lightRamp;
@@ -1731,7 +1811,7 @@ export function installRewardEffectsSystem({
             waveFade = (1-wave)*(1-wave),
             bloomP = math.clamp(post/1900,0,1);
           // The sun vanishes into the rising eruption, never retreats upward.
-          f.sunRoot.visible = post < 160;
+          f.sunRoot.visible = post < 160;f.tail.visible=false;
           f.sunRoot.scale.setScalar(Math.max(.05,f.impactRadius*(1-collapse)));
           f.sunRoot.position.copy(f.impactPos);
           f.sunRoot.position.y += f.sunRoot.scale.x;
@@ -1887,6 +1967,7 @@ export function installRewardEffectsSystem({
     applyEarthquakeAimPull,
     drawKillstreakEnvironmentOverlay,
     replayUfoVisuals,
+    createReplayStreak,updateReplayStreak,clearReplayStreak,
     clearReplayUfoVisuals,
     localUfoDeath: () => !!rewardsSystem.ufoLocalDeath,
     handleKillstreakFx,

@@ -1,6 +1,6 @@
-import { confirmEvent } from '../game-feel.js?v=4.14.49';
-import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=4.14.49';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.49';
+import { confirmEvent } from '../game-feel.js?v=4.14.50';
+import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=4.14.50';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.50';
 export function installFeedbackSystem({
   replaysSystem,
   widgetsSystem,
