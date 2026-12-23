@@ -1,21 +1,21 @@
-import { infectionPublicState } from '../infection-rules.js?v=4.14.27';
-import { createOperator } from '../operator.js?v=4.14.27';
-import { dressLight } from '../lighting.js?v=4.14.27';
-import { createBossPresentation } from '../mode-presentation.js?v=4.14.27';
-import { actorScale } from '../actor-rules.js?v=4.14.27';
+import { infectionPublicState } from '../infection-rules.js?v=4.14.28';
+import { createOperator } from '../operator.js?v=4.14.28';
+import { dressLight } from '../lighting.js?v=4.14.28';
+import { createBossPresentation } from '../mode-presentation.js?v=4.14.28';
+import { actorScale } from '../actor-rules.js?v=4.14.28';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
   SECONDARY_WEAPONS,
   normalizeWeaponAttachments,
-} from '../game-config.js?v=4.14.27';
+} from '../game-config.js?v=4.14.28';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.27';
+} from '../team-model.js?v=4.14.28';
 export function installActorsSystem({
   mapsSystem,
   soundSystem,
@@ -167,6 +167,7 @@ export function installActorsSystem({
       tag,
       renderPitch: Number(player.pitch) || 0,
       hp: player.hp ?? 100,
+      ufoDeath: player.hp <= 0 && !!player.ufoDeath,
       kills: Number(player.kills) || 0,
       deaths: Number(player.deaths) || 0,
       armL,
@@ -559,6 +560,8 @@ export function installActorsSystem({
         ...player.ammo,
       };
     r.hp = nextHp;
+    if (nextHp > 0) r.ufoDeath = false;
+    else if (Object.hasOwn(player, 'ufoDeath')) r.ufoDeath = !!player.ufoDeath;
     r.kills = Number(player.kills ?? r.kills) || 0;
     r.deaths = Number(player.deaths ?? r.deaths) || 0;
     r.godMode = player.godMode ?? r.godMode;

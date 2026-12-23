@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.27';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.28';
 export function createEventsPackets({
   mapsSystem,
   replaysSystem,
@@ -16,6 +16,7 @@ export function createEventsPackets({
   rewardsSystem,
   equipmentSystem,
   rewardEffectsSystem,
+  minimapSystem,
 }) {
   return {
     shot: (m) => effectsSystem.handleShot(m),
@@ -41,7 +42,7 @@ export function createEventsPackets({
     },
     killstreakControl(m) {
       if (m.kind === 'ufo')
-        rewardsSystem.killstreakControlUntil = Math.max(
+        rewardsSystem.killstreakControlUntil = m.cancelled ? 0 : Math.max(
           rewardsSystem.killstreakControlUntil,
           Number(m.until) || 0,
         );
@@ -62,6 +63,7 @@ export function createEventsPackets({
       }
     },
     killstreakFx: (m) => rewardEffectsSystem.handleKillstreakFx(m),
+    reconPulse: (m) => minimapSystem.setReconPulse(m),
     equipmentAction(m) {
       if (m.accepted === false) metricsSystem.recordNetReject('equipment', m.reason || m.action);
       if (

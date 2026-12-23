@@ -1,4 +1,4 @@
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.27';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.28';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -327,6 +327,10 @@ export function installRewardEffectsSystem({
   }
   function captureSolarEnvironment() {
     if (effectsSystem.solarEnvironmentBaseline) return effectsSystem.solarEnvironmentBaseline;
+    if (replaysSystem.replayPlayback?.saved?.liveEnvironment) {
+      effectsSystem.solarEnvironmentBaseline = { ...replaysSystem.replayPlayback.saved.liveEnvironment };
+      return effectsSystem.solarEnvironmentBaseline;
+    }
     effectsSystem.solarEnvironmentBaseline = {
       exposure: Number.isFinite(Number(graphicsSystem.renderer?.toneMappingExposure))
         ? Number(graphicsSystem.renderer.toneMappingExposure)
@@ -340,40 +344,134 @@ export function installRewardEffectsSystem({
     };
     return effectsSystem.solarEnvironmentBaseline;
   }
+  // The solar streak's sun and expanding wave are separate scene objects:
+  // the sun collapses while the wave travels outward, rather than a flat disc
+  // retreating from a full-screen flash. Both share the effect's lifetime.
   function buildSolarNukeVisual(m) {
-    const baseline = captureSolarEnvironment(),
+    const T = graphicsSystem.THREE,
+      baseline = captureSolarEnvironment(),
       limit = Math.max(72, minimapSystem.minimapWorldLimit()),
-      root = new graphicsSystem.THREE.Group(),
-      core = new graphicsSystem.THREE.Mesh(
-        new graphicsSystem.THREE.SphereGeometry(1, 34, 26),
-        new graphicsSystem.THREE.MeshBasicMaterial({
-          color: 0xfff3b8,
-          depthWrite: true,
-        }),
-      ),
-      halo = new graphicsSystem.THREE.Mesh(
-        new graphicsSystem.THREE.SphereGeometry(1.18, 26, 18),
-        new graphicsSystem.THREE.MeshBasicMaterial({
-          color: 0xffa43a,
-          transparent: true,
-          opacity: 0.15,
-          depthWrite: false,
-          blending: graphicsSystem.THREE.AdditiveBlending,
-          side: graphicsSystem.THREE.BackSide,
-        }),
-      );
-    root.add(halo, core);
-    root.position.set(limit * 0.94, Math.max(160, limit * 1.45), limit * 0.78);
-    root.scale.setScalar(7.5);
-    const endPos = new graphicsSystem.THREE.Vector3(limit * 0.08, 48, limit * 0.06),
-      retreatPos = new graphicsSystem.THREE.Vector3(limit * 0.08, Math.max(178, limit * 1.52), limit * 0.06);
+      root = new T.Group(),
+      sunRoot = new T.Group();
+    const vertexShader = `
+      varying vec3 vLocal;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vLocal = normalize(position);
+        vNormal = normalize(normalMatrix * normal);
+        vec4 pos = modelViewMatrix * vec4(position, 1.);
+        vView = -pos.xyz;
+        gl_Position = projectionMatrix * pos;
+      }`;
+    const core = new T.Mesh(
+      new T.SphereGeometry(1, 40, 28),
+      new T.ShaderMaterial({
+        vertexShader,
+        uniforms: { time: { value: 0 }, charge: { value: 0 } },
+        fragmentShader: `
+          uniform float time;
+          uniform float charge;
+          varying vec3 vLocal;
+          varying vec3 vNormal;
+          varying vec3 vView;
+          void main() {
+            vec3 p = normalize(vLocal);
+            // Layer flowing intersecting plasma filaments over a broad hot body.
+            float field = sin(p.x*15.+sin(p.z*9.+time*.65)*3.0)
+                        * sin(p.y*18.+sin(p.x*12.-time*.43)*2.8)
+                        + .46*sin((p.x+p.y+p.z)*32.+time*.56);
+            float cell = .5+.5*sin(field*2.6+time*.31);
+            float filaments = pow(1.-abs(sin(field*3.6)), 4.);
+            float limb = pow(max(0.,dot(normalize(vNormal),normalize(vView))), .48);
+            vec3 orange = vec3(.85,.14,.018);
+            vec3 gold = vec3(1.,.66,.16);
+            vec3 hot = vec3(1.,.96,.74);
+            vec3 color = mix(orange,gold,clamp(.13+.66*cell+.20*limb,0.,1.));
+            color = mix(color,hot,clamp(filaments*.7+charge*.24,0.,1.));
+            gl_FragColor = vec4(color,1.);
+          }`,
+        toneMapped: false,
+        depthWrite: true,
+      }),
+    );
+    const halo = new T.Mesh(
+      new T.SphereGeometry(1.34, 34, 24),
+      new T.ShaderMaterial({
+        vertexShader,
+        uniforms: { time: { value: 0 }, strength: { value: .5 } },
+        fragmentShader: `
+          uniform float time;
+          uniform float strength;
+          varying vec3 vLocal;
+          varying vec3 vNormal;
+          varying vec3 vView;
+          void main() {
+            float facing = abs(dot(normalize(vNormal), normalize(vView)));
+            float glow = pow(1.-facing,2.4)*smoothstep(.01,.24,facing);
+            float arcs = .60+.40*sin(vLocal.x*17.+vLocal.y*24.
+                                  +sin(vLocal.z*14.+time)*2.3);
+            gl_FragColor = vec4(1.,.36+.30*facing,.035,
+                                  glow*arcs*strength);
+          }`,
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        side: T.FrontSide,
+        toneMapped: false,
+      }),
+    );
+    sunRoot.add(halo, core);
+    sunRoot.position.set(limit * .86, Math.max(125, limit * 1.26), limit * .62);
+    sunRoot.scale.setScalar(7.5);
+    const endPos = new T.Vector3(limit * .08, 50, limit * .06);
+    const shell = new T.Mesh(
+      new T.SphereGeometry(1, 48, 28),
+      new T.ShaderMaterial({
+        vertexShader,
+        uniforms: { opacity: { value: 0 } },
+        fragmentShader: `
+          uniform float opacity;
+          varying vec3 vNormal;
+          varying vec3 vView;
+          varying vec3 vLocal;
+          void main() {
+            float facing = abs(dot(normalize(vNormal),normalize(vView)));
+            float rim = pow(1.-facing,5.0);
+            float strata = .68+.32*sin(vLocal.y*75.+sin(vLocal.x*30.)*2.);
+            gl_FragColor=vec4(1.,.40+.46*rim,.07,
+                              (rim*.80+.12)*strata*opacity);
+          }`,
+        transparent: true,
+        blending: T.AdditiveBlending,
+        side: T.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    shell.position.copy(endPos);
+    shell.visible = false;
+    const ring = new T.Mesh(
+      new T.RingGeometry(.87, 1, 64, 1),
+      new T.ShaderMaterial({
+        uniforms: { opacity: { value: 0 } },
+        vertexShader: `varying vec2 p; void main(){
+          p=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+        fragmentShader: `varying vec2 p; uniform float opacity;
+          void main(){float d=length(p);
+          float glow=smoothstep(.87,.97,d)*(1.-smoothstep(.986,1.,d));
+          gl_FragColor=vec4(1.,.47+.46*glow,.10,glow*opacity);}`,
+        transparent: true, depthWrite: false, side: T.DoubleSide,
+        toneMapped: false, blending: T.AdditiveBlending,
+      }),
+    );
+    ring.rotation.x = -Math.PI/2;
+    ring.position.set(endPos.x, mapsSystem.terrainHeight(endPos.x,endPos.z)+1.3,endPos.z);
+    ring.visible = false;
+    root.add(sunRoot,shell,ring);
     return {
-      root,
-      core,
-      halo,
-      startPos: root.position.clone(),
-      endPos,
-      retreatPos,
+      root, sunRoot, core, halo, shell, ring, limit,
+      startPos: sunRoot.position.clone(), endPos,
       baseExposure: baseline.exposure,
       baseSunIntensity: baseline.sunIntensity,
       baseHemiIntensity: baseline.hemiIntensity,
@@ -399,6 +497,11 @@ export function installRewardEffectsSystem({
   function restoreSolarEnvironment() {
     const baseline = effectsSystem.solarEnvironmentBaseline;
     if (!baseline) return;
+    if (replaysSystem.replayPlayback) {
+      replaysSystem.replayPlayback.saved.liveEnvironment = { ...baseline };
+      effectsSystem.solarEnvironmentBaseline = null;
+      return;
+    }
     if (graphicsSystem.renderer && Number.isFinite(baseline.exposure))
       graphicsSystem.renderer.toneMappingExposure = baseline.exposure;
     if (graphicsSystem.worldSunLight && Number.isFinite(baseline.sunIntensity))
@@ -609,10 +712,23 @@ export function installRewardEffectsSystem({
     selected.forEach((item, i) =>
       addCandidate(item.x, item.z, item.w, item.d, item.y, item.kind, item.index + i * 17),
     );
+    // Keep at most one scorch field, avoiding stacked decal/smoke work if
+    // another player earns the reward in the same match.
+    clearSolarBurnAftermath();
+    const emberPositions = new Float32Array(candidates.length * 3 * 3);
+    const emberGeometry = new graphicsSystem.THREE.BufferGeometry();
+    emberGeometry.setAttribute('position',new graphicsSystem.THREE.BufferAttribute(emberPositions,3));
+    const embers = new graphicsSystem.THREE.Points(emberGeometry,
+      new graphicsSystem.THREE.PointsMaterial({
+        size:.30,color:0xffa147,map:smokeTex,transparent:true,opacity:0,
+        blending:graphicsSystem.THREE.AdditiveBlending,depthWrite:false,toneMapped:false,
+      }));
+    embers.frustumCulled = false;
+    embers.visible = false;
+    root.add(embers);
     effectsSystem.addLiveTransient(root, 'solar-aftermath');
     const field = {
-      root,
-      candidates,
+      root,candidates,embers,
       createdAt: performance.now(),
       seed,
     };
@@ -637,8 +753,8 @@ export function installRewardEffectsSystem({
   function updateSolarBurnProgress(solar, approach, now = performance.now(), force = false) {
     const field = solar?.burnField;
     if (!field) return;
-    const sun = solar.root.position,
-      radius = Math.max(1, solar.root.scale.x),
+    const sun = solar.sunRoot.position,
+      radius = Math.max(1, solar.sunRoot.scale.x),
       heatReach = force
         ? 170
         : graphicsSystem.THREE.MathUtils.lerp(
@@ -652,12 +768,27 @@ export function installRewardEffectsSystem({
         dy = candidate.y - sun.y,
         dz = candidate.z - sun.z,
         shellDistance = Math.max(0, Math.hypot(dx, dy, dz) - radius);
-      if (shellDistance <= heatReach * candidate.heatFactor) igniteSolarCandidate(candidate, now);
+      if (force || shellDistance <= heatReach * candidate.heatFactor) igniteSolarCandidate(candidate, now);
     }
   }
   function updateSolarBurnAftermath(dt, now = performance.now()) {
     for (const field of effectsSystem.solarBurnFx) {
+      const attr = field.embers?.geometry.attributes.position;
+      let emberAlpha = 0, emberIndex = 0;
       for (const candidate of field.candidates || []) {
+        // Short-lived rising embers occupy one draw call across the whole map.
+        if (attr) {
+          const age = candidate.burnAt ? Math.max(0,now-candidate.burnAt) : Infinity;
+          const alive = age < 5700;
+          emberAlpha = Math.max(emberAlpha,alive ? Math.min(1,age/300,1-age/5700) : 0);
+          for (let i=0;i<3;i++) {
+            const phase = candidate.x*.17+candidate.z*.12+i*2.399,
+              lift = alive ? ((age/760+i*.65)%3.5) : -1000,
+              angle = phase+age*.0004;
+            attr.setXYZ(emberIndex++,candidate.x+(alive ? Math.cos(angle)*(.3+lift*.11) : 0),
+              candidate.y+lift,candidate.z+(alive ? Math.sin(angle)*(.3+lift*.11) : 0));
+          }
+        }
         if (!candidate.burnAt) continue;
         const age = Math.max(0, now - candidate.burnAt),
           grow = playerSystem.smoothstep01(Math.min(1, age / 520));
@@ -682,6 +813,11 @@ export function installRewardEffectsSystem({
           if (lifeP >= 1) sprite.visible = false;
         }
       }
+      if (attr) {
+        attr.needsUpdate = true;
+        field.embers.visible = emberAlpha > .002;
+        field.embers.material.opacity = .82*emberAlpha;
+      }
     }
   }
   function clearSolarBurnAftermath() {
@@ -704,12 +840,26 @@ export function installRewardEffectsSystem({
     const t = performance.now() * 0.001,
       seed = rewardsSystem.earthquakeControlSeed || 1,
       strength = Math.max(0.8, rewardsSystem.earthquakeControlStrength || 1),
-      yawPull = (Math.sin(t * 5.1 + seed * 0.013) + 0.55 * Math.sin(t * 9.6 + seed * 0.021)) * 0.092 * strength,
+      yawPull = (Math.sin(t * 5.1 + seed * 0.013) + 0.55 * Math.sin(t * 9.6 + seed * 0.021)) * 0.052 * strength,
       pitchPull =
-        (Math.cos(t * 4.4 + seed * 0.017) + 0.48 * Math.sin(t * 8.2 + seed * 0.009)) * 0.052 * strength;
+        (Math.cos(t * 4.4 + seed * 0.017) + 0.48 * Math.sin(t * 8.2 + seed * 0.009)) * 0.03 * strength;
     controllerSystem.applyPlayerAimDelta(yawPull * dt, pitchPull * dt);
   }
   function drawKillstreakEnvironmentOverlay(c, w, h, now) {
+    const localCapture = effectsSystem.killstreakFx.find(f=>f.type==='ufoAbduct' &&
+      identitySystem.samePlayerId(f.targetId,identitySystem.clientId));
+    if (localCapture && (!localCapture.result || localCapture.result==='captured')) {
+      const nowAt=matchSystem.serverNow(), p=Math.max(0,Math.min(1,(nowAt-localCapture.start)/
+        Math.max(1,localCapture.killAt-localCapture.start))),
+        charge=playerSystem.smoothstep01((p-.79)/.21),
+        post=Math.max(0,nowAt-(localCapture.resolvedAt||localCapture.killAt)),
+        captured=playerSystem.hp<=0 && rewardsSystem.ufoLocalDeath,
+        veil=captured ? .9*(1-playerSystem.smoothstep01((post-150)/650)) : .26*charge;
+      if (veil>0.005) {
+        c.fillStyle=`rgba(175,255,240,${Math.max(0,Math.min(.9,veil))})`;
+        c.fillRect(0,0,w,h);
+      }
+    }
     const quake = activeEarthquakeVisual();
     if (quake) {
       const p = graphicsSystem.THREE.MathUtils.clamp(
@@ -754,14 +904,27 @@ export function installRewardEffectsSystem({
       c.fillRect(0, 0, w, h);
     }
     if (solar.blasted) {
-      const hold = 520,
-        fadeMs = 980,
-        white =
-          post < hold ? 1 : post < hold + fadeMs ? 1 - playerSystem.smoothstep01((post - hold) / fadeMs) : 0;
-      if (white > 0) {
-        c.fillStyle = `rgba(255,255,255,${white})`;
+      const flash = .57 * Math.pow(Math.max(0, 1 - post / 430), 2);
+      if (flash > .002) {
+        c.fillStyle = `rgba(255,236,185,${flash})`;
         c.fillRect(0, 0, w, h);
       }
+    } else {
+      // Compact readable warning; does not consume aim area.
+      const remaining = Math.max(0, Math.ceil((solar.blastAt - srv)/1000)),
+        label = `SOLAR NUKE  ·  ${remaining}s`,
+        cy = Math.max(58, Math.min(96, h*.145));
+      c.save();
+      c.font = '800 12px system-ui';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      const bw = Math.max(124, c.measureText(label).width + 28);
+      c.fillStyle = 'rgba(26,12,5,.79)';
+      c.fillRect((w-bw)/2,cy-13,bw,26);
+      c.fillStyle = '#ffb052';
+      c.fillText(label,w/2,cy-1);
+      c.fillRect((w-bw)/2,cy+11,bw*pre,2);
+      c.restore();
     }
   }
   function addKillstreakVisual(entry) {
@@ -769,102 +932,67 @@ export function installRewardEffectsSystem({
     if (entry.root) effectsSystem.addLiveTransient(entry.root, 'killstreak');
     return entry;
   }
-  function handleKillstreakFx(m) {
-    const kind = normalizeKillstreak(m.kind);
-    if (!kind) return;
-    const replayMuted = !!replaysSystem.replayPlayback,
-      mine = identitySystem.samePlayerId(m.ownerId, identitySystem.clientId),
-      enemy = !mine && (!rulesSystem.currentModeSpec().teamBased || !rulesSystem.modeFriendly(m.ownerTeam));
-    if (m.phase === 'start') {
-      if (!replayMuted) {
-        if (enemy)
-          scoresSystem.queueAnnouncer(
-            `ENEMY ${KILLSTREAK_SPECS[kind]?.short || kind.toUpperCase()} INBOUND`,
-            '',
-            1500,
-            5,
-          );
+  // The same footprint shown in the targeting UI is rendered on the terrain.
+  // Sample the top walkable surface, including raised platforms, so a marker
+  // does not disappear into a hill or float over an entire uneven map.
+  function asteroidWarningRing(x, z, radius, color, opacity) {
+    const positions = [], indices = [], count = 64,
+      width = Math.min(0.28, radius * 0.022);
+    for (let i = 0; i <= count; i++) {
+      const a = i / count * Math.PI * 2;
+      for (const r of [radius, radius - width]) {
+        const px = x + Math.cos(a) * r,
+          pz = z + Math.sin(a) * r,
+          y = mapsSystem.worldSupportHeight(px, pz, 1000, false, 0.05) + 0.12;
+        positions.push(px, y, pz);
       }
-      if (kind === 'ufo') {
-        if (!replayMuted)
-          soundSystem.playSoundCue('ksUfoInbound', 0.92, {
-            priority: 7,
-          });
-        for (let i = 0; i < 3; i++) {
-          const root = effectsSystem.makeUfoVisual();
-          root.scale.setScalar(0.74 + i * 0.07);
-          addKillstreakVisual({
-            type: 'ufoFlyby',
-            root,
-            start: Number(m.startedAt) || matchSystem.serverNow(),
-            end: (Number(m.startedAt) || matchSystem.serverNow()) + 1700 + i * 130,
-            index: i,
-          });
-        }
-      } else if (kind === 'earthquake') {
-        const fx = buildEarthquakeVisual(m),
-          rumble = replayMuted
-            ? null
-            : soundSystem.playSoundCue('ksEarthquakeRumble', 0.92, {
-                loop: true,
-                priority: 7,
-              });
-        addKillstreakVisual({
-          type: 'earthquake',
-          id: String(m.id || ''),
-          ...fx,
-          affectsLocal: enemy,
-          audioHandles: rumble ? [rumble] : [],
-          start: Number(m.startedAt) || matchSystem.serverNow(),
-          end: Number(m.endsAt) || matchSystem.serverNow() + 15000,
-        });
-      } else if (kind === 'solarnuke') {
-        const fx = buildSolarNukeVisual(m),
-          charge = replayMuted
-            ? null
-            : soundSystem.playSoundCue('ksSolarCharge', 0.94, {
-                priority: 8,
-                maxDuration: 9.2,
-              }),
-          entry = addKillstreakVisual({
-            type: 'solarnuke',
-            id: String(m.id || ''),
-            ...fx,
-            audioHandles: charge ? [charge] : [],
-            start: Number(m.startedAt) || matchSystem.serverNow(),
-            blastAt: Number(m.blastAt) || matchSystem.serverNow() + 9000,
-            end: Number(m.endsAt) || matchSystem.serverNow() + 15500,
-            blasted: false,
-          });
-        entry.burnField = prepareSolarBurnField(entry, m);
-      }
-      return;
+      if (i < count) indices.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
     }
-    if (m.phase === 'end' && (kind === 'earthquake' || kind === 'solarnuke')) {
-      const endId = String(m.id || '');
-      for (let i = effectsSystem.killstreakFx.length - 1; i >= 0; i--) {
-        const f = effectsSystem.killstreakFx[i];
-        if (f.type !== kind || (endId && String(f.id || '') !== endId)) continue;
-        stopKillstreakAudio(f);
-        effectsSystem.removeLiveTransient(f.root);
-        effectsSystem.disposeObject3D(f.root);
-        effectsSystem.killstreakFx.splice(i, 1);
-      }
-      if (kind === 'solarnuke') restoreSolarEnvironment();
-      else {
-        rewardsSystem.earthquakeControlUntil = 0;
-        rewardsSystem.earthquakeControlSeed = 0;
-        rewardsSystem.earthquakeControlStrength = 0;
-      }
-      return;
+    const geo = new graphicsSystem.THREE.BufferGeometry();
+    geo.setAttribute('position', new graphicsSystem.THREE.Float32BufferAttribute(positions,3));
+    geo.setIndex(indices);
+    const mat = new graphicsSystem.THREE.MeshBasicMaterial({
+      color, transparent: true, opacity, depthWrite: false,
+      side: graphicsSystem.THREE.DoubleSide,
+    });
+    return new graphicsSystem.THREE.Mesh(geo, mat);
+  }
+  function buildResupplyVisual(m) {
+    const G = graphicsSystem.THREE, root = new G.Group(),
+      rings = new G.Group(), radius = Math.max(1, Number(m.radius) || 14);
+    root.position.set(Number(m.x) || 0, Number(m.y) || 0, Number(m.z) || 0);
+    root.add(rings);
+    for (let i = 0; i < 2; i++) {
+      const ring = new G.Mesh(
+        new G.RingGeometry(0.91, 1, 48),
+        new G.MeshBasicMaterial({
+          color: i ? 0xb7ffe1 : 0x68dfa9,
+          transparent: true, opacity: 0, side: G.DoubleSide, depthWrite: false, toneMapped: false,
+        }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.12 + i * 0.035;
+      rings.add(ring);
     }
-    if (m.phase === 'ufoAbduct') {
+    // The pulse already delivered its supplies. This short, non-blocking field marker
+    // acknowledges receipt rather than pretending that a collectible crate remains.
+    const marker = new G.Group(),
+      markMaterial = new G.MeshBasicMaterial({ color: 0xa4ffe1, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
+    marker.add(new G.Mesh(new G.BoxGeometry(0.77, 0.22, 0.13), markMaterial),
+      new G.Mesh(new G.BoxGeometry(0.22, 0.77, 0.13), markMaterial));
+    marker.position.y = 2.4;
+    root.add(marker);
+    return { root, rings, marker, markMaterial, radius };
+  }
+  // UFO pose is deterministic at a server/clip timestamp. Replay evaluates
+  // the same visual rather than the generic sideways collapse.
+  function buildUfoCapture(m, replayMuted = false) {
       const targetX = Number(m.x) || 0,
         targetY = Number(m.y) || 0,
         targetZ = Number(m.z) || 0,
         root = effectsSystem.makeUfoVisual(),
         beam = new graphicsSystem.THREE.Mesh(
-          new graphicsSystem.THREE.CylinderGeometry(0.28, 2.55, 10.2, 22, 1, true),
+          new graphicsSystem.THREE.CylinderGeometry(0.55, 2.55, 12.2, 28, 1, true),
           new graphicsSystem.THREE.MeshBasicMaterial({
             color: 0x8ef5ff,
             transparent: true,
@@ -885,10 +1013,22 @@ export function installRewardEffectsSystem({
             blending: graphicsSystem.THREE.AdditiveBlending,
           }),
         );
-      beam.position.y = -5.1;
+      beam.position.y = -6.1;
       beamGlow.rotation.x = -Math.PI / 2;
-      beamGlow.position.y = -10.05;
-      root.add(beam, beamGlow);
+      beamGlow.position.y = -12.05;
+      beam.visible = beamGlow.visible = false;
+      const G = graphicsSystem.THREE,
+        aperture = new G.Mesh(new G.RingGeometry(.48, .91, 32),
+          new G.MeshBasicMaterial({color:0xd2fff7, transparent:true, opacity:0, side:G.DoubleSide, depthWrite:false,
+            blending:G.AdditiveBlending, toneMapped:false})),
+        captureFlash = new G.Mesh(new G.SphereGeometry(1.35, 18, 12),
+          new G.MeshBasicMaterial({color:0xb3fff5, transparent:true, opacity:0, depthWrite:false,
+            blending:G.AdditiveBlending, toneMapped:false}));
+      aperture.rotation.x = -Math.PI/2;
+      aperture.position.y = -.32;
+      captureFlash.position.y = -.75;
+      root.add(beam, beamGlow, aperture, captureFlash);
+      captureFlash.visible = false;
       const seed = effectsSystem.tracerHash(`${m.id || ''}:${m.targetId || ''}`),
         angle = (seed % 6283) / 1000,
         distance = 58 + (seed % 17),
@@ -904,11 +1044,12 @@ export function installRewardEffectsSystem({
             priority: 7,
             maxDuration: 3.4,
           });
-      addKillstreakVisual({
+      return {
         type: 'ufoAbduct',
         root,
         beam,
-        beamGlow,
+        beamGlow, aperture, captureFlash,
+        id: String(m.id || ''),
         audioHandles: beamAudio ? [beamAudio] : [],
         targetId: String(m.targetId || ''),
         targetX,
@@ -917,12 +1058,222 @@ export function installRewardEffectsSystem({
         startPos,
         start: Number(m.startAt) || matchSystem.serverNow(),
         killAt: Number(m.killAt) || matchSystem.serverNow() + 3200,
-        end: (Number(m.killAt) || matchSystem.serverNow() + 3200) + 650,
-      });
+        end: (Number(m.killAt) || matchSystem.serverNow() + 3200) + 1450,
+      };
+  }
+  function updateUfoCapture(f, at) {
+    const smooth = playerSystem.smoothstep01,
+      total = Math.max(1, f.killAt-f.start),
+      p = Math.max(0,Math.min(1,(at-f.start)/total)),
+      approach = smooth(p/.28),
+      lift = 11.2*smooth((p-.34)/.66),
+      charge = smooth((p-.84)/.16),
+      hoverY = f.targetY+13,
+      finishAt = f.resolvedAt || f.killAt,
+      finished = at >= finishAt,
+      post = Math.max(0, at-finishAt),
+      depart = smooth(post/Math.max(1,f.end-finishAt));
+    f.root.position.lerpVectors(f.startPos, new graphicsSystem.THREE.Vector3(f.targetX,hoverY,f.targetZ),approach);
+    if (finished) {
+      f.root.position.x += (f.startPos.x-f.targetX)*depart*1.3;
+      f.root.position.z += (f.startPos.z-f.targetZ)*depart*1.3;
+      f.root.position.y += 36*depart;
+      f.root.scale.setScalar(1-.28*depart);
+    }
+    f.root.rotation.y = (at-f.start)*.0018;
+    f.root.rotation.z = finished ? Math.sin(depart*Math.PI)*.13 : (1-approach)*Math.sin(p*Math.PI*3)*.12;
+    const beam = smooth((p-.25)/.16) * (finished ? 1-smooth(post/230) : 1);
+    f.beam.visible = f.beamGlow.visible = beam>.01;
+    f.beam.material.opacity = beam*(.27+.12*Math.sin(at*.013)+.17*charge);
+    f.beamGlow.material.opacity = beam*(.23+.08*Math.sin(at*.017));
+    f.aperture.material.opacity = beam*(.6+.38*charge);
+    f.aperture.scale.setScalar(1+.32*charge);
+    const flash = finished && f.result==='captured' ? Math.sin(Math.PI*Math.min(1,post/360)) : 0;
+    f.captureFlash.visible = flash>.01;
+    f.captureFlash.material.opacity = .72*flash;
+    f.captureFlash.scale.setScalar(.7+1.2*flash);
+    if (f.root.userData.underGlow) f.root.userData.underGlow.material.opacity = .3+.2*beam;
+    f.lift = finished ? 0 : lift;
+    return f.lift;
+  }
+  function resolveUfoVisual(f, phase, at) {
+    f.result = phase==='ufoCaptured'?'captured':'cancelled';
+    f.resolvedAt = at;
+    f.end = at+1450;
+    stopKillstreakAudio(f);
+  }
+  function replayUfoVisuals(events, at, previous) {
+    const active = new Map();
+    for (const event of events) {
+      if (event.type !== 'ufoVisual' || event.at > at) continue;
+      const key = String(event.id)+':'+String(event.targetId);
+      if (event.phase==='ufoAbduct') {
+        if (at > Number(event.killAt)+1450) continue;
+        const f = previous.get(key) || buildUfoCapture(event, true);
+        f.result=''; f.resolvedAt=0; f.end=f.killAt+1450;
+        f.root.scale.setScalar(1);
+        if (!f.root.parent) graphicsSystem.scene.add(f.root);
+        updateUfoCapture(f,at);
+        active.set(key,f);
+      } else {
+        const f = active.get(key);
+        if (f) {
+          f.result=event.phase==='ufoCaptured'?'captured':'cancelled';
+          f.resolvedAt=event.at;
+          f.end=event.at+1450;
+          updateUfoCapture(f,at);
+        }
+      }
+    }
+    for (const [key,f] of [...active]) {
+      if (at > f.end) { active.delete(key); graphicsSystem.scene?.remove(f.root); effectsSystem.disposeObject3D(f.root); }
+    }
+    for (const [key,f] of previous)
+      if (!active.has(key) && f.root.parent) { graphicsSystem.scene?.remove(f.root); effectsSystem.disposeObject3D(f.root); }
+    return active;
+  }
+  function clearReplayUfoVisuals(active) {
+    for (const f of active?.values() || []) { graphicsSystem.scene?.remove(f.root); effectsSystem.disposeObject3D(f.root); }
+  }
+  function handleKillstreakFx(m) {
+    const kind = normalizeKillstreak(m.kind);
+    if (!kind) return;
+    if (kind === 'resupply' && m.phase === 'receipt') {
+      if (!replaysSystem.replayPlayback) {
+        const restored = [];
+        if (Number(m.healthRestored) > 0) restored.push('+' + Math.ceil(m.healthRestored) + ' HP');
+        if (Number(m.ammoRestored) > 0) restored.push('AMMO');
+        if (Number(m.equipmentRestored) > 0) restored.push('EQUIPMENT');
+        feedbackSystem.showToast(restored.length ? 'SUPPLY DROP · ' + restored.join(' · ') : 'SUPPLIES ALREADY FULL',
+          { duration: 1700, priority: 5, key: 'resupply-receipt' });
+      }
+      return;
+    }
+    const replayMuted = !!replaysSystem.replayPlayback,
+      mine = identitySystem.samePlayerId(m.ownerId, identitySystem.clientId),
+      enemy = !mine && (!rulesSystem.currentModeSpec().teamBased || !rulesSystem.modeFriendly(m.ownerTeam));
+    if (m.phase === 'start') {
+      if (!replayMuted) {
+        if (enemy && kind !== 'resupply')
+          scoresSystem.queueAnnouncer(
+            `ENEMY ${KILLSTREAK_SPECS[kind]?.short || kind.toUpperCase()} INBOUND`,
+            '',
+            1500,
+            5,
+          );
+      }
+      if (kind === 'resupply') {
+        if (!graphicsSystem.scene || !graphicsSystem.THREE) return;
+        addKillstreakVisual({
+          type: 'resupply', id: String(m.id || ''), ...buildResupplyVisual(m),
+          start: Number(m.startedAt) || matchSystem.serverNow(),
+          end: Number(m.endsAt) || matchSystem.serverNow() + 1600,
+        });
+      } else if (kind === 'ufo') {
+        if (!replayMuted)
+          soundSystem.playSoundCue('ksUfoInbound', 0.92, {
+            priority: 7,
+          });
+        for (let i = 0; i < 3; i++) {
+          const root = effectsSystem.makeUfoVisual();
+          root.scale.setScalar(0.74 + i * 0.07);
+          addKillstreakVisual({
+            type: 'ufoFlyby',
+            root,
+            start: Number(m.startedAt) || matchSystem.serverNow(),
+            end: (Number(m.startedAt) || matchSystem.serverNow()) + 1700 + i * 130,
+            index: i,
+          });
+        }
+      } else if (kind === 'asteroids') {
+        const radius = Number(m.radius) || KILLSTREAK_SPECS.asteroids.targetRadius,
+          root = asteroidWarningRing(Number(m.x) || 0, Number(m.z) || 0, radius,
+            enemy ? 0xff6241 : 0xffcc75, 0.82);
+        addKillstreakVisual({
+          type: 'asteroidZone',
+          root,
+          id: String(m.id || ''),
+          x: Number(m.x) || 0,
+          z: Number(m.z) || 0,
+          radius,
+          enemy,
+          end: Number(m.endsAt) || matchSystem.serverNow() + 3100,
+        });
+      } else if (kind === 'earthquake') {
+        const fx = buildEarthquakeVisual(m),
+          rumble = replayMuted
+            ? null
+            : soundSystem.playSoundCue('ksEarthquakeRumble', 0.92, {
+                loop: true,
+                priority: 7,
+              });
+        addKillstreakVisual({
+          type: 'earthquake',
+          id: String(m.id || ''),
+          ...fx,
+          affectsLocal: enemy,
+          audioHandles: rumble ? [rumble] : [],
+          start: Number(m.startedAt) || matchSystem.serverNow(),
+          end: Number(m.endsAt) || matchSystem.serverNow() + 7500,
+        });
+      } else if (kind === 'solarnuke') {
+        if (effectsSystem.killstreakFx.some((f) => f.type === 'solarnuke' && f.id === String(m.id || ''))) return;
+        const fx = buildSolarNukeVisual(m),
+          charge = replayMuted
+            ? null
+            : soundSystem.playSoundCue('ksSolarCharge', 0.94, {
+                priority: 8,
+                maxDuration: 6.2,
+              }),
+          entry = addKillstreakVisual({
+            type: 'solarnuke',
+            id: String(m.id || ''),
+            ...fx,
+            audioHandles: charge ? [charge] : [],
+            start: Number(m.startedAt) || matchSystem.serverNow(),
+            blastAt: Number(m.blastAt) || matchSystem.serverNow() + 6000,
+            end: Number(m.endsAt) || matchSystem.serverNow() + 10000,
+            blasted: false,
+          });
+        entry.burnField = prepareSolarBurnField(entry, m);
+      }
+      return;
+    }
+    if (m.phase === 'end' && (kind === 'earthquake' || kind === 'solarnuke')) {
+      const endId = String(m.id || '');
+      for (let i = effectsSystem.killstreakFx.length - 1; i >= 0; i--) {
+        const f = effectsSystem.killstreakFx[i];
+        if (f.type !== kind || (endId && String(f.id || '') !== endId)) continue;
+        stopKillstreakAudio(f);
+        effectsSystem.removeLiveTransient(f.root);
+        effectsSystem.disposeObject3D(f.root);
+        effectsSystem.killstreakFx.splice(i, 1);
+      }
+      if (kind === 'solarnuke') {
+        if (!effectsSystem.killstreakFx.some((f) => f.type === 'solarnuke')) restoreSolarEnvironment();
+      } else {
+        rewardsSystem.earthquakeControlUntil = 0;
+        rewardsSystem.earthquakeControlSeed = 0;
+        rewardsSystem.earthquakeControlStrength = 0;
+      }
+      return;
+    }
+    if (m.phase === 'ufoAbduct') {
+      if (effectsSystem.killstreakFx.some(f=>f.type==='ufoAbduct' && f.id===String(m.id||'') && f.targetId===String(m.targetId||''))) return;
+      if (!replayMuted) replaysSystem.recordReplayEvent({ ...m, type:'ufoVisual', at:Number(m.startAt)||matchSystem.serverNow() });
+      addKillstreakVisual(buildUfoCapture(m, replayMuted));
+      return;
+    }
+    if (m.phase === 'ufoCaptured' || m.phase === 'ufoCancelled') {
+      const at=Number(m.at)||matchSystem.serverNow();
+      if (!replayMuted) replaysSystem.recordReplayEvent({ ...m, type:'ufoVisual', at });
+      const effect = effectsSystem.killstreakFx.find(f=>f.type==='ufoAbduct' && f.id===String(m.id||'') && f.targetId===String(m.targetId||''));
+      if (effect) resolveUfoVisual(effect,m.phase,at);
       return;
     }
     if (m.phase === 'asteroidIncoming') {
       const root = new graphicsSystem.THREE.Group(),
+        flight = new graphicsSystem.THREE.Group(),
         rock = new graphicsSystem.THREE.Mesh(
           new graphicsSystem.THREE.IcosahedronGeometry(0.8, 1),
           new graphicsSystem.THREE.MeshStandardMaterial({
@@ -942,7 +1293,13 @@ export function installRewardEffectsSystem({
             blending: graphicsSystem.THREE.AdditiveBlending,
           }),
         );
-      root.add(rock, glow);
+      flight.add(rock, glow);
+      const x = Number(m.x) || 0, y = Number(m.y) || 0, z = Number(m.z) || 0,
+        ring = asteroidWarningRing(x, z, Number(m.radius) || 8.2, 0xff8b54, 0.86),
+        start = Number(m.warnAt) || matchSystem.serverNow(),
+        impactAt = Number(m.impactAt) || start + 620;
+      flight.position.set(x + 7, y + 42, z - 6);
+      root.add(flight, ring);
       if (!replayMuted)
         soundSystem.playSpatialCue(
           'ksAsteroidIncoming',
@@ -959,19 +1316,20 @@ export function installRewardEffectsSystem({
       addKillstreakVisual({
         type: 'asteroid',
         root,
-        x: Number(m.x) || 0,
-        y: Number(m.y) || 0,
-        z: Number(m.z) || 0,
-        start: matchSystem.serverNow(),
-        impactAt: Number(m.impactAt) || matchSystem.serverNow() + 720,
-        end: (Number(m.impactAt) || matchSystem.serverNow() + 720) + 180,
+        flight,
+        ring,
+        id: String(m.id || ''),
+        index: m.impactIndex,
+        x, y, z, start, impactAt,
+        end: impactAt + 180,
       });
       return;
     }
     if (m.phase === 'asteroidImpact') {
       for (let i = effectsSystem.killstreakFx.length - 1; i >= 0; i--) {
         const f = effectsSystem.killstreakFx[i];
-        if (f.type === 'asteroid' && Math.hypot(f.x - (Number(m.x) || 0), f.z - (Number(m.z) || 0)) < 2.2) {
+        if (f.type === 'asteroid' && f.id === String(m.id || '') &&
+            f.index === m.impactIndex) {
           effectsSystem.removeLiveTransient(f.root);
           effectsSystem.disposeObject3D(f.root);
           effectsSystem.killstreakFx.splice(i, 1);
@@ -1030,19 +1388,23 @@ export function installRewardEffectsSystem({
       const fx =
         effectsSystem.killstreakFx.find(
           (f) => f.type === 'solarnuke' && String(f.id || '') === String(m.id || ''),
-        ) || [...effectsSystem.killstreakFx].reverse().find((f) => f.type === 'solarnuke');
+        );
+      if (!fx || fx.blastEventReceived) return;
       if (fx) {
+        fx.blastEventReceived = true;
         fx.blasted = true;
+        fx.sunRoot.position.copy(fx.endPos);
         fx.blastLocalAt = performance.now();
-        if (replayMuted) fx.deferredReplayBlast = true;
-        else updateSolarBurnProgress(fx, 1, performance.now(), true);
+        // Live roots are automatically hidden during replay, so it is safe to
+        // commit their aftermath now even if the effect expires before exit.
+        updateSolarBurnProgress(fx, 1, performance.now(), true);
         stopKillstreakAudio(fx);
       }
       if (!replayMuted) {
-        feedbackSystem.blastFeedbackPower = 1;
+        feedbackSystem.blastFeedbackPower = Math.max(feedbackSystem.blastFeedbackPower || 0, .34);
         feedbackSystem.blastFeedbackUntil = Math.max(
           feedbackSystem.blastFeedbackUntil,
-          performance.now() + 1800,
+          performance.now() + 540,
         );
         feedbackSystem.blastFeedbackSeed = performance.now() * 0.001;
         soundSystem.playSoundCue('ksSolarBlast', 1, {
@@ -1059,7 +1421,18 @@ export function installRewardEffectsSystem({
     for (let i = effectsSystem.killstreakFx.length - 1; i >= 0; i--) {
       const f = effectsSystem.killstreakFx[i];
       let expired = false;
-      if (f.type === 'ufoFlyby') {
+      if (f.type === 'resupply') {
+        const p = Math.max(0, Math.min(1, (srv - f.start) / Math.max(1, f.end - f.start)));
+        f.rings.children.forEach((ring, i) => {
+          const q = Math.max(0, Math.min(1, (p - i * 0.22) / 0.78));
+          ring.scale.setScalar(Math.max(0.2, f.radius * playerSystem.smoothstep01(q)));
+          ring.material.opacity = (0.78 - i * 0.2) * Math.min(1, q * 12) * (1 - q);
+        });
+        f.marker.position.y = 2.4 + p * 1.1;
+        f.marker.rotation.y = now * 0.0018;
+        f.markMaterial.opacity = 0.9 * (1 - p);
+        expired = srv >= f.end;
+      } else if (f.type === 'ufoFlyby') {
         const duration = Math.max(1, f.end - f.start),
           p = Math.max(0, Math.min(1, (srv - f.start) / duration)),
           limit = minimapSystem.minimapWorldLimit() + 42,
@@ -1074,39 +1447,34 @@ export function installRewardEffectsSystem({
         f.root.rotation.z = Math.sin(p * Math.PI * 5) * 0.04;
         expired = srv > f.end;
       } else if (f.type === 'ufoAbduct') {
-        const actor = identitySystem.samePlayerId(f.targetId, identitySystem.clientId)
-            ? null
-            : actorsSystem.remotes.get(f.targetId),
-          baseX = actor?.group?.position?.x ?? f.targetX,
-          baseZ = actor?.group?.position?.z ?? f.targetZ,
-          baseY = actor?.group?.position?.y ?? movementSystem.position?.y ?? f.targetY,
-          total = Math.max(1, f.killAt - f.start),
-          p = Math.max(0, Math.min(1, (srv - f.start) / total)),
-          approach = playerSystem.smoothstep01(p / 0.28),
-          hoverY = baseY + 11.2,
-          targetPos = new graphicsSystem.THREE.Vector3(baseX, hoverY, baseZ);
-        f.root.position.lerpVectors(f.startPos, targetPos, approach);
-        f.root.rotation.y += dt * (approach < 0.98 ? 3.5 : 1.6);
-        f.root.rotation.z = (1 - approach) * Math.sin(p * Math.PI * 3) * 0.12;
-        const beamP = playerSystem.smoothstep01((p - 0.25) / 0.16),
-          liftP = playerSystem.smoothstep01((p - 0.34) / 0.56),
-          lift = 9.6 * liftP;
-        f.beam.visible = beamP > 0.01;
-        f.beamGlow.visible = beamP > 0.01;
-        f.beam.material.opacity = beamP * (0.18 + 0.16 * Math.sin(now * 0.026));
-        f.beamGlow.material.opacity = beamP * (0.18 + 0.12 * Math.sin(now * 0.019));
-        if (f.root.userData.underGlow) f.root.userData.underGlow.material.opacity = 0.3 + 0.18 * beamP;
-        if (identitySystem.samePlayerId(f.targetId, identitySystem.clientId))
-          rewardsSystem.ufoLocalLift = Math.max(rewardsSystem.ufoLocalLift, lift);
-        else if (actor?.group) actor.group.position.y += lift;
+        const lift=updateUfoCapture(f,srv);
+        if (identitySystem.samePlayerId(f.targetId,identitySystem.clientId)) {
+          if (playerSystem.hp>0 && !f.result)
+            rewardsSystem.ufoLocalLift=Math.max(rewardsSystem.ufoLocalLift,lift);
+          else if (playerSystem.hp<=0 && rewardsSystem.ufoLocalDeath) {
+            const fade=1-playerSystem.smoothstep01((srv-(f.resolvedAt||f.killAt)-120)/530);
+            rewardsSystem.ufoLocalLift=Math.max(rewardsSystem.ufoLocalLift,11.2*Math.max(0,Math.min(1,fade)));
+          }
+        } else {
+          const actor=actorsSystem.remotes.get(f.targetId);
+          if (actor?.group && actor.hp>0 && !f.result && srv<f.killAt) {
+            actor.group.position.set(f.targetX,f.targetY+lift,f.targetZ);
+            actor.model.rotation.z=0;
+            actor.model.rotation.x=0;
+          }
+        }
+        expired=srv>f.end;
+      } else if (f.type === 'asteroidZone') {
+        f.root.material.opacity = 0.55 + 0.35 * Math.sin(now * 0.008) ** 2;
         expired = srv > f.end;
       } else if (f.type === 'asteroid') {
         const p = Math.max(0, Math.min(1, (srv - f.start) / Math.max(1, f.impactAt - f.start))),
-          height = 42 * (1 - p);
-        f.root.position.set(f.x + 7 * (1 - p), f.y + height, f.z - 6 * (1 - p));
-        f.root.rotation.x += dt * 9;
-        f.root.rotation.z += dt * 6;
-        f.root.scale.setScalar(0.72 + 0.6 * p);
+          height = 42 * (1 - p * p);
+        f.flight.position.set(f.x + 7 * (1 - p), f.y + height, f.z - 6 * (1 - p));
+        f.flight.rotation.x += dt * 9;
+        f.flight.rotation.z += dt * 6;
+        f.flight.scale.setScalar(0.72 + 0.6 * p);
+        f.ring.material.opacity = 0.5 + 0.45 * Math.sin(now * (0.008 + p * 0.014)) ** 2;
         expired = srv > f.end;
       } else if (f.type === 'lightning') {
         const boltRemain = Math.max(0, (f.boltEnd - now) / Math.max(1, f.boltEnd - f.start)),
@@ -1186,40 +1554,52 @@ export function installRewardEffectsSystem({
         f.dust.material.opacity = 0.42 * fade;
         expired = srv > f.end;
       } else if (f.type === 'solarnuke') {
-        const pre = graphicsSystem.THREE.MathUtils.clamp(
-            (srv - f.start) / Math.max(1, f.blastAt - f.start),
-            0,
-            1,
-          ),
+        const math = graphicsSystem.THREE.MathUtils,
+          pre = math.clamp((srv-f.start)/Math.max(1,f.blastAt-f.start),0,1),
           approach = playerSystem.smoothstep01(pre),
-          lightRamp = playerSystem.smoothstep01(Math.max(0, (pre - 0.1) / 0.9)),
-          post = Math.max(0, srv - f.blastAt),
-          postDuration = Math.max(1, f.end - f.blastAt),
-          postP = graphicsSystem.THREE.MathUtils.clamp(post / postDuration, 0, 1),
-          retreatP = f.blasted
-            ? playerSystem.smoothstep01(Math.max(0, (post - 700) / Math.max(1, postDuration - 700)))
-            : 0;
-        if (!f.blasted) {
-          f.root.position.lerpVectors(f.startPos, f.endPos, approach);
-          f.root.scale.setScalar(graphicsSystem.THREE.MathUtils.lerp(7.5, 34, approach));
-          updateSolarBurnProgress(f, approach, now, false);
-        } else {
-          f.root.position.lerpVectors(f.endPos, f.retreatPos, retreatP);
-          f.root.scale.setScalar(graphicsSystem.THREE.MathUtils.lerp(34, 8.5, retreatP));
+          lightRamp = playerSystem.smoothstep01(Math.max(0,(pre-.12)/.88)),
+          post = Math.max(0,srv-f.blastAt),
+          postP = math.clamp(post/Math.max(1,f.end-f.blastAt),0,1);
+        if (!f.blasted && srv >= f.blastAt) {
+          f.blasted = true;
+          f.sunRoot.position.copy(f.endPos);
+          updateSolarBurnProgress(f,1,now,true);
+          stopKillstreakAudio(f);
         }
-        f.root.rotation.y += dt * 0.045;
-        f.halo.material.opacity = 0.15;
-        const recovery = f.blasted ? 1 - playerSystem.smoothstep01(postP) : 1,
-          exposureBoost = f.blasted ? 0.92 * recovery : 0.46 * lightRamp,
-          sunBoost = f.blasted ? 2.45 * recovery : 1.38 * lightRamp,
-          hemiBoost = f.blasted ? 0.42 * recovery : 0.24 * lightRamp;
+        if (!f.blasted) {
+          f.sunRoot.position.lerpVectors(f.startPos,f.endPos,approach);
+          f.sunRoot.scale.setScalar(math.lerp(7.5,30,approach));
+          f.sunRoot.rotation.y += dt*.14;
+          f.core.material.uniforms.time.value = srv*.001;
+          f.core.material.uniforms.charge.value = lightRamp;
+          f.halo.material.uniforms.time.value = srv*.001;
+          f.halo.material.uniforms.strength.value = .45+.5*lightRamp;
+          updateSolarBurnProgress(f,approach,now,false);
+        } else {
+          const collapse = playerSystem.smoothstep01(math.clamp(post/350,0,1)),
+            wave = math.clamp(post/2100,0,1),
+            waveFade = (1-wave)*(1-wave);
+          f.sunRoot.visible = post < 350;
+          f.sunRoot.scale.setScalar(Math.max(.05,30*(1-collapse)));
+          f.shell.visible = post < 2100;
+          f.shell.scale.setScalar(math.lerp(12,f.limit*2.1,wave));
+          f.shell.material.uniforms.opacity.value = .63*waveFade;
+          const groundP = math.clamp((post-150)/2100,0,1);
+          f.ring.visible = post >= 150 && post < 2250;
+          f.ring.scale.setScalar(math.lerp(5,f.limit*1.55,groundP));
+          f.ring.material.uniforms.opacity.value = .82*(1-groundP);
+        }
+        const recovery = f.blasted ? 1-playerSystem.smoothstep01(postP) : 1,
+          exposureBoost = f.blasted ? .28*recovery : .17*lightRamp,
+          sunBoost = f.blasted ? .62*recovery : .40*lightRamp,
+          hemiBoost = f.blasted ? .16*recovery : .09*lightRamp;
         if (graphicsSystem.renderer)
-          graphicsSystem.renderer.toneMappingExposure = f.baseExposure * (1 + exposureBoost);
+          graphicsSystem.renderer.toneMappingExposure = f.baseExposure*(1+exposureBoost);
         if (graphicsSystem.worldSunLight)
-          graphicsSystem.worldSunLight.intensity = f.baseSunIntensity * (1 + sunBoost);
+          graphicsSystem.worldSunLight.intensity = f.baseSunIntensity*(1+sunBoost);
         if (graphicsSystem.worldHemiLight)
-          graphicsSystem.worldHemiLight.intensity = f.baseHemiIntensity * (1 + hemiBoost);
-        expired = srv > f.end;
+          graphicsSystem.worldHemiLight.intensity = f.baseHemiIntensity*(1+hemiBoost);
+        expired = srv >= f.end;
         if (expired) restoreSolarEnvironment();
       }
       if (expired) {
@@ -1347,6 +1727,9 @@ export function installRewardEffectsSystem({
     updateSolarBurnProgress,
     applyEarthquakeAimPull,
     drawKillstreakEnvironmentOverlay,
+    replayUfoVisuals,
+    clearReplayUfoVisuals,
+    localUfoDeath: () => !!rewardsSystem.ufoLocalDeath,
     handleKillstreakFx,
     updateKillstreakFx,
     clearKillstreakFx,

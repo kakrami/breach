@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.27';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.28';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.27';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.27';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.27';
+} from '../match-menu-ui.js?v=4.14.28';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.28';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.28';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.27';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.27';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.27';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.27';
+} from '../game-config.js?v=4.14.28';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.28';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.28';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.28';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -328,9 +328,12 @@ export function installOverlaysSystem({
               ? 'EQ'
               : kind === 'solarnuke'
                 ? 'NUKE'
-                : KILLSTREAK_SPECS[kind].short;
+                : kind === 'resupply'
+                  ? 'SUP'
+                  : kind === 'recon' ? 'REC' : KILLSTREAK_SPECS[kind].short;
       const x = slot.x + slot.w / 2,
         bottom = slot.y + slot.h;
+      const spent = !ready && rewardsSystem.killstreakStatus.earned.includes(kind);
       const progress = Math.min(
         1,
         (rewardsSystem.killstreakStatus.streak || 0) / KILLSTREAK_SPECS[kind].kills,
@@ -342,10 +345,10 @@ export function installOverlaysSystem({
         c.fillStyle = 'rgba(255,255,255,.16)';
         c.fillRect(x - 16, bottom - 6, 32, 2);
         c.fillStyle = tuningSystem.HUD_ACCENT;
-        c.fillRect(x - 16, bottom - 6, 32 * progress, 2);
+        c.fillRect(x - 16, bottom - 6, 32 * (spent ? 0 : progress), 2);
       }
       c.fillStyle = ready ? '#111820' : '#d2d8de';
-      c.fillText(label, x, bottom - 13, 35);
+      c.fillText(ready ? label : spent ? label + ' ✓' : label + ' ' + Math.max(0, KILLSTREAK_SPECS[kind].kills - (rewardsSystem.killstreakStatus.streak || 0)), x, bottom - 13, 40);
       if (selected) c.fillRect(x - 10, bottom - 6, 20, 2);
     });
     c.restore();
@@ -435,6 +438,7 @@ export function installOverlaysSystem({
         ...matchCanvasOptions(),
         title: spec.name,
         chosen: rewardsSystem.killstreakTargeting.chosen,
+        quickDeploy: rewardsSystem.killstreakTargeting.quickDeploy,
         enemies,
       }),
       r = layout.map,
@@ -455,16 +459,20 @@ export function installOverlaysSystem({
       tx = x + (rewardsSystem.killstreakTargeting.x / limit + 1) * 0.5 * size,
       ty = y + (rewardsSystem.killstreakTargeting.z / limit + 1) * 0.5 * size,
       scatter = (targetRadius / (limit * 2)) * size;
+    c.fillStyle = 'rgba(255,95,50,.20)';
     c.strokeStyle = '#ff6f45';
     c.lineWidth = 2.4;
     c.beginPath();
-    c.arc(tx, ty, Math.max(12, scatter), 0, Math.PI * 2);
+    c.arc(tx, ty, scatter, 0, Math.PI * 2);
+    c.fill();
     c.stroke();
     c.strokeStyle = 'rgba(255,210,180,.88)';
     c.lineWidth = 1.2;
+    c.setLineDash([4, 4]);
     c.beginPath();
-    c.arc(tx, ty, Math.max(17, scatter + 6), 0, Math.PI * 2);
+    c.arc(tx, ty, Math.max(1, scatter - 4), 0, Math.PI * 2);
     c.stroke();
+    c.setLineDash([]);
     c.beginPath();
     c.moveTo(tx - 12, ty);
     c.lineTo(tx + 12, ty);

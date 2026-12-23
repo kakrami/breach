@@ -1,8 +1,8 @@
-import { dragAim } from '../touch-layout.js?v=4.14.27';
-import { dragStick } from './stick.js?v=4.14.27';
-import { touchStick } from '../game-feel.js?v=4.14.27';
-import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.27';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.27';
+import { dragAim } from '../touch-layout.js?v=4.14.28';
+import { dragStick } from './stick.js?v=4.14.28';
+import { touchStick } from '../game-feel.js?v=4.14.28';
+import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.28';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.28';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -201,6 +201,7 @@ export function installTouchSystem({
       armCanvasAction(e, rewardsSystem.killstreakTargetRect, (point) =>
         rewardsSystem.killstreakTargetFromCanvas(point.x, point.y, {
           choose: true,
+          recapture,
         }),
       );
       return;
@@ -437,7 +438,13 @@ export function installTouchSystem({
     if (overlaysSystem.matchCanvasPointerMove(e)) return;
     const gesture = devicesSystem.gameplayPointers.move(e);
     if (!lifecycleSystem.playerMovementActive()) return;
-    if (rewardsSystem.killstreakTargeting) return;
+    if (rewardsSystem.killstreakTargeting) {
+      if (rewardsSystem.killstreakTargeting.quickDeploy && e.pointerType === 'mouse' && !e.buttons) {
+        const p = canvasPoint(e);
+        rewardsSystem.killstreakTargetFromCanvas(p.x, p.y, { choose: false });
+      }
+      return;
+    }
     const role = devicesSystem.touchRoles.get(e.pointerId);
     if (!role) return;
     const p = canvasPoint(e);

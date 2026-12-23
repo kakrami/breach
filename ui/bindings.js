@@ -1,5 +1,5 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.27';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.27';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.28';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.28';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -533,12 +533,12 @@ export function installBindingsSystem({
       if (rewardsSystem.killstreakTargeting) {
         if (e.code === 'Escape' && !e.repeat) {
           e.preventDefault();
-          rewardsSystem.closeKillstreakTargeting();
+          rewardsSystem.closeKillstreakTargeting({ recapture: true });
           return;
         }
         if (e.code === 'Enter' && !e.repeat) {
           e.preventDefault();
-          rewardsSystem.confirmKillstreakTarget();
+          rewardsSystem.confirmKillstreakTarget({ recapture: true });
           return;
         }
         const step = e.shiftKey ? 5 : 2;

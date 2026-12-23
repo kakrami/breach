@@ -1,5 +1,5 @@
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.27';
-import { durations, targets } from './benchmark.js?v=4.14.27';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.28';
+import { durations, targets } from './benchmark.js?v=4.14.28';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -21,12 +21,12 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.27';
-import { INFECTION } from './infection-rules.js?v=4.14.27';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.27';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.27';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.27';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.27';
+} from './game-config.js?v=4.14.28';
+import { INFECTION } from './infection-rules.js?v=4.14.28';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.28';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.28';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.28';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.28';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -2000,8 +2000,9 @@ export function createGameMenu({ ui, adapter, preview }) {
           left = Math.floor(full * 0.35),
           right = pad + left + gap,
           width = full - left - gap,
-          pitch = Math.min(65, (space - 24) / 3),
-          y = top + Math.max(0, (space - pitch * 3 - 24) / 2);
+          pitch = Math.min(68, (space - 24) / equipped.length),
+          choicePitch = Math.min(95, (space - 24) / Math.max(1, choices.length)),
+          y = top + Math.max(0, (space - Math.max(pitch * equipped.length, choicePitch * choices.length) - 24) / 2);
         text('EQUIPPED', pad + 6, y + 3, 11, muted, left - 8);
         text('REPLACE ' + selected.short + ' WITH', right + 6, y + 3, 11, muted, width - 8);
         equipped.forEach((id, i) => {
@@ -2034,7 +2035,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         });
         choices.forEach((id, i) => {
           const spec = KILLSTREAK_SPECS[id],
-            h = pitch * 1.5,
+            h = choicePitch,
             py = y + 22 + i * h;
           b(
             'streak-' + id,
@@ -2050,16 +2051,16 @@ export function createGameMenu({ ui, adapter, preview }) {
             { disabled: S.streakLocked, ariaLabel: 'Replace ' + selected.short + ' with ' + spec.name },
             h - 4,
           );
-          text(spec.name, right + 12, py + 8, small ? 15 : 18, T.text, width - 88, 'display');
+          text(spec.name, right + 12, py + 7, small ? 13 : 16, T.text, width - 88, 'display');
           text(spec.kills + ' kills', right + width - 65, py + 10, 12, blue, 58);
           wrap(
             spec.description,
             right + 12,
-            py + 32,
+            py + 27,
             width - 24,
-            small ? 11 : 12,
+            small ? 10 : 12,
             muted,
-            Math.floor((h - 34) / (small ? 15 : 16)),
+            Math.max(1, Math.floor((h - 31) / (small ? 13 : 15))),
           );
         });
       } else {

@@ -1,5 +1,5 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.27';
-import { RELATIONSHIP, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.27';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.28';
+import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.28';
 export function installMinimapSystem({
   widgetsSystem,
   mapsSystem,
@@ -19,8 +19,37 @@ export function installMinimapSystem({
   minimapSystem,
   lifecycleSystem,
   reticleSystem,
+  hudSystem,
+  replaysSystem,
 }) {
   minimapSystem.minimapStaticCache = null;
+  let reconPulse = null;
+  // Server-clock/session based instead of extending the ordinary per-actor
+  // shot-reveal timer. The scan therefore cannot leak into another round.
+  function reconEligible(pulse) {
+    const m = matchSystem.matchState;
+    return !!pulse && !!m?.sessionId && m.status === 'active' &&
+      pulse.session === m.sessionId && Number(pulse.wave || 0) === Number(m.wave || 0) &&
+      Number.isFinite(pulse.endsAt) && pulse.endsAt > matchSystem.serverNow() &&
+      (identitySystem.samePlayerId(pulse.ownerId, identitySystem.clientId) ||
+        (rulesSystem.currentModeSpec().teamBased && normalizeTeam(pulse.ownerTeam) === normalizeTeam(sessionSystem.myTeam)));
+  }
+  function setReconPulse(pulse, { replace = false } = {}) {
+    if (replace) reconPulse = null;
+    if (!reconEligible(pulse)) return false;
+    if (reconEligible(reconPulse) && reconPulse.endsAt >= pulse.endsAt) return false;
+    reconPulse = { ...pulse };
+    hudSystem.invalidate();
+    return true;
+  }
+  function reconRemainingMs() {
+    if (!reconEligible(reconPulse)) {
+      reconPulse = null;
+      return 0;
+    }
+    // Live recon stays out of replay presentation.
+    return replaysSystem.replayPlayback ? 0 : Math.max(0, reconPulse.endsAt - matchSystem.serverNow());
+  }
   function minimapWorldLimit(geometry = mapsSystem.worldGeometry) {
     const value = Number(geometry?.MINIMAP_LIMIT);
     return Number.isFinite(value) && value > 8
@@ -324,10 +353,12 @@ export function installMinimapSystem({
         angle: Math.atan2(dy, dx),
       };
     };
+    const reconRemaining = reconRemainingMs(), reconActive = reconRemaining > 0;
     for (const rmt of actorsSystem.remotes.values()) {
       if (rmt.hp <= 0) continue;
       if (
         !matchSystem.matchState.minimapRevealAll &&
+        !reconActive &&
         !rulesSystem.modeFriendly(rmt.team) &&
         now >= rmt.revealedUntil
       )
@@ -474,11 +505,25 @@ export function installMinimapSystem({
     }
     c.restore();
     c.save();
-    c.strokeStyle = 'rgba(255,255,255,.48)';
-    c.lineWidth = 1;
+    c.strokeStyle = reconActive ? '#74e8f6' : 'rgba(255,255,255,.48)';
+    c.lineWidth = reconActive ? 1.5 : 1;
     c.beginPath();
     c.roundRect(ix + 0.5, iy + 0.5, iw - 1, ih - 1, 7);
     c.stroke();
+    if (reconActive) {
+      const tag = `RECON ${Math.ceil(reconRemaining / 1000)}s`;
+      c.font = '900 10px system-ui';
+      const labelW = Math.min(iw - 8, c.measureText(tag).width + 12);
+      const labelX = cx - labelW / 2, labelY = iy + ih - 17;
+      c.fillStyle = 'rgba(6,20,27,.92)';
+      c.beginPath();
+      c.roundRect(labelX, labelY, labelW, 15, 4);
+      c.fill();
+      c.fillStyle = '#a5f5ff';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(tag, cx, labelY + 7.5, labelW - 4);
+    }
     c.restore();
   }
   function drawKillFeed(c, r, now) {
@@ -562,5 +607,7 @@ export function installMinimapSystem({
     renderLobbyMapPreview,
     drawMiniMap,
     drawKillFeed,
+    setReconPulse,
+    reconRemainingMs,
   });
 }

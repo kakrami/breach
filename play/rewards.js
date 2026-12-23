@@ -3,9 +3,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.27';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.27';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.27';
+} from '../game-config.js?v=4.14.28';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.28';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.28';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -38,6 +38,7 @@ export function installRewardsSystem({
   rewardsSystem.earthquakeControlSeed = 0;
   rewardsSystem.earthquakeControlStrength = 0;
   rewardsSystem.ufoLocalLift = 0;
+  rewardsSystem.ufoLocalDeath = false;
   function normalizedKillstreakList(value, { unique = false } = {}) {
     const out = [];
     for (const raw of Array.isArray(value) ? value : []) {
@@ -182,7 +183,18 @@ export function installRewardsSystem({
       x: movementSystem.position?.x || 0,
       z: movementSystem.position?.z || 0,
       chosen: false,
+      quickDeploy: id === 'asteroids',
     };
+    // Show a useful initial target along the player's current view. It is
+    // always movable until A/Enter/Deploy; no lock-and-confirm step.
+    if (rewardsSystem.killstreakTargeting.quickDeploy) {
+      const limit = minimapSystem.minimapWorldLimit(),
+        distance = Math.max(8, (Number(spec.targetRadius) || 20) * 0.75);
+      rewardsSystem.killstreakTargeting.x = graphicsSystem.THREE.MathUtils.clamp(
+        rewardsSystem.killstreakTargeting.x - Math.sin(playerSystem.yaw || 0) * distance, -limit, limit);
+      rewardsSystem.killstreakTargeting.z = graphicsSystem.THREE.MathUtils.clamp(
+        rewardsSystem.killstreakTargeting.z - Math.cos(playerSystem.yaw || 0) * distance, -limit, limit);
+    }
     rewardsSystem.killstreakTargetRect = null;
     rewardsSystem.killstreakTargetConfirmRect = null;
     rewardsSystem.killstreakTargetCancelRect = null;
@@ -199,7 +211,7 @@ export function installRewardsSystem({
   function confirmKillstreakTarget({ recapture = false } = {}) {
     if (!rewardsSystem.killstreakTargeting || !killstreakCanUse(rewardsSystem.killstreakTargeting.kind))
       return false;
-    if (!rewardsSystem.killstreakTargeting.chosen) {
+    if (!rewardsSystem.killstreakTargeting.chosen && !rewardsSystem.killstreakTargeting.quickDeploy) {
       feedbackSystem.showToast('SELECT A TARGET FIRST', {
         duration: 900,
         key: 'streak-target',
@@ -236,7 +248,7 @@ export function installRewardsSystem({
     });
     return true;
   }
-  function killstreakTargetFromCanvas(x, y, { choose = true } = {}) {
+  function killstreakTargetFromCanvas(x, y, { choose = true, recapture = false } = {}) {
     const r = rewardsSystem.killstreakTargetRect;
     if (!r || !touchSystem.pointInRect(x, y, r) || !rewardsSystem.killstreakTargeting) return false;
     const limit = minimapSystem.minimapWorldLimit();
@@ -250,16 +262,20 @@ export function installRewardsSystem({
       -limit,
       limit,
     );
-    if (choose) rewardsSystem.killstreakTargeting.chosen = true;
+    if (choose) {
+      rewardsSystem.killstreakTargeting.chosen = true;
+      if (rewardsSystem.killstreakTargeting.quickDeploy)
+        return confirmKillstreakTarget({ recapture });
+    }
     hudSystem.invalidate();
     return true;
   }
   function updateControllerKillstreakTarget(dt, pressed) {
     if (!rewardsSystem.killstreakTargeting) return false;
     const limit = minimapSystem.minimapWorldLimit(),
-      speed = Math.max(18, limit * 1.2),
+      speed = Math.max(24, limit * (rewardsSystem.killstreakTargeting.quickDeploy ? 1.8 : 1.2)),
       moving =
-        !rewardsSystem.killstreakTargeting.chosen &&
+        (rewardsSystem.killstreakTargeting.quickDeploy || !rewardsSystem.killstreakTargeting.chosen) &&
         (Math.abs(devicesSystem.gamepadFrame.moveX) > 0.08 ||
           Math.abs(devicesSystem.gamepadFrame.moveY) > 0.08);
     if (moving) {
@@ -275,7 +291,7 @@ export function installRewardsSystem({
       );
     }
     if (pressed[GAMEPAD_BUTTON.A]) {
-      if (rewardsSystem.killstreakTargeting.chosen) confirmKillstreakTarget();
+      if (rewardsSystem.killstreakTargeting.quickDeploy || rewardsSystem.killstreakTargeting.chosen) confirmKillstreakTarget();
       else {
         rewardsSystem.killstreakTargeting.chosen = true;
         feedbackSystem.showToast('TARGET LOCKED · A DEPLOY · B EDIT', {
@@ -284,7 +300,7 @@ export function installRewardsSystem({
         });
       }
     } else if (pressed[GAMEPAD_BUTTON.B]) {
-      if (rewardsSystem.killstreakTargeting.chosen) {
+      if (!rewardsSystem.killstreakTargeting.quickDeploy && rewardsSystem.killstreakTargeting.chosen) {
         rewardsSystem.killstreakTargeting.chosen = false;
         feedbackSystem.showToast('TARGET UNLOCKED', {
           duration: 700,

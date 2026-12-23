@@ -1,7 +1,7 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.27';
-import { matchResultStat } from './match-results.js?v=4.14.27';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.28';
+import { matchResultStat } from './match-results.js?v=4.14.28';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -721,7 +721,9 @@ export function drawMatchTarget(c, options = {}) {
     size: 14,
     width: l.wide ? r.w - 32 : Math.max(0, (r.w - 32) / 3),
   });
-  const hint = options.controller
+  const hint = options.quickDeploy
+    ? options.controller ? 'LEFT STICK TO AIM' : options.touch ? 'TAP MAP TO DEPLOY' : 'CLICK MAP TO DEPLOY'
+    : options.controller
     ? options.chosen
       ? 'TARGET LOCKED'
       : 'LEFT STICK TO AIM'
@@ -733,12 +735,12 @@ export function drawMatchTarget(c, options = {}) {
     fill: C.muted,
     width: r.w - 32,
   });
-  button(c, l.cancel, options.controller ? (options.chosen ? 'B  EDIT' : 'B  CANCEL') : 'CANCEL', {
+  button(c, l.cancel, options.controller ? (options.chosen && !options.quickDeploy ? 'B  EDIT' : 'B  CANCEL') : 'CANCEL', {
     active: options.focusId === 'cancel',
   });
-  button(c, l.confirm, options.controller ? (options.chosen ? 'A  DEPLOY' : 'A  SELECT') : 'DEPLOY', {
+  button(c, l.confirm, options.controller ? (options.chosen || options.quickDeploy ? 'A  DEPLOY' : 'A  SELECT') : 'DEPLOY', {
     primary: true,
-    disabled: !options.chosen && !options.controller,
+    disabled: !options.chosen && !options.controller && !options.quickDeploy,
     active: options.focusId === 'confirm',
   });
   c.restore();

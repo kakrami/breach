@@ -1,5 +1,5 @@
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.27';
-import { recoil } from '../carry.js?v=4.14.27';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.28';
+import { recoil } from '../carry.js?v=4.14.28';
 import {
   resolveWeaponRules,
   REPLAY_PRE_MS,
@@ -9,14 +9,14 @@ import {
   REPLAY_FINAL_SLOW_RATE,
   WEAPON_SPECS,
   CROUCH_HEIGHT,
-} from '../game-config.js?v=4.14.27';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.27';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.27';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.27';
-import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.14.27';
-import { actorScale } from '../actor-rules.js?v=4.14.27';
-import { normalizeTeam } from '../team-model.js?v=4.14.27';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.27';
+} from '../game-config.js?v=4.14.28';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.28';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.28';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.28';
+import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.14.28';
+import { actorScale } from '../actor-rules.js?v=4.14.28';
+import { normalizeTeam } from '../team-model.js?v=4.14.28';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.28';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {
@@ -171,6 +171,7 @@ export function installReplaysSystem({
       yaw: Number(playerSystem.yaw) || 0,
       pitch: Number(playerSystem.pitch) || 0,
       dead: playerSystem.hp <= 0,
+      ufoDeath: playerSystem.hp <= 0 && !!rewardEffectsSystem.localUfoDeath?.(),
       weapon: WEAPON_SPECS[playerSystem.currentWeapon] ? playerSystem.currentWeapon : 'pistol',
       ads: !!opticsSystem.adsWanted,
       aimBlend: opticsSystem.adsBlend,
@@ -210,6 +211,7 @@ export function installReplaysSystem({
         ? Number(r.renderPitch)
         : (r.snapshots.at(-1)?.pitch ?? 0),
       dead: r.hp <= 0,
+      ufoDeath: r.hp <= 0 && !!r.ufoDeath,
       weapon: WEAPON_SPECS[r.weapon] ? r.weapon : 'pistol',
       ads: !!r.ads,
       crouched: !!r.crouched,
@@ -475,7 +477,16 @@ export function installReplaysSystem({
     const deathAt = replayDeathAt(replay.lifeEvents.get(actor.id), replay.playAt, actor.dead);
     actor.dead = deathAt !== null;
     const elapsed = actor.dead ? (replay.playAt - deathAt) / 1000 : 0;
-    avatarsSystem.applyDeathPose(r, actor.dead, elapsed, 0);
+    const lifeEvent = replay.lifeEvents.get(String(actor.id))?.find(e=>e.at===deathAt),
+      captured = actor.dead && (lifeEvent ? lifeEvent.weapon==='ufo' : !!actor.ufoDeath);
+    r.group.visible = !cameraActor && !captured;
+    avatarsSystem.applyDeathPose(r, actor.dead && !captured, elapsed, 0);
+    const ufo = [...(replay.ufoVisuals?.values() || [])].find(f=>f.targetId===String(actor.id));
+    if (ufo && !actor.dead && replay.playAt < (ufo.resolvedAt || ufo.killAt)) {
+      r.group.position.set(ufo.targetX,ufo.targetY+(ufo.lift||0),ufo.targetZ);
+      r.model.rotation.z=0;
+      r.model.rotation.x=0;
+    }
     r.model.scale.y = actorScale(r);
     const view = r.weaponViews[actor.weapon];
     const pose = view ? replayWeaponPose(actor) : null;
@@ -523,9 +534,10 @@ export function installReplaysSystem({
   function restoreRemoteAfterReplay(r) {
     if (!r?.group) return;
     r.drive = null;
-    r.group.visible = true;
+    r.group.visible = !(r.hp <= 0 && r.ufoDeath);
     actorsSystem.restoreRemotePose(r);
-    avatarsSystem.applyDeathPose(r, r.hp <= 0, 0, r.hp <= 0 ? 1 : 0);
+    const normalDeath = r.hp <= 0 && !r.ufoDeath;
+    avatarsSystem.applyDeathPose(r, normalDeath, 0, normalDeath ? 1 : 0);
     r.model.scale.y = actorScale(r);
     avatarsSystem.syncRemoteBodyVisual(r, performance.now());
     effectsSystem.syncRemoteWeapon(r);
@@ -669,7 +681,8 @@ export function installReplaysSystem({
     graphicsSystem.camera.fov = opticsSystem.baseFov;
     graphicsSystem.camera.updateProjectionMatrix();
     const events = replaysSystem.replayEvents
-      .filter((event) => event.at >= timing.clipStartAt && event.at <= timing.clipEndAt)
+      .filter(event => event.at <= timing.clipEndAt && (event.at >= timing.clipStartAt ||
+        (event.type==='ufoVisual' && event.phase==='ufoAbduct' && event.killAt+1450>=timing.clipStartAt)))
       .sort((a, b) => a.at - b.at)
       .map((event) => ({
         ...event,
@@ -685,6 +698,8 @@ export function installReplaysSystem({
     replaysSystem.replayPlayback = {
       ...descriptor,
       lifeEvents,
+      ufoEvents:events.filter(e=>e.type==='ufoVisual'),
+      ufoVisuals:new Map(),
       ...timing,
       frames,
       events,
@@ -820,6 +835,7 @@ export function installReplaysSystem({
     const liveDt = Math.min(0.1, Math.max(0, Number(dt) || 0));
     effectsSystem.updateRocketTrailPuffs(liveDt);
     effectsSystem.updateSceneWeather(liveDt, rate);
+    replay.ufoVisuals=rewardEffectsSystem.replayUfoVisuals(replay.ufoEvents,playAt,replay.ufoVisuals);
     const actors = replayActorsAt(playAt),
       killer = actors.get(replay.killerId);
     if (!killer) {
@@ -957,6 +973,7 @@ export function installReplaysSystem({
     for (const [marker, visible] of replay.saved.markerVisibility || [])
       if (marker?.sprite) marker.sprite.visible = visible;
     clearReplayTransientFx();
+    rewardEffectsSystem.clearReplayUfoVisuals(replay.ufoVisuals);
     effectsSystem.restoreLiveTransientPresentation();
     applyReplayEnvironment(replay.saved.liveEnvironment);
     for (const fx of effectsSystem.killstreakFx) {

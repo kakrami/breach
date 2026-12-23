@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.27';
+import { mergeRoomResult } from '../match-results.js?v=4.14.28';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -9,10 +9,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.27';
-import { teamLabel } from '../team-model.js?v=4.14.27';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.27';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.27';
+} from '../game-config.js?v=4.14.28';
+import { teamLabel } from '../team-model.js?v=4.14.28';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.28';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.28';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -51,6 +51,7 @@ export function createLobbyPackets({
   modelsSystem,
   navigationSystem,
   equipmentSystem,
+  minimapSystem,
 }) {
   return {
     welcome(m) {
@@ -106,6 +107,7 @@ export function createLobbyPackets({
         source: 'welcome',
         refresh: false,
       });
+      minimapSystem.setReconPulse(m.reconPulse, { replace: true });
       sessionSystem.godMode = !!m.self.godMode;
       playerSystem.verticalVelocity = Number.isFinite(Number(m.self.verticalVelocity))
         ? Number(m.self.verticalVelocity)

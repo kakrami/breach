@@ -1,6 +1,6 @@
-import { markerShape } from '../game-feel.js?v=4.14.27';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.27';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.27';
+import { markerShape } from '../game-feel.js?v=4.14.28';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.28';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.28';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,

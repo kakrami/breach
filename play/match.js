@@ -1,4 +1,4 @@
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.27';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.28';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -8,16 +8,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.27';
-import { teamLabel } from '../team-model.js?v=4.14.27';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.27';
+} from '../game-config.js?v=4.14.28';
+import { teamLabel } from '../team-model.js?v=4.14.28';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.28';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.27';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.27';
+} from '../gameplay-phase.js?v=4.14.28';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.28';
 export function installMatchSystem({
   replaysSystem,
   widgetsSystem,
@@ -301,6 +301,7 @@ export function installMatchSystem({
     playerSystem.lastShotVisualAt = 0;
     combatSystem.battleRifleCycleStartedAt = 0;
     playerSystem.wastedUntil = 0;
+    rewardsSystem.ufoLocalDeath = false;
     opticsSystem.lastWastedBy = '';
     opticsSystem.lastWastedWeapon = '';
     opticsSystem.lastWastedHeadshot = false;
@@ -425,6 +426,8 @@ export function installMatchSystem({
     if (targetRemote) {
       targetRemote.hp = m.hp;
       if (m.wasted) {
+        targetRemote.ufoDeath = m.weapon === 'ufo';
+        targetRemote.group.visible = !targetRemote.ufoDeath;
         targetRemote.traversal = null;
         targetRemote.ladder = null;
       }
@@ -460,13 +463,17 @@ export function installMatchSystem({
         }
       }
       playerSystem.syncLocalStatus();
-      if (m.wasted) enterLocalDeath(m);
+      if (m.wasted) {
+        rewardsSystem.ufoLocalDeath = m.weapon === 'ufo';
+        rewardsSystem.killstreakControlUntil = 0;
+        enterLocalDeath(m);
+      }
     }
     feedbackSystem.presentHit(m, { targetRemote, blocked, shieldBroken });
   }
   function handleKill(m) {
     if (!m?.attacker || !m?.victim) return;
-    replaysSystem.recordReplayEvent({ type: 'death', actorId: m.victim.id, at: m.at ?? serverNow() });
+    replaysSystem.recordReplayEvent({ type: 'death', actorId: m.victim.id, weapon: m.weapon, at: m.at ?? serverNow() });
     const update = (p) => {
       if (!p) return;
       if (p.id === identitySystem.clientId) {
@@ -540,6 +547,9 @@ export function installMatchSystem({
     if (!player?.id) return;
     const selfRespawn = player.id === identitySystem.clientId;
     if (selfRespawn) {
+      rewardsSystem.ufoLocalDeath = Number(player.hp) <= 0 && !!player.ufoDeath;
+      rewardsSystem.ufoLocalLift = 0;
+      rewardsSystem.killstreakControlUntil = 0;
       if (replaysSystem.replayPending?.kind === 'killcam') replaysSystem.replayPending = null;
       if (replaysSystem.replayPlayback?.kind === 'killcam')
         replaysSystem.stopReplayPlayback({

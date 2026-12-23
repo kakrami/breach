@@ -1,9 +1,9 @@
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.27';
-import { movementClock } from '../character-motion.js?v=4.14.27';
-import { advanceDrive } from '../locomotion.js?v=4.14.27';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.27';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.27';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.27';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.28';
+import { movementClock } from '../character-motion.js?v=4.14.28';
+import { advanceDrive } from '../locomotion.js?v=4.14.28';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.28';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.28';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.28';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -318,7 +318,7 @@ export function installLoopSystem({
     combatSystem.updateAimRecoil(dt);
     opticsSystem.updateSniperBreathing(dt, now);
     const deathP =
-        playerSystem.hp <= 0
+        playerSystem.hp <= 0 && !rewardsSystem.ufoLocalDeath
           ? graphicsSystem.THREE.MathUtils.clamp((now - (soundSystem.deathAnimStartedAt || now)) / 700, 0, 1)
           : 0,
       deathEase = deathP * deathP * (3 - 2 * deathP),

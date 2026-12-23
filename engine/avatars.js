@@ -1,17 +1,17 @@
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.27';
-import { syncFlash } from '../muzzle.js?v=4.14.27';
-import { recoil } from '../carry.js?v=4.14.27';
-import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.27';
-import { advanceDrive } from '../locomotion.js?v=4.14.27';
-import { poseOperator } from '../operator.js?v=4.14.27';
-import { gaitStep } from '../game-feel.js?v=4.14.27';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.27';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.27';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.27';
-import { actorScale } from '../actor-rules.js?v=4.14.27';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.27';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.27';
-import { traversalPose } from '../movement-model.js?v=4.14.27';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.28';
+import { syncFlash } from '../muzzle.js?v=4.14.28';
+import { recoil } from '../carry.js?v=4.14.28';
+import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.28';
+import { advanceDrive } from '../locomotion.js?v=4.14.28';
+import { poseOperator } from '../operator.js?v=4.14.28';
+import { gaitStep } from '../game-feel.js?v=4.14.28';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.28';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.28';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.28';
+import { actorScale } from '../actor-rules.js?v=4.14.28';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.28';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.28';
+import { traversalPose } from '../movement-model.js?v=4.14.28';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,
@@ -204,7 +204,10 @@ export function installAvatarsSystem({
       const dead = r.hp <= 0;
       if (dead || traversing || laddering) r.drive = null;
       if (dead && r.bossView) r.bossView.tell.visible = false;
-      applyDeathPose(r, dead, dt);
+      // A confirmed capture has no ground corpse. A new living snapshot
+      // resets visibility; unrelated deaths retain their normal pose.
+      r.group.visible = !(dead && r.ufoDeath);
+      applyDeathPose(r, dead && !r.ufoDeath, dt);
       updateRemoteNameTagPresentation(r);
       if (!dead) {
         r.crouchBlend = playerSystem.expFollow(r.crouchBlend || 0, r.crouched ? 1 : 0, 13, dt);

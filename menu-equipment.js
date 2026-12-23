@@ -123,7 +123,21 @@ export function streakModel(G, id) {
     group.add(mesh);
     return mesh;
   };
-  if (id === 'ufo') {
+  if (id === 'recon') {
+    const base = add(new G.CylinderGeometry(0.24, 0.5, 0.13, 16), dark, 0, -0.42);
+    add(new G.CylinderGeometry(0.085, 0.13, 0.62, 10), metal, 0, -0.1);
+    const dish = add(new G.SphereGeometry(0.72, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.31), metal, 0, 0.22);
+    dish.rotation.x = Math.PI * 0.82;
+    const rim = add(new G.TorusGeometry(0.62, 0.025, 8, 40), glow, 0, 0.2);
+    rim.rotation.x = -0.64;
+    add(new G.SphereGeometry(0.065, 12, 8), glow, 0, 0.52, 0.33);
+  } else if (id === 'resupply') {
+    add(new G.BoxGeometry(1.35, 0.72, 0.85), dark, 0, -0.04);
+    add(new G.BoxGeometry(1.4, 0.09, 0.9), metal, 0, 0.36);
+    for (const x of [-0.46, 0.46]) add(new G.BoxGeometry(0.09, 0.78, 0.91), metal, x, -0.04);
+    add(new G.BoxGeometry(0.45, 0.09, 0.028), glow, 0, -0.04, 0.445);
+    add(new G.BoxGeometry(0.09, 0.45, 0.028), glow, 0, -0.04, 0.445);
+  } else if (id === 'ufo') {
     const disc = add(new G.SphereGeometry(1, 24, 12), metal);
     disc.scale.set(1, 0.16, 1);
     const dome = add(new G.SphereGeometry(0.45, 20, 12), dark, 0, 0.17);
