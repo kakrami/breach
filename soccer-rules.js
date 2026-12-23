@@ -1,4 +1,4 @@
-import {actorScale} from './actor-rules.js?v=4.14.52';
+import {actorScale} from './actor-rules.js?v=4.14.53';
 // Breach's fictional arcade ball. Both styles are mutually exclusive.
 export const SOCCER_STYLES=Object.freeze({
   messiFoot:Object.freeze({range:24,speed:25,recovery:1900,corner:2.3,lockAngle:23,breakCover:false}),

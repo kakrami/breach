@@ -1,4 +1,4 @@
-import { armoryStatRows } from '../armory-stats.js?v=4.14.52';
+import { armoryStatRows } from '../armory-stats.js?v=4.14.53';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
@@ -24,10 +24,10 @@ import {
   normalizeLoadoutClasses,
   loadoutClassById,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.52';
-import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.52';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.52';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.52';
+} from '../game-config.js?v=4.14.53';
+import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.53';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.53';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.53';
 export function installLoadoutSystem({
   replaysSystem,
   widgetsSystem,

@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.52';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.52';
-import { durations, targets } from './benchmark.js?v=4.14.52';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.53';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.53';
+import { durations, targets } from './benchmark.js?v=4.14.53';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -26,13 +26,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.52';
-import { INFECTION } from './infection-rules.js?v=4.14.52';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.52';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.52';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.52';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.52';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.52';
+} from './game-config.js?v=4.14.53';
+import { INFECTION } from './infection-rules.js?v=4.14.53';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.53';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.53';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.53';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.53';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.53';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -77,6 +77,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     matchPages: {},
     streakSlot: 0,
     railOffsets: {},
+    railSelections: {},
     mapOffsets: {},
     hostPage: 0,
     pending: null,
@@ -615,6 +616,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     adapter.class(id);
     state.fromClasses = true;
     state.railOffsets = {};
+    state.railSelections = {};
     editSection(state.lastEdit);
   }
   function previewTools(kind, x, y, w) {
@@ -715,9 +717,8 @@ export function createGameMenu({ ui, adapter, preview }) {
   function stockLabel(w, slot) {
     return slot === 'display' ? 'STANDARD' : slot === 'optic' ? 'IRON SIGHTS' : ['muzzle', 'underbarrel'].includes(slot) ? 'NONE' : 'FACTORY';
   }
-  function selectionRail(key, items, selected, x, y, w, h, drawItem, limitCols = 0) {
-    const gap = limitCols ? 6 : 7,
-      columns = limitCols || Math.min(w < 445 ? 2 : 3, Math.max(1, items.length)),
+  function selectionRail(key, items, selected, x, y, w, h, drawItem, limitCols = 0, { gap = limitCols ? 6 : 7, showProgress = !limitCols } = {}) {
+    const columns = limitCols || Math.min(w < 445 ? 2 : 3, Math.max(1, items.length)),
       cardW = (w - gap * (columns - 1)) / columns,
       pitch = cardW + gap,
       max = Math.max(0, items.length * pitch - gap - w);
@@ -728,8 +729,18 @@ export function createGameMenu({ ui, adapter, preview }) {
       );
       state.railOffsets[key] = clamp((i - 1) * pitch, 0, max);
     }
+    // A new selection must be visible, but browsing the rail must not snap back
+    // to the selected item on every redraw.
+    const i = Math.max(0, items.findIndex(item => item.id === selected));
+    if (state.railSelections[key] !== selected) {
+      let current = state.railOffsets[key];
+      if (i * pitch < current) current = i * pitch;
+      if (i * pitch + cardW > current + w) current = i * pitch + cardW - w;
+      state.railOffsets[key] = current;
+      state.railSelections[key] = selected;
+    }
     const offset = (state.railOffsets[key] = clamp(state.railOffsets[key], 0, max));
-    railInfo = { key, items, pitch, max, x, y, w, h, nodes: [] };
+    railInfo = { key, items, pitch, cardW, max, x, y, w, h, nodes: [] };
     const clipBefore = localClip;
     localClip = r(x, y, w, h);
     ctx.save();
@@ -745,12 +756,15 @@ export function createGameMenu({ ui, adapter, preview }) {
       if (!n._railBound) {
         let drag = null;
         n.addEventListener('pointerdown', (e) => {
-          drag = { x: e.clientX, offset: state.railOffsets[n._rail.key] || 0, moved: false };
+          drag = { x: e.clientX, y: e.clientY, offset: state.railOffsets[n._rail.key] || 0, moved: false, axis: null };
         });
         n.addEventListener('pointermove', (e) => {
           if (!drag) return;
           const d = (e.clientX - drag.x) / scale;
-          if (Math.abs(e.clientX - drag.x) > 7) {
+          const dy = e.clientY - drag.y;
+          if (!drag.axis && Math.hypot(e.clientX - drag.x, dy) > 7)
+            drag.axis = Math.abs(e.clientX - drag.x) >= Math.abs(dy) ? 'x' : 'y';
+          if (drag.axis === 'x') {
             drag.moved = true;
             state.railOffsets[n._rail.key] = clamp(drag.offset - d, 0, n._rail.max);
             revision++;
@@ -762,11 +776,10 @@ export function createGameMenu({ ui, adapter, preview }) {
             e.preventDefault();
             {
               const a = n._rail;
-              state.railOffsets[a.key] = clamp(
-                Math.round(state.railOffsets[a.key] / a.pitch) * a.pitch,
-                0,
-                a.max,
-              );
+              let next = Math.round(state.railOffsets[a.key] / a.pitch) * a.pitch;
+              if (Math.abs(next - drag.offset) < 1)
+                next = drag.offset + (e.clientX < drag.x ? a.pitch : -a.pitch);
+              state.railOffsets[a.key] = clamp(next, 0, a.max);
               revision++;
             }
           }
@@ -777,7 +790,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         });
         n.addEventListener('wheel', (e) => {
           state.railOffsets[n._rail.key] = clamp(
-            (state.railOffsets[n._rail.key] || 0) + (Math.sign(e.deltaX || e.deltaY) * n._rail.pitch) / scale,
+            (state.railOffsets[n._rail.key] || 0) + (Math.sign(e.deltaX || e.deltaY) * n._rail.pitch),
             0,
             n._rail.max,
           );
@@ -789,7 +802,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     });
     ctx.restore();
     localClip = clipBefore;
-    if (max > 0 && !limitCols) {
+    if (max > 0 && showProgress) {
       const width = (w * w) / (w + max);
       box(x, y + h + 3, w, 2, T.line);
       box(x + (offset / (w + max)) * w, y + h + 3, width, 2, T.accent);
@@ -834,7 +847,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (!dx || dy || !info || a?.key !== info.key || !visible()) return false;
     const i = clamp(a.i + Math.sign(dx), 0, info.nodes.length - 1),
       left = i * info.pitch,
-      right = left + info.pitch - 7;
+      right = left + info.cardW;
     let offset = state.railOffsets[info.key] || 0;
     if (left < offset) offset = left;
     if (right > offset + info.w) offset = right - info.w;
@@ -1328,41 +1341,6 @@ export function createGameMenu({ ui, adapter, preview }) {
       text(sub, x + 11, y + h / 2 + 3, small ? 11 : 12, muted, w - 20);
     }
     const inset = small ? 16 : Math.min(40, W * 0.035);
-    function strip(key, items, selected, x, y, w, h, paint) {
-      const maxCols = Math.max(2, Math.floor(w / 118)),
-        arrows = items.length > maxCols;
-      const room = w - (arrows ? 104 : 0),
-        cols = Math.min(items.length, Math.max(2, Math.floor(room / 112)));
-      const gap = 6,
-        pitch = (room + gap) / cols,
-        limit = Math.max(0, (items.length - cols) * pitch);
-      const railKey = key + '@' + Math.round(w);
-      if (state.railOffsets[railKey] === undefined) {
-        const i = items.findIndex((item) => item.id === selected);
-        state.railOffsets[railKey] = clamp(Math.floor(Math.max(i, 0) / cols) * cols * pitch, 0, limit);
-      }
-      if (arrows)
-        for (const dir of [-1, 1]) {
-          const offset = state.railOffsets[railKey];
-          b(
-            'step-' + key + dir,
-            dir === 1 ? '›' : '‹',
-            dir === 1 ? x + w - 48 : x,
-            y,
-            48,
-            () => {
-              state.railOffsets[railKey] = clamp(offset + dir * cols * pitch, 0, limit);
-            },
-            {
-              size: 23,
-              disabled: dir === 1 ? offset >= limit - 0.1 : offset < 0.1,
-              ariaLabel: dir === 1 ? 'More choices' : 'Previous choices',
-            },
-            h,
-          );
-        }
-      selectionRail(railKey, items, selected, x + (arrows ? 52 : 0), y, room, h, paint, cols);
-    }
     function glyph(...args) {
       menuGlyph(ctx, ...args);
     }
@@ -2315,39 +2293,17 @@ export function createGameMenu({ ui, adapter, preview }) {
             48,
             () => select(d),
           );
-        const maxTabs = Math.max(2, Math.floor(sw / 78));
-        const tabKey = 'arm-tabs-' + slot + '-' + maxTabs;
-        let startTab = offsets.get(tabKey);
-        if (startTab === undefined) startTab = Math.floor(Math.max(0, idx) / maxTabs) * maxTabs;
-        if (idx < startTab) startTab = idx;
-        if (idx >= startTab + maxTabs) startTab = idx - maxTabs + 1;
-        startTab = clamp(startTab, 0, Math.max(0, ids.length - maxTabs));
-        offsets.set(tabKey, startTab);
-        const visibleIds = ids.slice(startTab, startTab + maxTabs);
-        const gap = sw / Math.min(maxTabs, ids.length);
+        const maxTabs = Math.min(ids.length, Math.max(2, Math.floor(sw / 78)));
         const specs = slot==='melee'?MELEE_SPECS:gear ? EQUIPMENT_SPECS : WEAPON_SPECS;
-        visibleIds.forEach((k, j) => {
-          const i = startTab + j, x = pad + j * gap;
-          const selected = k === id;
-          b(
-            'item-' + k,
-            specs[k].short || specs[k].name,
-            x,
-            end - 48,
-            gap,
-            () => {
-              if (!selected) select(i - idx);
-            },
-            {
-              size: small ? 11 : 13,
-              active: selected,
-              quiet: !selected,
-              tab: true,
-              ariaLabel: specs[k].name,
-            },
-          );
-          if (selected) box(x + 3, end - 3, gap - 6, 3, accent);
-        });
+        selectionRail('arm-tabs-' + slot + '-' + maxTabs, ids.map(id => ({id})), id,
+          pad, end - 48, sw, 48, ({id:k}, x, y, w, h) => {
+            const selected = k === id;
+            const n = b('item-' + k, specs[k].short || specs[k].name, x, y, w,
+              () => { if (!selected) select(ids.indexOf(k) - idx); },
+              { size: small ? 11 : 13, active: selected, quiet: !selected, tab: true, ariaLabel: specs[k].name }, h);
+            if (selected) box(x + 3, y + h - 3, w - 6, 3, accent);
+            return n;
+          }, maxTabs, { gap: 0, showProgress: true });
         // Snap projected anchors apart only where touch targets would collide.
         const fallback = {
           foot: [0.50,0.48],
