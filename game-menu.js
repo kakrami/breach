@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.51';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.51';
-import { durations, targets } from './benchmark.js?v=4.14.51';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.52';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.52';
+import { durations, targets } from './benchmark.js?v=4.14.52';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -26,13 +26,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.51';
-import { INFECTION } from './infection-rules.js?v=4.14.51';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.51';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.51';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.51';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.51';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.51';
+} from './game-config.js?v=4.14.52';
+import { INFECTION } from './infection-rules.js?v=4.14.52';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.52';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.52';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.52';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.52';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.52';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -2250,7 +2250,7 @@ export function createGameMenu({ ui, adapter, preview }) {
               y,
               cw - 4,
               () => {
-                adapter.equip({ [slot + 'Attachments']: atts });
+                adapter.equip({ [slot + 'Attachments']: part==='foot'&&on?{...atts,foot:''}:atts });
                 state.drawer = '';
               },
               { active: on, ariaLabel: item.description ? item.name + ', ' + item.description : item.name },
@@ -2279,14 +2279,12 @@ export function createGameMenu({ ui, adapter, preview }) {
           return;
         }
         const titleSize = small ? 24 : 33;
-        const soccerFoot = id==='soccerBall' && !state.inspect;
         const displayAvailable = parts.includes('display') && !state.inspect;
-        const titleRight = state.inspect ? 165 : (displayAvailable||soccerFoot) ? 154 : 68;
+        const titleRight = state.inspect ? 165 : displayAvailable ? 154 : 68;
         text(S.className.toUpperCase(), pad + 10, top + 2, 10, accent, sw - titleRight);
         text(name, pad + 9, top + 15, titleSize, T.text, sw - titleRight, 'display', 700);
         if (state.inspect) previewTools(kind, pad + sw - 152, top, 152);
         else command('inspect', '', 'search', pad + sw - 48, top, 48, inspect);
-        if(soccerFoot)b('part-foot',a.foot==='cristianoFoot'?'7 · RIGHT':'10 · LEFT',pad+sw-132,top,80,()=>state.drawer='foot',{active:true,ariaLabel:'Choose soccer kicking foot',size:11});
         if (displayAvailable)
           b('part-display', 'HUD', pad + sw - 104, top, 52, () => (state.drawer = 'display'), { active: !!a.display, ariaLabel: 'HUD display' });
         const px = pad + 48,
@@ -2352,7 +2350,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         });
         // Snap projected anchors apart only where touch targets would collide.
         const fallback = {
-          foot: [0.70,0.57],
+          foot: [0.50,0.48],
           stock: [0.12, 0.57],
           optic: [0.43, 0.23],
           magazine: [0.46, 0.77],
@@ -2368,7 +2366,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         }));
         function project(snap) {
           const pins = [];
-          for (const part of parts.filter((slot) => slot !== 'display' && slot!=='foot')) {
+          for (const part of parts.filter((slot) => slot !== 'display')) {
             const [u, v] = fallback[part],
               point = anchors[part] || { x: px + pw * u, y: py + ph * v };
             const candidates = snap

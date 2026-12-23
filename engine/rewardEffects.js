@@ -1,7 +1,7 @@
-import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.51';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.51';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.51';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.51';
+import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.52';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.52';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.52';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.52';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,

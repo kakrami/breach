@@ -1,15 +1,15 @@
-import { meleePose } from '../melee-presentation.js?v=4.14.51';
-import { buildMeleeModel } from '../melee-model.js?v=4.14.51';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.51';
-import { fadeFlash } from '../muzzle.js?v=4.14.51';
-import { reloadPose } from '../carry.js?v=4.14.51';
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.51';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.51';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.51';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.51';
-import { INFECTION } from '../infection-rules.js?v=4.14.51';
-import { weaponFamily, WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.51';
-import { traversalPose } from '../movement-model.js?v=4.14.51';
+import { meleePose } from '../melee-presentation.js?v=4.14.52';
+import { buildMeleeModel } from '../melee-model.js?v=4.14.52';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.52';
+import { fadeFlash } from '../muzzle.js?v=4.14.52';
+import { reloadPose } from '../carry.js?v=4.14.52';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.52';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.52';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.52';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.52';
+import { INFECTION } from '../infection-rules.js?v=4.14.52';
+import { weaponFamily, WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.52';
+import { traversalPose } from '../movement-model.js?v=4.14.52';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,
@@ -679,7 +679,7 @@ export function installViewSystem({
       soccer.group.rotation.set(.02,0,0);
       soccer.ball.position.set(0,-.08,-.34);
       const age=now-(playerSystem.lastShotVisualAt||-10000),p=age<500?Math.sin(Math.PI*Math.max(0,age)/500):0;
-      for(const leg of Object.values(soccer.legs)){leg.rotation.x=-1.0-p*1.15;leg.position.y=-.62+p*.35;leg.position.z=.15-p*.50;}
+      for(const [id,leg] of Object.entries(soccer.legs)){leg.position.x=id==='cristianoFoot'?.20:-.20;leg.rotation.x=-1.0-p*1.15;leg.position.y=-.62+p*.35;leg.position.z=.15-p*.50;}
     }
     const traversalViewActive = !!traversePoseNow;
     const traversalGunHidden = traversalViewActive && traverseCurve > .94;

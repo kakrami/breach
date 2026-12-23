@@ -1,4 +1,4 @@
-import { normalizeWeaponAttachments } from '../game-config.js?v=4.14.51';
+import { normalizeWeaponAttachments } from '../game-config.js?v=4.14.52';
 export function installPreviewSystem({
   widgetsSystem,
   graphicsSystem,
@@ -75,7 +75,7 @@ export function installPreviewSystem({
       opticId = String(normalized.optic || ''),
       optic = opticId ? visuals[opticId] : null,
       opticAim = optic?.userData?.aimPoint;
-    if(weapon==='soccerBall')return {foot:loadoutPreviewNodePoint(source,visuals[normalized.foot])};
+    if(weapon==='soccerBall')return {foot:loadoutPreviewNodePoint(source,visuals[normalized.foot||'plain'])};
     points.optic =
       loadoutPreviewNodePoint(source, opticAim || optic) ||
       (() => {
