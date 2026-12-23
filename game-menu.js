@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.38';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.38';
-import { durations, targets } from './benchmark.js?v=4.14.38';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.39';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.39';
+import { durations, targets } from './benchmark.js?v=4.14.39';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -25,12 +25,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.38';
-import { INFECTION } from './infection-rules.js?v=4.14.38';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.38';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.38';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.38';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.38';
+} from './game-config.js?v=4.14.39';
+import { INFECTION } from './infection-rules.js?v=4.14.39';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.39';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.39';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.39';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.39';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.39';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -402,7 +403,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     let page;
     if (state.pending)
       page =
-        state.pending.kind === 'weapons' ? 'picker' : state.pending.kind === 'lobby-choice' ? 'lobby-choice' : state.pending.kind === 'scope' ? 'scope' : 'confirm';
+        state.pending.kind === 'weapons' ? 'picker' : ['lobby-choice','lobby-range'].includes(state.pending.kind) ? state.pending.kind : state.pending.kind === 'scope' ? 'scope' : 'confirm';
     else if (state.resultsOpen) page = 'results';
     else if (screen.id === 'settingsPanel') page = state.hud ? 'hud' : 'settings-' + state.settings;
     else if (screen.id === 'adminPanel') page = S.rosterOnly ? 'roster' : state.hostSection;
@@ -448,6 +449,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       confirm: 'confirm-stay',
       picker: 'host-weapon-' + state.weapon,
       'lobby-choice': 'choice-' + state.pending?.selected,
+      'lobby-range': 'slider-lobby-range',
       match: 'mode-' + S.mode,
       map: state.maps === 'mine' ? 'maps-mine' : 'map-' + S.map,
       Bots: 'skill-' + S.botConfig?.difficulty,
@@ -457,9 +459,9 @@ export function createGameMenu({ ui, adapter, preview }) {
       Players: 'godMode-' + S.selfId,
     };
     return {
-      scope: screen.id + ':' + page + (page === 'settings-Controls' ? '-' + state.device : '') + (page==='lobby-choice'?':'+state.pending.title:''),
+      scope: screen.id + ':' + page + (page === 'settings-Controls' ? '-' + state.device : '') + (page.startsWith('lobby-')?':'+state.pending.title:''),
       preferred: preferred[page],
-      modal: ['confirm','picker','scope','lobby-choice'].includes(page),
+      modal: ['confirm','picker','scope','lobby-choice','lobby-range'].includes(page),
     };
   }
   function botOptions() {
@@ -1192,7 +1194,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       pitch = clamp(space / 5, 48, 60),
       choiceWidth = Math.max(212, Math.min(345, Math.round(full * 0.4))),
       choicePitch = Math.min(78, space / 3),
-      choiceY = top + (space - 3 * choicePitch) / 2;
+      choiceY = top;
     function backdrop() {
       const map = S.map && S.map !== 'custom-map' ? S.map : 'highlands';
       img('world-' + map + '.jpg', 0, 0, W, H, true, 0.45);
@@ -1930,6 +1932,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       if(note) text(note,margin,fy-15,10,S.spawnProblem?T.red:accent,totalW);
       const options=(title,selected,items,apply)=>()=>{state.pending={
         kind:'lobby-choice',title,selected,items,apply};};
+      const range=(title,key,min,max,step,unit)=>()=>{state.pending={
+        kind:'lobby-range',title,key,min,max,step,unit,value:S.rules[key]};};
       const modeOptions=['tdm','ffa','infection','zombies','moon','sandbox'].map(id=>{const m=GAME_MODES[id];return [id,m.name,m.short];});
       const difficulty=['easy','normal','hard','elite'];
       const mapsEnabled=S.mode!=='moon';
@@ -1944,17 +1948,15 @@ export function createGameMenu({ ui, adapter, preview }) {
       setup('tab-match','MODE',cw<170?spec.short:spec.name,0,S.host?options('Game mode',S.mode,modeOptions,adapter.mode):null);
       setup('tab-map',mapsEnabled?'MAP':'FIXED MAP',S.mapName,1,S.host&&mapsEnabled?()=>go('map'):null);
       if(limited){
-        setup('scoreLimit','SCORE LIMIT',S.rules.scoreLimit+' kills',2,S.host?options('Score limit',S.rules.scoreLimit,
-          Array.from({length:20},(_,i)=>[(i+1)*5,String((i+1)*5)]),v=>adapter.rule('scoreLimit',v)):null);
-        setup('timeLimit','TIME LIMIT',S.rules.timeLimit+' min',3,S.host?options('Time limit',S.rules.timeLimit,
-          Array.from({length:29},(_,i)=>[i+2,(i+2)+' min']),v=>adapter.rule('timeLimit',v)):null);
+        setup('scoreLimit','SCORE LIMIT',S.rules.scoreLimit+' kills',2,S.host?range('Score limit','scoreLimit',5,100,5,'kills'):null);
+        setup('timeLimit','TIME LIMIT',S.rules.timeLimit+' min',3,S.host?range('Time limit','timeLimit',2,30,1,'min'):null);
       }else{
         setup('mode-rules','RULES',S.mode==='infection'?INFECTION.rounds+' rounds':spec.cooperative?'Co-op survival':'No limits',2,null);
         setup('mode-duration','FORMAT',S.mode==='infection'?'Survive / infect':spec.cooperative?'Waves':'Open play',3,null);
       }
       setup('difficulty','DIFFICULTY',cap(S.rules.difficulty),4,S.host?options('Bot difficulty',S.rules.difficulty,
         difficulty.map(v=>[v,cap(v)]),v=>adapter.rule('difficulty',v)):null);
-      setup('minimap','MINIMAP',S.mode==='infection'?'Mode fixed':cap(S.rules.minimap||'standard'),5,
+      setup('minimap','MINIMAP',S.mode==='infection'?'Mode fixed':({'standard':'Standard','all':'Always on','directional':'Directional'}[S.rules.minimap]||'Standard'),5,
         S.host&&S.mode!=='infection'?options('Minimap',S.rules.minimap||'standard',
           [['standard','Standard'],['all','Always on'],['directional','Directional']],v=>adapter.rule('minimap',v)):null);
       const total = Math.max(...rows.map((list) => list.length)),
@@ -2442,66 +2444,67 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (reveal < 1 && !pauseScreen) ctx.globalAlpha = 1 - 0.28 * (1 - reveal) ** 2;
     if (state.pending) {
       const pending = state.pending;
-      backdrop();
+      // Preserve the actual lobby behind a small modal; suppress all of its
+      // hit targets while the overlay is active. No separate menu page.
+      if (lobby && page==='players' && ['lobby-choice','lobby-range'].includes(pending.kind)) {
+        const realHit=hit, realMark=mark;
+        hit=()=>{};mark=()=>{};
+        try { staging(); } finally { hit=realHit;mark=realMark; }
+        for(const [key,n] of controls)if(key.startsWith(screen.id+':'))n.hidden=true;
+        box(0,0,W,H,'#03080da6');
+      } else backdrop();
+      function dialog(kind,count=0,detailLines=2) {
+        const d=menuDialogLayout(W,H,{kind,count,detailLines}),{x,y,w,h}=d;
+        box(x+3,y+5,w,h,'#00000055');
+        box(x,y,w,h,'#101d28','#536c7c');
+        box(x,y,w,2,T.blue);
+        text((pending.title||'Restore defaults').toUpperCase(),x+12,y+15,18,T.text,w-70,'display');
+        if(kind!=='confirm'&&kind!=='range')b(kind==='scope'?'cancel-reset':'choice-close','×',x+w-48,y,48,back,
+          {quiet:true,size:20,ariaLabel:'Close'});
+        return d;
+      }
       if (pending.kind === 'scope') {
-        const w = Math.min(380, full),
-          x = (W - w) / 2,
-          h = 62 * pending.items.length + 62,
-          y = (H - h) / 2;
-        box(x, y, w, h, '#0d1b26ed', T.line);
-        command('cancel-reset', '', 'back', x + 4, y, 48, back);
-        text('RESTORE DEFAULTS', x + 56, y + 15, 20, T.text, w - 64, 'display');
-        pending.items.forEach(([scope, label, detail, run], i) => {
-          const yy = y + 52 + i * 62;
-          b(
-            i ? 'reset-' + scope : 'reset-current',
-            '',
-            x + 12,
-            yy,
-            w - 24,
-            () => {
-              state.pending = { title: 'Reset ' + label + '?', detail, run, parent: pending };
-            },
-            { ariaLabel: 'Reset ' + label },
-            58,
-          );
-          text(cap(label), x + 24, yy + 10, 15, i ? T.red : T.text, w - 64);
-          text(
-            i === 0
-              ? 'Only this selection'
-              : scope === 'All'
-                ? 'Movement, health and every weapon'
-                : 'Every weapon in this room',
-            x + 24,
-            yy + 32,
-            11,
-            muted,
-            w - 60,
-          );
-          glyph('next', x + w - 34, yy + 29, 16, T.blue);
+        const {x,y,w,pad,header}=dialog('scope',pending.items.length);
+        pending.items.forEach(([scope,label,detail,run], i) => {
+          const yy=y+header+i*58;
+          b(i?'reset-'+scope:'reset-current','',x+pad,yy,w-pad*2,()=>{
+            state.pending={title:'Reset '+label+'?',detail,run,parent:pending};
+          },{ariaLabel:'Reset '+label},54);
+          text(cap(label),x+pad+10,yy+9,15,i?T.red:T.text,w-64);
+          text(i===0?'Only this selection':scope==='All'?'All applicable settings':'Every weapon in this room',
+            x+pad+10,yy+31,11,muted,w-64);
+          glyph('next',x+w-32,yy+27,15,T.blue);
         });
       } else if (pending.kind === 'lobby-choice') {
-        const w=Math.min(600,full), x=(W-w)/2, h=Math.min(H-16,326),
-          y=(H-h)/2, cols=pending.items.length<=6?2:Math.max(2,Math.floor((w-20)/84)),
-          cw=(w-20)/cols, pitch=50, rows=Math.max(1,Math.floor((h-(pending.items.length<=6?54:96))/pitch)),
-          capacity=rows*cols, key='choice-'+pending.title,
-          last=Math.max(0,Math.ceil(pending.items.length/capacity)-1);
-        if(pending.page===undefined)pending.page=Math.max(0,Math.floor(pending.items.findIndex(v=>v[0]===pending.selected)/capacity));
-        pending.page=clamp(pending.page,0,last);
-        box(x,y,w,h,'#101d28','#66869a');
-        text(pending.title.toUpperCase(),x+12,y+15,18,T.text,w-70,'display');
-        b('choice-close','×',x+w-48,y,48,back,{quiet:true,size:20,ariaLabel:'Close choices'});
-        pending.items.slice(pending.page*capacity,(pending.page+1)*capacity).forEach(([v,label,short],i)=>{
-          const xx=x+10+(i%cols)*cw,yy=y+48+Math.floor(i/cols)*pitch;
-          b('choice-'+v,label,xx,yy,cw-3,()=>{
+        const {x,y,w,pad,header,row,gap,cols}=dialog('choice',pending.items.length);
+        const cw=(w-pad*2-(cols-1)*gap)/cols;
+        pending.items.forEach(([v,label],i)=>{
+          const xx=x+pad+(i%cols)*(cw+gap),yy=y+header+Math.floor(i/cols)*(row+gap);
+          b('choice-'+v,label,xx,yy,cw,()=>{
             pending.apply(v);state.pending=null;
-          },{active:v===pending.selected,size:13,ariaLabel:label},48);
+          },{active:v===pending.selected,size:13,ariaLabel:label},row);
         });
-        if(last){
-          b('choice-prev','‹',x+10,y+h-48,48,()=>pending.page--,{disabled:pending.page===0,size:20});
-          text((pending.page+1)+' / '+(last+1),x+w/2-22,y+h-31,12,muted,50);
-          b('choice-next','›',x+w-58,y+h-48,48,()=>pending.page++,{disabled:pending.page===last,size:20});
-        }
+      } else if (pending.kind === 'lobby-range') {
+        const {x,y,w,h,pad}=dialog('range');
+        const {min,max,step,unit,key}=pending, val=pending.value,
+          mid=y+70, left=x+pad, right=x+w-pad;
+        const valueLabel=val+' '+unit;
+        ctx.font='700 24px Inter, Arial';
+        text(valueLabel,x+(w-ctx.measureText(valueLabel).width)/2,y+49,24,T.text,w-24,'sans',700);
+        const set=v=>{pending.value=clamp(v,min,max);};
+        b('range-minus','−',left,mid+5,48,()=>set(val-step),{size:22,disabled:val<=min,ariaLabel:'Decrease '+pending.title}).dataset.sliderStepper='true';
+        b('range-plus','+',right-48,mid+5,48,()=>set(val+step),{size:22,disabled:val>=max,ariaLabel:'Increase '+pending.title}).dataset.sliderStepper='true';
+        const trackX=left+58,trackW=right-left-116;
+        const n=slider('lobby-range',trackX,mid+7,trackW,44,val,min,max,step,set,set);
+        n.setAttribute('aria-label',pending.title);n.setAttribute('aria-valuetext',valueLabel);
+        text(String(min),trackX,mid+55,10,muted,34);
+        text(String(max),trackX+trackW-25,mid+55,10,muted,25);
+        // Commit the draft once; Cancel or B leaves the lobby setting unchanged.
+        b('range-done','Done',right-100,y+h-60,100,()=>{
+          adapter.rule(key,pending.value);state.pending=null;
+        },{primary:true});
+        b('range-cancel','Cancel',left,y+h-60,100,back,{quiet:true});
+        if(S.inputMode==='controller')text('A adjust · B back',left+104,y+h-43,10,muted,Math.max(0,w-232));
       } else if (pending.kind === 'weapons') {
         command('back', '', 'back', pad, 0, 48, back);
         const group = pending.group || (SECONDARY_WEAPONS.includes(state.weapon) ? 'secondary' : 'primary');
@@ -2521,20 +2524,14 @@ export function createGameMenu({ ui, adapter, preview }) {
           text(spec.short,x+6,yy+h-21,w<95?10:12,on?accent:T.text,w-12);
         });
       } else {
-        const w = Math.min(460, full),
-          x = (W - w) / 2,
-          y = (H - 180) / 2;
-        box(x, y, w, 180, T.panel, T.line);
-        text(pending.title, x + 16, y + 16, 21, T.text, w - 32);
-        wrap(pending.detail, x + 16, y + 52, w - 32, 14, muted, 3);
-        b('confirm-stay', 'Cancel', x + 12, y + 119, (w - 32) / 2, back, {
-          primary: false,
-        });
+        const {x,y,w,h,pad}=dialog('confirm',0,3);
+        wrap(pending.detail,x+pad,y+48,w-2*pad,14,muted,3);
+        b('confirm-stay','Cancel',x+pad,y+h-60,(w-32)/2,back,{quiet:true});
         b(
           pending.id || 'confirm-reset',
           pending.label || 'Reset',
           x + w / 2 + 4,
-          y + 119,
+          y + h - 60,
           (w - 32) / 2,
           () => {
             state.pending = null;
@@ -3247,7 +3244,7 @@ export function createGameMenu({ ui, adapter, preview }) {
             ...(S.touchDevice ? [['touch', 'Touch']] : [['mouse', 'Mouse']]),
             ['advanced', 'Advanced'],
           ];
-          const first = top + (space - groups.length * 48) / 2;
+          const first = top;
           groups.forEach(([id, name], i) => {
             b(
               'device-' + id,
@@ -3564,7 +3561,11 @@ export function createGameMenu({ ui, adapter, preview }) {
       closeResults();
     if (root.id === 'adminPanel' && !S.host) state.pending = null;
     if (root.id === 'lobbyScreen') {
-      if(!S.host && state.pending?.kind==='lobby-choice')state.pending=null;
+      if (['lobby-choice','lobby-range'].includes(state.pending?.kind)) {
+        const p=state.pending, limited=['team','player'].includes(gameModeSpec(S.mode).scoreType);
+        if(!S.host || (p.kind==='lobby-range'&&!limited) || (p.title==='Minimap'&&S.mode==='infection'))
+          state.pending=null;
+      }
       if (
         (!S.host && ['cheats', 'match', 'map'].includes(state.page)) ||
         (state.page === 'loadout' && S.mode === 'infection')

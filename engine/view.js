@@ -1,13 +1,13 @@
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.38';
-import { fadeFlash } from '../muzzle.js?v=4.14.38';
-import { reloadPose } from '../carry.js?v=4.14.38';
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.38';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.38';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.38';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.38';
-import { INFECTION } from '../infection-rules.js?v=4.14.38';
-import { weaponFamily, WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.38';
-import { traversalPose } from '../movement-model.js?v=4.14.38';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.39';
+import { fadeFlash } from '../muzzle.js?v=4.14.39';
+import { reloadPose } from '../carry.js?v=4.14.39';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.39';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.39';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.39';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.39';
+import { INFECTION } from '../infection-rules.js?v=4.14.39';
+import { weaponFamily, WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.39';
+import { traversalPose } from '../movement-model.js?v=4.14.39';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,

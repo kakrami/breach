@@ -1,5 +1,5 @@
 // Builder layout, input targets and controller focus use the same safe-area coordinates.
-import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.14.38';
+import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.14.39';
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
 const blue = '#92dcf8';
 const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h;

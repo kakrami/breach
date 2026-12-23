@@ -8,9 +8,10 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.38';
-import { menuGlyph } from './menu-art.js?v=4.14.38';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.38';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.39';
+import { menuGlyph } from './menu-art.js?v=4.14.39';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.39';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.39';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -484,29 +485,22 @@ export function createNativeRenderer({
     return { start: state.page * capacity, end: Math.min(total, (state.page + 1) * capacity), count };
   }
   function confirmScreen(n) {
-    ctx.fillStyle = 'rgba(2,4,5,.78)';
+    ctx.fillStyle = 'rgba(2,4,5,.68)';
     ctx.fillRect(0, 0, vp.width, vp.height);
-    const w = Math.min(480, vp.content.width),
-      pad = 24,
-      title = q('h2', n),
-      copy = q('p', n),
-      buttons = qa('button', n).filter(shown),
-      copyH = copy ? Math.max(44, splitLines(text(copy), w - pad * 2, 14, 500).length * 19 + 8) : 0,
-      h = 148 + copyH,
-      r = rect((vp.width - w) / 2, (vp.height - h) / 2, w, h);
-    panel(r, C.surface, C.line);
-    panel(rect(r.left, r.top, w, 3), C.red, null, 0);
-    mark(n, r);
-    txt(text(title) || 'Confirm', r.left + pad, r.top + 24, w - pad * 2, 24, C.text, 750);
-    if (copy)
-      simpleText(copy, rect(r.left + pad, r.top + 66, w - pad * 2, copyH), { color: C.muted, maxLines: 5 });
-    const bw = (w - pad * 2 - 8 * (buttons.length - 1)) / Math.max(1, buttons.length);
-    buttons.forEach((a, i) =>
-      button(a, rect(r.left + pad + i * (bw + 8), r.bottom - 68, bw, 48), {
-        center: true,
-        primary: false,
-      }),
-    );
+    const title=q('h2',n),copy=q('p',n),buttons=qa('button',n).filter(shown),
+      cw=Math.min(420,vp.content.width-24),
+      detailLines=copy?splitLines(text(copy),cw-24,14,500).length:0,
+      d=menuDialogLayout(vp.content.width,vp.content.height,{kind:'confirm',detailLines}),
+      r=rect(vp.content.x+d.x,vp.content.y+d.y,d.w,d.h),pad=d.pad;
+    panel(r,C.surface,C.line,0);
+    panel(rect(r.left,r.top,r.width,2),C.red,null,0);
+    mark(n,r);
+    txt(text(title)||'Confirm',r.left+pad,r.top+15,r.width-2*pad,20,C.text,750);
+    if(copy) simpleText(copy,rect(r.left+pad,r.top+48,r.width-2*pad,Math.max(38,r.height-120)),{
+      color:C.muted,maxLines:Math.max(1,Math.min(detailLines,4)),size:14
+    });
+    const bw=(r.width-pad*2-8*(buttons.length-1))/Math.max(1,buttons.length);
+    buttons.forEach((a,i)=>button(a,rect(r.left+pad+i*(bw+8),r.bottom-60,bw,48),{center:true,primary:false}));
   }
   function entryScreen(n) {
     background();

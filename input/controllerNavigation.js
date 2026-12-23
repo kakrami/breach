@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.38';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.38';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.39';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.39';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -392,7 +392,8 @@ export function installControllerNavigationSystem({
       const returning =
         controllerFocusScope.endsWith(':scope') ||
         controllerFocusScope.endsWith(':confirm') ||
-        controllerFocusScope.endsWith(':picker');
+        controllerFocusScope.endsWith(':picker') ||
+        /:lobby-(choice|range):/.test(controllerFocusScope);
       controllerFocusScope = scope;
       const remembered = controllerUiFocusMemory.get(scope);
       const prior = view.modal ? null : list.find((el) => controllerFocusKey(el) === remembered);
