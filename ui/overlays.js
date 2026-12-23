@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.58';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.59';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.58';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.58';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.58';
+} from '../match-menu-ui.js?v=4.14.59';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.59';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.59';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.58';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.58';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.58';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.58';
+} from '../game-config.js?v=4.14.59';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.59';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.59';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.59';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -464,6 +464,11 @@ export function installOverlaysSystem({
         chosen: rewardsSystem.killstreakTargeting.chosen,
         quickDeploy: rewardsSystem.killstreakTargeting.quickDeploy,
         enemies,
+        devourer:rewardsSystem.killstreakTargeting.devourerId?{
+          remaining:Math.max(0,Math.ceil((rewardsSystem.killstreakTargeting.endsAt-matchSystem.serverNow())/1000)),
+          charges:Math.max(0,3-rewardsSystem.killstreakTargeting.eruptions),
+          ready:matchSystem.serverNow()>=rewardsSystem.killstreakTargeting.nextEruption&&rewardsSystem.killstreakTargeting.eruptions<3,
+        }:null,
       }),
       r = layout.map,
       { x, y } = r,
@@ -483,6 +488,13 @@ export function installOverlaysSystem({
       tx = x + (rewardsSystem.killstreakTargeting.x / limit + 1) * 0.5 * size,
       ty = y + (rewardsSystem.killstreakTargeting.z / limit + 1) * 0.5 * size,
       scatter = (targetRadius / (limit * 2)) * size;
+    const worm=rewardsSystem.killstreakTargeting;
+    if(worm.devourerId){
+      const wx=x+(worm.wx/limit+1)*.5*size,wz=y+(worm.wz/limit+1)*.5*size;
+      c.strokeStyle='#f2cf91';c.lineWidth=2;c.setLineDash([3,4]);c.beginPath();c.moveTo(wx,wz);c.lineTo(tx,ty);c.stroke();c.setLineDash([]);
+      c.fillStyle='#f2cf91';c.beginPath();c.arc(wx,wz,Math.max(4,scatter),0,Math.PI*2);c.fill();
+      c.strokeStyle='#fff';c.stroke();c.fillStyle='#271d15';c.font='bold 10px system-ui';c.textAlign='center';c.fillText('W',wx,wz+3);
+    }
     c.fillStyle = 'rgba(255,95,50,.20)';
     c.strokeStyle = '#ff6f45';
     c.lineWidth = 2.4;
@@ -606,6 +618,7 @@ export function installOverlaysSystem({
       hudSystem.hudTexture.needsUpdate = true;
       return;
     }
+    if(rewardsSystem.killstreakTargeting?.devourerId){drawKillstreakTargeting(c,w,h);hudSystem.hudTexture.needsUpdate=true;return;}
     if (hudSystem.combatOverviewVisible(scopeAmount)) {
       minimapSystem.drawKillFeed(
         c,

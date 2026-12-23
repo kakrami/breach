@@ -1,5 +1,5 @@
-import { createAuthoredWorldGeometry } from './authored-world-geometry.js?v=4.14.58';
-import { MOON_MAP_DEFINITION } from './authored-map-moon.js?v=4.14.58';
+import { createAuthoredWorldGeometry } from './authored-world-geometry.js?v=4.14.59';
+import { MOON_MAP_DEFINITION } from './authored-map-moon.js?v=4.14.59';
 export const MAP_DEFINITION = MOON_MAP_DEFINITION;
 export const {
   TERRAIN_THEME,

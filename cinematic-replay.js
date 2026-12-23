@@ -1,4 +1,4 @@
-import {solarVisualApproach} from './solar-cinematic.js?v=4.14.58';
+import {solarVisualApproach} from './solar-cinematic.js?v=4.14.59';
 // Presentation-only cinematic tracks, using recorded game events and clip time.
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const unit=(v)=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l)};
@@ -20,7 +20,7 @@ export function selectCinematic(kill,events){
   return track?{kind:'soccerBall',points:track,start:track[0][0],impact:track.at(-1)[0]}:null;
  }
  const c=kill.cinematic;
- if(c?.kind&&c.kind===kill.weapon&&['ufo','asteroids','lightning','solarnuke'].includes(c.kind))
+ if(c?.kind&&c.kind===kill.weapon&&['ufo','asteroids','lightning','solarnuke','devourer'].includes(c.kind))
    return {...c,impact:kill.at};
  return null;
 }
@@ -59,6 +59,7 @@ export function effectCamera(c,at,victim,worldLimit=80){
   const center=at<c.impact?[origin[0]+7*(1-p),origin[1]+42*(1-p*p),origin[2]-6*(1-p)]:origin;
   return {position:[center[0]+9,Math.max(origin[1]+4,center[1]+4),center[2]+10],look:at<c.impact?mix(center,v,.28):mix(origin,v,.6)};
  }
+ if(c.kind==='devourer'){return {position:[origin[0]+14,origin[1]+9,origin[2]+14],look:[origin[0],origin[1]+4,origin[2]]};}
  if(c.kind==='ufo'){
   const center=[origin[0],origin[1]+5+7*p,origin[2]];
   return {position:[origin[0]+15,origin[1]+8,origin[2]+17],look:mix(center,v,.35)};

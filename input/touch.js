@@ -1,10 +1,10 @@
-import { weaponFamily } from '../game-config.js?v=4.14.58';
-import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.58';
-import { dragAim } from '../touch-layout.js?v=4.14.58';
-import { dragStick } from './stick.js?v=4.14.58';
-import { touchStick } from '../game-feel.js?v=4.14.58';
-import { displayedKillstreaks } from '../game-config.js?v=4.14.58';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.58';
+import { weaponFamily } from '../game-config.js?v=4.14.59';
+import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.59';
+import { dragAim } from '../touch-layout.js?v=4.14.59';
+import { dragStick } from './stick.js?v=4.14.59';
+import { touchStick } from '../game-feel.js?v=4.14.59';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.59';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.59';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,

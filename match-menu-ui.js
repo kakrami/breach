@@ -1,7 +1,7 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.58';
-import { matchResultStat } from './match-results.js?v=4.14.58';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.59';
+import { matchResultStat } from './match-results.js?v=4.14.59';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -646,8 +646,17 @@ export function drawMatchDeath(c, options = {}) {
 }
 
 export function layoutMatchTarget(options = {}) {
-  const view = matchMenuViewport(options),
-    wide = view.w >= 480 && view.w / view.h > 1.45,
+  const view = matchMenuViewport(options);
+  if(options.devourer && view.w>=480 && view.w/view.h>1.45){
+    const size=Math.min(view.h*.47,view.w*.28,220),gap=10,sidebar=150,
+      panel={x:view.x+12,y:view.y+12,w:size+sidebar+gap,h:Math.max(190,size)},
+      map={x:panel.x,y:panel.y,w:size,h:size},
+      rail={x:map.x+size+gap,y:panel.y,w:sidebar,h:panel.h},
+      confirm={x:rail.x+8,y:rail.y+rail.h-46,w:sidebar-16,h:40},
+      cancel={x:rail.x+8,y:confirm.y-42,w:sidebar-16,h:38};
+    return {kind:'target',view,panel,map,rail,wide:true,confirm,cancel,hits:[hit('target',map,'target'),hit('cancel',cancel,'back'),hit('confirm',confirm,'confirm')],focusTargets:[hit('cancel',cancel,'back'),hit('confirm',confirm,'confirm')]};
+  }
+  const wide = view.w >= 480 && view.w / view.h > 1.45,
     gap = 16,
     sidebar = wide ? Math.min(240, Math.max(192, view.w * 0.32)) : 0,
     headerH = wide ? 0 : 76,
@@ -687,7 +696,7 @@ export function drawMatchTarget(c, options = {}) {
     p = l.panel,
     r = l.rail;
   c.save();
-  backdrop(c, l.view, 0.9);
+  backdrop(c, l.view, options.devourer ? 0.24 : 0.9);
   rr(c, p, C.panel, C.line);
   const tx = l.wide ? r.x + 16 : p.x + 16,
     ty = p.y + 28,
@@ -698,25 +707,25 @@ export function drawMatchTarget(c, options = {}) {
     fill: C.accent,
     width: tw,
   });
-  label(c, `${Math.max(0, finite(options.enemies))} ENEMIES IN ZONE`, tx, ty + 28, {
+  label(c, options.devourer ? `${options.devourer.remaining}s · ${options.devourer.charges} ERUPTIONS` : `${Math.max(0, finite(options.enemies))} ENEMIES IN ZONE`, tx, ty + 28, {
     size: 14,
     fill: options.enemies ? '#ff8068' : C.muted,
     width: tw,
   });
   const legendY = l.wide ? r.y + 88 : r.y + 22;
-  label(c, '◆ ENEMY', r.x + 16, legendY, { fill: options.enemyColor || '#ff493f', size: 14 });
-  label(
+  if(!options.devourer)label(c, '◆ ENEMY', r.x + 16, legendY, { fill: options.enemyColor || '#ff493f', size: 14 });
+  if(!options.devourer)label(
     c,
     !l.wide && r.w < 360 ? '▲ ALLY' : '▲ FRIENDLY',
     r.x + 16 + (l.wide ? 0 : (r.w - 32) / 3),
     legendY + (l.wide ? 24 : 0),
     { fill: options.friendColor || '#58b8ff', size: 14 },
   );
-  label(c, '▲ YOU', r.x + 16 + (l.wide ? 0 : ((r.w - 32) * 2) / 3), legendY + (l.wide ? 48 : 0), {
+  if(!options.devourer)label(c, '▲ YOU', r.x + 16 + (l.wide ? 0 : ((r.w - 32) * 2) / 3), legendY + (l.wide ? 48 : 0), {
     size: 14,
     width: l.wide ? r.w - 32 : Math.max(0, (r.w - 32) / 3),
   });
-  const hint = options.quickDeploy
+  const hint = options.devourer ? (options.controller ? 'LEFT STICK TO STEER' : 'SELECT MAP TO STEER') : options.quickDeploy
     ? options.controller ? 'LEFT STICK TO AIM' : options.touch ? 'TAP MAP TO DEPLOY' : 'CLICK MAP TO DEPLOY'
     : options.controller
     ? options.chosen
@@ -725,17 +734,17 @@ export function drawMatchTarget(c, options = {}) {
     : options.chosen
       ? 'TARGET LOCKED'
       : 'TAP MAP TO AIM';
-  label(c, hint, r.x + 16, l.wide ? Math.min(r.y + 176, l.cancel.y - 20) : r.y + 47, {
+  label(c, hint, r.x + 16, options.devourer&&l.wide ? r.y+69 : l.wide ? Math.min(r.y + 176, l.cancel.y - 20) : r.y + 47, {
     size: 14,
     fill: C.muted,
     width: r.w - 32,
   });
-  button(c, l.cancel, options.controller ? (options.chosen && !options.quickDeploy ? 'B  EDIT' : 'B  CANCEL') : 'CANCEL', {
+  button(c, l.cancel, options.devourer ? (options.controller?'B  EXIT':'EXIT') : options.controller ? (options.chosen && !options.quickDeploy ? 'B  EDIT' : 'B  CANCEL') : 'CANCEL', {
     active: options.focusId === 'cancel',
   });
-  button(c, l.confirm, options.controller ? (options.chosen || options.quickDeploy ? 'A  DEPLOY' : 'A  SELECT') : 'DEPLOY', {
+  button(c, l.confirm, options.devourer ? (options.devourer.ready?(options.controller?'A  ERUPT':'ERUPT'):'BURROWING') : options.controller ? (options.chosen || options.quickDeploy ? 'A  DEPLOY' : 'A  SELECT') : 'DEPLOY', {
     primary: true,
-    disabled: !options.chosen && !options.controller && !options.quickDeploy,
+    disabled: options.devourer ? !options.devourer.ready : !options.chosen && !options.controller && !options.quickDeploy,
     active: options.focusId === 'confirm',
   });
   c.restore();

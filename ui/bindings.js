@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.58';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.58';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.58';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.59';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.59';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.59';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -552,6 +552,7 @@ export function installBindingsSystem({
             rewardsSystem.killstreakTargeting.x = Math.min(limit, rewardsSystem.killstreakTargeting.x + step);
           else return;
           rewardsSystem.killstreakTargeting.chosen = true;
+          if(rewardsSystem.killstreakTargeting.devourerId)rewardsSystem.steerDevourer?.(!e.repeat);
           e.preventDefault();
           hudSystem.invalidate();
           return;

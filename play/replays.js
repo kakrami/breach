@@ -1,8 +1,8 @@
-import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.58';
-import {soccerBallModel} from '../soccer-model.js?v=4.14.58';
-import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.58';
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.58';
-import { recoil } from '../carry.js?v=4.14.58';
+import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.59';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.59';
+import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.59';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.59';
+import { recoil } from '../carry.js?v=4.14.59';
 import {
   resolveWeaponRules,
   weaponFamily,
@@ -16,14 +16,14 @@ import {
   MELEE_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.58';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.58';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.58';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.58';
-import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.58';
-import { actorScale } from '../actor-rules.js?v=4.14.58';
-import { normalizeTeam } from '../team-model.js?v=4.14.58';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.58';
+} from '../game-config.js?v=4.14.59';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.59';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.59';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.59';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.59';
+import { actorScale } from '../actor-rules.js?v=4.14.59';
+import { normalizeTeam } from '../team-model.js?v=4.14.59';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.59';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {

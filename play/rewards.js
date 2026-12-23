@@ -4,9 +4,10 @@ import {
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.58';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.58';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.58';
+  DEVOURER_MAX_ERUPTIONS,
+} from '../game-config.js?v=4.14.59';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.59';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.59';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -161,8 +162,49 @@ export function installRewardsSystem({
       rewardsSystem.killstreakStatus.available.includes(id)
     );
   }
+  let lastWormSteer=0;
+  function finishDevourerControl(){
+    if(!rewardsSystem.killstreakTargeting?.devourerId)return;
+    rewardsSystem.killstreakTargeting=null;
+    rewardsSystem.killstreakTargetRect=rewardsSystem.killstreakTargetConfirmRect=rewardsSystem.killstreakTargetCancelRect=null;
+    movementSystem.keys.clear();
+    hudSystem.invalidate();
+    if(devicesSystem.mouseCaptureRequired?.())feedbackSystem.showToast('CLICK GAME TO RESUME',{duration:1500,key:'worm-resume'});
+  }
+  function receiveDevourer(m){
+    if(m.phase==='end'){if(rewardsSystem.killstreakTargeting?.devourerId===m.id)finishDevourerControl();return;}
+    if(playerSystem.hp<=0)return;
+    let t=rewardsSystem.killstreakTargeting;
+    if(t?.devourerId!==m.id){
+      if(m.phase!=='start')return;
+      t=rewardsSystem.killstreakTargeting={kind:'devourer',devourerId:m.id,quickDeploy:false,chosen:true,
+        x:Number(m.targetX??m.x)||0,z:Number(m.targetZ??m.z)||0,eruptions:0,
+        wx:Number(m.x)||0,wz:Number(m.z)||0,endsAt:m.endsAt,nextEruption:Number(m.startedAt)+1000};
+      movementSystem.keys.clear();combatSystem.clearFireInput();hudSystem.invalidate();
+    }
+    if(m.phase==='move'||m.phase==='start'){t.wx=Number(m.x)||0;t.wz=Number(m.z)||0;}
+    if(Number.isFinite(m.eruptions))t.eruptions=m.eruptions;
+    if(Number.isFinite(m.nextEruption))t.nextEruption=m.nextEruption;
+    if(m.endsAt)t.endsAt=m.endsAt;
+    hudSystem.invalidate();
+  }
+  function steerDevourer(force=false){
+    const t=rewardsSystem.killstreakTargeting;
+    if(!t?.devourerId)return;
+    const now=performance.now();
+    if(!force&&now-lastWormSteer<120)return;
+    lastWormSteer=now;connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'steer',x:t.x,z:t.z});
+  }
+  function eruptDevourer(){
+    const t=rewardsSystem.killstreakTargeting;
+    if(!t?.devourerId||t.eruptions>=DEVOURER_MAX_ERUPTIONS||matchSystem.serverNow()<t.nextEruption)return false;
+    connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'erupt'});
+    return true;
+  }
   function closeKillstreakTargeting({ recapture = false } = {}) {
     if (!rewardsSystem.killstreakTargeting) return;
+    if(rewardsSystem.killstreakTargeting.devourerId)
+      connectionSystem.send({t:'devourerControl',id:rewardsSystem.killstreakTargeting.devourerId,action:'exit'});
     rewardsSystem.killstreakTargeting = null;
     rewardsSystem.killstreakTargetRect = null;
     rewardsSystem.killstreakTargetConfirmRect = null;
@@ -187,7 +229,7 @@ export function installRewardsSystem({
       x: movementSystem.position?.x || 0,
       z: movementSystem.position?.z || 0,
       chosen: false,
-      quickDeploy: id === 'asteroids',
+      quickDeploy: id === 'asteroids' || id==='devourer',
     };
     // Show a useful initial target along the player's current view. It is
     // always movable until A/Enter/Deploy; no lock-and-confirm step.
@@ -213,6 +255,7 @@ export function installRewardsSystem({
     return true;
   }
   function confirmKillstreakTarget({ recapture = false } = {}) {
+    if(rewardsSystem.killstreakTargeting?.devourerId)return eruptDevourer();
     if (!rewardsSystem.killstreakTargeting || !killstreakCanUse(rewardsSystem.killstreakTargeting.kind))
       return false;
     if (!rewardsSystem.killstreakTargeting.chosen && !rewardsSystem.killstreakTargeting.quickDeploy) {
@@ -231,9 +274,10 @@ export function installRewardsSystem({
       x: target.x,
       z: target.z,
     });
-    closeKillstreakTargeting({
-      recapture,
-    });
+    if(target.kind==='devourer'){
+      rewardsSystem.killstreakTargeting=null;
+      hudSystem.invalidate();
+    }else closeKillstreakTargeting({recapture});
     return true;
   }
   function requestKillstreak(kind = rewardsSystem.killstreakSelected) {
@@ -266,6 +310,7 @@ export function installRewardsSystem({
       -limit,
       limit,
     );
+    if(rewardsSystem.killstreakTargeting.devourerId){steerDevourer(choose);hudSystem.invalidate();return true;}
     if (choose) {
       rewardsSystem.killstreakTargeting.chosen = true;
       if (rewardsSystem.killstreakTargeting.quickDeploy)
@@ -276,6 +321,16 @@ export function installRewardsSystem({
   }
   function updateControllerKillstreakTarget(dt, pressed) {
     if (!rewardsSystem.killstreakTargeting) return false;
+    const t=rewardsSystem.killstreakTargeting;
+    if(t.devourerId){
+      const limit=minimapSystem.minimapWorldLimit(),speed=limit*.85;
+      if(Math.abs(devicesSystem.gamepadFrame.moveX)>.08||Math.abs(devicesSystem.gamepadFrame.moveY)>.08){
+        t.x=Math.max(-limit,Math.min(limit,t.x+devicesSystem.gamepadFrame.moveX*speed*dt));
+        t.z=Math.max(-limit,Math.min(limit,t.z+devicesSystem.gamepadFrame.moveY*speed*dt));steerDevourer();
+      }
+      if(pressed[GAMEPAD_BUTTON.A])eruptDevourer();else if(pressed[GAMEPAD_BUTTON.B])closeKillstreakTargeting();
+      hudSystem.invalidate();return true;
+    }
     const limit = minimapSystem.minimapWorldLimit(),
       speed = Math.max(24, limit * (rewardsSystem.killstreakTargeting.quickDeploy ? 1.8 : 1.2)),
       moving =
@@ -321,6 +376,7 @@ export function installRewardsSystem({
     earned: [],
   };
   Object.assign(rewardsSystem, {
+    receiveDevourer,finishDevourerControl,steerDevourer,
     applyKillstreakState,
     resetKillstreakClientState,
     cycleKillstreak,

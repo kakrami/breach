@@ -1,7 +1,8 @@
-import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.58';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.58';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.58';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.58';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.59';
+import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.59';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.59';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.59';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.59';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -1339,6 +1340,27 @@ export function installRewardEffectsSystem({
   function handleKillstreakFx(m) {
     const kind = normalizeKillstreak(m.kind);
     if (!kind) return;
+    if(kind==='devourer'){
+      let f=effectsSystem.killstreakFx.find(v=>v.type==='devourer'&&v.id===m.id);
+      if(m.phase==='end'){
+        if(rewardsSystem.killstreakTargeting?.devourerId===m.id)rewardsSystem.finishDevourerControl?.();
+        if(f)f.end=matchSystem.serverNow();
+        return;
+      }
+      if(!f&&graphicsSystem.THREE&&graphicsSystem.scene){
+        f=addKillstreakVisual({type:'devourer',id:m.id,...createDevourerVisual(graphicsSystem.THREE),end:m.endsAt});
+        f.root.position.set(Number(m.x)||0,Number(m.y)||0,Number(m.z)||0);
+        f.target=f.root.position.clone();
+      }
+      if(f){
+        f.end=Number(m.endsAt)||f.end;
+        if(m.phase==='start'||m.phase==='move')f.target.set(Number(m.x)||0,Number(m.y)||0,Number(m.z)||0);
+        if(m.phase==='erupt')f.eruption={warnAt:m.warnAt,impactAt:m.impactAt};
+        if(m.phase==='move')f.eruption=m.eruption;
+      }
+      if(identitySystem.samePlayerId(m.ownerId,identitySystem.clientId))rewardsSystem.receiveDevourer?.(m);
+      return;
+    }
     if (kind === 'resupply' && m.phase === 'end') {
       removeResupplyVisuals(f => f.id === String(m.id || ''));
       return;
@@ -1639,7 +1661,8 @@ export function installRewardEffectsSystem({
   function createReplayStreak(c) {
     if(!c || !graphicsSystem.THREE || !graphicsSystem.scene || c.kind==='ufo')return null;
     let f;
-    if(c.kind==='asteroids')f=buildAsteroidReplayVisual({...c,impactAt:c.impact,warnAt:c.warnAt});
+    if(c.kind==='devourer'){f={type:'devourer',...createDevourerVisual(graphicsSystem.THREE)};f.root.position.set(c.x,c.y,c.z);}
+    else if(c.kind==='asteroids')f=buildAsteroidReplayVisual({...c,impactAt:c.impact,warnAt:c.warnAt});
     else if(c.kind==='lightning')f={type:'lightning',...buildLightningVisual(c)};
     else if(c.kind==='solarnuke')f={type:'solarnuke',...buildSolarNukeVisual(c,true)};
     else return null;
@@ -1649,7 +1672,8 @@ export function installRewardEffectsSystem({
   function updateReplayStreak(f,c,at) {
     if(!f)return;
     const math=graphicsSystem.THREE.MathUtils,post=Math.max(0,at-c.impact);
-    if(f.type==='asteroid'){
+    if(f.type==='devourer'){poseDevourer(f,at,{warnAt:c.warnAt,impactAt:c.impact});}
+    else if(f.type==='asteroid'){
       const p=math.clamp((at-f.start)/Math.max(1,c.impact-f.start),0,1);
       f.root.visible=at>=f.start && at<c.impact;
       f.flight.position.set(f.x+7*(1-p),f.y+42*(1-p*p),f.z-6*(1-p));
@@ -1689,7 +1713,12 @@ export function installRewardEffectsSystem({
     for (let i = effectsSystem.killstreakFx.length - 1; i >= 0; i--) {
       const f = effectsSystem.killstreakFx[i];
       let expired = false;
-      if (f.type === 'resupply') {
+      if(f.type==='devourer'){
+        f.root.position.lerp(f.target,Math.min(1,dt*12));
+        poseDevourer(f,srv,f.eruption);
+        expired=srv>=f.end;
+        if(expired&&rewardsSystem.killstreakTargeting?.devourerId===f.id)rewardsSystem.finishDevourerControl?.();
+      } else if (f.type === 'resupply') {
         const age = Math.max(0, srv - f.start), fade = Math.min(1, Math.max(0, (f.end - srv) / 750));
         f.rings.children.forEach((ring, i) => {
           const q = i ? (age % 1450) / 1450 : Math.min(1, age / 350);

@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.58';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.58';
-import { durations, targets } from './benchmark.js?v=4.14.58';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.59';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.59';
+import { durations, targets } from './benchmark.js?v=4.14.59';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -26,13 +26,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.58';
-import { INFECTION } from './infection-rules.js?v=4.14.58';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.58';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.58';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.58';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.58';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.58';
+} from './game-config.js?v=4.14.59';
+import { INFECTION } from './infection-rules.js?v=4.14.59';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.59';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.59';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.59';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.59';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.59';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -2083,8 +2083,10 @@ export function createGameMenu({ ui, adapter, preview }) {
           right = pad + left + gap,
           width = full - left - gap,
           pitch = Math.min(68, (space - 24) / equipped.length),
-          choicePitch = Math.min(95, (space - 24) / Math.max(1, choices.length)),
-          y = top + Math.max(0, (space - Math.max(pitch * equipped.length, choicePitch * choices.length) - 24) / 2);
+          choiceCols = (space-24)/Math.max(1,choices.length)<52?2:1,
+          choiceRows = Math.ceil(choices.length/choiceCols),
+          choicePitch = Math.max(52, Math.min(95, (space - 24) / Math.max(1,choiceRows))),
+          y = top + Math.max(0, (space - Math.max(pitch * equipped.length, choicePitch * choiceRows) - 24) / 2);
         text('EQUIPPED', pad + 6, y + 3, 11, muted, left - 8);
         text('REPLACE ' + selected.short + ' WITH', right + 6, y + 3, 11, muted, width - 8);
         equipped.forEach((id, i) => {
@@ -2117,14 +2119,14 @@ export function createGameMenu({ ui, adapter, preview }) {
         });
         choices.forEach((id, i) => {
           const spec = KILLSTREAK_SPECS[id],
-            h = choicePitch,
-            py = y + 22 + i * h;
+            h = choicePitch, cw=(width-(choiceCols-1)*6)/choiceCols,
+            px=right+(i%choiceCols)*(cw+6),py=y+22+Math.floor(i/choiceCols)*h;
           b(
             'streak-' + id,
             '',
-            right,
+            px,
             py,
-            width,
+            cw,
             () => {
               if (adapter.streakReplace(state.streakSlot, id)) {
                 state.streakSlot = Math.max(0, adapter.snapshot().streaks.indexOf(id));
@@ -2133,13 +2135,13 @@ export function createGameMenu({ ui, adapter, preview }) {
             { disabled: S.streakLocked, ariaLabel: 'Replace ' + selected.short + ' with ' + spec.name },
             h - 4,
           );
-          text(spec.name, right + 12, py + 7, small ? 13 : 16, T.text, width - 88, 'display');
-          text(spec.kills + ' kills', right + width - 65, py + 10, 12, blue, 58);
+          text(choiceCols===2?spec.short:spec.name, px + 9, py + 7, small ? 13 : 16, T.text, cw - 64, 'display');
+          text(spec.kills + ' kills', px + cw - 53, py + 10, 11, blue, 47);
           wrap(
             spec.description,
-            right + 12,
+            px + 9,
             py + 27,
-            width - 24,
+            cw - 18,
             small ? 10 : 12,
             muted,
             Math.max(1, Math.floor((h - 31) / (small ? 13 : 15))),

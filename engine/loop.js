@@ -1,10 +1,10 @@
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.58';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.58';
-import { movementClock } from '../character-motion.js?v=4.14.58';
-import { advanceDrive } from '../locomotion.js?v=4.14.58';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.58';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.58';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.58';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.59';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.59';
+import { movementClock } from '../character-motion.js?v=4.14.59';
+import { advanceDrive } from '../locomotion.js?v=4.14.59';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.59';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.59';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.59';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -49,7 +49,18 @@ export function installLoopSystem({
   viewSystem,
   reticleSystem,
 }) {
-  let dedicatedHudThisFrame = false, adaptiveEligibleThisFrame = false;
+  let dedicatedHudThisFrame = false, adaptiveEligibleThisFrame = false, wormCamera;
+  function renderMatchWorld(){
+    const t=rewardsSystem.killstreakTargeting;
+    if(t?.devourerId){
+      const g=graphicsSystem,base=g.camera,cam=wormCamera||=(new g.THREE.PerspectiveCamera(58,base.aspect,.25,360));
+      const x=t.wx||0,z=t.wz||0,y=mapsSystem.terrainHeight(x,z);
+      cam.aspect=base.aspect;cam.updateProjectionMatrix();
+      cam.position.set(x+13,y+32,z+17);cam.lookAt(x,y,z);
+      const visible=base.visible;base.visible=false;
+      try{g.renderer.render(g.scene,cam);}finally{base.visible=visible;}
+    }else graphicsSystem.renderer.render(graphicsSystem.scene,graphicsSystem.camera);
+  }
   function compositeHud() {
     dedicatedHudThisFrame = graphicsSystem.isAutoGraphics();
     if (dedicatedHudThisFrame) return;
@@ -154,6 +165,7 @@ export function installLoopSystem({
       if (replaysSystem.replayPlayback) renderReplayFrame(performance.now());
       return;
     }
+    if(playerSystem.hp<=0 && rewardsSystem.killstreakTargeting?.devourerId)rewardsSystem.finishDevourerControl?.();
     if (lifecycleSystem.shell.canPlay) {
       clock.advance(frameDt, updateGameSimulation);
       updateGameFrame(Math.min(frameDt, MAX_PLAYER_PHYSICS_STEP_SEC), Math.min(frameDt, 0.1));
@@ -235,7 +247,7 @@ export function installLoopSystem({
       sampleAt === null ? null : benchmarkSystem.benchmark.beginRender(graphicsSystem.renderer, sampleAt);
     try {
       graphicsSystem.renderer.autoClear = true;
-      graphicsSystem.renderer.render(graphicsSystem.scene, graphicsSystem.camera);
+      renderMatchWorld();
       if (showMatchCanvas) compositeHud();
     } finally {
       endTimer?.();

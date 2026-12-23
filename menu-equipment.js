@@ -1,4 +1,5 @@
-import { TACTICAL_PULSES } from './tactical-pulses.js?v=4.14.58';
+import {createDevourerModel} from './devourer-visual.js?v=4.14.59';
+import { TACTICAL_PULSES } from './tactical-pulses.js?v=4.14.59';
 export function equipmentModel(G, id) {
   const group = new G.Group(),
     metal = new G.MeshStandardMaterial({ color: 0x424b46, metalness: 0.65, roughness: 0.36 }),
@@ -140,7 +141,11 @@ export function streakModel(G, id) {
     group.add(mesh);
     return mesh;
   };
-  if (id === 'recon') {
+  if(id==='devourer'){
+    const f=createDevourerModel(G);
+    f.segments.forEach((part,i)=>{part.position.set(Math.sin(i*.35)*.8,2.8-i*.45,-i*.2);part.rotation.z=i*.05;});
+    f.root.scale.setScalar(.38);group.add(f.root);
+  } else if (id === 'recon') {
     const base = add(new G.CylinderGeometry(0.24, 0.5, 0.13, 16), dark, 0, -0.42);
     add(new G.CylinderGeometry(0.085, 0.13, 0.62, 10), metal, 0, -0.1);
     const dish = add(new G.SphereGeometry(0.72, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.31), metal, 0, 0.22);
