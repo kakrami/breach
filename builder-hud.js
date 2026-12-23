@@ -1,7 +1,7 @@
 // One canvas owns builder painting, hit testing, focus, text keys and scrolling.
 // Document edits still go through EditorSession's command/preview pipeline.
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.14.34';
-import { hudLayout, paintHUD } from './builder-view.js?v=4.14.34';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.14.35';
+import { hudLayout, paintHUD } from './builder-view.js?v=4.14.35';
 export { hudLayout, paintHUD };
 // Keep fixed actions above and below the scroll area in navigation order, even
 // when the virtual rows lie outside the viewport. Horizontal input stays in-row.
@@ -59,7 +59,8 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, im
     scope = '',
     w = 0,
     h = 0,
-    lastSize = '';
+    lastSize = '',
+    inspectorKey = '', inspectorFlip;
   // A preview requires a GPU readback. Keep the picker responsive by preparing
   // one visible tile per frame, even when the library contains hundreds of items.
   let previewFrame = 0;
@@ -119,6 +120,25 @@ export function createBuilderHUD({ stage, active, model, action, lift, pause, im
       cancelPress();
       scope = nextScope;
       focus = focusMemory.get(scope) || '';
+    }
+    // Anchor the inspector for the current selection. Orbiting or dragging
+    // past the center no longer sends controls across the screen.
+    const selectionKey = (m.selectionKey || '') + ':' + size;
+    if (!m.selected || m.panel || selectionKey !== inspectorKey) {
+      inspectorFlip = undefined;
+      inspectorKey = selectionKey;
+    }
+    if (m.selected && !m.panel) {
+      if (inspectorFlip === undefined && m.target) {
+        const width = Math.max(1,w-insets.left-insets.right), height = Math.max(1,h-insets.top-insets.bottom);
+        const portrait = width < 540 && height > width, pad = width < 600 ? 6 : 12;
+        const side = portrait ? width - 2*pad : Math.min(height < 420 ? 280 : 316,width*.45);
+        const header = height < 440 ? 48 : 56;
+        const by = height - (width<630 ? 54 : header) - (height<350?4:pad);
+        inspectorFlip = portrait ? m.target.y-insets.top > (by+header)/2
+          : m.target.x-insets.left > Math.max(width*.5,width-pad-side-36);
+      }
+      m.inspectorFlip = inspectorFlip;
     }
     const first = hudLayout(w, h, m, insets);
     m.scroll = scrolls.get(first.scroll?.id) || 0;

@@ -1,7 +1,7 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.34';
-import { matchResultStat } from './match-results.js?v=4.14.34';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.35';
+import { matchResultStat } from './match-results.js?v=4.14.35';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -168,16 +168,14 @@ export function layoutMatchScoreboard(options = {}) {
     footerH = 54 + Math.max(0, footerLines.length - (closeBottom ? 0 : 1)) * 17;
   // In a narrow infection report four stat columns would consume almost the entire player name.
   const minTwoColumns = options.statColumns?.length > 3 ? 660 : 460;
-  const columnCount = view.w >= minTwoColumns && (teamBased || rows.length > 8) ? 2 : 1,
+  const columnCount = view.w >= minTwoColumns ? 2 : 1,
     stacked = teamBased && columnCount === 1;
   const largestTeam = Math.max(
       rows.filter((p) => p.team === 'blue').length,
       rows.filter((p) => p.team === 'red').length,
     ),
     visibleRows = teamBased ? largestTeam : Math.ceil(rows.length / columnCount);
-  const desiredBody =
-      (stacked ? 2 : 1) * (groupHeaderH + Math.max(2, visibleRows) * rowH) + (stacked ? gap : 0),
-    panel = centered(view, 1000, Math.min(view.h, 600, headingH + desiredBody + footerH));
+  const panel = centered(view, 1000, Math.min(view.h, 600));
   const body = {
       x: panel.x + pad,
       y: panel.y + headingH,
@@ -457,16 +455,13 @@ export function drawMatchScoreboard(c, options = {}) {
 export function layoutMatchShop(options = {}) {
   const view = matchMenuViewport(options),
     items = options.items || [],
-    cols = Math.min(
-      Math.max(1, items.length),
-      view.w < 470 ? 2 : items.length === 7 || items.length === 8 ? 4 : 3,
-    ),
+    cols = view.w < 470 ? 2 : view.w < 740 ? 3 : 4,
     gap = 6,
     headerH = options.tabs?.length ? 106 : 56,
     footerH = 28,
     rows = Math.max(1, Math.ceil(items.length / cols)),
-    rowH = Math.max(48, Math.min(112, (view.h - headerH - footerH - gap * (rows - 1)) / rows)),
-    panel = centered(view, 900, headerH + footerH + rows * rowH + (rows - 1) * gap),
+    rowH = Math.max(56, Math.min(112, (Math.min(view.h, 510) - headerH - footerH - gap) / 2)),
+    panel = centered(view, 900, Math.min(view.h, 510)),
     body = { x: panel.x + 14, y: panel.y + headerH, w: panel.w - 28, h: panel.h - headerH - footerH },
     itemW = (body.w - gap * (cols - 1)) / cols;
   const l = {

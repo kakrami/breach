@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.34';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.34';
-import { durations, targets } from './benchmark.js?v=4.14.34';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.35';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.35';
+import { durations, targets } from './benchmark.js?v=4.14.35';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -25,12 +25,12 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.34';
-import { INFECTION } from './infection-rules.js?v=4.14.34';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.34';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.34';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.34';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.34';
+} from './game-config.js?v=4.14.35';
+import { INFECTION } from './infection-rules.js?v=4.14.35';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.35';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.35';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.35';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.35';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -1494,7 +1494,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         pitch = Math.min(60, space / count);
       box(0, 0, W, 48, '#101b24');
       box(0, fy - 2, W, 52, '#101b24');
-      if (!rooms.length && !discovery.loading) {
+      {
         command(
           'create',
           'Host match',
@@ -1800,7 +1800,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       ];
       if (S.host)
         room.push(['pause-cheats', 'Host controls', 'gear', () => adapter.actions.showHostOptions()]);
-      const rows = Math.max(personal.length, room.length),
+      const rows = 3,
         pitch = clamp((space - 23) / rows, 50, 55),
         y = top + Math.max(0, (space - pitch * rows - 23) * 0.5);
       function section(label, items, left) {
@@ -1869,9 +1869,9 @@ export function createGameMenu({ ui, adapter, preview }) {
         panelX = margin + left + gap,
         cardW = grouped ? (rightW - 6) / 2 : rightW;
       const note = S.spawnProblem || S.lobbyStatus;
-      const avail = Math.max(152, space - (note ? 28 : 0)),
+      const avail = Math.min(360, Math.max(140, space - 28)),
         cardH = Math.min(58, (avail - (showBots ? 6 : 4)) / (showBots ? 3 : 2)),
-        baseY = end - avail,
+        baseY = top + 28 + Math.max(0, (space - 28 - avail) / 2),
         cardY = baseY + (avail - (2 * cardH + (showBots ? cardH + 6 : 4))) / 2;
       if (note) wrap(note, margin, top, totalW, 11, S.spawnProblem ? T.red : accent, 2);
       function setup(id, title, value, y, action) {
@@ -1937,21 +1937,21 @@ export function createGameMenu({ ui, adapter, preview }) {
       const total = Math.max(...rows.map((list) => list.length)),
         quickBots = S.host && !spec.cooperative,
         rosterHead = quickBots ? 97 : 48,
-        capacity = Math.max(1, Math.floor((avail - rosterHead) / 24)),
-        split = !grouped && total > capacity && cardW >= 338,
+        capacity = Math.max(1, Math.floor((avail - rosterHead) / 32)),
+        split = !grouped && cardW >= 338,
         count = capacity * (split ? 2 : 1),
         paged = total > count,
-        visible = Math.max(1, Math.min(capacity, Math.ceil(total / (split ? 2 : 1)))),
-        height = Math.min(avail, Math.max(2 * cardH + (showBots ? cardH + 6 : 4), rosterHead + visible * 32)),
-        y = baseY + (avail - height) / 2,
-        pitch = Math.min(36, (height - rosterHead) / visible),
+        visible = capacity,
+        height = avail,
+        y = baseY,
+        pitch = (height - rosterHead) / visible,
         startW = small ? 114 : 162,
         startX = W - margin - startW,
         start = pages('roster', total, count, startX - 150, fy);
       const actions = S.mode === 'infection' ? [] : [['tab-loadout', 'Loadout', 'kit', () => go('loadout')]];
       if (S.host) actions.push(['tab-cheats', small ? 'Host' : 'Host controls', 'gear', () => go('cheats')]);
       if (S.lastResult) actions.push(['last-results', 'Results', 'players', openResults]);
-      const actionWidth = Math.min(182, (startX - margin - (paged ? 154 : 4)) / Math.max(1, actions.length));
+      const actionWidth = Math.max(48, Math.min(182, (startX - margin - 154) / 3));
       actions.forEach(([id, label, key, act], i) => {
         const x = margin + actionWidth * i;
         if (actionWidth < 176)
@@ -2073,20 +2073,20 @@ export function createGameMenu({ ui, adapter, preview }) {
             on = item.id === selected,
             desc = on ? S.pendingClass && S.inMatch && !S.warmup ? 'QUEUED' : lobby || S.warmup ? 'STARTING' : 'EQUIPPED' : '';
           // The card and its inline rename control are sibling hit targets; no overlap.
-          const mainW = choosing ? w : w - 48;
+          const mainW = choosing ? w : w - 48, labelW = w - 48;
           if (!choosing) box(x, y, w, h, on ? '#2e5567c9' : '#16293564', on ? '#91daf4' : '#ffffff20');
           b('class-' + item.id, '', x, y, mainW,
             () => choosing ? adapter.chooseClass(item.id) : editClass(item.id),
             { active: on, quiet: !choosing, ariaLabel: (choosing ? 'Equip ' : 'Edit ') + item.name }, h);
-          text(item.name, x + 8, y + 15, small ? 13 : 15, on ? accent : T.text, mainW - 16, 'display', 700);
+          text(item.name, x + 8, y + 15, small ? 13 : 15, on ? accent : T.text, labelW - 16, 'display', 700);
           const primary = WEAPON_SPECS[item.primaryWeapon]?.short || item.primaryWeapon,
             secondary = WEAPON_SPECS[item.secondaryWeapon]?.short || item.secondaryWeapon;
-          text(primary + '  /  ' + secondary, x + 8, y + 35, 11, T.text, mainW - 16);
+          text(primary + '  /  ' + secondary, x + 8, y + 35, 11, T.text, labelW - 16);
           if (h >= 84) {
             thumb('weapon', item.primaryWeapon, item.primaryAttachments, x + 6, y + 43,
-              mainW - 12, Math.max(1, h - 61));
-            if (desc) text(desc, x + 8, y + h - 15, 10, accent, mainW - 16);
-          } else if (desc) text(desc, x + 8, y + h - 13, 10, accent, mainW - 16);
+              labelW - 12, Math.max(1, h - 61));
+            if (desc) text(desc, x + 8, y + h - 15, 10, accent, labelW - 16);
+          } else if (desc) text(desc, x + 8, y + h - 13, 10, accent, labelW - 16);
           if (!choosing)
             b('rename-' + item.id, '✎', x + mainW, y, 48, () => adapter.rename(item.id), {
               quiet: true, ariaLabel: 'Rename ' + item.name,
@@ -2229,9 +2229,9 @@ export function createGameMenu({ ui, adapter, preview }) {
           command('close-part', cap(part), 'back', pad, top, sw - 148, () => (state.drawer = ''));
           const visible = choices.slice(start, start + count),
             maxCols = Math.max(2, Math.floor(sw / 135)),
-            cols = Math.ceil(visible.length / Math.ceil(visible.length / maxCols)),
+            cols = Math.min(maxCols, choices.length),
             cw = sw / cols,
-            rh = (space - 53) / Math.ceil(visible.length / cols);
+            rh = (space - 53) / Math.min(Math.ceil(choices.length / cols), Math.ceil(count / cols));
           visible.forEach((item, i) => {
             const x = pad + (i % cols) * cw,
               y = top + 52 + Math.floor(i / cols) * rh,
@@ -2305,9 +2305,15 @@ export function createGameMenu({ ui, adapter, preview }) {
             () => select(d),
           );
         const maxTabs = Math.max(2, Math.floor(sw / 78));
-        const startTab = clamp(idx - Math.floor(maxTabs / 2), 0, Math.max(0, ids.length - maxTabs));
+        const tabKey = 'arm-tabs-' + slot + '-' + maxTabs;
+        let startTab = offsets.get(tabKey);
+        if (startTab === undefined) startTab = Math.floor(Math.max(0, idx) / maxTabs) * maxTabs;
+        if (idx < startTab) startTab = idx;
+        if (idx >= startTab + maxTabs) startTab = idx - maxTabs + 1;
+        startTab = clamp(startTab, 0, Math.max(0, ids.length - maxTabs));
+        offsets.set(tabKey, startTab);
         const visibleIds = ids.slice(startTab, startTab + maxTabs);
-        const gap = sw / visibleIds.length;
+        const gap = sw / Math.min(maxTabs, ids.length);
         const specs = gear ? EQUIPMENT_SPECS : WEAPON_SPECS;
         visibleIds.forEach((k, j) => {
           const i = startTab + j, x = pad + j * gap;
@@ -2481,35 +2487,22 @@ export function createGameMenu({ ui, adapter, preview }) {
           glyph('next', x + w - 34, yy + 29, 16, T.blue);
         });
       } else if (pending.kind === 'weapons') {
-        heading('SELECT WEAPON', full);
-        const row = (H - top - 6) / 2, cols = Math.max(2, Math.floor(full / 105));
-        [PRIMARY_WEAPONS, SECONDARY_WEAPONS].forEach((ids, index) => {
-          const y = top + index * row,
-            rows = Math.ceil(ids.length / cols),
-            w = (full + 6) / cols - 6,
-            h = Math.max(32, (row - 27) / rows - 3);
-          text(index ? 'SECONDARY' : 'PRIMARY', pad, y + 3, 12, muted, full);
-          ids.forEach((id, i) => {
-            const x = pad + (i % cols) * (w + 6),
-              yy = y + 21 + Math.floor(i / cols) * (h + 3),
-              spec = WEAPON_SPECS[id],
-              on = id === state.weapon;
-            b(
-              'host-weapon-' + id,
-              '',
-              x,
-              yy,
-              w,
-              () => {
-                state.weapon = id;
-                state.pending = null;
-              },
-              { active: on, ariaLabel: spec.name },
-              h,
-            );
-            if (h >= 53) thumb('weapon', id, {}, x + 6, yy + 3, w - 12, h - 27);
-            text(spec.short, x + 6, yy + h - 21, w < 95 ? 10 : 12, on ? accent : T.text, w - 12);
-          });
+        command('back', '', 'back', pad, 0, 48, back);
+        const group = pending.group || (SECONDARY_WEAPONS.includes(state.weapon) ? 'secondary' : 'primary');
+        tabs([['primary','Primary'],['secondary','Secondary']],group,pad+56,0,full-56,
+          (id)=>{pending.group=id;offsets.set('host-weapons-'+id,0);},'host-weapons-');
+        const ids=group==='primary'?PRIMARY_WEAPONS:SECONDARY_WEAPONS;
+        const cols=Math.max(2,Math.floor(full/110)), gap=6,
+          rows=Math.max(1,Math.floor(space/60)), count=cols*rows,
+          w=(full-gap*(cols-1))/cols,h=Math.min(92,space/rows-gap),
+          start=pages('host-weapons-'+group,ids.length,count,W-pad-144,fy);
+        ids.slice(start,start+count).forEach((id,i)=>{
+          const x=pad+(i%cols)*(w+gap),yy=top+Math.floor(i/cols)*(h+gap),
+            spec=WEAPON_SPECS[id],on=id===state.weapon;
+          b('host-weapon-'+id,'',x,yy,w,()=>{state.weapon=id;state.pending=null;},
+            {active:on,ariaLabel:spec.name},h);
+          if(h>=65)thumb('weapon',id,{},x+6,yy+3,w-12,h-27);
+          text(spec.short,x+6,yy+h-21,w<95?10:12,on?accent:T.text,w-12);
         });
       } else {
         const w = Math.min(460, full),
@@ -2811,7 +2804,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       // cards move; tabs, footer and other host controls retain their positions.
       const cardH = Math.min(space, Math.max(112, Math.min(166, gw / columns * 0.72)));
       const pitch = cardH + gap, contentH = Math.max(0, rows * pitch - gap);
-      const max = Math.max(0, contentH - space), scrollGutter = max ? 6 : 0;
+      const max = Math.max(0, contentH - space), scrollGutter = 6;
       const cardW = (gw - scrollGutter - gap * (columns - 1)) / columns;
       const selected = items.findIndex((item) => mine
         ? S.map === 'custom-map' && S.selectedMap === item.id
@@ -2845,7 +2838,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         // navigation; don't load art or paint text outside the viewport.
         if (mine) {
           const label = item.name + ' Revision ' + (item.revision || 'Draft');
-          const actionH = on && S.host ? 53 : 0;
+          const actionH = S.host ? 53 : 0;
           const n = b('saved-map-' + item.id, '', x, y, w, () => {
             const rowStart = Math.floor(i / columns) * pitch;
             const offset = state.mapOffsets[key] || 0;
@@ -3398,7 +3391,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         const count = Math.floor(space / pitch + 0.0001),
           shown = Math.min(count, fields.length);
         const start = pages(controlsTab ? state.device : tab, fields.length, count, W - pad - 144, fy);
-        const base = top + (space - shown * pitch) / 2,
+        const base = top,
           lx = pad + 8,
           sw = side - 10,
           sy = top + Math.max(5, (space - 226) / 2);

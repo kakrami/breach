@@ -1,4 +1,4 @@
-import { roadNodes, roadSegments } from './road-path.js?v=4.14.34';
+import { roadNodes, roadSegments } from './road-path.js?v=4.14.35';
 import {
   DocumentOperations,
   MapDocument,
@@ -24,10 +24,10 @@ import {
   templateToDoc,
   MATERIAL_KEYS,
   MATERIALS,
-} from './builder-model.js?v=4.14.34';
-import { assetResizeMode, OBJECT_LIBRARY, AUTHORED_PROP_LIMIT } from './object-catalog.js?v=4.14.34';
-import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.14.34';
-import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.14.34';
+} from './builder-model.js?v=4.14.35';
+import { assetResizeMode, OBJECT_LIBRARY, AUTHORED_PROP_LIMIT } from './object-catalog.js?v=4.14.35';
+import { safeTerrainBrush, terrainProtection, protectedTerrainPoint } from './safe-terrain.js?v=4.14.35';
+import { rayBox, boxesOverlap, partsBounds } from './editor-spatial.js?v=4.14.35';
 const box = (p) => (p.type === 'round' ? { ...p, w: p.r * 2, d: p.r * 2 } : p);
 const pose = (p) => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch });
 
@@ -280,7 +280,7 @@ export class EditorSession extends DocumentOperations {
         typeof Worker === 'undefined'
           ? Promise.resolve().then(() => Validator.validate(new MapDocument(data), true))
           : new Promise((resolve, reject) => {
-              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.14.34', import.meta.url), {
+              const worker = new Worker(new URL('./editor-validation-worker.js?v=4.14.35', import.meta.url), {
                 type: 'module',
               });
               worker.onmessage = ({ data }) => {
@@ -1545,6 +1545,7 @@ export class EditorSession extends DocumentOperations {
       notice: this.notice?.until > performance.now() ? this.notice.text : '',
       saving: !!this.savingDraft,
       selectionLabel: this.selectionTitle(selected),
+      selectionKey: selected.map(o => o.id).sort().join('|'),
       itemLabel: this.item?.label,
       materialLabel: MATERIALS[this.materialBrush.material]?.label,
       itemType: this.item?.type,

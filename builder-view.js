@@ -1,5 +1,5 @@
 // Builder layout, input targets and controller focus use the same safe-area coordinates.
-import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.14.34';
+import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.14.35';
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
 const blue = '#92dcf8';
 const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h;
@@ -126,12 +126,12 @@ export function hudLayout(width, height, m, insets = {}) {
         ['overview', m.overview ? 'Orbit' : 'Top', { icon: m.overview ? 'cube' : 'top', divide: true }],
         ['fit', 'Fit', { icon: 'fit' }],
       ];
-      const slot = Math.min(108, (w - 2 * pad - 8) / tools.length),
-        dockW = slot * tools.length + 8,
+      const slot = Math.min(108, (w - 2 * pad - 8) / 6),
+        dockW = slot * 6 + 8,
         dockX = (w - dockW) / 2;
       panel('foot', dockX, by, dockW, bottomH);
       tools.forEach(([id, title, opts], i) =>
-        add(id, title, dockX + 4 + i * slot, by, slot, bottomH, { ...opts, stacked, nav: true }),
+        add(id, title, dockX + 4 + (brush || i<3 ? i : i+1) * slot, by, slot, bottomH, { ...opts, stacked, nav: true }),
       );
       let hintW = w - 2 * pad,
         hintY = by - 15;
@@ -139,12 +139,12 @@ export function hudLayout(width, height, m, insets = {}) {
         legendY = header + pad + 13;
       if (context) {
         const side = portrait ? w - pad * 2 : Math.min(short ? 280 : 316, w * 0.45);
-        const flip =
+        const flip = m.inspectorFlip ?? (
           m.selected &&
           m.target &&
           (portrait
             ? m.target.y - top > (by + header) / 2
-            : m.target.x - left > Math.max(w * 0.5, w - pad - side - 36));
+            : m.target.x - left > Math.max(w * 0.5, w - pad - side - 36)));
         const sx = portrait || flip ? pad : w - pad - side;
         const title = m.selected
           ? m.selectionLabel || 'Selection'
@@ -285,7 +285,7 @@ export function hudLayout(width, height, m, insets = {}) {
           footH = footer.length ? 56 : 8,
           maxH = by - header - 2 * pad - (portrait ? 28 : 0),
           sh = Math.min(
-            titleH + 48 * rows.length + footH,
+            m.selected ? titleH + 48 * 4 + footH : titleH + 48 * rows.length + footH,
             portrait && m.selected
               ? Math.min(maxH, Math.max(titleH + footH + 48, (by - header) * 0.43 - pad))
               : maxH,
@@ -393,16 +393,11 @@ export function hudLayout(width, height, m, insets = {}) {
       desc = lines(p.description, tw - 18),
       descH = desc.length ? desc.length * 19 + 14 : 0,
       capacity = Math.max(2, Math.floor(tw / 132)),
-      cols = library
-        ? Math.min(
-            capacity,
-            Math.max(3, Math.ceil(items.length / Math.max(1, Math.ceil(items.length / capacity)))),
-          )
-        : 1,
+      cols = library ? capacity : 1,
       rowH = library ? (h < 450 ? 98 : 124) : 50,
       rows = [],
       topH = 56 + tabRows * 48 + (primary.length ? 54 : 0),
-      footer = m.notice || m.controllerAiming ? 34 : 12;
+      footer = 34;
     // Keep sliders full width. Group peers so one short screen can hold an entire task.
     for (let i = 0; i < items.length;) {
       let count = 1;
@@ -416,8 +411,8 @@ export function hudLayout(width, height, m, insets = {}) {
       i += count;
     }
     const bodyH = descH + rows.length * rowH,
-      ph = Math.min(h - 2 * pad, keyboard ? 448 : topH + footer + Math.max(bodyH, 48)),
-      py = library ? Math.max(pad, (h - Math.max(ph, topH + footer + rowH * 5)) / 2) : (h - ph) / 2;
+      ph = Math.min(h - 2 * pad, keyboard ? 448 : library ? 620 : topH + footer + Math.max(bodyH, 48)),
+      py = (h - ph) / 2;
     panel('backdrop', -left, -top, width, height);
     panel('sheet', px, py, pw, ph);
     if (!keyboard && !dialog)
@@ -519,7 +514,7 @@ export function hudLayout(width, height, m, insets = {}) {
           });
         }),
       );
-      if (footer > 12)
+      if (m.notice || m.controllerAiming)
         label(
           m.notice || (tabs.length ? 'LB / RB  Tabs     A  Select     B  Back' : 'A  Select     B  Back'),
           px + 14,
