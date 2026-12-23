@@ -1,5 +1,5 @@
-import { createAuthoredWorldGeometry } from './authored-world-geometry.js?v=4.14.32';
-import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.32';
+import { createAuthoredWorldGeometry } from './authored-world-geometry.js?v=4.14.33';
+import { OFFICIAL_MAP_DEFINITIONS } from './official-map-definitions.js?v=4.14.33';
 export const MAP_DEFINITION = OFFICIAL_MAP_DEFINITIONS.yard;
 export const {
   TERRAIN_THEME,

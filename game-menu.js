@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.32';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.32';
-import { durations, targets } from './benchmark.js?v=4.14.32';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.33';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.33';
+import { durations, targets } from './benchmark.js?v=4.14.33';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -25,12 +25,12 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.32';
-import { INFECTION } from './infection-rules.js?v=4.14.32';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.32';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.32';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.32';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.32';
+} from './game-config.js?v=4.14.33';
+import { INFECTION } from './infection-rules.js?v=4.14.33';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.33';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.33';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.33';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.33';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });

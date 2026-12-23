@@ -1,5 +1,5 @@
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.32';
-import { recoil } from '../carry.js?v=4.14.32';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.33';
+import { recoil } from '../carry.js?v=4.14.33';
 import {
   resolveWeaponRules,
   weaponFamily,
@@ -12,14 +12,14 @@ import {
   WEAPON_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.32';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.32';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.32';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.32';
-import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.32';
-import { actorScale } from '../actor-rules.js?v=4.14.32';
-import { normalizeTeam } from '../team-model.js?v=4.14.32';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.32';
+} from '../game-config.js?v=4.14.33';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.33';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.33';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.33';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.33';
+import { actorScale } from '../actor-rules.js?v=4.14.33';
+import { normalizeTeam } from '../team-model.js?v=4.14.33';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.33';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {
