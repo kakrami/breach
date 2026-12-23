@@ -1,5 +1,5 @@
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.26';
-import { durations, targets } from './benchmark.js?v=4.14.26';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.27';
+import { durations, targets } from './benchmark.js?v=4.14.27';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -21,12 +21,12 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.26';
-import { INFECTION } from './infection-rules.js?v=4.14.26';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.26';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.26';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.26';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.26';
+} from './game-config.js?v=4.14.27';
+import { INFECTION } from './infection-rules.js?v=4.14.27';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.27';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.27';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.27';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.27';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -2151,7 +2151,10 @@ export function createGameMenu({ ui, adapter, preview }) {
               { active: on, ariaLabel: item.name },
               rh - 4,
             );
-            if (k || !['muzzle', 'underbarrel'].includes(part))
+            if (item.description) {
+              thumb('part', id, atts, x + 6, y + 4, cw - 16, Math.max(1,rh - 60), part);
+              wrap(item.description,x+7,y+rh-49,cw-17,small?10:11,muted,2);
+            } else if (k || !['muzzle', 'underbarrel'].includes(part))
               thumb('part', id, atts, x + 6, y + 4, cw - 16, rh - 33, part);
             else line(x + cw * 0.4, y + rh * 0.36, x + cw * 0.6, y + rh * 0.36, muted, 2);
             text(item.name, x + 7, y + rh - 24, small ? 11 : 13, on ? accent : T.text, cw - 17);
@@ -2682,11 +2685,23 @@ export function createGameMenu({ ui, adapter, preview }) {
         'maps-',
       );
       const items = mine ? S.maps : OFFICIAL_MAP_ORDER;
-      const count = mine ? (small ? 3 : 4) : (full >= 560 ? OFFICIAL_MAP_ORDER.length : 4),
-        start = pages('maps', items.length, count, pad + free - 144, fy);
-      const cw = (full + 6) / count;
+      const columns = mine ? (small ? 3 : 4) : (full >= 560 ? OFFICIAL_MAP_ORDER.length : 4),
+        count = columns - (mine ? 1 : 0),
+        start = pages('maps', items.length, count, pad + free - 144, fy),
+        cw = (full + 6) / columns;
+      // Creation belongs to the user's map library, not the match footer. Keep
+      // its tile anchored in the gallery even when saved maps are paginated.
+      if (mine) {
+        const w = cw - 6;
+        b('new-map', '', pad, top, w, () => adapter.actions.newMap(), {
+          ariaLabel: 'Create map',
+        }, space);
+        glyph('builder', pad + w / 2, top + space / 2 - 24, 32, blue);
+        text('Create map', pad + 11, top + space / 2 + 4, small ? 14 : 16, T.text, w - 22, 'sans', 700);
+        text('Open builder', pad + 11, top + space / 2 + 27, 11, muted, w - 22);
+      }
       items.slice(start, start + count).forEach((item, i) => {
-        const x = pad + i * cw,
+        const x = pad + (i + (mine ? 1 : 0)) * cw,
           w = cw - 6,
           on = mine ? S.map === 'custom-map' && S.selectedMap === item.id : S.map === item;
         if (mine) {
@@ -2742,13 +2757,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         }
       });
       if (mine && !items.length)
-        text(S.mapsLoading ? 'Loading…' : 'No saved maps', pad, top + 14, 18, muted, full);
-      if (items.length <= count)
-        b('new-map', 'Create map   ↗', pad + free - 142, fy, 142, () => adapter.actions.newMap());
-      else
-        b('new-map', '+', pad + free - 198, fy, 48, () => adapter.actions.newMap(), {
-          ariaLabel: 'Create map',
-        });
+        text(S.mapsLoading ? 'Loading…' : 'No saved maps', pad + cw + 8, top + 14, 18, muted, full - cw - 12);
     } else if (settingsScreen || hostOptions) {
       const tab = settingsScreen ? state.settings : state.hostSection;
       if (hostOptions && !S.host) text('Host access required', pad, top + 14, 16, muted, full);
@@ -3022,18 +3031,25 @@ export function createGameMenu({ ui, adapter, preview }) {
           );
         }
       } else if (settingsScreen && tab === 'Diagnostics') {
-        const y = top + (space - 158) / 2;
-        sectionTitle('SUPPORT', 'SESSION RECORDING', pad + 8, y, full - 16);
+        // Live detection is part of the existing diagnostics page, not a new
+        // setup workflow. Keep all controls visible even on phone landscape.
+        const y = top + Math.max(0,(space - 166)/2),
+          status=S.controllerStatus;
+        if(status){
+          text(status.label,pad+8,y+2,15,status.state==='connected'?accent:T.text,full-16);
+          text(status.detail,pad+8,y+22,12,muted,full-16);
+        }
+        sectionTitle('SUPPORT', 'SESSION RECORDING', pad + 8, y+44, full - 16);
         wrap(
           S.diagnosticsStatus && S.diagnosticsStatus !== 'OFF'
             ? S.diagnosticsStatus
             : 'Record input and game events to investigate a problem. Download a JSON snapshot to share.',
           pad + 8,
-          y + 55,
+          y + 81,
           full - 16,
-          13,
+          12,
           muted,
-          3,
+          2,
         );
         command(
           'record',

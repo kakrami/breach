@@ -1,5 +1,5 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.26';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.26';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.27';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.27';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -327,7 +327,6 @@ export function installBindingsSystem({
       });
     for (const btn of widgetsSystem.lobbyMapButtons)
       btn.addEventListener('click', () => lobbySystem.setLobbyMapDraft(btn.dataset.lobbyMapChoice));
-    controlsSystem.$('lobbyCreateMapBtn')?.addEventListener('click', actionsSystem.newMap);
     controlsSystem.$('lobbyEditMapBtn')?.addEventListener('click', actionsSystem.editMap);
     controlsSystem.$('lobbyDeleteMapBtn')?.addEventListener('click', librarySystem.openMapDeleteConfirm);
     controlsSystem.$('mapDeleteCancelBtn')?.addEventListener('click', librarySystem.closeMapDeleteConfirm);

@@ -4,12 +4,13 @@ import {
   resolveWeaponRules,
   resolveWeaponAccuracy,
   weaponHasAttachment,
-} from './game-config.js?v=4.14.26';
+} from './game-config.js?v=4.14.27';
 
 // Actual units come from the same resolved rules as firing/reloading. Display
 // scales are constants, never inferred from the hovered or equipped build.
 const METRICS = {
   damage: ['DAMAGE', 90, false, 'damage'],
+  coverPass: ['COVER PASS', 1, false, 'panels'],
   falloffEnd: ['RANGE', 150, false, 'm'],
   recoilPitch: ['V. RECOIL', 0.035, true, 'rad'],
   recoilYaw: ['H. RECOIL', 0.012, true, 'rad'],
@@ -35,6 +36,7 @@ export function weaponPerformance(weapon, attachments = {}, settings) {
     ...spec,
     ...resolveWeaponAccuracy(weapon, attachments),
     damage: rules.damage,
+    coverPass: weaponHasAttachment(weapon, attachments, 'fmj') ? 1 : 0,
     bulletSpeed: rules.speed,
     reloadMs: rules.reloadMs,
     cooldownMs: rules.cooldownMs,
@@ -45,12 +47,13 @@ export function weaponPerformance(weapon, attachments = {}, settings) {
       (weaponHasAttachment(weapon, attachments, 'bipod') ? ATTACHMENTS.bipod.conditionalRecoilScale : 1),
   };
 }
-function metricKeys(weapon, slot) {
+function metricKeys(weapon, slot, attachments) {
   const keys = ['damage', 'falloffEnd', 'recoilPitch', 'hipDeg', 'adsInMs', 'reloadMs', 'mag', 'bulletSpeed'];
   if (WEAPON_SPECS[weapon]?.explosionRadius) {
     keys[0] = 'explosionDamage';
     keys[1] = 'explosionRadius';
   }
+  if (ATTACHMENTS.fmj.compatible.includes(weapon) && (slot==='magazine' || !slot&&weaponHasAttachment(weapon,attachments,'fmj'))) keys[7] = 'coverPass';
   if (slot === 'stock') {
     keys[3] = 'recoilYaw';
     keys[6] = 'sprintOutMs';
@@ -76,13 +79,14 @@ function formatted(value, unit, spec) {
   if (unit === 'velocity') return Math.round(value) + ' m/s';
   if (unit === 'ms') return Math.round(value) + ' ms';
   if (unit === 'm') return (value < 10 ? Number(value.toFixed(1)) : Math.round(value)) + ' m';
+  if (unit === 'panels') return value > 0 ? '1 panel' : 'None';
   if (unit === 'damage') return Number(value.toFixed(1)).toString();
   return String(Math.round(value));
 }
 export function armoryStatRows(weapon, attachments = {}, settings, slot = '') {
   const current = weaponPerformance(weapon, attachments, settings),
     factory = weaponPerformance(weapon, {}, settings);
-  return metricKeys(weapon, slot).map((key) => {
+  return metricKeys(weapon, slot, attachments).map((key) => {
     const [name, reference, inverse, unit] = METRICS[key],
       value = Number(current[key]) || 0,
       base = Number(factory[key]) || 0;

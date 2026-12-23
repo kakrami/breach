@@ -20,7 +20,14 @@ export const GAMEPAD_BUTTON = Object.freeze({
 // In a match, offer a second hold gesture because Xbox Edge can take View
 // for fullscreen. Leave stick clicks alone in text entry and menus.
 export function scoreboardButton(buttons) {
-  return buttons[GAMEPAD_BUTTON.VIEW] || buttons[GAMEPAD_BUTTON.RS];
+  return buttons[GAMEPAD_BUTTON.VIEW] || (buttons[GAMEPAD_BUTTON.RS] && !buttons[GAMEPAD_BUTTON.LS]);
+}
+// Console browsers may reserve View or Menu. Both stick clicks are a
+// game-level fallback; the console's own system buttons remain untouched.
+export function controllerPausePressed(frame) {
+  const p=frame?.pressed || [], h=frame?.physicalHeld || [];
+  return !!(p[GAMEPAD_BUTTON.MENU] ||
+    (h[GAMEPAD_BUTTON.LS] && h[GAMEPAD_BUTTON.RS] && (p[GAMEPAD_BUTTON.LS] || p[GAMEPAD_BUTTON.RS])));
 }
 
 // Tesla's Nintendo bridge advertises a standard layout but sends face
@@ -55,7 +62,7 @@ function value(b) {
   return clamp(Math.max(analog, b?.pressed ? 1 : 0), 0, 1);
 }
 function standardLikeId(id) {
-  return /xbox|xinput|dualshock|dualsense|wireless controller|playstation|8bitdo|pro controller|nintendo|gamepad/i.test(
+  return /xbox|xinput|dualshock|dualsense|wireless controller|playstation|8bitdo|pro controller|nintendo|gamepad|tesla virtual/i.test(
     String(id || ''),
   );
 }
@@ -83,7 +90,7 @@ function pads(onPoll) {
     const nav = globalThis.navigator,
       getPads = nav?.getGamepads || nav?.webkitGetGamepads;
     apiAvailable = typeof getPads === 'function';
-    result = Array.from(getPads?.call(nav) || []).filter(Boolean);
+    result = apiAvailable ? Array.from(getPads.call(nav) || []).filter(Boolean) : [];
   } catch (cause) {
     error = String(cause?.name || 'Error');
   }
@@ -95,6 +102,49 @@ function radial(x, y, dz, curve) {
   if (length <= dz) return { x: 0, y: 0 };
   const scale = Math.pow(Math.min(1, (length - dz) / (1 - dz)), curve) / length;
   return { x: x * scale, y: y * scale };
+}
+function consolePlatform(p, navigator = globalThis.navigator) {
+  return /\b(?:Xbox|Tesla)\b/i.test(String(navigator?.userAgent || '')) ||
+    /tesla virtual gamepad/i.test(String(p?.id || '')) || teslaLabelLayout.test(String(p?.id || ''));
+}
+const keyButton = Object.freeze({
+  Enter:0, Space:0, ' ':0, Escape:1, BrowserBack:1, GoBack:1,
+  ArrowUp:12, ArrowDown:13, ArrowLeft:14, ArrowRight:15,
+  Tab:8, PageUp:4, PageDown:5,
+});
+// A console may emit a browser navigation key alongside the very same pad
+// input. Only deduplicate matching controls when a positively identified
+// console pad is physically active; ordinary desktop keyboard and mouse
+// input still switch ownership normally.
+export function matchesConsoleNativeInput(event,pad,previousFrame) {
+  if(!supported(pad)||!consolePlatform(pad)||event.altKey||event.ctrlKey||event.metaKey)return false;
+  const mapIndex=i=>teslaLabelLayout.test(pad.id)&&i<4?i^1:i;
+  const held=i=>value(pad.buttons[mapIndex(i)])>.4 ||
+    (previousFrame?.connected && previousFrame.index===pad.index && previousFrame.physicalHeld[i]);
+  if (/^(?:pointer|mouse|click)/.test(event.type||'')) {
+    return (!event.pointerType || event.pointerType==='mouse') &&
+      (held(GAMEPAD_BUTTON.A)||held(GAMEPAD_BUTTON.RT));
+  }
+  const i=keyButton[event.code]??keyButton[event.key];
+  if(i==null)return false;
+  if(held(i))return true;
+  const x=Number(pad.axes[0])||0,y=Number(pad.axes[1])||0;
+  return (i===12&&y<-.52)||(i===13&&y>.52)||(i===14&&x<-.52)||(i===15&&x>.52);
+}
+export function controllerConnectionSummary(sample, activeIndex=-1) {
+  const list=(sample?.pads||[]).filter(p=>p&&p.connected!==false);
+  const pad=list.find(p=>supported(p)&&p.index===activeIndex)||list.find(supported);
+  if(sample?.error)return {state:'blocked',label:'Controller access blocked',detail:'Open Breach directly in the focused browser tab.'};
+  if(!sample?.apiAvailable)return {state:'unavailable',label:'No Gamepad API in this browser',detail:'This browser is not exposing gamepad input.'};
+  if(pad)return {state:'connected',label:'Controller detected',detail:String(pad.id||'Standard controller').slice(0,110),
+    mapping:normalizedMapping(pad),buttons:pad.buttons.length,axes:pad.axes.length};
+  if(list.length)return {state:'unsupported',label:'Controller layout not supported',detail:String(list[0].id||'Unmapped controller').slice(0,110)};
+  const ua=String(globalThis.navigator?.userAgent||'');
+  return {state:'waiting',label:'No controller detected',detail:/\bXbox\b/i.test(ua)
+    ?'In Edge, enable game controls if offered, then press a controller button.'
+    : /\bTesla\b/i.test(ua)
+      ?'While parked: pair the controller, focus this tab and press a button.'
+      :'Connect a controller, focus this tab and press a button.'};
 }
 function active(p) {
   return p.buttons.some((b) => value(b) > 0.5) || p.axes.slice(0, 4).some((a) => Math.abs(a) > 0.35);
@@ -144,8 +194,12 @@ export function createGamepadInput({
   };
   globalThis.addEventListener?.('gamepadconnected', connected);
   globalThis.addEventListener?.('gamepaddisconnected', disconnected);
+  let lastSample={pads:[],apiAvailable:false,error:null};
+  function pollHardware() {
+    return pads(sample=>{lastSample=sample;onPoll?.(sample);});
+  }
   function select() {
-    const available = pads(onPoll).filter(supported),
+    const available = pollHardware().filter(supported),
       current = available.find((p) => p.index === selected);
     // Connecting an idle pad does not steal an in-use controller. A deliberate
     // input on another pad transfers ownership, with a fresh release barrier.
@@ -176,7 +230,8 @@ export function createGamepadInput({
       value(pad.buttons[swapFaceButtons && i < 4 ? i ^ 1 : i]),
     );
     const axes = Array.from({ length: 4 }, (_, i) => clamp(pad.axes[i], -1, 1));
-    const changed = needsBaseline || key !== nextKey || scope !== context;
+    const newDevice = key !== nextKey;
+    const changed = needsBaseline || newDevice || scope !== context;
     if (changed) {
       blocked = rawButtons.map((v) => v > 0.12);
       previous = off();
@@ -186,9 +241,9 @@ export function createGamepadInput({
       needsBaseline = false;
     }
     const meaningful =
-      !changed &&
+      (newDevice && active(pad)) || (!changed &&
       (rawButtons.some((v, i) => v >= buttonThreshold && lastButtons[i] < buttonThreshold) ||
-        axes.some((v, i) => Math.abs(v) > 0.3 && Math.abs(v - lastAxes[i]) > 0.08));
+        axes.some((v, i) => Math.abs(v) > 0.3 && Math.abs(v - lastAxes[i]) > 0.08)));
     lastButtons = rawButtons.slice();
     lastAxes = axes.slice();
     const buttons = rawButtons.map((v, i) => {
@@ -237,6 +292,15 @@ export function createGamepadInput({
       meaningful,
     });
   }
+  function status() {
+    return controllerConnectionSummary(lastSample,selected);
+  }
+  function nativeDuplicate(event,frame) {
+    if(destroyed) return false;
+    // Read current input without advancing edges: key/pointer events can
+    // arrive immediately before the next RAF poll.
+    return pads().some(p=>matchesConsoleNativeInput(event,p,frame));
+  }
   function hasConnected() {
     return !destroyed && pads().some(supported);
   }
@@ -252,5 +316,5 @@ export function createGamepadInput({
     globalThis.removeEventListener?.('gamepadconnected', connected);
     globalThis.removeEventListener?.('gamepaddisconnected', disconnected);
   }
-  return Object.freeze({ poll, hasConnected, unsupported, reset, destroy });
+  return Object.freeze({ poll, hasConnected, unsupported, status,nativeDuplicate, reset, destroy });
 }

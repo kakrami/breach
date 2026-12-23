@@ -1,7 +1,8 @@
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.26';
-import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.14.26';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.26';
-import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.14.26';
+import { smoothPropMesh } from '../world/smooth-prop.js?v=4.14.27';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.27';
+import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.14.27';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.27';
+import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.14.27';
 export function installBuilderSystem({
   widgetsSystem,
   builderSystem,
@@ -109,8 +110,8 @@ export function installBuilderSystem({
     try {
       const [ready, editor, scene] = await Promise.all([
         graphicsSystem.ensureThreeEngine(),
-        import('../map-builder.js?v=4.14.26'),
-        import('../editor-scene.js?v=4.14.26'),
+        import('../map-builder.js?v=4.14.27'),
+        import('../editor-scene.js?v=4.14.27'),
       ]);
       if (!canOpenBuilder() || room !== sessionSystem.currentRoom) return;
       if (!ready)
@@ -256,6 +257,8 @@ export function installBuilderSystem({
       return null;
     }
     for (const p of parts) {
+      if(p.smoothVisual)group.add(smoothPropMesh(graphicsSystem.THREE,p.smoothVisual,item.type==='building'?materials.trim:materials[terrainSystem.authoredPropRole(p.role)] || materials.default));
+      if(p.smoothSlice)continue;
       const lo = p.minY ?? p.bottomY,
         hi = p.maxY ?? p.topY;
       if (!(hi > lo)) continue;
@@ -263,18 +266,21 @@ export function installBuilderSystem({
           item.type === 'building'
             ? p.role === 'wall'
               ? 'wall'
-              : ['trim', 'rail', 'roof', 'stairSide'].includes(p.role)
+              : ['trim', 'rail', 'roof', 'roofPitch','awning','stairSide'].includes(p.role)
                 ? 'trim'
                 : 'floor'
             : terrainSystem.authoredPropRole(p.role),
         mesh = new graphicsSystem.THREE.Mesh(
-          p.type === 'round'
+          p.wheelAxis
+            ? new graphicsSystem.THREE.CylinderGeometry(.5,.5,1,18)
+            : p.type === 'round'
             ? new graphicsSystem.THREE.CylinderGeometry(p.r, p.r, hi - lo, 14)
             : new graphicsSystem.THREE.BoxGeometry(p.w, hi - lo, p.d),
           materials[role] || materials.default,
         );
       mesh.position.set(p.x, (lo + hi) / 2, p.z);
       mesh.rotation.y = authoredYaw(p.rot);
+      if(p.wheelAxis){mesh.rotation.y+=p.wheelAxis==='x'?Math.PI/2:0;mesh.rotateX(Math.PI/2);mesh.scale.set(p.wheelAxis==='z'?p.w:p.d,p.wheelAxis==='z'?p.d:p.w,hi-lo);}
       group.add(mesh);
     }
     if (item.type === 'natural') {

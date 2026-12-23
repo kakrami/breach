@@ -1588,7 +1588,7 @@ export function createNativeUi({
     )
       return;
     const handler = (original) => {
-      if (disposed) return;
+      if (disposed || ui.browserInputGuard?.(original)) return;
       if (original.target === canvas && /^(pointer|mouse|click|wheel)/.test(type)) return;
       const keyboard = /^key/.test(type),
         target = keyboard

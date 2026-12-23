@@ -1,9 +1,10 @@
-import { finishCover, dressPlants } from './field-art.js?v=4.14.26';
-import { finishWalls } from './finish.js?v=4.14.26';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.26';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.26';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.26';
-import { ladderFrame } from '../movement-model.js?v=4.14.26';
+import { smoothPropMesh } from './smooth-prop.js?v=4.14.27';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.27';
+import { finishWalls } from './finish.js?v=4.14.27';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.27';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.27';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.27';
+import { ladderFrame } from '../movement-model.js?v=4.14.27';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -64,6 +65,7 @@ export function installTerrainSystem({
   function authoredPropRole(role) {
     const r = String(role || '');
     if (['plasterWall', 'blueGate', 'stoneTrim', 'woodShutter', 'ochreWall', 'fabricCanopy', 'wallLantern', 'woodenCrate','supplyCase'].includes(r)) return r;
+    if (r.startsWith('car') || r==='intactWheel') return r;
     if (r.includes('Wheel')) return 'wheel';
     if (r.startsWith('burntCar') || r.startsWith('burntBus'))
       return r.includes('Cabin') || r.includes('Upper') ? 'vehicleUpper' : 'vehicleBody';
@@ -101,6 +103,15 @@ export function installTerrainSystem({
         color: 0x111213,
         roughness: 1,
       }),
+      intactWheel: new graphicsSystem.THREE.MeshStandardMaterial({color:0x202126,roughness:.88}),
+      carPaintBlue: scenerySystem.worldMat(0x3f7090,null,.4,.25),
+      carPaintRed: scenerySystem.worldMat(0x934c38,null,.42,.27),
+      carPaintWhite: scenerySystem.worldMat(0xd6d9d7,null,.42,.23),
+      carDarkTrim: scenerySystem.worldMat(0x353b40,null,.75,.10),
+      carGlass: scenerySystem.worldMat(0x537482,null,.25,.24),
+      carHeadlight: scenerySystem.worldMat(0xe3e9c7,null,.30,.05),
+      carTailLight: scenerySystem.worldMat(0xba3830,null,.34,.05),
+      carPlate: scenerySystem.worldMat(0xd9d7c8,null,.56,.02),
       vehicleBody: scenerySystem.worldMat(0x252728, 'charredMetal', 0.94, 0.12),
       vehicleUpper: scenerySystem.worldMat(0x5f4030, 'rustedMetal', 0.97, 0.04),
       fuelTank: scenerySystem.worldMat(0x485056, 'paintedMetal', 0.84, 0.18),
@@ -141,7 +152,7 @@ export function installTerrainSystem({
     };
     flatTint(architecturalBox);
     const roleKey = authoredPropRole,
-      materials = authoredPropMaterials();
+      materials = authoredPropMaterials(), wheelTransforms=[];
     const push = (map, key, t) => {
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(t);
@@ -156,6 +167,10 @@ export function installTerrainSystem({
         const a=part.archVisual,key=[a.spring,a.rise].join(',');
         push(archGroups,key,{x:a.x,y:a.base,z:a.z,sx:a.w,sy:a.h,sz:a.d,ry:authoredYaw(a.rot)});
       }
+      if(part.smoothVisual){
+        const mesh=smoothPropMesh(graphicsSystem.THREE,part.smoothVisual,materials[roleKey(part.role)] || materials.default);
+        graphicsSystem.worldRoot.add(mesh);
+      }
       // Editor uses its own placement and selection overlays for invisible volumes.
       if(part.hideRender||part.breakableId)continue;
       const key = roleKey(part.role),
@@ -163,6 +178,13 @@ export function installTerrainSystem({
         top = Number(part.maxY ?? part.topY),
         h = top - bottom;
       if (!(h > 0)) continue;
+      if(part.wheelAxis){
+        const axial=part.wheelAxis==='z'?part.d:part.w,
+          across=part.wheelAxis==='z'?part.w:part.d, yaw=authoredYaw(part.rot);
+        wheelTransforms.push({x:part.x,y:(bottom+top)/2,z:part.z,
+          sx:across,sy:axial,sz:h,ry:yaw+(part.wheelAxis==='x'?Math.PI/2:0),rx:Math.PI/2});
+        continue;
+      }
       if (part.type === 'round')
         push(roundGroups, key, {
           x: part.x,
@@ -182,6 +204,17 @@ export function installTerrainSystem({
           sz: part.d,
           ry: authoredYaw(part.rot),
         });
+    }
+    for(const transform of wheelTransforms){
+      // Cylinder's local Y axle is turned onto the supplied world axle. Center hub
+      // is a second smaller cylinder using the exact same transform.
+      const T=graphicsSystem.THREE;
+      const wheel=new T.Mesh(new T.CylinderGeometry(.5,.5,1,18),materials.intactWheel);
+      wheel.position.set(transform.x,transform.y,transform.z);
+      wheel.rotation.set(0,transform.ry,0);wheel.rotateX(transform.rx);
+      wheel.scale.set(transform.sx,transform.sy,transform.sz);graphicsSystem.worldRoot.add(wheel);
+      const hub=new T.Mesh(new T.CylinderGeometry(.31,.31,1.015,12),materials.carDarkTrim);
+      hub.position.copy(wheel.position);hub.quaternion.copy(wheel.quaternion);hub.scale.copy(wheel.scale);graphicsSystem.worldRoot.add(hub);
     }
     for (const [key, transforms] of boxGroups) {
       const batch = scenerySystem.addStaticInstancedMesh(
@@ -367,13 +400,18 @@ export function installTerrainSystem({
         floor: [],
       };
       for (const part of geometry.parts) {
+        if(part.smoothVisual){
+          const mesh=smoothPropMesh(graphicsSystem.THREE,part.smoothVisual,materials.trim);
+          graphicsSystem.worldRoot.add(mesh);
+        }
+        if(part.hideRender)continue;
         const h = part.topY - part.bottomY,
           key =
             part.role === 'wall'
               ? 'wall'
               : part.role === 'trim' ||
                   part.role === 'rail' ||
-                  part.role === 'roof' ||
+                  part.role === 'roof' || part.role === 'roofPitch' || part.role === 'awning' ||
                   part.role === 'stairSide'
                 ? 'trim'
                 : 'floor';

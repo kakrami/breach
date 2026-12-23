@@ -1,7 +1,7 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.26';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.26';
-import { scoreboardButton, GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=4.14.26';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.26';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.27';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.27';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=4.14.27';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.27';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -176,7 +176,8 @@ export function installDevicesSystem({
             key: 'controller-disconnect',
           });
       }
-    } else if (
+    }
+    if (
       devicesSystem.gamepadFrame.connected &&
       devicesSystem.gamepadFrame.meaningful &&
       devicesSystem.activeInputMode !== devicesSystem.INPUT_MODE.CONTROLLER
@@ -218,7 +219,7 @@ export function installDevicesSystem({
         chatSystem.scrollNativeChatHistory(devicesSystem.gamepadFrame.lookY * 620 * dt);
       return;
     }
-    if (lifecycleSystem.shell.inMatch && pressed[GAMEPAD_BUTTON.MENU]) {
+    if (lifecycleSystem.shell.inMatch && controllerPausePressed(devicesSystem.gamepadFrame)) {
       combatSystem.clearFireInput();
       equipmentSystem.cancelEquipmentAction();
       if (lifecycleSystem.shell.panel === SHELL_PANEL.SETTINGS) {
@@ -479,10 +480,26 @@ export function installDevicesSystem({
       KEYBOARD_MOUSE: 'keyboardMouse',
       CONTROLLER: 'controller',
     });
+    // Baseline once without consuming a user action. A first active pad
+    // enters controller mode; its held confirm is still blocked until release.
     devicesSystem.gamepadFrame = devicesSystem.gamepadInput.poll();
-    devicesSystem.activeInputMode = identitySystem.isTouch
-      ? devicesSystem.INPUT_MODE.TOUCH
-      : devicesSystem.INPUT_MODE.KEYBOARD_MOUSE;
+    const duplicateBrowserInput = (event) => {
+      if (widgetsSystem.tree.hidden || lifecycleSystem.shell?.snapshot().focused === false ||
+          !devicesSystem.gamepadInput.nativeDuplicate(event,devicesSystem.gamepadFrame)) return false;
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
+      return true;
+    };
+    // Native keyboard bridge is registered before input configuration. The
+    // predicate is consulted before graph dispatch, including focused buttons.
+    widgetsSystem.tree.browserInputGuard=duplicateBrowserInput;
+    for (const type of ['pointerdown','pointerup','mousedown','mouseup','click'])
+      widgetsSystem.browserDocument.addEventListener(type,duplicateBrowserInput,{capture:true,passive:false});
+    devicesSystem.activeInputMode = devicesSystem.gamepadFrame.meaningful
+      ? devicesSystem.INPUT_MODE.CONTROLLER
+      : identitySystem.isTouch
+        ? devicesSystem.INPUT_MODE.TOUCH
+        : devicesSystem.INPUT_MODE.KEYBOARD_MOUSE;
     lastGamepadKey = devicesSystem.gamepadFrame.connected
       ? `${devicesSystem.gamepadFrame.index}:${devicesSystem.gamepadFrame.id}`
       : '';

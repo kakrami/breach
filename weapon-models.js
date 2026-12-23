@@ -1,9 +1,9 @@
-import { createMuzzle } from './muzzle.js?v=4.14.26';
+import { createMuzzle } from './muzzle.js?v=4.14.27';
 // Shared physical models. Coordinates, component replacements and action poses
 // are identical in the armory, first person, remote players and replay.
-import { installWeaponIronSights } from './iron-sights.js?v=4.14.26';
-import { WEAPON_SPECS } from './game-config.js?v=4.14.26';
-import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.14.26';
+import { installWeaponIronSights } from './iron-sights.js?v=4.14.27';
+import { WEAPON_SPECS } from './game-config.js?v=4.14.27';
+import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.14.27';
 
 const smooth = (p, a, b) => {
   const t = Math.max(0, Math.min(1, (p - a) / (b - a)));

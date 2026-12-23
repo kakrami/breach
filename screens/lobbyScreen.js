@@ -589,13 +589,6 @@ export default {
                                       attrs: { type: 'button', disabled: '' },
                                       children: [{ type: '#text', text: 'DELETE' }],
                                     },
-                                    {
-                                      type: 'button',
-                                      id: 'lobbyCreateMapBtn',
-                                      classes: ['secondary-btn', 'lobby-map-create'],
-                                      attrs: { type: 'button' },
-                                      children: [{ type: '#text', text: '+ CREATE MAP' }],
-                                    },
                                   ],
                                 },
                               ],

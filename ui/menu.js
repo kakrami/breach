@@ -1,4 +1,4 @@
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.26';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.27';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -11,9 +11,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.26';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.26';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.26';
+} from '../game-config.js?v=4.14.27';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.27';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.27';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -256,6 +256,7 @@ export function installMenuSystem({
           canClearDiagnostics: !controlsSystem.$('diagnosticsClearBtn')?.disabled,
           recording: diagnosticsSystem.diagnosticsRecordingEnabled(),
           diagnosticsStatus: controlsSystem.$('diagnosticsStatus')?.textContent,
+          controllerStatus: devicesSystem.gamepadInput.status(),
           rosterOnly: adminSystem.adminRosterOnly,
           canSwitchTeam:
             rulesSystem.currentModeSpec().teamBased &&

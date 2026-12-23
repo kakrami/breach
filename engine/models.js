@@ -1,12 +1,12 @@
-import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.26';
-import { dressProp } from '../prop-art.js?v=4.14.26';
-import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.26';
+import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.27';
+import { dressProp } from '../prop-art.js?v=4.14.27';
+import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.27';
 import {
   WEAPON_ORDER,
   normalizeWeaponAttachments,
   attachmentOptionsForWeapon,
   weaponHasAttachment,
-} from '../game-config.js?v=4.14.26';
+} from '../game-config.js?v=4.14.27';
 export function installModelsSystem({
   replaysSystem,
   graphicsSystem,
@@ -1080,6 +1080,15 @@ export function installModelsSystem({
     if (opts.bipod && !group.userData.attachmentBipodBaseParts.length)
       registerAttachmentVisual(group, 'bipod', makeBipodAttachment(opts.bipod));
     if (opts.laser) registerAttachmentVisual(group, 'laser', makeLaserAttachment(opts.laser));
+    if(opts.fmj && opts.mag) {
+      const g=new graphicsSystem.THREE.Group(), size=opts.mag.userData.magSize;
+      const mark=new graphicsSystem.THREE.Mesh(new graphicsSystem.THREE.BoxGeometry(size[0]*1.03,size[1]*.12,size[2]*1.03),
+        attachmentVisualMaterial(0xa17b35,.2,.65));
+      mark.position.y=-size[1]*.26;
+      g.add(mark);g.visible=false;opts.mag.add(g);
+      group.userData.attachmentVisuals=group.userData.attachmentVisuals||{};
+      group.userData.attachmentVisuals.fmj=g;
+    }
     if (opts.fastMag) {
       if (opts.mag) {
         const band = makeFastMagBand(opts.mag);
@@ -1280,6 +1289,7 @@ export function installModelsSystem({
           z: m.handZ - 0.16,
           y: m.handY - 0.1,
         };
+      else if (id === 'fmj') options[id] = true;
       else if (id === 'fastMag')
         options[id] = {
           z: 0.26,

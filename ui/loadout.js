@@ -1,4 +1,4 @@
-import { armoryStatRows } from '../armory-stats.js?v=4.14.26';
+import { armoryStatRows } from '../armory-stats.js?v=4.14.27';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
@@ -22,10 +22,10 @@ import {
   normalizeLoadoutClasses,
   loadoutClassById,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.26';
-import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.26';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.26';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.26';
+} from '../game-config.js?v=4.14.27';
+import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.27';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.27';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.27';
 export function installLoadoutSystem({
   replaysSystem,
   widgetsSystem,
@@ -176,6 +176,10 @@ export function installLoadoutSystem({
       push = (x) => {
         if (x && tags.length < 8) tags.push(x);
       };
+    if(item.coverPass) {
+      push({text:'ONE LIGHT COVER PANEL',good:true});
+      push({text:'REDUCED DAMAGE AFTER COVER',good:false});
+    }
     push(modifierTag('DAMAGE', mods.damage));
     push(modifierTag('VELOCITY', mods.bulletSpeed));
     push(modifierTag('RANGE', mods.falloffEnd));
