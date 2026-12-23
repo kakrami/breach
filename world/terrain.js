@@ -1,9 +1,9 @@
-import { finishCover, dressPlants } from './field-art.js?v=4.14.24';
-import { finishWalls } from './finish.js?v=4.14.24';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.24';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.24';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.24';
-import { ladderFrame } from '../movement-model.js?v=4.14.24';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.25';
+import { finishWalls } from './finish.js?v=4.14.25';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.25';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.25';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.25';
+import { ladderFrame } from '../movement-model.js?v=4.14.25';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -103,7 +103,7 @@ export function installTerrainSystem({
       checkpoint: scenerySystem.worldMat(0x76523a, 'rustedMetal', 0.96, 0.05),
       sandbag: scenerySystem.worldMat(0x8b7753, 'sandbag', 1, 0),
       brokenWall: scenerySystem.worldMat(0x8e8a80, 'concrete', 0.98, 0),
-      crate: scenerySystem.worldMat(0x755437, 'wood', 0.96, 0),
+      crate: scenerySystem.worldMat(0xffffff, 'wood', 0.96, 0),
       woodenCrate: scenerySystem.worldMat(0xffffff, 'wood',.96,0),
       supplyCase: scenerySystem.worldMat(0xffffff, 'paintedMetal',.92,.05),
       pipe: scenerySystem.worldMat(0x6d665d, 'rustedMetal', 0.76, 0.18),
@@ -184,7 +184,7 @@ export function installTerrainSystem({
         materials[key] || materials.default,
         transforms,
       );
-      finishCover(graphicsSystem.THREE, batch, key);
+      finishCover(graphicsSystem.THREE, batch, key === 'crate' && mapsSystem.currentMapId !== 'moon' ? 'woodenCrate' : key === 'crate' ? 'supplyCase' : key);
     }
     for(const [key,transforms] of archGroups){
       const [spring,rise]=key.split(',').map(Number),T=graphicsSystem.THREE,shape=new T.Shape();
@@ -384,7 +384,7 @@ export function installTerrainSystem({
       }
       for (const key of ['wall', 'trim', 'floor']) {
         const batch = scenerySystem.addStaticInstancedMesh(unitBox, materials[key], groups[key]);
-        if (batch && key === 'wall' && !['moon', 'custom-map'].includes(mapsSystem.currentMapId)) {
+        if (batch && key === 'wall' && ['depot','rig'].includes(mapsSystem.currentMapId)) {
           const base = Math.min(...geometry.parts.filter((p) => p.role === 'wall').map((p) => p.bottomY));
           finishWalls(graphicsSystem.THREE, batch.material, index, base, b.floorH || 3.2);
         }

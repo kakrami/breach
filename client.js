@@ -1,4 +1,4 @@
-import { createRuntime } from './runtime.js?v=4.14.24';
+import { createRuntime } from './runtime.js?v=4.14.25';
 const AUDIO_ASSET_REV = 'audio-20261008-arsenal';
 const ATTACHMENT_AUDIO_REV = 'audio-20260829-1';
 const KILLSTREAK_AUDIO_REV = 'audio-20260906-killstreaks-1';
@@ -215,6 +215,8 @@ const SOUND_CUES = {
     group: 'Movement',
     gain: 0.58,
   },
+  glassBreak: {url:'audio/glass-break.wav',group:'Impacts',gain:.65,maxVoices:4},
+  packingBreak: {url:'audio/packing-break.wav',group:'Impacts',gain:.7,maxVoices:4},
   impactWall: {
     url: `audio/impact-wall.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Impacts',

@@ -1,11 +1,11 @@
-import { motionSpace, stepCharacter, SLIDE, CROUCH, BRAKE } from '../character-motion.js?v=4.14.24';
-import { touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=4.14.24';
-import { actorDimensions } from '../actor-rules.js?v=4.14.24';
-import { infectionAbilityActive } from '../infection-rules.js?v=4.14.24';
-import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER } from '../game-config.js?v=4.14.24';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.24';
-import { createTraversalPlan, traversalPose } from '../movement-model.js?v=4.14.24';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.24';
+import { motionSpace, stepCharacter, SLIDE, CROUCH, BRAKE } from '../character-motion.js?v=4.14.25';
+import { touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=4.14.25';
+import { actorDimensions } from '../actor-rules.js?v=4.14.25';
+import { infectionAbilityActive } from '../infection-rules.js?v=4.14.25';
+import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER } from '../game-config.js?v=4.14.25';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.25';
+import { createTraversalPlan, traversalPose } from '../movement-model.js?v=4.14.25';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.25';
 export function installMovementSystem({
   builderSystem,
   mapsSystem,

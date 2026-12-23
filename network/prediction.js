@@ -1,6 +1,6 @@
-import { InputHistory } from './input-history.js?v=4.14.24';
-import { MAX_BATCH } from '../character-motion.js?v=4.14.24';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.24';
+import { InputHistory } from './input-history.js?v=4.14.25';
+import { MAX_BATCH } from '../character-motion.js?v=4.14.25';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.25';
 export function installPredictionSystem({
   builderSystem,
   graphicsSystem,

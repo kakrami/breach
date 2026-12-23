@@ -1,24 +1,24 @@
-import * as HighlandsGeometry from '../world-geometry.js?v=4.14.24';
-import * as DepotGeometry from '../world-geometry-depot.js?v=4.14.24';
-import * as YardGeometry from '../world-geometry-yard.js?v=4.14.24';
-import * as MoonGeometry from '../world-geometry-moon.js?v=4.14.24';
-import * as MoonWorldCollision from '../world-collision-moon.js?v=4.14.24';
-import * as RigGeometry from '../world-geometry-rig.js?v=4.14.24';
-import * as HighlandsWorldCollision from '../world-collision.js?v=4.14.24';
-import * as DepotWorldCollision from '../world-collision-depot.js?v=4.14.24';
-import * as YardWorldCollision from '../world-collision-yard.js?v=4.14.24';
-import * as RigWorldCollision from '../world-collision-rig.js?v=4.14.24';
-import { DEFAULT_MAP_ID, normalizeMapId, mapSpec } from '../game-config.js?v=4.14.24';
-import { createProjectileCollisionGrid } from '../collision-grid.js?v=4.14.24';
-import { CUSTOM_MAP_DEFINITION } from '../authored-map-custom.js?v=4.14.24';
-import { createAuthoredWorldGeometry } from '../authored-world-geometry.js?v=4.14.24';
-import { createAuthoredWorldCollision } from '../authored-world-collision.js?v=4.14.24';
+import * as HighlandsGeometry from '../world-geometry.js?v=4.14.25';
+import * as DepotGeometry from '../world-geometry-depot.js?v=4.14.25';
+import * as YardGeometry from '../world-geometry-yard.js?v=4.14.25';
+import * as MoonGeometry from '../world-geometry-moon.js?v=4.14.25';
+import * as MoonWorldCollision from '../world-collision-moon.js?v=4.14.25';
+import * as RigGeometry from '../world-geometry-rig.js?v=4.14.25';
+import * as HighlandsWorldCollision from '../world-collision.js?v=4.14.25';
+import * as DepotWorldCollision from '../world-collision-depot.js?v=4.14.25';
+import * as YardWorldCollision from '../world-collision-yard.js?v=4.14.25';
+import * as RigWorldCollision from '../world-collision-rig.js?v=4.14.25';
+import { DEFAULT_MAP_ID, normalizeMapId, mapSpec } from '../game-config.js?v=4.14.25';
+import { createProjectileCollisionGrid } from '../collision-grid.js?v=4.14.25';
+import { CUSTOM_MAP_DEFINITION } from '../authored-map-custom.js?v=4.14.25';
+import { createAuthoredWorldGeometry } from '../authored-world-geometry.js?v=4.14.25';
+import { createAuthoredWorldCollision } from '../authored-world-collision.js?v=4.14.25';
 import {
   sanitizeUploadedMapDefinition,
   customMapSummary,
   customMapFingerprint,
-} from '../uploaded-map.js?v=4.14.24';
-import { SWITCHBACK_MAP } from '../authored-map-switchback.js?v=4.14.24';
+} from '../uploaded-map.js?v=4.14.25';
+import { SWITCHBACK_MAP } from '../authored-map-switchback.js?v=4.14.25';
 export function installMapsSystem({
   builderSystem,
   preferencesSystem,
@@ -184,6 +184,7 @@ export function installMapsSystem({
       changed =
         nextId !== mapsSystem.currentMapId ||
         (nextId === 'custom-map' && nextCustomFingerprint !== mapsSystem.activeCustomMapFingerprint);
+    if (changed) mapsSystem.detailState = {};
     mapsSystem.currentMapId = nextId;
     mapsSystem.activeCustomMapFingerprint = nextCustomFingerprint;
     const bundle = mapsSystem.CLIENT_WORLD_BUNDLES[nextId] || mapsSystem.CLIENT_WORLD_BUNDLES[DEFAULT_MAP_ID];
@@ -192,7 +193,18 @@ export function installMapsSystem({
       scenerySystem.rebuildWorldVisuals();
     return changed;
   }
+  function setMapDetailState(state={}) {
+    mapsSystem.detailState = Object.assign(Object.create(null),state);
+    scenerySystem.mapDetailView?.sync(mapsSystem.detailState,false);
+  }
+  function applyMapDetail(m) {
+    if(typeof m.id!=='string'||!Number.isInteger(m.hp)||m.hp<0||m.hp>2)return;
+    mapsSystem.detailState ||= Object.create(null);
+    mapsSystem.detailState[m.id]=m.hp;
+    scenerySystem.mapDetailView?.sync(mapsSystem.detailState,true);
+  }
   function loadWorld() {
+    mapsSystem.detailState=Object.create(null);
     FALLBACK_CUSTOM_MAP_DEFINITION = sanitizeUploadedMapDefinition(CUSTOM_MAP_DEFINITION);
     mapsSystem.customMapDefinition = FALLBACK_CUSTOM_MAP_DEFINITION;
     mapsSystem.customMapFingerprintValue = customMapFingerprint(FALLBACK_CUSTOM_MAP_DEFINITION);
@@ -268,5 +280,7 @@ export function installMapsSystem({
     setActiveMap,
     loadWorld,
     restoreCustomMap,
+    setMapDetailState,
+    applyMapDetail,
   });
 }

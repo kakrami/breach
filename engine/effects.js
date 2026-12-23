@@ -9,8 +9,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.24';
-import { dressLight } from '../lighting.js?v=4.14.24';
+} from '../game-config.js?v=4.14.25';
+import { dressLight } from '../lighting.js?v=4.14.25';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -797,6 +797,7 @@ export function installEffectsSystem({
     if (!replaysSystem.replayPlayback) playBulletImpactSound(actor ? 'player' : 'world', x, y, z);
   }
   function updateSceneWeather(dt, rate = 1) {
+    scenerySystem.mapDetailView?.update(dt);
     if (!effectsSystem.liveEffects) return;
     const quiet = !!avatarsSystem.reduceMotion?.matches;
     const offset = scenerySystem.modSkyRoot?.material?.uniforms?.cloudOffset;

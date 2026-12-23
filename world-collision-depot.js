@@ -1,5 +1,5 @@
-import * as world from './world-geometry-depot.js?v=4.14.24';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.24';
+import * as world from './world-geometry-depot.js?v=4.14.25';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.25';
 export const {
   worldFootingHeight,
   recoverBoxOverlap,

@@ -1,5 +1,6 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.24';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.25';
 export function createEventsPackets({
+  mapsSystem,
   replaysSystem,
   rulesSystem,
   gearSystem,
@@ -19,6 +20,13 @@ export function createEventsPackets({
   return {
     shot: (m) => effectsSystem.handleShot(m),
     projectileState: (m) => effectsSystem.updateLauncherProjectileState(m),
+    mapDetail(m) {
+      if(m.session!==matchSystem.matchState?.sessionId)return;
+      const fresh=mapsSystem.detailState?.[m.id]!==0;
+      mapsSystem.applyMapDetail?.(m);
+      if(fresh&&m.hp===0&&!replaysSystem.replayPlayback&&[m.x,m.y,m.z].every(Number.isFinite))
+        soundSystem.playSpatialCue(m.kind==='glass'?'glassBreak':'packingBreak',m.x,m.y,m.z,32,.83);
+    },
     bulletImpact: (m) => effectsSystem.spawnBulletImpactFx(m),
     bulletEnd: (m) => effectsSystem.removeBullet(m.id),
     equipment(m) {

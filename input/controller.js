@@ -5,7 +5,7 @@ import {
   SMOKE_LOS_RADIUS_SCALE,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.24';
+} from '../game-config.js?v=4.14.25';
 export function installControllerSystem({
   graphicsSystem,
   tuningSystem,
