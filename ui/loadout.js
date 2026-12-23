@@ -1,4 +1,4 @@
-import { armoryStatRows } from '../armory-stats.js?v=4.14.35';
+import { armoryStatRows } from '../armory-stats.js?v=4.14.36';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
@@ -23,10 +23,10 @@ import {
   normalizeLoadoutClasses,
   loadoutClassById,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.35';
-import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.35';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.35';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.35';
+} from '../game-config.js?v=4.14.36';
+import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.36';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.36';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.36';
 export function installLoadoutSystem({
   replaysSystem,
   widgetsSystem,
@@ -917,13 +917,7 @@ export function installLoadoutSystem({
   }
   function selectLoadoutClass(surface, id) {
     const classId = normalizeLoadoutClassId(id);
-    if (surface === 'lobby') {
-      if (!lifecycleSystem.shell.inLobby || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
-      lobbySystem.lobbyStartingClassId = classId;
-      switchLoadoutClass(surface, classId);
-      syncLobbyClassesToServer();
-      return;
-    }
+    if (surface !== 'match' || !lifecycleSystem.shell.inMatch) return;
     if (gearSystem.loadoutDraft)
       gearSystem.matchClassDrafts = writeClassLoadout(
         gearSystem.matchClassDrafts || gearSystem.loadoutClasses,
@@ -950,9 +944,7 @@ export function installLoadoutSystem({
         surface === 'lobby'
           ? normalizeLoadoutClasses(gearSystem.loadoutClasses, selectedLoadout())
           : normalizeLoadoutClasses(gearSystem.matchClassBase || gearSystem.loadoutClasses, selectedLoadout()),
-      selected = normalizeLoadoutClassId(loadoutSystem.loadoutEditClass[surface] || gearSystem.activeClassId),
-      starting =
-        surface === 'lobby' ? currentLobbyStartingClassId() : normalizeLoadoutClassId(gearSystem.activeClassId);
+      selected = normalizeLoadoutClassId(loadoutSystem.loadoutEditClass[surface] || gearSystem.activeClassId);
     host.replaceChildren();
     for (const item of classes) {
       const base = loadoutClassById(baseline, item.id, selectedLoadout()),
@@ -960,7 +952,7 @@ export function installLoadoutSystem({
         card = widgetsSystem.tree.createElement('div');
       card.className = 'loadout-class-card';
       card.classList.toggle('selected', surface !== 'lobby' && item.id === selected);
-      card.classList.toggle('starting', surface === 'lobby' && item.id === starting);
+
       card.classList.toggle('equipped', surface !== 'lobby' && item.id === gearSystem.activeClassId);
       card.classList.toggle(
         'pending',
@@ -977,7 +969,7 @@ export function installLoadoutSystem({
       main.dataset.controllerKey = `class:${surface}:${item.id}:main`;
       main.setAttribute(
         'aria-pressed',
-        String(surface === 'lobby' ? item.id === starting : item.id === selected),
+        String(item.id === selected),
       );
       main.setAttribute(
         'aria-label',
@@ -989,9 +981,7 @@ export function installLoadoutSystem({
       name.textContent = item.name;
       const state = widgetsSystem.tree.createElement('span');
       state.textContent =
-        surface === 'lobby' && item.id === starting
-          ? 'STARTING'
-          : surface !== 'lobby' && item.id === gearSystem.pendingClassId && gearSystem.pendingLoadout
+        surface !== 'lobby' && item.id === gearSystem.pendingClassId && gearSystem.pendingLoadout
             ? 'NEXT'
             : surface !== 'lobby' && item.id === gearSystem.activeClassId
               ? 'ACTIVE'

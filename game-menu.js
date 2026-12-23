@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.35';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.35';
-import { durations, targets } from './benchmark.js?v=4.14.35';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.36';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.36';
+import { durations, targets } from './benchmark.js?v=4.14.36';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -25,12 +25,12 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.35';
-import { INFECTION } from './infection-rules.js?v=4.14.35';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.35';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.35';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.35';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.35';
+} from './game-config.js?v=4.14.36';
+import { INFECTION } from './infection-rules.js?v=4.14.36';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.36';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.36';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.36';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.36';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -351,7 +351,6 @@ export function createGameMenu({ ui, adapter, preview }) {
     state.inspect = false;
     state.drawer = '';
     state.edit = id;
-    if (id !== 'classes') state.pickClass = false;
     if (['primary', 'secondary', 'tactical', 'lethal'].includes(id)) state.lastEdit = id;
     preview.reset(id === 'primary' || id === 'secondary' ? 'weapon' : 'equipment');
   }
@@ -397,7 +396,9 @@ export function createGameMenu({ ui, adapter, preview }) {
   function controllerView(surface) {
     if (surface !== screen || !S) return null;
     if (screen.id === 'connectionOverlay') return S.loadingClassChoice
-      ? {scope:'connection:starting-class',preferred:'loading-class-' + S.loadingActiveClass} : null;
+      ? {scope:'connection:starting-class',preferred:'loading-class-' + (state.classPreview || S.loadingActiveClass)} : null;
+    if (screen.id === 'loadoutPanel' && S.inMatch)
+      return {scope:'match:choose-class',preferred:'class-' + (state.classPreview || S.playClass)};
     let page;
     if (state.pending)
       page =
@@ -417,7 +418,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         : state.drawer
           ? 'option-' + slot + '-' + (S.loadout[slot + 'Attachments']?.[state.drawer] || 'default')
           : slot === 'classes'
-            ? 'class-' + (S.inMatch ? S.playClass : S.inLobby ? S.startingClass : S.currentClass)
+            ? 'class-' + (S.classId || S.currentClass)
             : slot === 'streaks'
               ? 'streak-slot-' + state.streakSlot
               : 'item-' + (gear ? S.loadout[slot] : weapon);
@@ -496,7 +497,6 @@ export function createGameMenu({ ui, adapter, preview }) {
     state.pending = null;
     state.page = page;
     state.fromClasses = false;
-    state.pickClass = false;
     editSection(page === 'loadout' ? 'classes' : state.lastEdit);
     adapter.page(page);
     if (page === 'cheats') {
@@ -1107,23 +1107,76 @@ export function createGameMenu({ ui, adapter, preview }) {
     const b = (id, label, x, y, w, action, opts = {}, h = 48) =>
       button(id, label, x, y, w, h, action, { size: small ? 12 : 13, ...opts });
     const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
-    if (screen.id === 'connectionOverlay') {
-      box(0, 0, W, H, '#101b24');
-      text('CHOOSE STARTING CLASS', pad + 5, 17, 19, T.text, full - 160, 'display');
-      text(S.loadingCountdown + '  ·  Loading map…', pad + 5, 42, 12, accent, full - 160);
-      b('loading-keep-class', 'Keep current', pad + full - 150, 6, 150,
-        () => adapter.chooseLoadingClass(), { quiet:true });
-      const cols=3, cw=(full+6)/cols, rh=Math.min(108,(H-66)/2);
-      S.loadingClasses.forEach((item,i)=>{
-        const x=pad+(i%cols)*cw, y=60+Math.floor(i/cols)*rh,
-          w=cw-6, on=item.id===S.loadingActiveClass;
-        b('loading-class-'+item.id, '', x,y,w,()=>adapter.chooseLoadingClass(item.id),
-          {active:on,ariaLabel:'Equip '+item.name},rh-6);
-        text(item.name,x+8,y+10,15,on?accent:T.text,w-16,'display',700);
-        text(WEAPON_SPECS[item.primaryWeapon]?.short || item.primaryWeapon, x+8,y+32,12,T.text,w-16);
-        text(WEAPON_SPECS[item.secondaryWeapon]?.short || item.secondaryWeapon,x+8,y+49,11,muted,w-16);
-        if(on)text('STARTING',x+8,y+rh-19,10,accent,w-16);
+    if (screen.id === 'connectionOverlay' || (screen.id === 'loadoutPanel' && S.inMatch)) {
+      const loading = screen.id === 'connectionOverlay',
+        starting = loading || S.warmup,
+        classes = loading ? S.loadingClasses : S.classes,
+        equipped = loading ? S.loadingActiveClass : S.currentClass,
+        active = loading ? equipped : S.playClass,
+        pref = loading ? 'loading-class-' : 'class-',
+        choose = loading ? adapter.chooseLoadingClass : adapter.chooseClass;
+      // Selection is a separate read-only screen. Previewing never edits a class.
+      const focused = S.inputMode === 'controller' ? String(ui.activeElement?.dataset?.integratedControl || '') : '';
+      const focusedClass = focused.startsWith(pref) ? classes.find(c => c.id === focused.slice(pref.length)) : null;
+      const selected = focusedClass || classes.find(c => c.id === state.classPreview) ||
+        classes.find(c => c.id === active) || classes[0];
+      if (!selected) return false;
+      state.classPreview = selected.id;
+      ctx.save();
+      ctx.translate(ox, oy); ctx.scale(scale, scale);
+      box(0,0,W,H,'#0b141d');
+      const bg = ctx.createLinearGradient(0,0,W,H);
+      bg.addColorStop(0,'#263c4c');bg.addColorStop(0.52,'#101c27');bg.addColorStop(1,'#080e15');
+      box(0,0,W,H,bg);
+      box(0,0,W,48,'#07111beb');line(0,48,W,48);
+      command('back','','back',pad,0,48,back);
+      text(starting?'CHOOSE STARTING CLASS':'CHANGE CLASS',pad+56,15,small?16:21,T.text,full-150,'display',700);
+      if(starting) text(loading?(S.loadingCountdown||'Loading…'):(S.clock||'Warmup'),W-pad-90,17,12,accent,90);
+      const top=56, bottom=H-54, bodyH=bottom-top,
+        compact=bodyH<246, gap=8,
+        left=Math.floor(full*(compact?.43:.35)), right=pad+left+gap, rw=full-left-gap,
+        cols=compact?2:1, rows=Math.ceil(classes.length/cols),
+        ch=Math.min(58,bodyH/rows), cw=(left+4)/cols;
+      box(pad,top,left,bodyH,'#07111b9c');
+      classes.forEach((item,i)=>{
+        const x=pad+(i%cols)*cw,y=top+Math.floor(i/cols)*ch,w=cw-(cols>1?4:0),h=Math.max(48,ch-1),
+          on=item.id===selected.id;
+        const n=b(pref+item.id,'',x,y,w,()=>{
+          if(S.inputMode==='controller') choose(item.id);
+          else state.classPreview=item.id;
+        },{active:on,quiet:true,ariaLabel:'Preview '+item.name},h);
+        if(on){box(x,y,w,h,'#29464f','#8edcf5');box(x,y,3,h,accent);}
+        if(ui.activeElement===n && S.inputMode!=='touch')focusRing(x,y,w,h);
+        const tag=item.id===active?(starting?'CURRENT':S.pendingClass?'NEXT SPAWN':'ACTIVE'):'';
+        text(item.name,x+9,y+8,small?13:17,on?accent:T.text,w-18,'display',700);
+        const short=WEAPON_SPECS[item.primaryWeapon]?.short || item.primaryWeapon;
+        if(tag) text(tag,x+9,y+28,10,accent,w-18);
+        else text(short,x+9,y+28,10,muted,w-18);
+        line(x+6,y+h-1,x+w-6,y+h-1,'#ffffff20');
       });
+      const rowH=(bodyH-44)/2, visualW=Math.max(38,rw*.44);
+      for(const [i,slot] of ['primary','secondary'].entries()){
+        const y=top+i*rowH, id=selected[slot+'Weapon'], spec=WEAPON_SPECS[id],
+          atts=selected[slot+'Attachments']||{};
+        box(right,y,rw,rowH-4,'#091721ac');box(right,y,3,rowH-4,i?'#668296':'#8edcf5');
+        text(slot.toUpperCase(),right+9,y+5,10,muted,rw-18);
+        text(spec?.name||id,right+9,y+20,small?13:17,T.text,rw-visualW-18,'display',700);
+        if(rowH>=55) text(Object.values(atts).filter(Boolean).length+' ATTACHMENTS',right+9,y+rowH-19,10,muted,rw-visualW-18);
+        thumb('weapon',id,atts,right+rw-visualW-4,y+4,visualW,Math.max(1,rowH-12));
+      }
+      const gy=top+2*rowH, gw=(rw-4)/2;
+      for(const [i,slot] of ['tactical','lethal'].entries()){
+        const x=right+i*(gw+4), id=selected[slot], spec=EQUIPMENT_SPECS[id];
+        box(x,gy,gw,40,'#0a1824bc');
+        text(slot.toUpperCase(),x+7,gy+4,10,muted,gw-14);
+        text(spec?.short||id,x+7,gy+19,small?11:14,T.text,gw-14,'display',700);
+      }
+      box(0,H-52,W,52,'#071019e8');line(0,H-52,W,H-52);
+      const btnW=Math.min(194,rw), btnX=W-pad-btnW;
+      text(starting?'Select your starting class': 'Changes apply on your next spawn',pad,H-34,small?11:13,muted,btnX-pad-8);
+      command(loading?'loading-equip-class':'equip-class',starting?'Equip class':'Equip next spawn','arrow',
+        btnX,H-50,btnW,()=>choose(selected.id),{primary:true,typeSize:small?14:17});
+      ctx.restore();
       return true;
     }
 
@@ -2039,58 +2092,27 @@ export function createGameMenu({ ui, adapter, preview }) {
       line(0, 48, W, 48);
       command('back', '', 'back', 0, 0, 48, back);
       if (classes) {
-        text(S.warmup && state.pickClass ? 'STARTING LOADOUT' : 'LOADOUT', 60, 17, 17, T.text, W - 70, 'display');
+        text('LOADOUT',60,17,17,T.text,W-190,'display');
         if (sections.some(([id]) => id === 'streaks'))
-          b('edit-streaks', 'Killstreaks', W - 120, 0, 120, () => editSection('streaks'), { quiet: true });
-      } else tabs(sections, slot, 48, 0, W - 48, editSection, 'edit-');
-      const end = H - 6,
-        space = end - top;
+          b('edit-streaks','Killstreaks',W-120,0,120,()=>editSection('streaks'),{quiet:true});
+      } else tabs(sections,slot,48,0,W-48,editSection,'edit-');
+      const end=H-6, space=end-top;
       if (classes) {
-        const choosing = !!state.pickClass,
-          selected = S.inMatch ? S.playClass : lobby ? S.startingClass : S.currentClass,
-          modeLabel = choosing
-            ? S.warmup ? 'Choose starting class' : S.inMatch ? 'Choose next class' : 'Choose starting class'
-            : 'Edit classes',
-          actionLabel = choosing ? 'Edit classes' : 'Choose class',
-          cols = Math.min(3, Math.max(1, S.classes.length)),
-          rows = Math.max(1, Math.ceil(S.classes.length / cols)),
-          cw = (full + 6) / cols,
-          gridY = top + 50,
-          rh = Math.min(112, (end - gridY + 6) / rows);
-        text(modeLabel, pad + 5, top + 8, 16, T.text, full - 176, 'display');
-        text(S.warmup && choosing ? S.clock : choosing ? 'Select a class to equip' : 'Select a class to edit',
-          pad + 5, top + 29, 11, muted, full - 176);
-        if (!S.warmup)
-          b('toggle-class-mode', actionLabel, pad + full - 166, top, 166,
-            () => { state.pickClass = !choosing; }, { quiet: true });
-        else b('keep-starting-class', 'Keep current', pad + full - 166, top, 166,
-          () => adapter.finishClassSelection(), { quiet: true });
-        S.classes.forEach((item, i) => {
-          const x = pad + (i % cols) * cw,
-            y = gridY + Math.floor(i / cols) * rh,
-            w = cw - 6,
-            h = rh - 6,
-            on = item.id === selected,
-            desc = on ? S.pendingClass && S.inMatch && !S.warmup ? 'QUEUED' : lobby || S.warmup ? 'STARTING' : 'EQUIPPED' : '';
-          // The card and its inline rename control are sibling hit targets; no overlap.
-          const mainW = choosing ? w : w - 48, labelW = w - 48;
-          if (!choosing) box(x, y, w, h, on ? '#2e5567c9' : '#16293564', on ? '#91daf4' : '#ffffff20');
-          b('class-' + item.id, '', x, y, mainW,
-            () => choosing ? adapter.chooseClass(item.id) : editClass(item.id),
-            { active: on, quiet: !choosing, ariaLabel: (choosing ? 'Equip ' : 'Edit ') + item.name }, h);
-          text(item.name, x + 8, y + 15, small ? 13 : 15, on ? accent : T.text, labelW - 16, 'display', 700);
-          const primary = WEAPON_SPECS[item.primaryWeapon]?.short || item.primaryWeapon,
-            secondary = WEAPON_SPECS[item.secondaryWeapon]?.short || item.secondaryWeapon;
-          text(primary + '  /  ' + secondary, x + 8, y + 35, 11, T.text, labelW - 16);
-          if (h >= 84) {
-            thumb('weapon', item.primaryWeapon, item.primaryAttachments, x + 6, y + 43,
-              labelW - 12, Math.max(1, h - 61));
-            if (desc) text(desc, x + 8, y + h - 15, 10, accent, labelW - 16);
-          } else if (desc) text(desc, x + 8, y + h - 13, 10, accent, labelW - 16);
-          if (!choosing)
-            b('rename-' + item.id, '✎', x + mainW, y, 48, () => adapter.rename(item.id), {
-              quiet: true, ariaLabel: 'Rename ' + item.name,
-            }, 48);
+        const cols=Math.min(3,Math.max(1,S.classes.length)),
+          rows=Math.max(1,Math.ceil(S.classes.length/cols)),cw=(full+6)/cols,
+          gridY=top+26,rh=Math.min(112,(end-gridY+6)/rows);
+        text('EDIT CLASSES',pad+5,top+4,13,muted,full,'display');
+        S.classes.forEach((item,i)=>{
+          const x=pad+(i%cols)*cw,y=gridY+Math.floor(i/cols)*rh,w=cw-6,h=rh-6,
+            mainW=w-48;
+          box(x,y,w,h,'#16293564','#ffffff20');
+          b('class-'+item.id,'',x,y,mainW,()=>editClass(item.id),{quiet:true,ariaLabel:'Edit '+item.name},h);
+          text(item.name,x+8,y+12,small?13:15,T.text,mainW-16,'display',700);
+          const primary=WEAPON_SPECS[item.primaryWeapon]?.short||item.primaryWeapon,
+            secondary=WEAPON_SPECS[item.secondaryWeapon]?.short||item.secondaryWeapon;
+          text(primary+'  /  '+secondary,x+8,y+32,11,muted,mainW-16);
+          if(h>=78)thumb('weapon',item.primaryWeapon,item.primaryAttachments,x+6,y+42,mainW-12,Math.max(1,h-48));
+          b('rename-'+item.id,'✎',x+mainW,y,48,()=>adapter.rename(item.id),{quiet:true,ariaLabel:'Rename '+item.name},48);
         });
       } else if (slot === 'streaks') {
         const equipped = S.streaks,
@@ -3687,6 +3709,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     }
     for (const [key, n] of controls) if (key.startsWith(screen.id + ':')) n.hidden = true;
     if (currentScreen !== screen.id) {
+      state.classPreview = null;
       state.hud = null;
       state.device = S.inputMode === 'controller' ? 'aim' : S.touchDevice ? 'touch' : 'mouse';
       if (screen.id === 'lobbyScreen') state.browse = false;
@@ -3704,7 +3727,6 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
       if (screen.id === 'loadoutPanel' && currentScreen !== 'settingsPanel') {
         state.fromClasses = false;
-        state.pickClass = S.inMatch;
         editSection('classes');
       }
       currentScreen = screen.id;

@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.35';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.35';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.35';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction } from '../gamepad-input.js?v=4.14.35';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.35';
+import { weaponFamily } from '../game-config.js?v=4.14.36';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.36';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.36';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction } from '../gamepad-input.js?v=4.14.36';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.36';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,

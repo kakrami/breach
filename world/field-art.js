@@ -1,4 +1,4 @@
-import { industrialFinish } from './industrial-finishes.js?v=4.14.35';
+import { industrialFinish } from './industrial-finishes.js?v=4.14.36';
 // Reusable, deterministic material maps. Keep solid surfaces on the collision mesh.
 const maps = new Map();
 function seeded(seed) {

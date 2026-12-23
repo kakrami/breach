@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.35';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.35';
+import { weaponFamily } from '../game-config.js?v=4.14.36';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.36';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.35';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.35';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.35';
+} from '../game-config.js?v=4.14.36';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.36';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.36';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -400,8 +400,8 @@ export function installMenuSystem({
         loadoutSystem.switchLoadoutClass(lifecycleSystem.shell.inLobby ? 'lobby' : 'match', id);
       },
       chooseClass(id) {
-        preferencesSystem.preferences.setItem('breachEditorClass', normalizeLoadoutClassId(id));
-        loadoutSystem.selectLoadoutClass(lifecycleSystem.shell.inLobby ? 'lobby' : 'match', id);
+        if (!lifecycleSystem.shell.inMatch || lifecycleSystem.shell.inLobby) return;
+        loadoutSystem.selectLoadoutClass('match', id);
         if (lifecycleSystem.shell.inMatch) {
           loadoutSystem.closeMatchLoadout();
           void lifecycleSystem.shell.resumeFromGesture();
