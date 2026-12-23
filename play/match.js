@@ -1,4 +1,4 @@
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.46';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.47';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -9,16 +9,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.46';
-import { teamLabel } from '../team-model.js?v=4.14.46';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.46';
+} from '../game-config.js?v=4.14.47';
+import { teamLabel } from '../team-model.js?v=4.14.47';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.47';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.46';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.46';
+} from '../gameplay-phase.js?v=4.14.47';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.47';
 // The timed selector must never leave a mouse user stranded on the pause menu.
 export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
   if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
