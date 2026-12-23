@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.28';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.29';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.28';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.28';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.28';
+} from '../match-menu-ui.js?v=4.14.29';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.29';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.29';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.28';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.28';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.28';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.28';
+} from '../game-config.js?v=4.14.29';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.29';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.29';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.29';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -314,6 +314,8 @@ export function installOverlaysSystem({
       c.fillStyle = tone;
       c.fillRect(r.x + 42 + i * width, r.y + 10, (width - 2) * Math.max(0, Math.min(1, hp / 20 - i)), 5);
     }
+    const controller = devicesSystem.controllerInputActive(),
+      readyCount = equipped.filter(kind => rewardsSystem.killstreakStatus.available.includes(kind)).length;
     c.font = '800 10px system-ui';
     equipped.forEach((kind, index) => {
       const slot = r.slots[index],
@@ -349,7 +351,26 @@ export function installOverlaysSystem({
       }
       c.fillStyle = ready ? '#111820' : '#d2d8de';
       c.fillText(ready ? label : spent ? label + ' ✓' : label + ' ' + Math.max(0, KILLSTREAK_SPECS[kind].kills - (rewardsSystem.killstreakStatus.streak || 0)), x, bottom - 13, 40);
-      if (selected) c.fillRect(x - 10, bottom - 6, 20, 2);
+      if (selected) {
+        if (controller) {
+          // Draw small chevrons inside the selected reward, without growing its footprint.
+          c.strokeStyle = 'rgba(15,24,32,.9)';
+          c.lineWidth = 1.25;
+          c.lineJoin = 'round';
+          const chevron = (cx, cy, dx, dy) => {
+            c.beginPath();
+            c.moveTo(cx - dx*2 - dy*2, cy - dy*2 + dx*2);
+            c.lineTo(cx + dx*2, cy + dy*2);
+            c.lineTo(cx - dx*2 + dy*2, cy - dy*2 - dx*2);
+            c.stroke();
+          };
+          chevron(x, bottom - 6, 0, 1);
+          if (readyCount > 1) {
+            chevron(x - 15, bottom - 6, -1, 0);
+            chevron(x + 15, bottom - 6, 1, 0);
+          }
+        } else c.fillRect(x - 10, bottom - 6, 20, 2);
+      }
     });
     c.restore();
   }
@@ -789,6 +810,7 @@ export function installOverlaysSystem({
     matchCanvasHandleKey,
     matchCanvasHandleController,
     drawHud,
+    drawKillstreakPanel,
     drawFinalStandings,
     createMatchMenus,
   });

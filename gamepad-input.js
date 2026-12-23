@@ -17,6 +17,42 @@ export const GAMEPAD_BUTTON = Object.freeze({
   DPAD_RIGHT: 15,
   HOME: 16,
 });
+// Gameplay-only shortcuts; menu and targeting navigation retain their own input.
+export function gameplayDpadAction(pressed, infection=false, atSupply=false) {
+  const b=GAMEPAD_BUTTON, left=!!pressed[b.DPAD_LEFT], right=!!pressed[b.DPAD_RIGHT];
+  if (pressed[b.DPAD_UP]) return 'chat';
+  if (infection) {
+    if (left && !right) return 'infectionAction';
+    if (right && !left && atSupply) return 'supply';
+    if (pressed[b.DPAD_DOWN]) return 'ping';
+    return '';
+  }
+  if (left !== right) return left ? 'previousStreak' : 'nextStreak';
+  if (!left && !right && pressed[b.DPAD_DOWN]) return 'useStreak';
+  return '';
+}
+export function createReloadButtonAction({holdMs=450}={}) {
+  let started=null, heldAction=false;
+  return {
+    reset(){started=null;heldAction=false;},
+    update(frame, time, assault) {
+      const b=GAMEPAD_BUTTON.X;
+      if (!assault) {
+        this.reset();
+        return frame.pressed[b] ? 'reload' : '';
+      }
+      if (frame.pressed[b]) {started=time;heldAction=false;}
+      if (started!==null && frame.held[b] && !heldAction && time-started>=holdMs) {
+        heldAction=true;return 'fireMode';
+      }
+      if (frame.released[b]) {
+        const action=started!==null&&!heldAction?(time-started>=holdMs?'fireMode':'reload'):'';
+        this.reset();return action;
+      }
+      return '';
+    },
+  };
+}
 // In a match, offer a second hold gesture because Xbox Edge can take View
 // for fullscreen. Leave stick clicks alone in text entry and menus.
 export function scoreboardButton(buttons) {

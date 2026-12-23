@@ -1,4 +1,4 @@
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.28';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.29';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,

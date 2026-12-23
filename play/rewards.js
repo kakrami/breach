@@ -3,9 +3,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.28';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.28';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.28';
+} from '../game-config.js?v=4.14.29';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.29';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.29';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -97,7 +97,7 @@ export function installRewardsSystem({
         scoresSystem.queueAnnouncer(
           `${spec.name} READY`,
           devicesSystem.controllerInputActive()
-            ? 'D-PAD ↑ SELECT · → USE'
+            ? '← / → SELECT · ↓ USE'
             : identitySystem.isTouch
               ? 'TAP STREAK TO USE'
               : `${spec.kills} KILL STREAK · ${key}`,

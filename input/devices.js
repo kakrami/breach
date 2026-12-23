@@ -1,7 +1,7 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.28';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.28';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput } from '../gamepad-input.js?v=4.14.28';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.28';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.29';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.29';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction } from '../gamepad-input.js?v=4.14.29';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.29';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -37,6 +37,7 @@ export function installDevicesSystem({
   equipmentSystem,
 }) {
   let controllerOwnsAim, lastGamepadKey;
+  const reloadButtonAction = createReloadButtonAction();
   devicesSystem.touchRoles = new Map();
   devicesSystem.mouseFireDown = false;
   devicesSystem.akimboLeftCycleStartedAt = 0;
@@ -63,6 +64,7 @@ export function installDevicesSystem({
     );
   }
   function clearControllerGameplayInput() {
+    reloadButtonAction.reset();
     devicesSystem.gamepadFireDown = false;
     combatSystem.endRecoilBurst();
     controllerSystem.resetControllerAimMotion();
@@ -247,6 +249,7 @@ export function installDevicesSystem({
     }
     if (overlaysSystem.matchCanvasHandleController(pressed, dt)) return;
     if (!lifecycleSystem.shell.canPlay) {
+      reloadButtonAction.reset();
       devicesSystem.gamepadFireDown = false;
       combatSystem.endRecoilBurst();
       controllerSystem.resetControllerAimMotion();
@@ -262,14 +265,6 @@ export function installDevicesSystem({
     for (const activeKey of [...loadoutSystem.loadoutPreviewAdsKeys])
       if (activeKey.startsWith('match-') || activeKey.startsWith('lobby-'))
         loadoutSystem.setLoadoutAdsPreview(activeKey, false);
-    if (
-      rulesSystem.currentGameMode() === 'infection' &&
-      playerSystem.hp > 0 &&
-      pressed[GAMEPAD_BUTTON.DPAD_DOWN]
-    ) {
-      infectionSystem.infectionAction('ping');
-      return;
-    }
     if (infectionSystem.infectionBuying()) {
       clearControllerGameplayInput();
       traversalSystem.traversalConsumedIntentSeq = traversalSystem.traversalIntentSeq;
@@ -329,61 +324,28 @@ export function installDevicesSystem({
       else loadoutSystem.openMatchLoadout();
       return;
     }
-    // Conventional FPS controller contract: LS sprint / sniper steady, Down chat,
-    // Left fire mode, Up killstreak select, Right killstreak use. Y alone swaps weapons.
-    if (
-      playerSystem.hp > 0 &&
-      pressed[GAMEPAD_BUTTON.LS] &&
-      !(playerSystem.currentWeapon === 'sniper' && opticsSystem.adsWanted)
-    )
+    // D-pad shortcuts belong to live gameplay, never a modal or menu.
+    const infection = rulesSystem.currentGameMode() === 'infection';
+    if (playerSystem.hp > 0 && pressed[GAMEPAD_BUTTON.LS] &&
+        !(playerSystem.currentWeapon === 'sniper' && opticsSystem.adsWanted))
       movementSystem.toggleSprint();
-    if (
-      playerSystem.hp > 0 &&
-      pressed[GAMEPAD_BUTTON.DPAD_LEFT] &&
-      rulesSystem.currentGameMode() === 'infection'
-    ) {
-      infectionSystem.infectionAction(
-        infectionSystem.infectionBuildRect ? 'build' : infectionSystem.localInfected ? 'ability' : 'frost',
-      );
-      return;
-    }
-    if (
-      playerSystem.hp > 0 &&
-      pressed[GAMEPAD_BUTTON.DPAD_UP] &&
-      rulesSystem.currentGameMode() === 'infection' &&
-      infectionSystem.atInfectionSupply()
-    ) {
-      infectionSystem.openInfectionSupply();
-      return;
-    }
-    if (playerSystem.hp > 0 && pressed[GAMEPAD_BUTTON.DPAD_DOWN]) {
-      chatSystem.openChat();
-      return;
-    }
-    if (
-      playerSystem.hp > 0 &&
-      pressed[GAMEPAD_BUTTON.DPAD_LEFT] &&
-      playerSystem.currentWeapon === 'assault'
-    ) {
-      equipmentSystem.toggleFireMode();
-      return;
-    }
-    if (
-      rulesSystem.currentGameMode() !== 'infection' &&
-      playerSystem.hp > 0 &&
-      pressed[GAMEPAD_BUTTON.DPAD_UP]
-    ) {
-      rewardsSystem.cycleKillstreak(1);
-      return;
-    }
-    if (
-      rulesSystem.currentGameMode() !== 'infection' &&
-      playerSystem.hp > 0 &&
-      pressed[GAMEPAD_BUTTON.DPAD_RIGHT]
-    ) {
-      rewardsSystem.requestKillstreak();
-      return;
-    }
+    if (playerSystem.hp > 0) {
+      const action = gameplayDpadAction(pressed, infection, infection && infectionSystem.atInfectionSupply());
+      if (action) {
+        if (action === 'chat') chatSystem.openChat();
+        else if (action === 'infectionAction') infectionSystem.infectionAction(
+          infectionSystem.infectionBuildRect ? 'build' : infectionSystem.localInfected ? 'ability' : 'frost');
+        else if (action === 'supply') infectionSystem.openInfectionSupply();
+        else if (action === 'ping') infectionSystem.infectionAction('ping');
+        else if (action === 'previousStreak') rewardsSystem.cycleKillstreak(-1);
+        else if (action === 'nextStreak') rewardsSystem.cycleKillstreak(1);
+        else if (action === 'useStreak') rewardsSystem.requestKillstreak();
+      }
+      if (action === 'chat' || action === 'supply' || (action === 'useStreak' && rewardsSystem.killstreakTargeting)) {
+        reloadButtonAction.reset();
+        return;
+      }
+    } else reloadButtonAction.reset();
     // Use this poll's stick position for the trigger edge and sustained fire alike.
     if (playerSystem.hp > 0) controllerSystem.applyControllerAim(dt);
     else controllerSystem.resetControllerAimMotion();
@@ -421,9 +383,15 @@ export function installDevicesSystem({
     }
     if (pressed[GAMEPAD_BUTTON.A]) movementSystem.tryJump();
     if (pressed[GAMEPAD_BUTTON.B]) movementSystem.toggleCrouch();
-    if (pressed[GAMEPAD_BUTTON.X]) equipmentSystem.doReload();
-    if (pressed[GAMEPAD_BUTTON.Y])
+    const reloadAction = playerSystem.hp > 0
+      ? reloadButtonAction.update(devicesSystem.gamepadFrame, performance.now(), playerSystem.currentWeapon === 'assault')
+      : '';
+    if (reloadAction === 'reload') equipmentSystem.doReload();
+    else if (reloadAction === 'fireMode') equipmentSystem.toggleFireMode();
+    if (pressed[GAMEPAD_BUTTON.Y]) {
+      reloadButtonAction.reset();
       equipmentSystem.switchWeapon(equipmentSystem.nextWeapon(playerSystem.currentWeapon));
+    }
     if (pressed[GAMEPAD_BUTTON.LB]) {
       if (rulesSystem.currentGameMode() === 'infection')
         infectionSystem.infectionAction(infectionSystem.localInfected ? 'ability' : 'frost');

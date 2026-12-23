@@ -1,18 +1,18 @@
-import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.28';
+import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.29';
 import {
   infectionBuildSite,
   infectionClass,
   INFECTION_SHOP as INFECTION_CATALOG,
-} from '../infection-rules.js?v=4.14.28';
-import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.28';
+} from '../infection-rules.js?v=4.14.29';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.29';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.28';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.28';
+} from '../team-model.js?v=4.14.29';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.29';
 export function installScoresSystem({
   widgetsSystem,
   tuningSystem,
@@ -295,7 +295,7 @@ export function installScoresSystem({
           w: size,
           h: size,
         };
-        drawInfectionUtility(c, infectionSystem.infectionPingRect, 'ping', 'PING');
+        drawInfectionUtility(c, infectionSystem.infectionPingRect, 'ping', devicesSystem.controllerInputActive() ? '↓ PING' : 'PING');
         if (matchSystem.matchState.infectionPhase === 'buy') {
           infectionSystem.infectionSupplyRect = {
             x: right - size * 2 - gap,
@@ -303,7 +303,7 @@ export function installScoresSystem({
             w: size,
             h: size,
           };
-          drawInfectionUtility(c, infectionSystem.infectionSupplyRect, 'armory', 'PREP');
+          drawInfectionUtility(c, infectionSystem.infectionSupplyRect, 'armory', devicesSystem.controllerInputActive() ? '→ PREP' : 'PREP');
         }
         const build = infectionBuildSite(
           {
@@ -373,7 +373,7 @@ export function installScoresSystem({
         c.fillStyle = '#d5dcd1';
         c.font = '650 10px system-ui';
         c.fillText(
-          'SAFE PREP · FREE WEAPONS + 1 BITE SHIELD · B / ↑ / PREP TO CUSTOMIZE',
+          'SAFE PREP · FREE WEAPONS + 1 BITE SHIELD · B / → / PREP TO CUSTOMIZE',
           w / 2,
           L.team.y + L.team.h + 32,
           Math.max(100, w - L.safe.left - L.safe.right - 32),
@@ -788,6 +788,13 @@ export function installScoresSystem({
     c.fillStyle = '#aab5bd';
     c.font = '700 11px system-ui';
     c.fillText(capacity, x + currentW, y + 2);
+    if (devicesSystem.controllerInputActive() && playerSystem.currentWeapon === 'assault') {
+      c.font = '700 9px system-ui';
+      c.fillStyle = '#aab5bd';
+      c.textAlign = 'right';
+      c.fillText('HOLD X · ' + playerSystem.assaultFireMode.toUpperCase(), r.x + r.w, y - 13);
+      c.textAlign = 'left';
+    }
     if (!unlimited && playerSystem.reloadUntil) {
       const progress = Math.max(0,Math.min(1,(matchSystem.serverNow()-playerSystem.reloadStartedAt) /
         Math.max(1,playerSystem.reloadUntil-playerSystem.reloadStartedAt)));
