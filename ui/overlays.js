@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.57';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.58';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.57';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.57';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.57';
+} from '../match-menu-ui.js?v=4.14.58';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.58';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.58';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.57';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.57';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.57';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.57';
+} from '../game-config.js?v=4.14.58';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.58';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.58';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.58';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -39,6 +39,7 @@ export function installOverlaysSystem({
   diagnosticsSystem,
   actorsSystem,
   rewardsSystem,
+  rewardEffectsSystem,
   devicesSystem,
   controllerNavigationSystem,
   chatSystem,
@@ -49,7 +50,6 @@ export function installOverlaysSystem({
   touchSystem,
   navigationSystem,
   equipmentSystem,
-  rewardEffectsSystem,
   reticleSystem,
 }) {
   let matchListOffset, matchCanvasLayoutKey;
@@ -296,7 +296,7 @@ export function installOverlaysSystem({
   }
   function drawKillstreakPanel(c, r) {
     if (!r) return;
-    const equipped = displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus);
+    const equipped = displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus, rewardsSystem.killstreakStatus.available);
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -319,8 +319,9 @@ export function installOverlaysSystem({
     const controller = devicesSystem.controllerInputActive(),
       readyCount = equipped.filter(kind => rewardsSystem.killstreakStatus.available.includes(kind)).length;
     c.font = '800 10px system-ui';
+    if(equipped.length>r.slots.length)reticleSystem.roundRect(c,r.x+r.w-44,r.y-44,44,44,6,'rgba(9,16,22,.72)','rgba(183,255,190,.65)');
     equipped.forEach((kind, index) => {
-      const slot = r.slots[index],
+      const slot = r.slots[index] || {x:r.x+r.w-44,y:r.y-44,w:44,h:44},
         ready = rewardsSystem.killstreakStatus.available.includes(kind),
         selected = ready && rewardsSystem.killstreakSelected === kind;
       const label =
@@ -515,6 +516,7 @@ export function installOverlaysSystem({
     c.restore();
   }
   function drawHud(now) {
+    if(playerSystem.hp<=0)rewardsSystem.supplyClaimRect=null;
     const scopeAmount = opticsSystem.activeScopeMaskAmount(),
       scoped = scopeAmount > 0.002,
       scopeAnimating = scoped && scopeAmount < 0.998;
@@ -638,6 +640,18 @@ export function installOverlaysSystem({
       c.globalAlpha *= settingsSystem.playerSettings.touchOpacity ?? 1;
       reticleSystem.drawTouchControls(c, L, now);
       c.restore();
+    }
+    const supply=rewardEffectsSystem?.nearbySupply?.();
+    rewardsSystem.supplyClaimRect=null;
+    if(supply && !chatSystem.chatOpen && !scoresSystem.scoreboardOpen && !rewardsSystem.killstreakTargeting){
+      const tw=154,th=42,tx=(w-tw)/2,ty=Math.min(h-th-70,h*.68);
+      const p=Math.max(0,Math.min(1,supply.claimProgress||0));
+      reticleSystem.roundRect(c,tx,ty,tw,th,7,'rgba(9,16,22,.88)','rgba(183,255,190,.8)');
+      c.fillStyle='#baffbd';c.fillRect(tx+4,ty+th-5,(tw-8)*p,3);
+      c.fillStyle='#fff';c.textAlign='center';c.font='800 12px system-ui';
+      c.fillText(devicesSystem.controllerInputActive()?'HOLD X · CLAIM':devicesSystem.touchGameplayControlsVisible()?'HOLD TO CLAIM':'HOLD E · CLAIM',tx+tw/2,ty+16);
+      c.font='600 10px system-ui';c.fillText('MYSTERY STREAK',tx+tw/2,ty+29);
+      rewardsSystem.supplyClaimRect={x:tx,y:ty,w:tw,h:th};
     }
     feedbackSystem.drawActionFeedback(c, L, now);
     if (toast) {

@@ -1,9 +1,9 @@
-import { weaponFamily } from '../game-config.js?v=4.14.57';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.57';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.57';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.57';
-import { createMeleeClick } from '../melee-presentation.js?v=4.14.57';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.57';
+import { weaponFamily } from '../game-config.js?v=4.14.58';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.58';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.58';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.58';
+import { createMeleeClick } from '../melee-presentation.js?v=4.14.58';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.58';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -29,6 +29,7 @@ export function installDevicesSystem({
   traversalSystem,
   combatSystem,
   rewardsSystem,
+  rewardEffectsSystem,
   devicesSystem,
   controllerNavigationSystem,
   chatSystem,
@@ -168,6 +169,7 @@ export function installDevicesSystem({
       enabled = lifecycleSystem.shell.snapshot().focused;
     }
     const context = controllerNavigationSystem.controllerInputContext();
+    devicesSystem.supplyClaimHeld=false;
     devicesSystem.gamepadFrame = devicesSystem.gamepadInput.poll({
       context, enabled,
     });
@@ -457,7 +459,13 @@ export function installDevicesSystem({
     }
     if (pressed[GAMEPAD_BUTTON.A]) movementSystem.tryJump();
     if (pressed[GAMEPAD_BUTTON.B]) movementSystem.toggleCrouch();
-    const reloadAction = playerSystem.hp > 0
+    if (rewardEffectsSystem?.nearbySupply?.() && pressed[GAMEPAD_BUTTON.X]) devicesSystem.supplyClaimCaptured=true;
+    const supplyClaimReleased=devicesSystem.supplyClaimCaptured && !frame.held?.[GAMEPAD_BUTTON.X];
+    if (!frame.held?.[GAMEPAD_BUTTON.X]) devicesSystem.supplyClaimCaptured=false;
+    devicesSystem.supplyClaimHeld=!!devicesSystem.supplyClaimCaptured && !!rewardEffectsSystem?.nearbySupply?.();
+    if(devicesSystem.supplyClaimCaptured)reloadButtonAction.reset();
+    const reloadAction = playerSystem.hp > 0 && !devicesSystem.supplyClaimCaptured && !supplyClaimReleased
+
       ? reloadButtonAction.update(devicesSystem.gamepadFrame, performance.now(), playerSystem.currentWeapon === 'assault')
       : '';
     if (reloadAction === 'reload') equipmentSystem.doReload();

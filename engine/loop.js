@@ -1,10 +1,10 @@
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.57';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.57';
-import { movementClock } from '../character-motion.js?v=4.14.57';
-import { advanceDrive } from '../locomotion.js?v=4.14.57';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.57';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.57';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.57';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.58';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.58';
+import { movementClock } from '../character-motion.js?v=4.14.58';
+import { advanceDrive } from '../locomotion.js?v=4.14.58';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.58';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.58';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.58';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -112,6 +112,12 @@ export function installLoopSystem({
     const frameDt = Math.min(rawFrameDt, tuningSystem.CLIENT_MAX_FRAME_SEC);
     metricsSystem.recordNetFrame(rawFrameDt);
     devicesSystem.updateGamepadInput(frameDt);
+    const supplyHeld = lifecycleSystem.shell.canPlay && !widgetsSystem.tree.hidden && !chatSystem.chatOpen &&
+      !scoresSystem.scoreboardOpen && !replaysSystem.replayPlayback && !rewardsSystem.killstreakTargeting &&
+      (movementSystem.keys.has('KeyE') || devicesSystem.touchRoleActive('supply-claim') ||
+        (devicesSystem.controllerInputActive() && devicesSystem.supplyClaimHeld));
+    rewardEffectsSystem.updateSupplyHold?.(supplyHeld, connectionSystem.send);
+
     previewSystem.updateLoadoutPreviewFrame(performance.now(), Math.min(rawFrameDt, 0.1));
     if (lifecycleSystem.shell.inBuilder && builderSystem.builderSession) {
       if (!widgetsSystem.tree.hidden) builderSystem.frameBuilderRuntime(frameDt);

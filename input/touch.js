@@ -1,10 +1,10 @@
-import { weaponFamily } from '../game-config.js?v=4.14.57';
-import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.57';
-import { dragAim } from '../touch-layout.js?v=4.14.57';
-import { dragStick } from './stick.js?v=4.14.57';
-import { touchStick } from '../game-feel.js?v=4.14.57';
-import { displayedKillstreaks } from '../game-config.js?v=4.14.57';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.57';
+import { weaponFamily } from '../game-config.js?v=4.14.58';
+import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.58';
+import { dragAim } from '../touch-layout.js?v=4.14.58';
+import { dragStick } from './stick.js?v=4.14.58';
+import { touchStick } from '../game-feel.js?v=4.14.58';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.58';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.58';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -26,6 +26,7 @@ export function installTouchSystem({
   soundSystem,
   diagnosticsSystem,
   rewardsSystem,
+  rewardEffectsSystem,
   devicesSystem,
   controllerNavigationSystem,
   chatSystem,
@@ -131,6 +132,9 @@ export function installTouchSystem({
         scoresSystem.scoreboardOpen,
     });
     if (!gesture) return;
+    if(directTouch && rewardEffectsSystem?.nearbySupply?.() && pointInRect(p.x,p.y,rewardsSystem.supplyClaimRect)){
+      e.preventDefault();devicesSystem.touchRoles.set(e.pointerId,'supply-claim');return;
+    }
     if (builderSystem.builderSession) {
       if (!directTouch) {
         if (devicesSystem.mouseCaptureRequired() && !lifecycleSystem.playerPointerLocked()) {
@@ -280,13 +284,14 @@ export function installTouchSystem({
         return;
       }
       if (!liveHud) return;
+      const slots=displayedKillstreaks(gearSystem.killstreakSelection,rewardsSystem.killstreakStatus.bonus,rewardsSystem.killstreakStatus.available).length>3?[...layout.streak.slots,{x:layout.streak.x+layout.streak.w-44,y:layout.streak.y-44,w:44,h:44}]:layout.streak.slots;
       const streakSlot =
         rulesSystem.currentGameMode() !== 'infection' && hudSystem.combatOverviewVisible()
-          ? layout.streak.slots.findIndex((slot) => pointInRect(p.x, p.y, slot))
+          ? slots.findIndex((slot) => pointInRect(p.x, p.y, slot))
           : -1;
       if (streakSlot >= 0) {
-        const kind = displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus)[streakSlot];
-        armCanvasAction(e, layout.streak.slots[streakSlot], () => rewardsSystem.requestKillstreak(kind));
+        const kind = displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus, rewardsSystem.killstreakStatus.available)[streakSlot];
+        armCanvasAction(e, slots[streakSlot], () => rewardsSystem.requestKillstreak(kind));
         return;
       }
       if (rulesSystem.currentGameMode() === 'infection') {
@@ -466,6 +471,10 @@ export function installTouchSystem({
         ),
       );
       hudSystem.invalidate();
+      return;
+    }
+    if(role==='supply-claim'){
+      if(!pointInRect(p.x,p.y,rewardsSystem.supplyClaimRect))devicesSystem.touchRoles.delete(e.pointerId);
       return;
     }
     if (role === 'joy') {

@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.57';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.57';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.57';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.58';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.58';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.58';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -694,6 +694,8 @@ export function installBindingsSystem({
           'Digit3',
           'Digit4',
           'Digit5',
+          'Digit6',
+          'KeyE',
           'Tab',
         ].includes(e.code)
       )
@@ -706,9 +708,10 @@ export function installBindingsSystem({
       if (e.code === 'KeyV' && !e.repeat) combatSystem.requestMelee?.();
       if (e.code === 'Digit1' && !e.repeat) equipmentSystem.switchWeapon(gearSystem.primaryWeapon);
       if (e.code === 'Digit2' && !e.repeat) equipmentSystem.switchWeapon(gearSystem.secondaryWeapon);
-      if (e.code === 'Digit3' && !e.repeat) rewardsSystem.requestKillstreak(displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus)[0]);
-      if (e.code === 'Digit4' && !e.repeat) rewardsSystem.requestKillstreak(displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus)[1]);
-      if (e.code === 'Digit5' && !e.repeat) rewardsSystem.requestKillstreak(displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus)[2]);
+      if (e.code === 'Digit3' && !e.repeat) rewardsSystem.requestKillstreak(displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus, rewardsSystem.killstreakStatus.available)[0]);
+      if (e.code === 'Digit4' && !e.repeat) rewardsSystem.requestKillstreak(displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus, rewardsSystem.killstreakStatus.available)[1]);
+      if (e.code === 'Digit6' && !e.repeat) rewardsSystem.requestKillstreak(displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus, rewardsSystem.killstreakStatus.available)[3]);
+      if (e.code === 'Digit5' && !e.repeat) rewardsSystem.requestKillstreak(displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus, rewardsSystem.killstreakStatus.available)[2]);
       if (e.code === 'KeyF' && !e.repeat) equipmentSystem.beginEquipmentAim(gearSystem.tacticalEquipment);
       if (e.code === 'KeyG' && !e.repeat) equipmentSystem.beginEquipmentAim(gearSystem.lethalEquipment);
       if (e.code === 'KeyQ' && !e.repeat)

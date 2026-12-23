@@ -1,5 +1,5 @@
-import { modGravity, TACTICAL_GRAVITY, equipmentCollisionRadius } from '../game-config.js?v=4.14.57';
-import { createProjectileCollisionGrid } from '../collision-grid.js?v=4.14.57';
+import { modGravity, TACTICAL_GRAVITY, equipmentCollisionRadius } from '../game-config.js?v=4.14.58';
+import { createProjectileCollisionGrid } from '../collision-grid.js?v=4.14.58';
 export function installTrajectorySystem({
   mapsSystem,
   graphicsSystem,
@@ -93,7 +93,7 @@ export function installTrajectorySystem({
       if (side.lengthSq() < 1e-5) side.copy(cameraRight);
       else side.normalize();
       const progress = i / (count - 1),
-        halfWidth = graphicsSystem.THREE.MathUtils.lerp(0.03, 0.01, Math.pow(progress, 0.82)),
+        halfWidth = graphicsSystem.THREE.MathUtils.lerp(0.014, 0.009, Math.pow(progress, 0.82)),
         v = i * 6;
       trajectorySystem.trajectoryVertices[v] = point.x + side.x * halfWidth;
       trajectorySystem.trajectoryVertices[v + 1] = point.y + side.y * halfWidth;
@@ -183,24 +183,24 @@ export function installTrajectorySystem({
       endX = trajectorySystem.trajectoryCenters[end],
       endY = trajectorySystem.trajectoryCenters[end + 1],
       endZ = trajectorySystem.trajectoryCenters[end + 2];
-    trajectorySystem.trajectoryMarker.visible = true;
+    trajectorySystem.trajectoryMarker.visible = false;
     trajectorySystem.trajectoryMarker.position.set(endX, endY, endZ);
     trajectorySystem.trajectoryMarker.material.opacity = impact ? 0.96 : 0.74;
     const markerScale = graphicsSystem.THREE.MathUtils.clamp(
-      graphicsSystem.camera.position.distanceTo(trajectorySystem.trajectoryMarker.position) * 0.075,
-      0.9,
-      3.0,
+      graphicsSystem.camera.position.distanceTo(trajectorySystem.trajectoryMarker.position) * 0.045,
+      0.75,
+      1.8,
     );
     trajectorySystem.trajectoryMarker.scale.setScalar(markerScale);
     if (trajectorySystem.trajectoryLandingRing) {
-      trajectorySystem.trajectoryLandingRing.visible = true;
+      trajectorySystem.trajectoryLandingRing.visible = !!impact;
       trajectorySystem.trajectoryLandingRing.position.set(endX, endY, endZ);
       trajectorySystem.trajectoryLandingRing.quaternion.copy(graphicsSystem.camera.quaternion);
       trajectorySystem.trajectoryLandingRing.scale.setScalar(markerScale);
       trajectorySystem.trajectoryLandingRing.material.opacity = impact ? 0.94 : 0.72;
     }
     if (trajectorySystem.trajectoryLandingDot) {
-      trajectorySystem.trajectoryLandingDot.visible = true;
+      trajectorySystem.trajectoryLandingDot.visible = false;
       trajectorySystem.trajectoryLandingDot.position.set(endX, endY, endZ);
       trajectorySystem.trajectoryLandingDot.quaternion.copy(graphicsSystem.camera.quaternion);
       trajectorySystem.trajectoryLandingDot.scale.setScalar(markerScale);

@@ -4,9 +4,9 @@ import {
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.57';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.57';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.57';
+} from '../game-config.js?v=4.14.58';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.58';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.58';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -52,7 +52,7 @@ export function installRewardsSystem({
     return out;
   }
   function readyKillstreakKinds() {
-    return displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus).filter((kind) =>
+    return displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus, rewardsSystem.killstreakStatus.available).filter((kind) =>
       rewardsSystem.killstreakStatus.available.includes(kind),
     );
   }
@@ -66,8 +66,8 @@ export function installRewardsSystem({
     return rewardsSystem.killstreakSelected;
   }
   function killstreakKeyboardKey(kind) {
-    const i = displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus).indexOf(normalizeKillstreak(kind));
-    return i >= 0 && i < KILLSTREAK_SELECTION_COUNT ? String(i + 3) : '';
+    const i = displayedKillstreaks(gearSystem.killstreakSelection, rewardsSystem.killstreakStatus.bonus, rewardsSystem.killstreakStatus.available).indexOf(normalizeKillstreak(kind));
+    return i >= 0 && i < KILLSTREAK_SELECTION_COUNT + 1 ? String(i + 3) : '';
   }
   function applyKillstreakState(value = {}) {
     if (Array.isArray(value.selection)) {
@@ -90,6 +90,7 @@ export function installRewardsSystem({
         unique: true,
       }).filter((kind) => selected.has(kind)),
     };
+    hudSystem.hudLayout=null;
     selectReadyKillstreak(rewardsSystem.killstreakSelected);
     for (const kind of normalizedKillstreakList(value.justEarned, {
       unique: true,

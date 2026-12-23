@@ -8,9 +8,9 @@ import {
   EQUIPMENT_WEAPON_RECOVER_MS,
   TACTICAL_THROW_SPEED,
   TACTICAL_THROW_LOFT,
-} from '../game-config.js?v=4.14.57';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.57';
-import { tacticalThrowVelocity } from '../movement-model.js?v=4.14.57';
+} from '../game-config.js?v=4.14.58';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.58';
+import { tacticalThrowVelocity } from '../movement-model.js?v=4.14.58';
 export function installEquipmentSystem({
   preferencesSystem,
   graphicsSystem,
@@ -408,7 +408,7 @@ export function installEquipmentSystem({
       const mat = new graphicsSystem.THREE.MeshBasicMaterial({
         color: 0xeaf4ff,
         transparent: true,
-        opacity: 0.66,
+        opacity: 0.85,
         side: graphicsSystem.THREE.DoubleSide,
         depthTest: true,
         depthWrite: false,
@@ -420,7 +420,7 @@ export function installEquipmentSystem({
       trajectorySystem.trajectoryMarker = new graphicsSystem.THREE.Mesh(
         new graphicsSystem.THREE.SphereGeometry(0.05, 10, 7),
         new graphicsSystem.THREE.MeshBasicMaterial({
-          color: 0xd7ff58,
+          color: 0xeaf4ff,
           transparent: true,
           opacity: 0.94,
           depthTest: true,
@@ -430,9 +430,9 @@ export function installEquipmentSystem({
       trajectorySystem.trajectoryMarker.renderOrder = 44;
       graphicsSystem.scene.add(trajectorySystem.trajectoryMarker);
       trajectorySystem.trajectoryLandingRing = new graphicsSystem.THREE.Mesh(
-        new graphicsSystem.THREE.TorusGeometry(0.155, 0.018, 8, 28),
+        new graphicsSystem.THREE.TorusGeometry(0.115, 0.009, 8, 28),
         new graphicsSystem.THREE.MeshBasicMaterial({
-          color: 0xd7ff58,
+          color: 0xeaf4ff,
           transparent: true,
           opacity: 0.9,
           depthTest: true,
@@ -444,7 +444,7 @@ export function installEquipmentSystem({
       trajectorySystem.trajectoryLandingDot = new graphicsSystem.THREE.Mesh(
         new graphicsSystem.THREE.CircleGeometry(0.04, 20),
         new graphicsSystem.THREE.MeshBasicMaterial({
-          color: 0xd7ff58,
+          color: 0xeaf4ff,
           transparent: true,
           opacity: 0.6,
           depthTest: true,

@@ -1,7 +1,7 @@
-import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.57';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.57';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.57';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.57';
+import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.58';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.58';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.58';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.58';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -1142,7 +1142,10 @@ export function installRewardEffectsSystem({
     const beam = new G.Mesh(new G.CylinderGeometry(.45,1.6,9,20,1,true),
       new G.MeshBasicMaterial({color:0x90ffc9,transparent:true,opacity:.25,side:G.DoubleSide,depthWrite:false}));
     beam.position.y=-4.5;craft.add(beam);beam.visible=false;
-    return { root, rings, marker, markMaterial, radius, crate, beacon, craft, beam };
+    const signal=new G.Mesh(new G.CylinderGeometry(.11,.14,.25,10),
+       new G.MeshStandardMaterial({color:0x8df7b2,emissive:0x38d889,emissiveIntensity:1.6}));
+    root.add(signal);
+    return { root, rings, marker, markMaterial, radius, crate, beacon, craft, beam, signal };
 
   }
   // UFO pose is deterministic at a server/clip timestamp. Replay evaluates
@@ -1296,6 +1299,26 @@ export function installRewardEffectsSystem({
   function clearReplayUfoVisuals(active) {
     for (const f of active?.values() || []) { graphicsSystem.scene?.remove(f.root); effectsSystem.disposeObject3D(f.root); }
   }
+  let holdId='', lastHold=0;
+  function nearbySupply() {
+    const pos=movementSystem.position, now=matchSystem.serverNow();
+    if(!pos || playerSystem.hp<=0 || rewardsSystem.killstreakStatus?.bonus)return null;
+    return effectsSystem.killstreakFx.filter(f=>f.type==='resupply'&&!f.claimedLocally&&now>=f.landedAt&&now<f.end&&
+      Math.hypot(pos.x-f.root.position.x,pos.z-f.root.position.z)<=f.radius&&Math.abs(pos.y-f.root.position.y)<=1.4)
+      .sort((a,b)=>Math.hypot(pos.x-a.root.position.x,pos.z-a.root.position.z)-Math.hypot(pos.x-b.root.position.x,pos.z-b.root.position.z))[0]||null;
+  }
+  function updateSupplyHold(held, send) {
+    const zone=held?nearbySupply():null, now=performance.now();
+    if(holdId&&holdId!==zone?.id){
+      send({t:'supplyInteract',id:holdId,held:false});
+      const old=effectsSystem.killstreakFx.find(f=>f.type==='resupply'&&f.id===holdId);
+      if(old)old.claimProgress=0;
+      holdId='';
+    }
+    if(zone && (holdId!==zone.id || now-lastHold>=200)){
+      holdId=zone.id;lastHold=now;send({t:'supplyInteract',id:holdId,held:true});
+    }
+  }
   function removeResupplyVisuals(predicate = () => true) {
     for (let i = effectsSystem.killstreakFx.length - 1; i >= 0; i--) {
       const f = effectsSystem.killstreakFx[i];
@@ -1318,6 +1341,11 @@ export function installRewardEffectsSystem({
     if (!kind) return;
     if (kind === 'resupply' && m.phase === 'end') {
       removeResupplyVisuals(f => f.id === String(m.id || ''));
+      return;
+    }
+    if (kind === 'resupply' && m.phase === 'progress') {
+      const zone=effectsSystem.killstreakFx.find(f=>f.type==='resupply'&&f.id===String(m.id||''));
+      if(zone)zone.claimProgress=Math.max(0,Math.min(1,Number(m.progress)||0));
       return;
     }
     if (kind === 'resupply' && m.phase === 'claimed') {
@@ -1349,7 +1377,7 @@ export function installRewardEffectsSystem({
           );
       }
       if (kind === 'resupply') {
-        if (enemy || (Number(m.endsAt) > 0 && Number(m.endsAt) <= matchSystem.serverNow())) return;
+        if ((Number(m.endsAt) > 0 && Number(m.endsAt) <= matchSystem.serverNow())) return;
         const existing = effectsSystem.killstreakFx.find(f => f.type === 'resupply' && f.id === String(m.id || ''));
         if (existing) {
           if (m.claimedLocally === true) existing.claimedLocally = true;
@@ -1362,6 +1390,7 @@ export function installRewardEffectsSystem({
           type: 'resupply', id: String(m.id || ''), ...buildResupplyVisual(m),
           claimedLocally: m.claimedLocally === true,
           start: Number(m.startedAt) || matchSystem.serverNow(),
+          beaconFrom:m.beaconFrom,beaconAt:Number(m.beaconAt)||Number(m.startedAt)||matchSystem.serverNow(),
           landedAt: Number(m.landedAt) || (Number(m.startedAt) || matchSystem.serverNow()) + SUPPLY_FLIGHT_MS,
           end: Number(m.endsAt) || matchSystem.serverNow() + 28000,
         });
@@ -1672,10 +1701,15 @@ export function installRewardEffectsSystem({
         f.markMaterial.opacity = .9 * fade;
         f.beacon.material.opacity = .36 * fade;
         const dropStart=f.landedAt-1400, landed=srv>=f.landedAt;
-        const approach=Math.min(1,age/2000), flight=playerSystem.smoothstep01(approach);
+        const approach=Math.max(0,Math.min(1,(srv-f.beaconAt)/2000)), flight=playerSystem.smoothstep01(approach);
         const depart=playerSystem.smoothstep01(Math.max(0,Math.min(1,(srv-f.landedAt)/1350)));
         const dropping=Math.max(0,Math.min(1,(srv-dropStart)/1400));
-        f.craft.visible=depart<1;
+        f.craft.visible=srv>=f.beaconAt&&depart<1;
+        const since=Math.max(0,Math.min(1,(srv-f.start)/Math.max(1,f.beaconAt-f.start)));
+        const from=f.beaconFrom;
+        f.signal.visible=!landed&&!!from;
+        if(from)f.signal.position.set((from.x-f.root.position.x)*(1-since),(from.y-f.root.position.y)*(1-since)+.12*since+Math.sin(Math.PI*since)*2.2,(from.z-f.root.position.z)*(1-since));
+        f.signal.rotation.x=since<1?since*12:0;
         f.craft.position.set(-28*(1-flight)+30*depart,10+12*(1-flight)+24*depart,20*(1-flight)-25*depart);
         f.craft.rotation.y=age*.001;
         f.beam.visible=srv>=dropStart && !landed;
@@ -1995,6 +2029,8 @@ export function installRewardEffectsSystem({
     localUfoDeath: () => !!rewardsSystem.ufoLocalDeath,
     handleKillstreakFx,
     restoreResupplyZones,
+    nearbySupply,
+    updateSupplyHold,
     updateKillstreakFx,
     clearKillstreakFx,
     spawnDetonationFx,
