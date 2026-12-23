@@ -1,7 +1,8 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction } from '../gamepad-input.js?v=4.14.31';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.31';
+import { weaponFamily } from '../game-config.js?v=4.14.32';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.32';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.32';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction } from '../gamepad-input.js?v=4.14.32';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.32';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -324,7 +325,7 @@ export function installDevicesSystem({
     // D-pad shortcuts belong to live gameplay, never a modal or menu.
     const infection = rulesSystem.currentGameMode() === 'infection';
     if (playerSystem.hp > 0 && pressed[GAMEPAD_BUTTON.LS] &&
-        !(playerSystem.currentWeapon === 'sniper' && opticsSystem.adsWanted))
+        !(weaponFamily(playerSystem.currentWeapon) === 'sniper' && opticsSystem.adsWanted))
       movementSystem.toggleSprint();
     if (playerSystem.hp > 0) {
       const action = gameplayDpadAction(pressed, infection, infection && infectionSystem.atInfectionSupply());

@@ -1,4 +1,4 @@
-import { mapDetails } from '../map-detail.js?v=4.14.31';
+import { mapDetails } from '../map-detail.js?v=4.14.32';
 
 const words={
  highlands:['GENERAL STORE','POST OFFICE','NORTH ROAD','LOCAL MARKET','REPAIR SHOP','KEEP CLEAR'],

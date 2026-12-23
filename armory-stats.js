@@ -4,7 +4,8 @@ import {
   resolveWeaponRules,
   resolveWeaponAccuracy,
   weaponHasAttachment,
-} from './game-config.js?v=4.14.31';
+  weaponFamily,
+} from './game-config.js?v=4.14.32';
 
 // Actual units come from the same resolved rules as firing/reloading. Display
 // scales are constants, never inferred from the hovered or equipped build.
@@ -53,7 +54,7 @@ function metricKeys(weapon, slot, attachments) {
     keys[0] = 'explosionDamage';
     keys[1] = 'explosionRadius';
   }
-  if (ATTACHMENTS.fmj.compatible.includes(weapon) && (slot==='magazine' || !slot&&weaponHasAttachment(weapon,attachments,'fmj'))) keys[7] = 'coverPass';
+  if (ATTACHMENTS.fmj.compatible.includes(weaponFamily(weapon)) && (slot==='magazine' || !slot&&weaponHasAttachment(weapon,attachments,'fmj'))) keys[7] = 'coverPass';
   if (slot === 'stock') {
     keys[3] = 'recoilYaw';
     keys[6] = 'sprintOutMs';
@@ -62,7 +63,7 @@ function metricKeys(weapon, slot, attachments) {
   if (slot === 'underbarrel') {
     keys[6] = 'recoilYaw';
     keys[7] = 'adsDeg';
-    if (weapon === 'machineGun') keys[2] = 'bracedRecoil';
+    if (weaponFamily(weapon) === 'machineGun') keys[2] = 'bracedRecoil';
   }
   if (slot === 'barrel') {
     keys[3] = 'hipDeg';

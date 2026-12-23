@@ -1,6 +1,7 @@
-import { InputHistory } from './input-history.js?v=4.14.31';
-import { MAX_BATCH } from '../character-motion.js?v=4.14.31';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
+import { weaponFamily } from '../game-config.js?v=4.14.32';
+import { InputHistory } from './input-history.js?v=4.14.32';
+import { MAX_BATCH } from '../character-motion.js?v=4.14.32';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.32';
 export function installPredictionSystem({
   builderSystem,
   graphicsSystem,
@@ -168,7 +169,7 @@ export function installPredictionSystem({
   }
   function effectiveAimPitch() {
     return graphicsSystem.THREE.MathUtils.clamp(
-      playerSystem.pitch + (playerSystem.currentWeapon === 'sniper' ? opticsSystem.sniperSwayPitch : 0),
+      playerSystem.pitch + (weaponFamily(playerSystem.currentWeapon) === 'sniper' ? opticsSystem.sniperSwayPitch : 0),
       -1.28,
       1.28,
     );

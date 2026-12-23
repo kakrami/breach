@@ -1,7 +1,7 @@
-import { unit as clamp01 } from '../game-feel.js?v=4.14.31';
-import { ATTACHMENTS } from '../game-config.js?v=4.14.31';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.31';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.31';
+import { unit as clamp01 } from '../game-feel.js?v=4.14.32';
+import { ATTACHMENTS, weaponFamily } from '../game-config.js?v=4.14.32';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.32';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.32';
 export function installOpticsSystem({
   graphicsSystem,
   loadoutSystem,
@@ -47,17 +47,17 @@ export function installOpticsSystem({
     return id ? ATTACHMENTS[id] || null : null;
   }
   function scopeZoomLabelForWeapon(weapon = playerSystem.currentWeapon) {
-    return String(weaponOpticSpec(weapon)?.zoomLabel || (weapon === 'sniper' ? '4X' : ''));
+    return String(weaponOpticSpec(weapon)?.zoomLabel || (weaponFamily(weapon) === 'sniper' ? '4X' : ''));
   }
   function activeScopeZoomLabel() {
     return scopeZoomLabelForWeapon(playerSystem.currentWeapon) || 'SCOPE';
   }
   function sniperTargetFov() {
-    return Number(loadoutSystem.effectiveWeaponSpec('sniper')?.adsFov) || 18;
+    return Number(loadoutSystem.effectiveWeaponSpec(playerSystem.currentWeapon)?.adsFov) || 18;
   }
   function magnifiedScopeFov() {
     if (opticsSystem.adsBlend <= 0.2) return 0;
-    if (playerSystem.currentWeapon === 'sniper' || thermalOpticMode())
+    if (weaponFamily(playerSystem.currentWeapon) === 'sniper' || thermalOpticMode())
       return Number(loadoutSystem.effectiveWeaponSpec(playerSystem.currentWeapon)?.adsFov) || 0;
     return 0;
   }
@@ -71,27 +71,27 @@ export function installOpticsSystem({
   }
   function thermalOpticScopeAmount() {
     if (!thermalOpticMode()) return 0;
-    if (playerSystem.currentWeapon === 'sniper') return sniperMaskAmount();
+    if (weaponFamily(playerSystem.currentWeapon) === 'sniper') return sniperMaskAmount();
     const t = playerSystem.smoothstep01((clamp01(opticsSystem.adsBlend) - 0.52) / 0.43);
     return Math.pow(t, 1.45);
   }
   function activeScopeMaskAmount() {
-    return playerSystem.currentWeapon === 'sniper' ? sniperMaskAmount() : thermalOpticScopeAmount();
+    return weaponFamily(playerSystem.currentWeapon) === 'sniper' ? sniperMaskAmount() : thermalOpticScopeAmount();
   }
   function activeScopeReticleAmount() {
-    return playerSystem.currentWeapon === 'sniper'
+    return weaponFamily(playerSystem.currentWeapon) === 'sniper'
       ? sniperReticleAmount()
       : playerSystem.smoothstep01((thermalOpticScopeAmount() - 0.48) / 0.42);
   }
   function thermalOpticAmount() {
     if (!thermalOpticMode()) return 0;
-    if (playerSystem.currentWeapon === 'sniper')
+    if (weaponFamily(playerSystem.currentWeapon) === 'sniper')
       return playerSystem.smoothstep01((sniperAdsMotion() - 0.66) / 0.28);
     return playerSystem.smoothstep01((thermalOpticScopeAmount() - 0.42) / 0.48);
   }
   function thermalOpticWorldAmount() {
     if (!thermalOpticMode()) return 0;
-    if (playerSystem.currentWeapon === 'sniper')
+    if (weaponFamily(playerSystem.currentWeapon) === 'sniper')
       return playerSystem.smoothstep01((sniperMaskAmount() - 0.88) / 0.1);
     return playerSystem.smoothstep01((thermalOpticScopeAmount() - 0.82) / 0.15);
   }
@@ -206,7 +206,7 @@ export function installOpticsSystem({
     }
   }
   function sniperAdsMotion() {
-    if (playerSystem.currentWeapon !== 'sniper') return 0;
+    if (weaponFamily(playerSystem.currentWeapon) !== 'sniper') return 0;
     const t = clamp01(opticsSystem.adsBlend);
     return t * t * t * (t * (t * 6 - 15) + 10);
   }
@@ -223,30 +223,30 @@ export function installOpticsSystem({
     return Math.pow(t, 1.42);
   }
   function sniperMaskAmount() {
-    if (!weaponOpticSpec('sniper')) return 0;
+    if (!weaponOpticSpec(playerSystem.currentWeapon)) return 0;
     const t = sniperAdsMotion();
     return Math.pow(t, 2.85);
   }
   function sniperReticleAmount() {
-    if (!weaponOpticSpec('sniper')) return 0;
+    if (!weaponOpticSpec(playerSystem.currentWeapon)) return 0;
     const t = sniperAdsMotion();
     return playerSystem.smoothstep01((t - 0.72) / 0.24);
   }
   function weaponHiddenForScope(weapon = playerSystem.currentWeapon) {
     if (weapon !== playerSystem.currentWeapon) return false;
-    if (weapon === 'sniper')
-      return !!weaponOpticSpec('sniper') && opticsSystem.adsBlend >= controllerSystem.SNIPER_WEAPON_HIDE_BLEND;
+    if (weaponFamily(weapon) === 'sniper')
+      return !!weaponOpticSpec(playerSystem.currentWeapon) && opticsSystem.adsBlend >= controllerSystem.SNIPER_WEAPON_HIDE_BLEND;
     return !!thermalOpticMode() && thermalOpticScopeAmount() >= 0.94;
   }
   function sniperWeaponHiddenForScope() {
-    return weaponHiddenForScope('sniper');
+    return weaponHiddenForScope(playerSystem.currentWeapon);
   }
   function sniperAdsPose() {
-    const id = String(loadoutSystem.attachmentsForWeapon('sniper')?.optic || '');
+    const id = String(loadoutSystem.attachmentsForWeapon(playerSystem.currentWeapon)?.optic || '');
     return (
       (id
-        ? graphicsSystem.sniperGroup?.userData.attachmentVisuals?.[id]?.userData.adsPose
-        : graphicsSystem.sniperGroup?.userData.adsPose) || {
+        ? graphicsSystem.weaponViews?.[playerSystem.currentWeapon]?.group?.userData.attachmentVisuals?.[id]?.userData.adsPose
+        : graphicsSystem.weaponViews?.[playerSystem.currentWeapon]?.group?.userData.adsPose) || {
         x: 0,
         y: -controllerSystem.SNIPER_SCOPE_AXIS_Y,
         z: -0.235,
@@ -258,7 +258,7 @@ export function installOpticsSystem({
   }
   function sniperBreathEligible() {
     return (
-      playerSystem.currentWeapon === 'sniper' &&
+      weaponFamily(playerSystem.currentWeapon) === 'sniper' &&
       opticsSystem.adsWanted &&
       opticsSystem.adsBlend >= controllerSystem.SNIPER_BREATH_READY_BLEND &&
       playerSystem.hp > 0 &&

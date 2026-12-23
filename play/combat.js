@@ -1,16 +1,17 @@
-import { ignite } from '../muzzle.js?v=4.14.31';
-import { INFECTION } from '../infection-rules.js?v=4.14.31';
+import { ignite } from '../muzzle.js?v=4.14.32';
+import { INFECTION } from '../infection-rules.js?v=4.14.32';
 import {
   WEAPON_ORDER,
+  weaponFamily,
   nextFireDeadline,
   WEAPON_SPECS,
   ATTACHMENTS,
   weaponHasAttachment,
   weaponHeatAfterDelay,
   weaponHeatAfterShot,
-} from '../game-config.js?v=4.14.31';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.31';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.32';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.32';
 export function installCombatSystem({
   graphicsSystem,
   avatarsSystem,
@@ -56,7 +57,7 @@ export function installCombatSystem({
   }
   function startBattleRifleCycle(
     now = performance.now(),
-    duration = rulesSystem.weaponRules('battleRifle').cooldownMs,
+    duration = rulesSystem.weaponRules(playerSystem.currentWeapon).cooldownMs,
   ) {
     combatSystem.battleRifleCycleStartedAt = now;
     combatSystem.battleRifleCycleDuration = duration;
@@ -138,7 +139,7 @@ export function installCombatSystem({
     if (!wasHeld) requestShot();
   }
   function bipodRecoilScale(weapon = playerSystem.currentWeapon) {
-    if (weapon !== 'machineGun' || weapon !== playerSystem.currentWeapon) return 1;
+    if (weaponFamily(weapon) !== 'machineGun' || weapon !== playerSystem.currentWeapon) return 1;
     const mods = loadoutSystem.attachmentsForWeapon(weapon),
       item = ATTACHMENTS.bipod,
       still =
@@ -178,8 +179,8 @@ export function installCombatSystem({
       s = Math.max(0, Number(step) || 0),
       cooldown = Math.max(50, Number(rulesSystem.weaponRules(weapon).cooldownMs) || 100),
       elapsed = s * cooldown;
-    const climbMs = weapon === 'machineGun' ? 1150 : weapon === 'assault' ? 1000 : 900,
-      curveMs = weapon === 'machineGun' ? 760 : weapon === 'assault' ? 650 : 560;
+    const climbMs = weaponFamily(weapon) === 'machineGun' ? 1150 : weaponFamily(weapon) === 'assault' ? 1000 : 900,
+      curveMs = weaponFamily(weapon) === 'machineGun' ? 760 : weaponFamily(weapon) === 'assault' ? 650 : 560;
     const maxPitch = Math.max(0.001, Number(r.recoilMaxPitch) || 0.08) * recoilScale * adsScale;
     const maxYaw = Math.max(0.001, Number(r.recoilMaxYaw) || 0.025) * recoilScale * adsScale;
     const firstPitch =
@@ -192,7 +193,7 @@ export function installCombatSystem({
     // climb never traces a ruler-straight line. Keep it low-frequency/bounded:
     // recoil should feel hand-driven and controllable, not randomly teleport.
     const spreadRamp = recoilSmooth01(Math.min(1, s / 3)),
-      weaponSpread = weapon === 'machineGun' ? 1.12 : weapon === 'assault' ? 1 : 0.78;
+      weaponSpread = weaponFamily(weapon) === 'machineGun' ? 1.12 : weaponFamily(weapon) === 'assault' ? 1 : 0.78;
     const earlyYawSpread =
       maxYaw *
       weaponSpread *
@@ -224,9 +225,9 @@ export function installCombatSystem({
         0.058 * Math.sin(h * 2.11 + 1.3);
       pitchTarget =
         maxPitch *
-        ((weapon === 'machineGun' ? 0.82 : 0.88) + pitchWander * (weapon === 'machineGun' ? 1.12 : 1));
+        ((weaponFamily(weapon) === 'machineGun' ? 0.82 : 0.88) + pitchWander * (weaponFamily(weapon) === 'machineGun' ? 1.12 : 1));
       yawTarget =
-        -maxYaw * ((weapon === 'machineGun' ? 0.68 : 0.8) + yawWander * (weapon === 'machineGun' ? 1.18 : 1));
+        -maxYaw * ((weaponFamily(weapon) === 'machineGun' ? 0.68 : 0.8) + yawWander * (weaponFamily(weapon) === 'machineGun' ? 1.18 : 1));
     }
     // Sustained heat adds a little instability but does not move the hold area's
     // center upward forever.
@@ -263,28 +264,28 @@ export function installCombatSystem({
     // These are recoil directions, not accuracy spread. Heavy single-shot weapons
     // get a characteristic shoulder/launcher impulse while the RPG stays on its
     // dedicated straight shove. Deterministic sequences avoid random aim jumps.
-    if (weapon === 'pistol') {
+    if (weaponFamily(weapon) === 'pistol') {
       const side = [0.42, -0.34, 0.58, -0.46, 0.3, -0.55][seq % 6];
       return {
         pitch: basePitch * adsScale * heatScale * firstScale,
         yaw: baseYaw * adsScale * side,
       };
     }
-    if (weapon === 'sniper') {
+    if (weaponFamily(weapon) === 'sniper') {
       const side = seq % 4 === 0 ? 0.78 : seq % 4 === 1 ? -0.58 : seq % 4 === 2 ? 0.42 : -0.72;
       return {
         pitch: basePitch * adsScale * heatScale * Math.max(0.88, firstScale) * 1.02,
         yaw: baseYaw * side,
       };
     }
-    if (weapon === 'shotgun') {
+    if (weaponFamily(weapon) === 'shotgun') {
       const side = [0.62, -0.38, 0.46, -0.55][seq % 4];
       return {
         pitch: basePitch * adsScale * heatScale * Math.max(0.86, firstScale) * 1.06,
         yaw: baseYaw * side,
       };
     }
-    if (weapon === 'semiShotgun') {
+    if (weaponFamily(weapon) === 'semiShotgun') {
       const side = [0.48, -0.62, 0.7, -0.36, 0.56, -0.5][seq % 6],
         followScale = 1 + Math.min(0.18, follow * 0.035);
       return {
@@ -476,7 +477,7 @@ export function installCombatSystem({
           adsRear: 0.97,
           actionMs: 150,
         },
-      }[weapon] || {
+      }[weaponFamily(weapon)] || {
         impulse: 1.6,
         stiffness: 250,
         damping: 23,
@@ -721,8 +722,8 @@ export function installCombatSystem({
       addWeaponKick(weapon);
       soundSystem.soundShot(weapon);
     }
-    if (weapon === 'battleRifle') startBattleRifleCycle(now);
-    if (weapon === 'shotgun') {
+    if (weaponFamily(weapon) === 'battleRifle') startBattleRifleCycle(now);
+    if (weaponFamily(weapon) === 'shotgun') {
       soundSystem.shotgunPumpStartedAt = now;
       soundSystem.shotgunPumpSoundPlayed = false;
     }
@@ -764,9 +765,9 @@ export function installCombatSystem({
       weapon = playerSystem.currentWeapon,
       interruptShotgunReload =
         !sessionSystem.godMode &&
-        weapon === 'shotgun' &&
+        weaponFamily(weapon) === 'shotgun' &&
         !!playerSystem.reloadUntil &&
-        (playerSystem.ammo.shotgun || 0) > 0;
+        (playerSystem.ammo[weapon] || 0) > 0;
     if (
       !lifecycleSystem.shell.canPlay ||
       !matchAllowsCombat(matchSystem.matchState) ||

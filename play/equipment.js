@@ -1,5 +1,6 @@
 import {
   WEAPON_ORDER,
+  weaponFamily,
   EQUIPMENT_CAPS,
   EQUIPMENT_SPECS,
   WEAPON_SWITCH_MS,
@@ -7,9 +8,9 @@ import {
   EQUIPMENT_WEAPON_RECOVER_MS,
   TACTICAL_THROW_SPEED,
   TACTICAL_THROW_LOFT,
-} from '../game-config.js?v=4.14.31';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.31';
-import { tacticalThrowVelocity } from '../movement-model.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.32';
+import { tacticalThrowVelocity } from '../movement-model.js?v=4.14.32';
 export function installEquipmentSystem({
   preferencesSystem,
   graphicsSystem,
@@ -72,7 +73,7 @@ export function installEquipmentSystem({
       t: 'reload',
       weapon: playerSystem.currentWeapon,
     });
-    if (playerSystem.currentWeapon !== 'shotgun') soundSystem.soundReload(playerSystem.currentWeapon);
+    if (weaponFamily(playerSystem.currentWeapon) !== 'shotgun') soundSystem.soundReload(playerSystem.currentWeapon);
   }
   function nextWeapon(weapon) {
     return weapon === gearSystem.secondaryWeapon ? gearSystem.primaryWeapon : gearSystem.secondaryWeapon;
@@ -180,7 +181,7 @@ export function installEquipmentSystem({
     return Object.fromEntries(
       Object.entries(EQUIPMENT_CAPS).map(([name, cap]) => [
         name,
-        Math.max(0, Math.min(cap, Number(v[name] ?? cap))),
+        Math.max(0, Math.min(cap, Number(v[name] ?? 0))),
       ]),
     );
   }
@@ -197,6 +198,7 @@ export function installEquipmentSystem({
       traversalSystem.traversal ||
       traversalSystem.ladderState ||
       now < predictionSystem.localEquipmentCooldownUntil ||
+      matchSystem.serverNow() < (playerSystem.equipmentDisruptedUntil || 0) ||
       (!sessionSystem.godMode && (playerSystem.equipment[kind] || 0) <= 0) ||
       !combatSystem.combatWeaponAvailable(now)
     )

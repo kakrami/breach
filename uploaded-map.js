@@ -1,5 +1,5 @@
-import { cleanRoadPath } from './road-path.js?v=4.14.31';
-import { resolveAsset, AUTHORED_PROP_LIMIT, ARCHITECTURAL_PROP_MIN, exactArchitecturalBase } from './object-catalog.js?v=4.14.31';
+import { cleanRoadPath } from './road-path.js?v=4.14.32';
+import { resolveAsset, AUTHORED_PROP_LIMIT, ARCHITECTURAL_PROP_MIN, exactArchitecturalBase } from './object-catalog.js?v=4.14.32';
 const finite = (v, f = 0) => (Number.isFinite(Number(v)) ? Number(v) : f);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const text = (v, max = 64, f = '') =>
@@ -246,6 +246,7 @@ export function sanitizeUploadedMapDefinition(raw) {
   clean.combatFlowNodes = arr(raw.combatFlowNodes || raw.flowNodes || raw.flow, 512).map((o) => ({
     x: clamp(finite(o?.x), -arena, arena),
     z: clamp(finite(o?.z), -arena, arena),
+    ...(Number.isFinite(o?.y) ? {y:clamp(o.y,-30,100)} : {}),
   }));
   const sp = raw.spawnSets || raw.spawns || {},
     teams = {};

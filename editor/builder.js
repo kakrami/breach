@@ -1,8 +1,9 @@
-import { smoothPropMesh } from '../world/smooth-prop.js?v=4.14.31';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.31';
-import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.14.31';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.31';
-import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.14.31';
+import { finishCover } from '../world/field-art.js?v=4.14.32';
+import { smoothPropMesh } from '../world/smooth-prop.js?v=4.14.32';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.32';
+import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.14.32';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.32';
+import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.14.32';
 export function installBuilderSystem({
   widgetsSystem,
   builderSystem,
@@ -110,8 +111,8 @@ export function installBuilderSystem({
     try {
       const [ready, editor, scene] = await Promise.all([
         graphicsSystem.ensureThreeEngine(),
-        import('../map-builder.js?v=4.14.31'),
-        import('../editor-scene.js?v=4.14.31'),
+        import('../map-builder.js?v=4.14.32'),
+        import('../editor-scene.js?v=4.14.32'),
       ]);
       if (!canOpenBuilder() || room !== sessionSystem.currentRoom) return;
       if (!ready)
@@ -281,6 +282,7 @@ export function installBuilderSystem({
       mesh.position.set(p.x, (lo + hi) / 2, p.z);
       mesh.rotation.y = authoredYaw(p.rot);
       if(p.wheelAxis){mesh.rotation.y+=p.wheelAxis==='x'?Math.PI/2:0;mesh.rotateX(Math.PI/2);mesh.scale.set(p.wheelAxis==='z'?p.w:p.d,p.wheelAxis==='z'?p.d:p.w,hi-lo);}
+      if(item.type!=='building'&&!p.wheelAxis&&p.type!=='round')finishCover(graphicsSystem.THREE,mesh,role==='crate'?'woodenCrate':role);
       group.add(mesh);
     }
     if (item.type === 'natural') {

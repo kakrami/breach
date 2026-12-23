@@ -1,12 +1,12 @@
-import { WEAPON_ORDER, equipmentForLoadout, MOVEMENT_FEEL } from '../game-config.js?v=4.14.31';
+import { WEAPON_ORDER, equipmentForLoadout, MOVEMENT_FEEL } from '../game-config.js?v=4.14.32';
 export function installTuningSystem({ tuningSystem, loadoutSystem }) {
   let HUD_MUTED;
   tuningSystem.MOBILE_MOVE_ZONE_RATIO = 0.35;
   tuningSystem.CLIENT_MAX_FRAME_SEC = 0.12;
   tuningSystem.CLIENT_MAX_SIM_STEPS = 4;
   tuningSystem.TOUCH_JOY_BUTTON_PADDING = 12;
-  tuningSystem.CONTROLLER_LOOK_YAW_RATE = 2.75;
-  tuningSystem.CONTROLLER_LOOK_PITCH_RATE = 2.25;
+  tuningSystem.CONTROLLER_LOOK_YAW_RATE = 3.4;
+  tuningSystem.CONTROLLER_LOOK_PITCH_RATE = 2.8;
   tuningSystem.CONTROLLER_TRIGGER_THRESHOLD = 0.28;
   tuningSystem.CONTROLLER_TRIGGER_RELEASE_THRESHOLD = 0.18;
   tuningSystem.HUD_ACCENT = '#d7ff58';

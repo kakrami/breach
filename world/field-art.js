@@ -1,3 +1,4 @@
+import { industrialFinish } from './industrial-finishes.js?v=4.14.32';
 // Reusable, deterministic material maps. Keep solid surfaces on the collision mesh.
 const maps = new Map();
 function seeded(seed) {
@@ -177,6 +178,7 @@ function granite(c, r) {
 export function finishCover(T, batch, key) {
   if (!batch || typeof document === 'undefined') return;
   const mat = batch.material;
+  if (industrialFinish(T, mat, key)) return;
   if (key === 'rock' || key === 'pyramid') {
     const rock = key === 'rock';
     mat.color.setHex(rock ? 0xbab9af : 0xe3d9c4);
@@ -241,8 +243,14 @@ export function finishCover(T, batch, key) {
       shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>',
       `#include <uv_vertex>
       #ifdef USE_MAP
-      vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
-      vec3 n=normalize(mat3(instanceMatrix)*normal);
+      vec4 localP=vec4(position,1.);
+      vec3 localN=normal;
+      #ifdef USE_INSTANCING
+      localP=instanceMatrix*localP;
+      localN=normalize(mat3(instanceMatrix)*localN);
+      #endif
+      vec3 p=(modelMatrix*localP).xyz;
+      vec3 n=normalize(mat3(modelMatrix)*localN);
       vec2 worldUv;
       if(abs(n.y)>.72)worldUv=p.xz;
       else {
@@ -289,9 +297,12 @@ export function finishCover(T, batch, key) {
       '#include <uv_vertex>',
       `#include <uv_vertex>
     #ifdef USE_MAP
+    
+    #ifdef USE_INSTANCING
     float sideLength=abs(normal.x)>.5?length(instanceMatrix[2].xyz):length(instanceMatrix[0].xyz);
     vMapUv.x*=max(1.,floor(sideLength/4.+.5));
     if(abs(normal.y)>.5)vMapUv.y*=max(1.,floor(length(instanceMatrix[2].xyz)/4.+.5));
+    #endif
     #endif`,
     );
   };

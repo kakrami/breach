@@ -9,8 +9,8 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.31';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.32';
 export function installGearSystem({
   infectionSystem,
   loadoutSystem,
@@ -138,7 +138,7 @@ export function installGearSystem({
     if (m.equipment) playerSystem.equipment = equipmentSystem.normalizeEquipment(m.equipment);
     playerSystem.syncReload(m);
     if (m.action === 'weapon' && m.accepted !== false) playerSystem.pendingWeapon = '';
-    if (m.action === 'reloadShell') soundSystem.soundReload('shotgun');
+    if (m.action === 'reloadShell') soundSystem.soundReload(m.weapon || playerSystem.currentWeapon);
     if (
       m.action === 'fire' &&
       m.accepted === false &&

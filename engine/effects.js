@@ -1,6 +1,8 @@
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.32';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
+  weaponFamily,
   WEAPON_SPECS,
   normalizeWeaponAttachments,
   EQUIPMENT_SPECS,
@@ -9,8 +11,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.31';
-import { dressLight } from '../lighting.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
+import { dressLight } from '../lighting.js?v=4.14.32';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -130,7 +132,7 @@ export function installEffectsSystem({
     } else {
       r[weapon] = view.group;
       r.model.add(view.group);
-      if (weapon === 'battleRifle') r.battleRifleView = view;
+      if (weaponFamily(weapon) === 'battleRifle') r.battleRifleView = view;
     }
     r[weapon].traverse((node) => {
       if (node.material?.isMeshStandardMaterial && !node.material.transparent)
@@ -161,25 +163,7 @@ export function installEffectsSystem({
   function localMuzzleObject(weapon, hand = 'right') {
     if (weapon === 'akimbo1887')
       return hand === 'left' ? graphicsSystem.akimboLeftFlash : graphicsSystem.akimboRightFlash;
-    return weapon === 'battleRifle'
-      ? graphicsSystem.battleRifleView?.flash
-      : weapon === 'sniper'
-        ? graphicsSystem.sniperFlash
-        : weapon === 'semiShotgun'
-          ? graphicsSystem.semiShotgunFlash
-          : weapon === 'shotgun'
-            ? graphicsSystem.shotgunFlash
-            : weapon === 'machineGun'
-              ? graphicsSystem.machineGunFlash
-              : weapon === 'ump'
-                ? graphicsSystem.umpFlash
-                : weapon === 'assault'
-                  ? graphicsSystem.assaultFlash
-                  : weapon === 'grenadeLauncher'
-                    ? graphicsSystem.grenadeLauncherFlash
-                    : weapon === 'rpg'
-                      ? graphicsSystem.rpgFlash
-                      : graphicsSystem.pistolFlash;
+    return graphicsSystem.weaponViews?.[weapon]?.flash || graphicsSystem.pistolFlash;
   }
   function tracerHash(id) {
     let h = 0;
@@ -191,7 +175,7 @@ export function installEffectsSystem({
   }
   function shouldShowTracer(m) {
     if (['battleRifle', 'sniper', 'pistol', 'grenadeLauncher', 'rpg'].includes(m.weapon)) return true;
-    if (m.weapon === 'shotgun' || m.weapon === 'semiShotgun' || m.weapon === 'akimbo1887')
+    if (weaponFamily(m.weapon) === 'shotgun' || weaponFamily(m.weapon) === 'semiShotgun' || m.weapon === 'akimbo1887')
       return shotPacketPrimary(m);
     return tracerHash(m.id) % 2 === 0;
   }
@@ -218,11 +202,11 @@ export function installEffectsSystem({
       positions = new Float32Array(6);
     geometry.setAttribute('position', new graphicsSystem.THREE.BufferAttribute(positions, 3));
     const color =
-        m.weapon === 'sniper'
+        weaponFamily(m.weapon) === 'sniper'
           ? 0xb8efff
-          : m.weapon === 'shotgun' || m.weapon === 'semiShotgun' || m.weapon === 'akimbo1887'
+          : weaponFamily(m.weapon) === 'shotgun' || weaponFamily(m.weapon) === 'semiShotgun' || m.weapon === 'akimbo1887'
             ? 0xffc482
-            : m.weapon === 'assault' || m.weapon === 'ump' || m.weapon === 'machineGun'
+            : weaponFamily(m.weapon) === 'assault' || weaponFamily(m.weapon) === 'ump' || weaponFamily(m.weapon) === 'machineGun'
               ? 0xffdc96
               : 0xffedbd,
       line = new graphicsSystem.THREE.Line(geometry, tracerMaterial(color));
@@ -239,19 +223,19 @@ export function installEffectsSystem({
       gravity,
       born: performance.now() - Math.min(500, Math.max(0, Number(m.visualAgeMs) || 0)),
       lifeMs:
-        m.weapon === 'sniper'
+        weaponFamily(m.weapon) === 'sniper'
           ? 125
-          : m.weapon === 'pistol'
+          : weaponFamily(m.weapon) === 'pistol'
             ? 105
-            : m.weapon === 'shotgun' || m.weapon === 'semiShotgun' || m.weapon === 'akimbo1887'
+            : weaponFamily(m.weapon) === 'shotgun' || weaponFamily(m.weapon) === 'semiShotgun' || m.weapon === 'akimbo1887'
               ? 62
               : 92,
       length:
-        m.weapon === 'sniper'
+        weaponFamily(m.weapon) === 'sniper'
           ? 2.8
-          : m.weapon === 'assault' || m.weapon === 'ump' || m.weapon === 'machineGun'
+          : weaponFamily(m.weapon) === 'assault' || weaponFamily(m.weapon) === 'ump' || weaponFamily(m.weapon) === 'machineGun'
             ? 1.55
-            : m.weapon === 'pistol'
+            : weaponFamily(m.weapon) === 'pistol'
               ? 0.95
               : 0.75,
     };
@@ -305,9 +289,9 @@ export function installEffectsSystem({
       driftZ: (Math.random() - 0.5) * 0.12,
     });
     const cap =
-      settingsSystem.playerSettings.graphics === 'low'
+      baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'low'
         ? 16
-        : settingsSystem.playerSettings.graphics === 'medium'
+        : baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'medium'
           ? 24
           : 34;
     while (effectsSystem.rocketTrailPuffs.length > cap) {
@@ -471,12 +455,12 @@ export function installEffectsSystem({
           if (Number.isFinite(r.ammo[m.weapon])) r.ammo[m.weapon] = Math.max(0, r.ammo[m.weapon] - 1);
           else if (m.weapon === 'rpg' || m.weapon === 'grenadeLauncher') r.ammo[m.weapon] = 0;
         }
-        if (m.weapon === 'battleRifle') {
+        if (weaponFamily(m.weapon) === 'battleRifle') {
           r.battleRifleCycleStartedAt = shotNow;
           r.battleRifleCycleDuration = resolveWeaponRules(
             rulesSystem.worldSettings,
-            'battleRifle',
-            remoteAttachmentsForWeapon(r, 'battleRifle'),
+            m.weapon,
+            remoteAttachmentsForWeapon(r, m.weapon),
           ).cooldownMs;
         }
         if (m.weapon === 'akimbo1887' && r.akimboCycleStartedAt)
@@ -529,9 +513,9 @@ export function installEffectsSystem({
       launcherUpScratch = new graphicsSystem.THREE.Vector3(0, 1, 0);
     }
     const trailInterval =
-      settingsSystem.playerSettings.graphics === 'low'
+      baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'low'
         ? 72
-        : settingsSystem.playerSettings.graphics === 'medium'
+        : baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'medium'
           ? 56
           : 42;
     for (const [id, b] of effectsSystem.bullets) {
@@ -593,7 +577,7 @@ export function installEffectsSystem({
       smoke = kind === 'smoke',
       frag = kind === 'frag',
       sticky = kind === 'sticky';
-    const color = flash ? 0xd7dde0 : smoke ? 0x5d6468 : frag ? 0x46513b : 0x4b5632,
+    const color = EQUIPMENT_SPECS[kind]?.color ?? (flash ? 0xd7dde0 : smoke ? 0x5d6468 : frag ? 0x46513b : 0x4b5632),
       bodyMat = new graphicsSystem.THREE.MeshStandardMaterial({
         color,
         roughness: 0.7,
@@ -803,7 +787,7 @@ export function installEffectsSystem({
     const offset = scenerySystem.modSkyRoot?.material?.uniforms?.cloudOffset;
     if (offset && !quiet) offset.value = (offset.value + dt * rate * 0.002) % 5;
     const active = replaysSystem.replayPlayback ? effectsSystem.replayEffects : effectsSystem.liveEffects;
-    active.configure(settingsSystem.playerSettings.graphics, quiet);
+    active.configure(baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch), quiet);
     // The live batch ages silently during playback. Never let it light the replay.
     if (replaysSystem.replayPlayback)
       effectsSystem.liveEffects.render(dt, null, graphicsSystem.camera.position);
@@ -927,9 +911,9 @@ export function installEffectsSystem({
     if (now - lastSmokeVisibilityAt < 240) return;
     lastSmokeVisibilityAt = now;
     const limit =
-        settingsSystem.playerSettings.graphics === 'low'
+        baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'low'
           ? 8
-          : settingsSystem.playerSettings.graphics === 'medium'
+          : baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'medium'
             ? 12
             : 16,
       clouds = [...effectsSystem.smokeClouds.values()];

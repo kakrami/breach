@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.31';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.32';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.32';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -1071,6 +1071,7 @@ export function installControllerNavigationSystem({
   }
   GUNSMITH_CONTROLLER_POINTS = Object.freeze({
     optic: [1, 0],
+    display: [2, 0],
     muzzle: [0, 1],
     barrel: [0, 2],
     magazine: [1, 3],

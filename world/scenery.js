@@ -1,18 +1,19 @@
-import { buildMapDetails } from './map-detail-view.js?v=4.14.31';
-import { addTreeLine } from './field-art.js?v=4.14.31';
-import { addMeadow } from './finish.js?v=4.14.31';
-import { createLabelPicker } from '../presentation.js?v=4.14.31';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.31';
-import { sunlight } from '../lighting.js?v=4.14.31';
-import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.31';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.31';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.31';
-import { createMoonSky } from '../mod-environment.js?v=4.14.31';
-import { gameModSpec } from '../game-config.js?v=4.14.31';
+import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.32';
+import { buildMapDetails } from './map-detail-view.js?v=4.14.32';
+import { addTreeLine } from './field-art.js?v=4.14.32';
+import { addMeadow } from './finish.js?v=4.14.32';
+import { createLabelPicker } from '../presentation.js?v=4.14.32';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.32';
+import { sunlight } from '../lighting.js?v=4.14.32';
+import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.32';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.32';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.32';
+import { createMoonSky } from '../mod-environment.js?v=4.14.32';
+import { gameModSpec } from '../game-config.js?v=4.14.32';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.14.31';
+} from '../authored-world-geometry.js?v=4.14.32';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -36,7 +37,7 @@ export function installScenerySystem({
   terrainSystem,
   rewardEffectsSystem,
 }) {
-  let worldTextureLoader, groundLight, sunField, panorama, scree, shelterLight;
+  let worldTextureLoader, groundLight, sunField, panorama, scree, shelterLight, meadow;
   function landscapeTexture(file, wrap) {
     worldTextureLoader ||= new graphicsSystem.THREE.TextureLoader();
     const t = worldTextureLoader.load('textures/' + file);
@@ -133,8 +134,13 @@ export function installScenerySystem({
       mapsSystem.worldSupportHeight,
       sunField,
       power,
-      settingsSystem.playerSettings.graphics,
+      graphicsSystem.graphicsPresentation().decoration
+        ? baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch)
+        : 'low',
     );
+  }
+  function updateDecorativeQuality() {
+    if (meadow) meadow.visible = graphicsSystem.graphicsPresentation().decoration;
   }
   function tuneGroundLight() {
     if (groundLight)
@@ -153,7 +159,7 @@ export function installScenerySystem({
     }
     const moon = gameModSpec(rulesSystem.worldSettings.mod).environment === 'moon',
       depot = mapsSystem.currentMapId === 'depot',
-      yard = mapsSystem.currentMapId === 'yard',
+      yard = ['yard','foundry'].includes(mapsSystem.currentMapId),
       rig = mapsSystem.currentMapId === 'rig',
       custom =
         (mapsSystem.currentMapId === 'custom-map' || mapsSystem.currentMapId === 'switchback') &&
@@ -289,20 +295,23 @@ export function installScenerySystem({
     graphicsSystem.worldRoot.name = `world:${mapsSystem.currentMapId}`;
     graphicsSystem.scene.add(graphicsSystem.worldRoot);
     const depot = mapsSystem.currentMapId === 'depot',
-      yard = mapsSystem.currentMapId === 'yard',
+      yard = ['yard','foundry'].includes(mapsSystem.currentMapId),
       rig = mapsSystem.currentMapId === 'rig';
     groundLight?.map.dispose();
     groundLight = null;
     applyWorldEnvironment();
     addTerrain();
-    if (mapsSystem.currentMapId === 'highlands' && settingsSystem.playerSettings.graphics !== 'low')
-      addMeadow(
+    meadow = null;
+    if (mapsSystem.currentMapId === 'highlands' && baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) !== 'low') {
+      meadow = addMeadow(
         graphicsSystem.THREE,
         graphicsSystem.worldRoot,
         mapsSystem.terrainHeight,
         mapsSystem.TERRAIN_SIZE * 0.49,
         groundLight,
       );
+      updateDecorativeQuality();
+    }
     if (depot || mapsSystem.currentMapId === 'highlands')
       addTreeLine(
         graphicsSystem.THREE,
@@ -380,7 +389,7 @@ export function installScenerySystem({
       yard = theme === 'yard',
       rig = theme === 'rig',
       customMaterials =
-        ['custom-map','switchback'].includes(mapsSystem.currentMapId) && mapsSystem.worldGeometry.AUTHORED_MATERIAL_SURFACE,
+        ['custom-map','switchback','foundry'].includes(mapsSystem.currentMapId) && mapsSystem.worldGeometry.AUTHORED_MATERIAL_SURFACE,
       wet = Math.max(0, Math.min(1, Number(mapsSystem.authoredEnvironment?.wetness) || 0)),
       low = new graphicsSystem.THREE.Color(
         moon ? 0x565b62 : rig ? 0x8f7957 : yard ? 0x686c6d : depot ? 0x62655f : 0x587552,
@@ -495,7 +504,7 @@ export function installScenerySystem({
       yard = theme === 'yard',
       rig = theme === 'rig',
       customMaterials =
-        ['custom-map','switchback'].includes(mapsSystem.currentMapId) && mapsSystem.worldGeometry.AUTHORED_MATERIAL_SURFACE;
+        ['custom-map','switchback','foundry'].includes(mapsSystem.currentMapId) && mapsSystem.worldGeometry.AUTHORED_MATERIAL_SURFACE;
     let seed = rig ? 0x9f5e2b : yard ? 0x413c37 : depot ? 0x6d4f23 : 0x51f15e;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -873,6 +882,7 @@ export function installScenerySystem({
     buildingWallTexture,
     updateShadows,
     tuneGroundLight,
+    updateDecorativeQuality,
     applyWorldEnvironment,
     buildWorldVisuals,
     rebuildWorldVisuals,

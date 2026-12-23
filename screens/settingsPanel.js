@@ -1,3 +1,28 @@
+function sensitivityRow(label, id, min, max) {
+  return {
+    type: 'label',
+    classes: ['setting'],
+    children: [
+      { type: 'span', children: [{ type: '#text', text: label }] },
+      {
+        type: 'div',
+        id,
+        classes: ['game-slider-control'],
+        attrs: {
+          'data-game-control': 'slider', 'data-min': String(min), 'data-max': String(max),
+          'data-step': '0.05', 'data-value': '1', role: 'slider', tabindex: '0',
+        },
+        children: [{ type: 'div', classes: ['game-slider-track'], attrs: { 'data-slider-track': '' },
+          children: [
+            { type: 'span', classes: ['game-slider-fill'], attrs: { 'data-slider-fill': '' } },
+            { type: 'span', classes: ['game-slider-knob'], attrs: { 'data-slider-knob': '' } },
+          ],
+        }],
+      },
+      { type: 'output', id: id + 'Value' },
+    ],
+  };
+}
 export default {
   type: 'section',
   id: 'settingsPanel',
@@ -73,7 +98,7 @@ export default {
                 {
                   type: 'div',
                   classes: ['settings-category-head'],
-                  children: [{ type: 'h3', children: [{ type: '#text', text: 'Aim & input' }] }],
+                  children: [{ type: 'h3', children: [{ type: '#text', text: 'Mouse & touch' }] }],
                 },
                 {
                   type: 'div',
@@ -83,7 +108,7 @@ export default {
                       type: 'label',
                       classes: ['setting'],
                       children: [
-                        { type: 'span', children: [{ type: '#text', text: 'Look sensitivity' }] },
+                        { type: 'span', children: [{ type: '#text', text: 'Mouse look speed' }] },
                         {
                           type: 'div',
                           id: 'playerLookSensitivity',
@@ -124,7 +149,7 @@ export default {
                       type: 'label',
                       classes: ['setting'],
                       children: [
-                        { type: 'span', children: [{ type: '#text', text: 'ADS sensitivity' }] },
+                        { type: 'span', children: [{ type: '#text', text: 'Mouse ADS speed' }] },
                         {
                           type: 'div',
                           id: 'playerAdsSensitivity',
@@ -165,7 +190,7 @@ export default {
                       type: 'label',
                       classes: ['setting', 'touch-setting'],
                       children: [
-                        { type: 'span', children: [{ type: '#text', text: 'Touch sensitivity' }] },
+                        { type: 'span', children: [{ type: '#text', text: 'Touch look speed' }] },
                         {
                           type: 'div',
                           id: 'playerTouchSensitivity',
@@ -202,6 +227,7 @@ export default {
                         { type: 'output', id: 'playerTouchSensitivityValue' },
                       ],
                     },
+                    sensitivityRow('Touch ADS speed', 'playerTouchAdsSensitivity', 0.35, 1.25),
                   ],
                 },
                 {
@@ -213,11 +239,13 @@ export default {
                   type: 'div',
                   classes: ['settings-grid'],
                   children: [
+                    sensitivityRow('Controller look speed', 'playerControllerLookSensitivity', 0.5, 2),
+                    sensitivityRow('Controller ADS speed', 'playerControllerAdsSensitivity', 0.35, 1.25),
                     {
                       type: 'label',
                       classes: ['setting'],
                       children: [
-                        { type: 'span', children: [{ type: '#text', text: 'Vertical sensitivity' }] },
+                        { type: 'span', children: [{ type: '#text', text: 'Controller vertical speed' }] },
                         {
                           type: 'div',
                           id: 'playerControllerVerticalSensitivity',
@@ -587,7 +615,7 @@ export default {
                             'aria-label': '',
                             'data-game-control': 'cycle',
                             'data-options':
-                              '[{"value":"low","label":"Low"},{"value":"medium","label":"Medium"},{"value":"high","label":"High"}]',
+                              '[{"value":"auto","label":"Auto"},{"value":"low","label":"Low"},{"value":"medium","label":"Medium"},{"value":"high","label":"High"}]',
                             'data-value': 'low',
                             role: 'combobox',
                             tabindex: '0',

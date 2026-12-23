@@ -1,6 +1,6 @@
-import { readButtons } from '../touch-layout.js?v=4.14.31';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.31';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
+import { readButtons } from '../touch-layout.js?v=4.14.32';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.32';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.32';
 export function installSettingsSystem({
   preferencesSystem,
   graphicsSystem,
@@ -28,9 +28,22 @@ export function installSettingsSystem({
       const value = Number(raw);
       return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : DEFAULT_PLAYER_SETTINGS[key];
     };
+    // Legacy mouse/controller shared look and all-device ADS. Carry customized
+    // values forward once; an unmodified legacy default adopts the new baseline.
+    for (const [key, legacy] of [
+      ['controllerLookSensitivity', 'lookSensitivity'],
+      ['controllerAdsSensitivity', 'adsSensitivity'],
+      ['touchAdsSensitivity', 'adsSensitivity'],
+    ]) {
+      if (saved[key] == null && saved[legacy] != null && Number(saved[legacy]) !== 1)
+        saved[key] = saved[legacy];
+    }
     return {
       lookSensitivity: numeric('lookSensitivity', 0.5, 2),
       adsSensitivity: numeric('adsSensitivity', 0.35, 1.25),
+      controllerLookSensitivity: numeric('controllerLookSensitivity', 0.5, 2),
+      controllerAdsSensitivity: numeric('controllerAdsSensitivity', 0.35, 1.25),
+      touchAdsSensitivity: numeric('touchAdsSensitivity', 0.35, 1.25),
       hudButtons: readButtons(saved.hudButtons),
       touchOpacity: numeric('touchOpacity', 0.4, 1),
       dragFire: saved.dragFire !== false,
@@ -45,7 +58,7 @@ export function installSettingsSystem({
       masterVolume: numeric('masterVolume', 0, 1),
       sfxVolume: numeric('sfxVolume', 0, 1),
       musicVolume: numeric('musicVolume', 0, 1),
-      graphics: ['low', 'medium', 'high'].includes(saved.graphics)
+      graphics: ['auto', 'low', 'medium', 'high'].includes(saved.graphics)
         ? saved.graphics
         : DEFAULT_PLAYER_SETTINGS.graphics,
       diagnostics: saved.diagnostics === 'on' ? 'on' : 'off',
@@ -65,6 +78,9 @@ export function installSettingsSystem({
     return {
       lookSensitivity: clamp(value.lookSensitivity, 0.5, 2, DEFAULT_PLAYER_SETTINGS.lookSensitivity),
       adsSensitivity: clamp(value.adsSensitivity, 0.35, 1.25, DEFAULT_PLAYER_SETTINGS.adsSensitivity),
+      controllerLookSensitivity: clamp(value.controllerLookSensitivity, 0.5, 2, DEFAULT_PLAYER_SETTINGS.controllerLookSensitivity),
+      controllerAdsSensitivity: clamp(value.controllerAdsSensitivity, 0.35, 1.25, DEFAULT_PLAYER_SETTINGS.controllerAdsSensitivity),
+      touchAdsSensitivity: clamp(value.touchAdsSensitivity, 0.35, 1.25, DEFAULT_PLAYER_SETTINGS.touchAdsSensitivity),
       hudButtons: readButtons(value.hudButtons),
       touchOpacity: clamp(value.touchOpacity, 0.4, 1, 1),
       dragFire: value.dragFire !== false,
@@ -94,7 +110,7 @@ export function installSettingsSystem({
       masterVolume: clamp(value.masterVolume, 0, 1, DEFAULT_PLAYER_SETTINGS.masterVolume),
       sfxVolume: clamp(value.sfxVolume, 0, 1, DEFAULT_PLAYER_SETTINGS.sfxVolume),
       musicVolume: clamp(value.musicVolume, 0, 1, DEFAULT_PLAYER_SETTINGS.musicVolume),
-      graphics: ['low', 'medium', 'high'].includes(value.graphics)
+      graphics: ['auto', 'low', 'medium', 'high'].includes(value.graphics)
         ? value.graphics
         : DEFAULT_PLAYER_SETTINGS.graphics,
       diagnostics: value.diagnostics === 'on' ? 'on' : 'off',
@@ -116,6 +132,9 @@ export function installSettingsSystem({
       values = [
         ['playerLookSensitivity', 'lookSensitivity'],
         ['playerAdsSensitivity', 'adsSensitivity'],
+        ['playerControllerLookSensitivity', 'controllerLookSensitivity'],
+        ['playerControllerAdsSensitivity', 'controllerAdsSensitivity'],
+        ['playerTouchAdsSensitivity', 'touchAdsSensitivity'],
         ['playerTouchSensitivity', 'touchSensitivity'],
         ['playerControllerVerticalSensitivity', 'controllerVerticalSensitivity'],
         ['playerControllerMoveDeadzone', 'controllerMoveDeadzone'],
@@ -221,7 +240,14 @@ export function installSettingsSystem({
     setSettingsStatus('');
     lifecycleSystem.shell.closePanel(SHELL_PANEL.SETTINGS);
   }
-  function resetPlayerSettings() {
+  function resetPlayerSettings(keys) {
+    if (Array.isArray(keys)) {
+      const next = { ...settingsSystem.playerSettings };
+      for (const key of keys)
+        if (Object.hasOwn(DEFAULT_PLAYER_SETTINGS, key)) next[key] = DEFAULT_PLAYER_SETTINGS[key];
+      applyPlayerSettings(next);
+      return;
+    }
     soundSystem.setMasterMuted(false);
     applyPlayerSettings({
       ...DEFAULT_PLAYER_SETTINGS,
@@ -235,19 +261,22 @@ export function installSettingsSystem({
     DEFAULT_PLAYER_SETTINGS = Object.freeze({
       lookSensitivity: 1,
       adsSensitivity: 1,
+      controllerLookSensitivity: 1,
+      controllerAdsSensitivity: 0.85,
+      touchAdsSensitivity: 0.85,
       hudButtons: {},
       touchOpacity: 1,
       dragFire: true,
       touchSensitivity: 1,
       controllerVerticalSensitivity: 1,
-      controllerResponseCurve: 'dynamic',
+      controllerResponseCurve: 'standard',
       controllerAimAssist: 'on',
       controllerMoveDeadzone: 0.1,
-      controllerLookDeadzone: 0.07,
+      controllerLookDeadzone: 0.1,
       masterVolume: 0.85,
       sfxVolume: 0.9,
       musicVolume: 0.55,
-      graphics: identitySystem.isTouch ? 'medium' : 'high',
+      graphics: identitySystem.isTouch ? 'auto' : 'high',
       diagnostics: 'off',
     });
     settingsSystem.playerDefaults = DEFAULT_PLAYER_SETTINGS;

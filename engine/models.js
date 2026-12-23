@@ -1,12 +1,13 @@
-import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.31';
-import { dressProp } from '../prop-art.js?v=4.14.31';
-import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.31';
+import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.32';
+import { dressProp } from '../prop-art.js?v=4.14.32';
+import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.32';
 import {
   WEAPON_ORDER,
+  weaponFamily,
   normalizeWeaponAttachments,
   attachmentOptionsForWeapon,
   weaponHasAttachment,
-} from '../game-config.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
 export function installModelsSystem({
   replaysSystem,
   graphicsSystem,
@@ -24,7 +25,7 @@ export function installModelsSystem({
   laserWorldDirection = null;
   laserWorldQuaternion = null;
   function weaponUsesIronSights(weapon = playerSystem.currentWeapon) {
-    return tuningSystem.IRON_SIGHT_WEAPONS.has(weapon);
+    return tuningSystem.IRON_SIGHT_WEAPONS.has(weaponFamily(weapon));
   }
   function attachmentVisualMaterial(color = 0x171c20, metalness = 0.34, roughness = 0.44) {
     return new graphicsSystem.THREE.MeshStandardMaterial({
@@ -1042,7 +1043,7 @@ export function installModelsSystem({
         registerAttachmentVisual(
           group,
           id,
-          weapon === 'sniper' ? makeSniperScopeAttachment(opts[id]) : makeThermalOpticAttachment(opts[id]),
+          weaponFamily(weapon) === 'sniper' ? makeSniperScopeAttachment(opts[id]) : makeThermalOpticAttachment(opts[id]),
         );
     if (opts.suppressor && muzzle)
       registerAttachmentVisual(
@@ -1213,7 +1214,7 @@ export function installModelsSystem({
     const optic = {
       mountY: m.y,
       z: m.z,
-      eyeZ: weapon === 'pistol' ? -0.46 : -0.4,
+      eyeZ: weaponFamily(weapon) === 'pistol' ? -0.46 : -0.4,
     };
     for (const item of attachmentOptionsForWeapon(weapon)) {
       const id = item.id;
@@ -1235,7 +1236,7 @@ export function installModelsSystem({
         };
       else if (item.slot === 'optic')
         options[id] =
-          weapon === 'sniper'
+          weaponFamily(weapon) === 'sniper'
             ? {
                 z: -0.16,
                 y: 0.14,
@@ -1257,8 +1258,8 @@ export function installModelsSystem({
               };
       else if (id === 'suppressor')
         options[id] = {
-          radius: weapon === 'battleRifle' ? 0.045 : weapon === 'shotgun' ? 0.035 : 0.031,
-          length: weapon === 'pistol' ? 0.2 : 0.27,
+          radius: weaponFamily(weapon) === 'battleRifle' ? 0.045 : weaponFamily(weapon) === 'shotgun' ? 0.035 : 0.031,
+          length: weaponFamily(weapon) === 'pistol' ? 0.2 : 0.27,
           overlap: 0.02,
         };
       else if (id === 'compensator' || id === 'shotgunChoke')
@@ -1272,7 +1273,7 @@ export function installModelsSystem({
           x: m.laserX ?? 0.08,
           y: m.laserY ?? -0.015,
           z: m.laserZ ?? m.handZ,
-          scale: weapon === 'pistol' ? 0.78 : 1,
+          scale: weaponFamily(weapon) === 'pistol' ? 0.78 : 1,
         };
       else if (id === 'verticalGrip')
         options[id] = {
@@ -1299,7 +1300,7 @@ export function installModelsSystem({
     }
     setupWeaponAttachmentVisuals(g, weapon, options);
     g.userData.componentView = v;
-    if (weapon === 'pistol') {
+    if (weaponFamily(weapon) === 'pistol') {
       // Both sights and the slide-mounted reflex optic reciprocate together.
       g.updateMatrixWorld(true);
       for (const part of [g.userData.attachmentVisuals?.redDot].filter(Boolean)) v.bolt.attach(part);
@@ -1321,61 +1322,13 @@ export function installModelsSystem({
     return v;
   }
   function activeFirstPersonWeaponGroup(weapon = playerSystem.currentWeapon) {
-    return weapon === 'pistol'
-      ? graphicsSystem.pistolGroup
-      : weapon === 'akimbo1887'
-        ? null
-        : weapon === 'assault'
-          ? graphicsSystem.assaultGroup
-          : weapon === 'ump'
-            ? graphicsSystem.umpGroup
-            : weapon === 'machineGun'
-              ? graphicsSystem.machineGunGroup
-              : weapon === 'shotgun'
-                ? graphicsSystem.shotgunGroup
-                : weapon === 'semiShotgun'
-                  ? graphicsSystem.semiShotgunGroup
-                  : weapon === 'battleRifle'
-                    ? graphicsSystem.battleRifleGroup
-                    : weapon === 'sniper'
-                      ? graphicsSystem.sniperGroup
-                      : weapon === 'grenadeLauncher'
-                        ? graphicsSystem.grenadeLauncherGroup
-                        : weapon === 'rpg'
-                          ? graphicsSystem.rpgGroup
-                          : null;
+    return weapon === 'akimbo1887' ? null : graphicsSystem.weaponViews?.[weapon]?.group || null;
   }
   function syncLocalWeaponModel() {
-    if (graphicsSystem.battleRifleGroup)
-      graphicsSystem.battleRifleGroup.visible = playerSystem.currentWeapon === 'battleRifle';
-    if (graphicsSystem.pistolGroup)
-      graphicsSystem.pistolGroup.visible = playerSystem.currentWeapon === 'pistol';
-    if (graphicsSystem.akimboLeftGroup)
-      graphicsSystem.akimboLeftGroup.visible = playerSystem.currentWeapon === 'akimbo1887';
-    if (graphicsSystem.akimboRightGroup)
-      graphicsSystem.akimboRightGroup.visible = playerSystem.currentWeapon === 'akimbo1887';
-    if (graphicsSystem.assaultGroup)
-      graphicsSystem.assaultGroup.visible =
-        playerSystem.currentWeapon === 'assault' && !opticsSystem.weaponHiddenForScope('assault');
-    if (graphicsSystem.umpGroup)
-      graphicsSystem.umpGroup.visible =
-        playerSystem.currentWeapon === 'ump' && !opticsSystem.weaponHiddenForScope('ump');
-    if (graphicsSystem.machineGunGroup)
-      graphicsSystem.machineGunGroup.visible =
-        playerSystem.currentWeapon === 'machineGun' && !opticsSystem.weaponHiddenForScope('machineGun');
-    if (graphicsSystem.shotgunGroup)
-      graphicsSystem.shotgunGroup.visible =
-        playerSystem.currentWeapon === 'shotgun' && !opticsSystem.weaponHiddenForScope('shotgun');
-    if (graphicsSystem.semiShotgunGroup)
-      graphicsSystem.semiShotgunGroup.visible = playerSystem.currentWeapon === 'semiShotgun';
-    if (graphicsSystem.sniperGroup)
-      graphicsSystem.sniperGroup.visible =
-        playerSystem.currentWeapon === 'sniper' && !opticsSystem.sniperWeaponHiddenForScope();
-    if (graphicsSystem.grenadeLauncherGroup)
-      graphicsSystem.grenadeLauncherGroup.visible = playerSystem.currentWeapon === 'grenadeLauncher';
-    if (graphicsSystem.rpgGroup)
-      graphicsSystem.rpgGroup.visible =
-        playerSystem.currentWeapon === 'rpg' && !opticsSystem.weaponHiddenForScope('rpg');
+    for (const [id, view] of Object.entries(graphicsSystem.weaponViews)) {
+      view.group.visible = view.id === playerSystem.currentWeapon &&
+        !opticsSystem.weaponHiddenForScope(view.id);
+    }
     syncLocalAttachmentVisuals();
     lobbySystem.syncPauseContext();
   }

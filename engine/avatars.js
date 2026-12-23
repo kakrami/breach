@@ -1,17 +1,18 @@
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.31';
-import { syncFlash } from '../muzzle.js?v=4.14.31';
-import { recoil } from '../carry.js?v=4.14.31';
-import { resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.31';
-import { advanceDrive } from '../locomotion.js?v=4.14.31';
-import { poseOperator } from '../operator.js?v=4.14.31';
-import { gaitStep } from '../game-feel.js?v=4.14.31';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.31';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.31';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.31';
-import { actorScale } from '../actor-rules.js?v=4.14.31';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.31';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
-import { traversalPose } from '../movement-model.js?v=4.14.31';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.32';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.32';
+import { syncFlash } from '../muzzle.js?v=4.14.32';
+import { recoil } from '../carry.js?v=4.14.32';
+import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.32';
+import { advanceDrive } from '../locomotion.js?v=4.14.32';
+import { poseOperator } from '../operator.js?v=4.14.32';
+import { gaitStep } from '../game-feel.js?v=4.14.32';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.32';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.32';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.32';
+import { actorScale } from '../actor-rules.js?v=4.14.32';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.32';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.32';
+import { traversalPose } from '../movement-model.js?v=4.14.32';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,
@@ -41,9 +42,9 @@ export function installAvatarsSystem({
   avatarsSystem.REMOTE_HIT_FLASH_MS = 120;
   function syncRemoteBodyVisual(r, now = performance.now()) {
     const distance =
-      settingsSystem.playerSettings.graphics === 'low'
+      baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'low'
         ? 13
-        : settingsSystem.playerSettings.graphics === 'high'
+        : baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'high'
           ? 32
           : 22;
     const threshold =
@@ -270,7 +271,7 @@ export function installAvatarsSystem({
             r.sprinting &&
             r.group.visible &&
             !avatarsSystem.reduceMotion?.matches &&
-            settingsSystem.playerSettings.graphics !== 'low' &&
+            graphicsSystem.graphicsPresentation().decoration &&
             mapsSystem.currentMapId !== 'moon'
           ) {
             if (
@@ -357,7 +358,7 @@ export function installAvatarsSystem({
             age = now - (r.shotAt || 0),
             actionMs = combatSystem.weaponVisualKickProfile(view.id).actionMs;
           let shot = active && age >= 0 && age < actionMs ? Math.sin((Math.PI * age) / actionMs) : 0;
-          if (view.id === 'shotgun') {
+          if (weaponFamily(view.id) === 'shotgun') {
             const p = graphicsSystem.THREE.MathUtils.clamp((age - 150) / 470, 0, 1);
             shot = active
               ? p < 0.44
@@ -366,7 +367,7 @@ export function installAvatarsSystem({
               : 0;
           }
           const cycle =
-            view.id === 'battleRifle'
+            weaponFamily(view.id) === 'battleRifle'
               ? reloadActive && active
                 ? battleRifleCycle(1, 1 + Math.max(0, (reloadP - 0.6) / 0.4) * 1000, 1000)
                 : battleRifleCycle(r.battleRifleCycleStartedAt, now, r.battleRifleCycleDuration)
@@ -461,7 +462,7 @@ export function installAvatarsSystem({
       transitionMs = Math.max(60, Number(target ? spec.adsInMs : spec.adsOutMs) || 180),
       seconds = Math.max(0.06, transitionMs / 1000),
       frameDt = Math.max(0, Number(dt) || 0);
-    if (playerSystem.currentWeapon === 'sniper')
+    if (weaponFamily(playerSystem.currentWeapon) === 'sniper')
       opticsSystem.adsBlend = graphicsSystem.THREE.MathUtils.clamp(
         opticsSystem.adsBlend + (target ? 1 : -1) * (frameDt / seconds),
         0,
@@ -481,7 +482,7 @@ export function installAvatarsSystem({
         ? 0
         : (movementSystem.sprintViewBlend * 3.6 + movementSystem.slideViewBlend * 2.1) *
           soundSystem.localMoveAmount);
-    if (playerSystem.currentWeapon === 'sniper') {
+    if (weaponFamily(playerSystem.currentWeapon) === 'sniper') {
       const desiredFov = graphicsSystem.THREE.MathUtils.lerp(
           openFov,
           opticsSystem.sniperTargetFov(),

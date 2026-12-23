@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.31';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.32';
 export function createEventsPackets({
   mapsSystem,
   replaysSystem,
@@ -94,6 +94,28 @@ export function createEventsPackets({
       effectsSystem.removeThrowableVisual(m.id);
     },
     flashEffect: (m) => effectsSystem.applyFlashEffect(m),
+    tacticalPulse(m) {
+      replaysSystem.recordReplayDetonation(m.kind, m);
+      rewardEffectsSystem.spawnDetonationFx(m.kind, m);
+      effectsSystem.removeThrowableVisual(m.id);
+    },
+    tacticalPulseEffect(m) {
+      if (m.kind === 'cleanse') {
+        playerSystem.flashUntil = playerSystem.flashPeakUntil = 0;
+        playerSystem.equipmentDisruptedUntil = 0;
+        feedbackSystem.showActionFeedback('CLEANSED', 'flash');
+      } else if (m.kind === 'disrupt') {
+        playerSystem.equipmentDisruptedUntil = Number(m.until) || 0;
+        if (combatSystem.combatAction.phase === combatSystem.COMBAT_ACTION.EQUIPMENT_AIM ||
+            combatSystem.combatAction.phase === combatSystem.COMBAT_ACTION.EQUIPMENT_THROW)
+          equipmentSystem.cancelEquipmentAction({ notify: false });
+        feedbackSystem.showActionFeedback('EQUIPMENT DISRUPTED', 'flash');
+      } else if (m.kind === 'repair') {
+        feedbackSystem.showActionFeedback('+' + m.amount + ' HEALTH', 'flash');
+      } else if (m.kind === 'supply') {
+        feedbackSystem.showActionFeedback('+' + m.amount + ' AMMO', 'flash');
+      }
+    },
     explosion(m) {
       replaysSystem.recordReplayDetonation(m.kind || 'sticky', m);
       if (!replaysSystem.replayPlayback) effectsSystem.applyExplosionFeedback(m.kind || 'sticky', m);
@@ -147,8 +169,9 @@ export function createEventsPackets({
       if (r) {
         r.reloadUntil = Number(m.reloadAt) || 0;
         r.reloadStartedAt = r.reloadUntil ? matchSystem.serverNow() : 0;
-        r.reloadWeapon = r.reloadUntil ? 'shotgun' : '';
-        if (Number.isFinite(r.ammo.shotgun)) r.ammo.shotgun++;
+        const weapon = m.weapon || 'shotgun';
+        r.reloadWeapon = r.reloadUntil ? weapon : '';
+        if (Number.isFinite(r.ammo[weapon])) r.ammo[weapon]++;
         soundSystem.playSpatialCue(
           'reloadShotgun',
           r.group.position.x,

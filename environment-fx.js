@@ -1,4 +1,5 @@
-import { coverPlanes, naturalParts } from './collision-primitives.js?v=4.14.31';
+import { TACTICAL_PULSES } from './tactical-pulses.js?v=4.14.32';
+import { coverPlanes, naturalParts } from './collision-primitives.js?v=4.14.32';
 // Visual events only. Index authored surfaces once per world, in eight-unit cells.
 const cell = (x) => Math.floor(x / 8);
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
@@ -488,6 +489,17 @@ export function createEffects(T) {
     const { x, y, z, age: t } = e,
       flash = e.kind === 'flash',
       r = e.radius / 6;
+    if (TACTICAL_PULSES[e.kind]) {
+      const hex = TACTICAL_PULSES[e.kind].color;
+      const color = [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+      const p = Math.min(1, t / 0.75), fade = 1 - p;
+      for (let i = 0, count = reduced ? 12 : 24; i < count; i++) {
+        const angle = i * TAU / count;
+        draw(true, 0, color, x + Math.cos(angle) * e.radius * p, y + 0.25, z + Math.sin(angle) * e.radius * p,
+          0.35 + 0.4 * fade, fade * (reduced ? 0.3 : 0.72), 0, 0, 0.2);
+      }
+      return;
+    }
     const strength = reduced ? 0.18 : 1,
       a = Math.max(0, 1 - t / (flash ? 0.35 : 0.48)) ** 2 * strength;
     illuminate(e, 9 * a, flash ? ice : ember, 6 * r);

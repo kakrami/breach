@@ -1,4 +1,4 @@
-import { armoryStatRows } from '../armory-stats.js?v=4.14.31';
+import { armoryStatRows } from '../armory-stats.js?v=4.14.32';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
@@ -8,6 +8,7 @@ import {
   normalizeWeaponAttachments,
   attachmentOptionsForWeapon,
   attachmentModsForWeapon,
+  weaponFamily,
   attachmentAccuracyModsForWeapon,
   attachmentAdsMoveAddForWeapon,
   resolveWeaponSpec,
@@ -22,10 +23,10 @@ import {
   normalizeLoadoutClasses,
   loadoutClassById,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.31';
-import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.31';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.31';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
+import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.32';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.32';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.32';
 export function installLoadoutSystem({
   replaysSystem,
   widgetsSystem,
@@ -212,8 +213,9 @@ export function installLoadoutSystem({
         text: `ADS MOVE ${adsMoveAdd > 0 ? '+' : ''}${Math.round(adsMoveAdd * 100)}%`,
         good: adsMoveAdd > 0,
       });
-    if (item.magAdd?.[weapon]) {
-      const add = Number(item.magAdd[weapon]) || 0,
+    const magAdd = item.magAdd?.[weapon] ?? item.magAdd?.[weaponFamily(weapon)];
+    if (magAdd) {
+      const add = Number(magAdd) || 0,
         base = Math.max(0, Number(WEAPON_SPECS[weapon]?.mag) || 0),
         next = Math.max(0, base + add);
       push({
@@ -278,6 +280,7 @@ export function installLoadoutSystem({
   }
   function attachmentDescriptionForWeapon(item, weapon) {
     if (!item) return '';
+    if (item.display) return item.description;
     return attachmentEffectTags(item, weapon)
       .map((tag) => tag.text)
       .join(' · ');
@@ -624,7 +627,7 @@ export function installLoadoutSystem({
       const id = current?.[slot] || '',
         item = id ? ATTACHMENTS[id] : null,
         value = widgetsSystem.tree.createElement('strong');
-      value.textContent = item?.short || item?.name || 'NONE';
+      value.textContent = item?.short || item?.name || (slot === 'display' ? 'STANDARD' : 'NONE');
       b.append(label, value);
       b.classList.toggle(
         'active',
@@ -726,7 +729,7 @@ export function installLoadoutSystem({
       b.dataset.controllerKey = `attachment:${key}:${activeSlot}:${id || 'none'}`;
       b.classList.toggle('active', (current?.[activeSlot] || '') === id);
       const name = widgetsSystem.tree.createElement('strong');
-      name.textContent = item?.name || 'NONE';
+      name.textContent = item?.name || (activeSlot === 'display' ? 'STANDARD' : 'NONE');
       const detailText = item ? attachmentDescriptionForWeapon(item, weapon) : '';
       b.append(name);
       if (detailText) {
@@ -978,7 +981,7 @@ export function installLoadoutSystem({
       );
       main.setAttribute(
         'aria-label',
-        surface === 'lobby' ? `Use ${item.name} as starting class` : `Select ${item.name}`,
+        `Edit ${item.name}`,
       );
       const head = widgetsSystem.tree.createElement('div');
       head.className = 'loadout-class-card-head';
@@ -1013,16 +1016,20 @@ export function installLoadoutSystem({
       const equipment = widgetsSystem.tree.createElement('small');
       equipment.textContent = `${EQUIPMENT_SPECS[item.tactical]?.short || item.tactical} · ${EQUIPMENT_SPECS[item.lethal]?.short || item.lethal}`;
       main.append(head, weapons, equipment);
-      main.addEventListener('click', () => selectLoadoutClass(surface, item.id));
+      main.addEventListener('click', () => switchLoadoutClass(surface, item.id));
       const edit = widgetsSystem.tree.createElement('button');
       edit.type = 'button';
       edit.className = 'loadout-class-edit';
-      edit.dataset.controllerKey = `class:${surface}:${item.id}:edit`;
+      edit.dataset.controllerKey = `class:${surface}:${item.id}:rename`;
       edit.textContent = '✎';
-      edit.setAttribute('aria-label', `Edit ${item.name}`);
+      edit.setAttribute('aria-label', `Rename ${item.name}`);
       edit.addEventListener('click', (e) => {
         e.stopPropagation();
-        switchLoadoutClass(surface, item.id);
+        const target = widgetsSystem.tree.querySelector(`[data-loadout-class-name-edit="${surface}"]`);
+        if (!target) return;
+        target.dataset.renameClassId = item.id;
+        target.value = item.name;
+        chatSystem.openGameTextEditor(target);
       });
       card.append(main, edit);
       host.append(card);
@@ -1167,6 +1174,7 @@ export function installLoadoutSystem({
     });
   }
   function closeMatchLoadout() {
+    loadoutSystem.startingClassPrompt = false;
     setLoadoutWorkspaceMode('match', 'classes', {
       ensurePreview: false,
     });

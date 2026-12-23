@@ -1,4 +1,4 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.31';
+import { roleMovement } from '../actor-rules.js?v=4.14.32';
 export function installSnapshotSystem({
   replaysSystem,
   graphicsSystem,
@@ -56,6 +56,16 @@ export function installSnapshotSystem({
       if (local) pending.self = next;
     };
     // Consume live-only events here. Roster changes also go to the lobby.
+    if (m.t === 'tacticalPulseEffect' && pending.self) {
+      if (m.kind === 'disrupt' || m.kind === 'cleanse')
+        pending.self.equipmentDisruptedUntil = m.kind === 'disrupt' ? Number(m.until) || 0 : 0;
+      return true;
+    }
+    if (m.t === 'loadout' && m.action === 'supplyPulse' && pending.self) {
+      pending.self.ammo = m.ammo;
+      return true;
+    }
+
     if (m.t === 'killstreakFx' && m.kind === 'resupply') {
       const zones = pending.resupplyZones ||= [];
       const index = zones.findIndex(zone => zone.id === m.id);
@@ -69,6 +79,16 @@ export function installSnapshotSystem({
         return false;
       }
       if (m.phase === 'receipt' && index >= 0) zones[index].claimedLocally = true;
+    }
+    if (m.t === 'loadout' && m.action === 'loadout' && m.accepted !== false && pending.self) {
+      const rev = Math.max(0, Number(m.rev) || 0);
+      if (rev >= (pending.loadoutRev || 0)) {
+        pending.loadoutRev = rev;
+        for (const key of ['activeClassId', 'pendingClassId', 'loadoutClasses', 'weapon', 'primaryWeapon',
+          'secondaryWeapon', 'primaryAttachments', 'secondaryAttachments', 'tactical', 'lethal',
+          'ammo', 'equipment', 'pendingLoadout', 'reloadAt', 'reloadWeapon'])
+          if (Object.hasOwn(m,key)) pending.self[key] = m[key];
+      }
     }
     if (m.t === 'loadout' && m.action === 'resupply' && pending.self) {
       // The welcome inventory can become stale while the engine loads. Preserve

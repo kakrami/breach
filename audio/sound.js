@@ -1,5 +1,5 @@
-import { WEAPON_ORDER, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.31';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.31';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.32';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.32';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -87,6 +87,7 @@ export function installSoundSystem({
     setMasterMuted(!settingsSystem.masterMuted);
   }
   function weaponSoundCueIds(weapon = playerSystem.currentWeapon) {
+    weapon = weaponFamily(weapon);
     return weapon === 'battleRifle'
       ? ['shotBattleRifle', 'shotSniperSuppressed', 'reloadBattleRifle', 'battleRifleBolt']
       : weapon === 'akimbo1887'
@@ -172,6 +173,7 @@ export function installSoundSystem({
     });
   }
   function weaponAudibleDistance(weapon = 'pistol', suppressed = false) {
+    weapon = weaponFamily(weapon);
     if (suppressed)
       return weapon === 'sniper'
         ? 70
@@ -201,6 +203,8 @@ export function installSoundSystem({
                     : 78;
   }
   function weaponShotVariation(weapon = 'pistol') {
+    const tone = WEAPON_VARIANTS[weapon]?.tone || 1;
+    weapon = weaponFamily(weapon);
     const spread =
       weapon === 'machineGun'
         ? 0.02
@@ -210,7 +214,7 @@ export function installSoundSystem({
             ? 0.01
             : 0.006;
     return {
-      playbackRate: (weapon === 'battleRifle' ? 1.09 : 1) + (Math.random() * 2 - 1) * spread,
+      playbackRate: tone * ((weapon === 'battleRifle' ? 1.09 : 1) + (Math.random() * 2 - 1) * spread),
       volume: 0.97 + Math.random() * 0.06,
     };
   }
@@ -249,6 +253,7 @@ export function installSoundSystem({
     });
   }
   function reloadSoundId(weapon = playerSystem.currentWeapon) {
+    weapon = weaponFamily(weapon);
     return weapon === 'battleRifle'
       ? 'reloadBattleRifle'
       : weapon === 'assault'

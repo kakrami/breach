@@ -1,6 +1,6 @@
-import { EDITOR_ITEMS } from './editor-library.js?v=4.14.31';
+import { EDITOR_ITEMS } from './editor-library.js?v=4.14.32';
 // Canvas panel descriptions and commands. No DOM controls or browser prompts.
-import { assetResizeMode, BUILDING_MATERIALS, ARCHITECTURAL_PROP_MIN } from './object-catalog.js?v=4.14.31';
+import { assetResizeMode, BUILDING_MATERIALS, ARCHITECTURAL_PROP_MIN } from './object-catalog.js?v=4.14.32';
 import {
   CATALOG,
   MATERIALS,
@@ -14,7 +14,7 @@ import {
   clone,
   uid,
   clamp,
-} from './builder-model.js?v=4.14.31';
+} from './builder-model.js?v=4.14.32';
 export function createBuilderPanels({ editor: e, save, publish, exit, restore }) {
   let screen = null,
     history = [],
@@ -256,7 +256,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
               },true));
             })));
           }
-          if (o.type === 'prop' && ['stoneTrim','ochreWall','plasterWall','woodShutter','ceilingSlab','slopedWall','stoneArch'].includes(o.kind))
+          if (o.type === 'prop' && ['stoneTrim','ochreWall','plasterWall','woodShutter','ceilingSlab','slopedWall','stoneArch','warehousePanel','steelColumn','concretePanel','gratedDeck','metalParapet','loadingDoor'].includes(o.kind))
             items.push(item(o.exactBase ? 'Foundation: exact height' : 'Foundation: follows terrain',
               ()=>setProperty('exactBase', !o.exactBase)));
           if (o.type === 'road')
@@ -623,7 +623,7 @@ export function createBuilderPanels({ editor: e, save, publish, exit, restore })
       ];
     } else if (name === 'templates') {
       title = 'Starting maps';
-      items = ['blank', 'highlands', 'depot', 'yard', 'rig', 'switchback'].map((k) =>
+      items = ['blank', 'highlands', 'depot', 'yard', 'rig', 'switchback','foundry'].map((k) =>
         item(k === 'blank' ? 'Flat map' : k, () =>
           confirm('Replace current map', 'Save first if you need this draft.', () => e.loadTemplate(k)),
         ),

@@ -1,5 +1,6 @@
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.31';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.31';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.32';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.32';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.32';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -1798,12 +1799,12 @@ export function installRewardEffectsSystem({
     effectsSystem.liveEffects?.burst(m, kind);
   }
   function smokePointCounts() {
-    return settingsSystem.playerSettings.graphics === 'low'
+    return baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'low'
       ? {
           core: 10,
           outer: 12,
         }
-      : settingsSystem.playerSettings.graphics === 'medium'
+      : baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'medium'
         ? {
             core: 14,
             outer: 18,

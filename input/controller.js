@@ -1,11 +1,13 @@
+import { cameraZoomLookScale } from './look-sensitivity.js?v=4.14.32';
 import {
   weaponSpreadRadians,
+  weaponFamily,
   weaponHeatAfterDelay,
   CROUCH_SPEED_MULTIPLIER,
   SMOKE_LOS_RADIUS_SCALE,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
 export function installControllerSystem({
   graphicsSystem,
   tuningSystem,
@@ -30,7 +32,6 @@ export function installControllerSystem({
 }) {
   let controllerAimVelocityX,
     controllerAimVelocityY,
-    controllerTurnBoost,
     controllerAssistTargetId,
     controllerAssistNextScanAt,
     controllerAssistRaycaster,
@@ -41,7 +42,6 @@ export function installControllerSystem({
     controllerAssistProjected;
   controllerAimVelocityX = 0;
   controllerAimVelocityY = 0;
-  controllerTurnBoost = 0;
   controllerAssistTargetId = '';
   controllerAssistNextScanAt = 0;
   controllerAssistRaycaster = null;
@@ -62,7 +62,7 @@ export function installControllerSystem({
   function aimSensitivityScale() {
     if (!opticsSystem.adsWanted) return 1;
     const base =
-      playerSystem.currentWeapon === 'sniper' || opticsSystem.thermalOpticMode()
+      weaponFamily(playerSystem.currentWeapon) === 'sniper' || opticsSystem.thermalOpticMode()
         ? opticsSystem.magnifiedScopeSensitivityBase()
         : 0.62;
     return base * settingsSystem.playerSettings.adsSensitivity;
@@ -124,16 +124,14 @@ export function installControllerSystem({
       length: shaped,
     };
   }
-  function controllerAdsSensitivityScale() {
-    const blend = playerSystem.smoothstep01(opticsSystem.adsBlend);
-    if (blend <= 0.001) return 1;
-    const targetFov =
-      loadoutSystem.effectiveWeaponSpec(playerSystem.currentWeapon)?.adsFov || opticsSystem.baseFov;
-    const baseTan = Math.max(0.001, Math.tan((opticsSystem.baseFov * Math.PI) / 360)),
-      adsTan = Math.max(0.001, Math.tan((targetFov * Math.PI) / 360));
-    const fovRatio = graphicsSystem.THREE.MathUtils.clamp(adsTan / baseTan, 0.08, 1),
-      scoped = Math.pow(fovRatio, 0.72) * settingsSystem.playerSettings.adsSensitivity;
-    return graphicsSystem.THREE.MathUtils.lerp(1, scoped, blend);
+  function deviceAdsSensitivityScale(device) {
+    const settings = settingsSystem.playerSettings;
+    return cameraZoomLookScale(
+      opticsSystem.baseFov,
+      graphicsSystem.camera?.fov,
+      opticsSystem.adsBlend,
+      device === 'touch' ? settings.touchAdsSensitivity : settings.controllerAdsSensitivity,
+    );
   }
   function controllerAssistRadiusDeg() {
     const fov = opticsSystem.magnifiedScopeFov();
@@ -321,7 +319,6 @@ export function installControllerSystem({
   }
   function resetControllerAimMotion() {
     controllerAimVelocityX = controllerAimVelocityY = 0;
-    controllerTurnBoost = 0;
     controllerAssistTargetId = '';
     controllerAssistNextScanAt = 0;
   }
@@ -357,11 +354,8 @@ export function installControllerSystem({
       breakout =
         1 - playerSystem.smoothstep01(graphicsSystem.THREE.MathUtils.clamp((input.length - 0.8) / 0.2, 0, 1)),
       assistStrength = (assist?.strength || 0) * breakout;
-    if (input.length > 0.86) controllerTurnBoost = Math.min(1, controllerTurnBoost + dt / 0.22);
-    else controllerTurnBoost = Math.max(0, controllerTurnBoost - dt / 0.08);
     const ads = playerSystem.smoothstep01(opticsSystem.adsBlend),
-      turnMultiplier = 1 + controllerTurnBoost * 0.3 * (1 - ads * 0.72),
-      adsScale = controllerAdsSensitivityScale();
+      adsScale = deviceAdsSensitivityScale('controller');
     const scopeFov = opticsSystem.magnifiedScopeFov(),
       minSlow = scopeFov
         ? scopeFov <= 10.5
@@ -374,17 +368,15 @@ export function installControllerSystem({
     const targetYaw =
       input.x *
       tuningSystem.CONTROLLER_LOOK_YAW_RATE *
-      settingsSystem.playerSettings.lookSensitivity *
+      settingsSystem.playerSettings.controllerLookSensitivity *
       adsScale *
-      turnMultiplier *
       slowdown;
     const targetPitch =
       input.y *
       tuningSystem.CONTROLLER_LOOK_PITCH_RATE *
-      settingsSystem.playerSettings.lookSensitivity *
+      settingsSystem.playerSettings.controllerLookSensitivity *
       settingsSystem.playerSettings.controllerVerticalSensitivity *
       adsScale *
-      turnMultiplier *
       slowdown;
     const smoothing = 1 - Math.exp(-dt / 0.024);
     controllerAimVelocityX += (targetYaw - controllerAimVelocityX) * smoothing;
@@ -471,6 +463,7 @@ export function installControllerSystem({
   // Nothing waits for another phase to finish, so there is no visible midpoint.
   Object.assign(controllerSystem, {
     aimSensitivityScale,
+    deviceAdsSensitivityScale,
     controllerMoveAxes,
     resetControllerAimMotion,
     applyPlayerAimDelta,

@@ -1,5 +1,5 @@
-import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.14.31';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.31';
+import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.14.32';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.32';
 export function installLibrarySystem({
   widgetsSystem,
   mapsSystem,
@@ -259,6 +259,7 @@ export function installLibrarySystem({
       source: 'official',
     },
     { id: 'switchback', name: 'SWITCHBACK', detail: 'Desert streets', source: 'official' },
+    { id: 'foundry', name: 'FOUNDRY', detail: 'Industrial works', source: 'official' },
   ]);
   Object.assign(librarySystem, {
     refreshMapLibrary,

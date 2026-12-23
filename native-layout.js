@@ -8,8 +8,8 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.31';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.31';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.32';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.32';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -423,8 +423,8 @@ export function createNativeRenderer({
     return q('.lobby-map-choice.active')?.dataset?.lobbyMapChoice || 'highlands';
   }
   function sceneArt(r, map = selectedMap(), alpha = 1) {
-    if (['highlands', 'depot', 'yard', 'rig', 'switchback', 'moon'].includes(map))
-      return art('world-' + map + '.jpg', r, { cover: true, alpha });
+    if (['highlands', 'depot', 'yard', 'rig', 'switchback', 'foundry', 'moon'].includes(map))
+      return art('world-' + map + (map === 'foundry' ? '.svg' : '.jpg'), r, { cover: true, alpha });
     const cv = get('lobbyMapPreview')?.source;
     if (cv) {
       ctx.save();

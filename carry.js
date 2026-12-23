@@ -1,3 +1,4 @@
+import { weaponFamily } from './game-config.js?v=4.14.32';
 // The clocks come from the visible frame (live or replay). No animation state
 // accumulates here, so seeking to the same instant yields the same pose.
 function ease(t) {
@@ -5,6 +6,7 @@ function ease(t) {
   return t * t * (3 - 2 * t);
 }
 export function handTransfer(weapon, progress, side, empty = false, bolt = 0) {
+  weapon = weaponFamily(weapon);
   if (side > 0 && weapon === 'battleRifle') return bolt;
   const both = weapon === 'akimbo1887';
   if (side > 0 && !both && !empty) return 0;
@@ -36,6 +38,7 @@ export function placeWeapon(
   stride,
   lift,
 ) {
+  weapon = weaponFamily(weapon);
   const pistol = weapon === 'pistol',
     dual = weapon === 'akimbo1887',
     tube = weapon === 'rpg';
@@ -80,6 +83,7 @@ export function placeWeapon(
 // impulse lands when poseWeaponModel finishes inserting the magazine.
 const atRest = Object.freeze({ turn: 0, yaw: 0, x: 0, drop: 0, z: 0, roll: 0 });
 export function reloadPose(weapon, p) {
+  weapon = weaponFamily(weapon);
   if (!(p > 0 && p < 1)) return atRest;
   const mag = ['assault', 'ump', 'machineGun', 'semiShotgun', 'sniper', 'pistol'].includes(weapon);
   if (!mag) {

@@ -1,6 +1,8 @@
-import { traversalGrip, traversalPresentation } from '../traversal-presentation.js?v=4.14.31';
-import { handTransfer } from '../carry.js?v=4.14.31';
-import { createHands, createEquipmentToken } from '../operator.js?v=4.14.31';
+import { weaponFamily } from '../game-config.js?v=4.14.32';
+import { TACTICAL_PULSES } from '../tactical-pulses.js?v=4.14.32';
+import { traversalGrip, traversalPresentation } from '../traversal-presentation.js?v=4.14.32';
+import { handTransfer } from '../carry.js?v=4.14.32';
+import { createHands, createEquipmentToken } from '../operator.js?v=4.14.32';
 export function installHandsSystem({
   replaysSystem,
   graphicsSystem,
@@ -140,7 +142,7 @@ export function installHandsSystem({
         lq.slerp(targetQ, w);
       }
     }
-    if (!traversal && reloading && reloadRight && shown !== 'battleRifle') {
+    if (!traversal && reloading && reloadRight && weaponFamily(shown) !== 'battleRifle') {
       const w = handTransfer(
         shown,
         reloadP,
@@ -153,8 +155,8 @@ export function installHandsSystem({
         rq.slerp(targetQ, w);
       }
     }
-    if (!traversal && shown === 'battleRifle' && reloadRight) {
-      const cycle = graphicsSystem.battleRifleView.cycle || {
+    if (!traversal && weaponFamily(shown) === 'battleRifle' && reloadRight) {
+      const cycle = graphicsSystem.weaponViews[shown]?.cycle || {
         hand: 0,
       };
       if (cycle.hand > 0 && anchorPoseInCamera(reloadRight, targetP, targetQ)) {
@@ -184,7 +186,7 @@ export function installHandsSystem({
       graphicsSystem.fpEquipmentProp.visible = show;
       const kind = combatSystem.combatAction.kind || '';
       graphicsSystem.fpEquipmentProp.material.color.set(
-        kind === 'frag' ? 0xaac591 : kind === 'sticky' ? 0xedb396 : kind === 'smoke' ? 0x9ac3d9 : 0xffeac0,
+        TACTICAL_PULSES[kind]?.color ?? (kind === 'frag' ? 0xaac591 : kind === 'sticky' ? 0xedb396 : kind === 'smoke' ? 0x9ac3d9 : 0xffeac0),
       );
       const baseScale = kind === 'flash' ? 0.64 : kind === 'sticky' ? 0.68 : kind === 'smoke' ? 0.84 : 0.8;
       const size = baseScale * playerSystem.smoothstep01(((equipment?.weight || 0) - 0.15) / 0.55);

@@ -1,4 +1,4 @@
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.31';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.32';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -8,16 +8,23 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.31';
-import { teamLabel } from '../team-model.js?v=4.14.31';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
+import { teamLabel } from '../team-model.js?v=4.14.32';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.32';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.31';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
+} from '../gameplay-phase.js?v=4.14.32';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.32';
+// The timed selector must never leave a mouse user stranded on the pause menu.
+export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
+  if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
+  loadoutSystem.closeMatchLoadout();
+  lifecycleSystem.shell.showMatchPresentation();
+  return true;
+}
 export function installMatchSystem({
   replaysSystem,
   widgetsSystem,
@@ -142,6 +149,7 @@ export function installMatchSystem({
       movementSystem.cancelSprint();
     }
     if (next.status === MATCH_STATUS.ACTIVE) {
+      expireStartingClassPrompt(loadoutSystem, lifecycleSystem);
       combatSystem.clearFireInput();
       equipmentSystem.cancelEquipmentAction();
       connectionSystem.lastStateSent = 0;
@@ -291,6 +299,7 @@ export function installMatchSystem({
     feedbackSystem.bloodSplats.length = 0;
     feedbackSystem.damageIndicators.length = 0;
     playerSystem.flashUntil = playerSystem.flashPeakUntil = 0;
+    playerSystem.equipmentDisruptedUntil = 0;
     feedbackSystem.hurtUntil = feedbackSystem.hitUntil = 0;
     feedbackSystem.hitPulse = null;
     feedbackSystem.blastFeedbackUntil =
@@ -637,6 +646,7 @@ export function installMatchSystem({
       feedbackSystem.bloodSplats.length = 0;
       feedbackSystem.damageIndicators.length = 0;
       playerSystem.flashUntil = playerSystem.flashPeakUntil = 0;
+      playerSystem.equipmentDisruptedUntil = Number(player.equipmentDisruptedUntil) || 0;
       feedbackSystem.hurtUntil = feedbackSystem.hitUntil = 0;
       feedbackSystem.hitPulse = null;
       feedbackSystem.blastFeedbackUntil =

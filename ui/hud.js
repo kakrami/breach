@@ -1,6 +1,6 @@
-import { fitButtons } from '../touch-layout.js?v=4.14.31';
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.31';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
+import { fitButtons } from '../touch-layout.js?v=4.14.32';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.32';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.32';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -86,10 +86,14 @@ export function installHudSystem({
     applyViewportSize(metrics);
   }
   function initHudOverlay() {
-    hudSystem.hudCanvas =
-      typeof OffscreenCanvas === 'function'
-        ? new OffscreenCanvas(2, 2)
-        : widgetsSystem.tree.createElement('canvas');
+    // Auto composites this same 2D HUD as a pointer-transparent canvas above
+    // the reduced-resolution world. Explicit presets and the editor continue
+    // using the original GPU texture overlay from this canvas.
+    hudSystem.hudCanvas = widgetsSystem.browserDocument.createElement('canvas');
+    hudSystem.hudCanvas.id = 'gameHud';
+    hudSystem.hudCanvas.hidden = true;
+    hudSystem.hudCanvas.setAttribute('aria-hidden', 'true');
+    widgetsSystem.browserDocument.body.appendChild(hudSystem.hudCanvas);
     hudSystem.hudScene = new graphicsSystem.THREE.Scene();
     hudSystem.hudCamera = new graphicsSystem.THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
     hudMaterial = new graphicsSystem.THREE.MeshBasicMaterial({
@@ -105,7 +109,7 @@ export function installHudSystem({
   }
   function resizeHudOverlay() {
     if (!hudSystem.hudCanvas) return;
-    const quality = settingsSystem.playerSettings.graphics,
+    const quality = graphicsSystem.gameplayQuality(),
       hudMax = quality === 'low' ? 1 : quality === 'medium' ? 1.25 : identitySystem.isTouch ? 1.4 : 1.75;
     hudSystem.hudScale = Math.min(devicePixelRatio || 1, hudMax);
     const width = Math.max(2, Math.round(hudSystem.viewW * hudSystem.hudScale)),
@@ -135,6 +139,11 @@ export function installHudSystem({
     });
     hudSystem.hudTexture.needsUpdate = true;
     invalidate();
+  }
+  function setDedicatedHudVisible(visible) {
+    if (!hudSystem.hudCanvas) return;
+    const hide = !visible;
+    if (hudSystem.hudCanvas.hidden !== hide) hudSystem.hudCanvas.hidden = hide;
   }
   function safeInsets() {
     const cs = globalThis.getComputedStyle(widgetsSystem.browserDocument.documentElement);
@@ -490,6 +499,7 @@ export function installHudSystem({
     onResize,
     initHudOverlay,
     resizeHudOverlay,
+    setDedicatedHudVisible,
     safeInsets,
     computeHudLayout,
     drawNetworkDiagnostics,

@@ -1,5 +1,5 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.32';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.32';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -174,6 +174,9 @@ export function installBindingsSystem({
     for (const [id, key] of [
       ['playerLookSensitivity', 'lookSensitivity'],
       ['playerAdsSensitivity', 'adsSensitivity'],
+      ['playerControllerLookSensitivity', 'controllerLookSensitivity'],
+      ['playerControllerAdsSensitivity', 'controllerAdsSensitivity'],
+      ['playerTouchAdsSensitivity', 'touchAdsSensitivity'],
       ['playerTouchSensitivity', 'touchSensitivity'],
       ['playerControllerVerticalSensitivity', 'controllerVerticalSensitivity'],
       ['playerControllerMoveDeadzone', 'controllerMoveDeadzone'],

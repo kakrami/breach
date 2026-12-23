@@ -4,8 +4,8 @@ import {
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.31';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.32';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,
@@ -21,6 +21,7 @@ export function installNavigationSystem({
   connectionSystem,
   sessionSystem,
   gearSystem,
+  loadoutSystem,
   matchSystem,
   playerSystem,
   opticsSystem,
@@ -54,6 +55,10 @@ export function installNavigationSystem({
     connectionSystem.finishInitialConnectionAttempt();
     reticleSystem.stopIntroMusic();
     lifecycleSystem.shell.beginConnection('Loading game…');
+    const initialChoice = matchSystem.matchState.status === MATCH_STATUS.WARMUP
+      && matchSystem.serverNow() < matchSystem.matchState.warmupEndsAt
+      ? { snapshot, picked: false } : null;
+    loadoutSystem.loadingClassChoice = initialChoice;
     const socket = connectionSystem.socket;
     const current = () =>
       socket === connectionSystem.socket &&
@@ -84,12 +89,18 @@ export function installNavigationSystem({
       url.searchParams.set('room', sessionSystem.currentRoom);
       history.replaceState(null, '', url);
       hudSystem.onResize();
+      if (initialChoice && !initialChoice.picked && matchSystem.matchState.status === MATCH_STATUS.WARMUP
+        && matchSystem.serverNow() < matchSystem.matchState.warmupEndsAt) {
+        loadoutSystem.startingClassPrompt = true;
+        void loadoutSystem.openMatchLoadout();
+      }
     } catch (error) {
       if (socket !== connectionSystem.socket || (!applying && !current())) return;
       console.error('Match startup failed.', error);
       leaveMatch();
       roomsSystem.setStatus('Could not start the match. Please try again.', 'error');
     } finally {
+      if (loadoutSystem.loadingClassChoice === initialChoice) loadoutSystem.loadingClassChoice = null;
       clearTimeout(timer);
     }
   }

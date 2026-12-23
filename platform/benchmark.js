@@ -1,5 +1,5 @@
-import { createBenchmark } from '../benchmark.js?v=4.14.31';
-import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.31';
+import { createBenchmark } from '../benchmark.js?v=4.14.32';
+import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.32';
 export function installBenchmarkSystem({
   widgetsSystem,
   preferencesSystem,
@@ -18,6 +18,8 @@ export function installBenchmarkSystem({
       version: APP_VERSION,
       build: BUILD_ID,
       graphics: settingsSystem.playerSettings.graphics,
+      effectiveQuality: graphicsSystem.graphicsPresentation().name,
+      renderScale: graphicsSystem.targetPixelRatio(),
       width: graphicsSystem.renderer.domElement.width,
       height: graphicsSystem.renderer.domElement.height,
       map: mapsSystem.currentMapId,

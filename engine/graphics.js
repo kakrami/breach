@@ -1,3 +1,4 @@
+import { createAdaptiveQuality, baseGameplayQuality } from './adaptive-quality.js?v=4.14.32';
 export function installGraphicsSystem({
   graphicsSystem,
   identitySystem,
@@ -72,7 +73,7 @@ export function installGraphicsSystem({
   graphicsSystem.fpEquipmentProp = undefined;
   graphicsSystem.fpRigScratch = undefined;
   graphicsSystem.graphicsContextAvailable = true;
-  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=4.14.31';
+  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=4.14.32';
   graphicsSystem.engineReady = false;
   engineLoadPromise = null;
   graphicsSystem.engineInitialized = false;
@@ -126,42 +127,73 @@ export function installGraphicsSystem({
       .catch(() => {});
     return true;
   }
-  function targetPixelRatio() {
-    const quality = settingsSystem.playerSettings.graphics,
-      maxRatio =
-        quality === 'low'
-          ? 1
-          : quality === 'medium'
-            ? identitySystem.isTouch
-              ? 1.25
-              : 1.5
-            : identitySystem.isTouch
-              ? 1.5
-              : 2;
-    return Math.min(devicePixelRatio || 1, maxRatio);
+  let adaptive, previousQuality;
+  function autoQuality() {
+    return adaptive ||= createAdaptiveQuality(identitySystem.isTouch);
   }
+  function gameplayQuality() {
+    // Auto never lowers actor detail or changes the visibility of gameplay FX.
+    const quality = settingsSystem.playerSettings.graphics;
+    return baseGameplayQuality(quality, identitySystem.isTouch);
+  }
+  function graphicsPresentation() {
+    const quality = settingsSystem.playerSettings.graphics;
+    if (quality === 'auto') {
+      const p = autoQuality().profile;
+      return {
+        name: p.name,
+        ratio: Math.min(devicePixelRatio || 1, identitySystem.isTouch ? p.touch : p.desktop),
+        shadows: p.shadows && !identitySystem.isTouch,
+        decoration: p.decoration,
+      };
+    }
+    const high = quality === 'high';
+    const cap = quality === 'low' ? 1 : quality === 'medium'
+      ? (identitySystem.isTouch ? 1.25 : 1.5) : (identitySystem.isTouch ? 1.5 : 2);
+    return {
+      name: high ? 'Detail' : quality === 'low' ? 'Performance' : 'Balanced',
+      ratio: Math.min(devicePixelRatio || 1, cap),
+      shadows: high && !identitySystem.isTouch,
+      decoration: quality !== 'low',
+    };
+  }
+  function targetPixelRatio() { return graphicsPresentation().ratio; }
   function applyGraphicsQuality() {
-    if (
-      benchmarkSystem.benchmark.active?.meta &&
-      benchmarkSystem.benchmark.active.meta.graphics !== settingsSystem.playerSettings.graphics
-    )
+    const quality = settingsSystem.playerSettings.graphics;
+    if (previousQuality !== quality) {
+      autoQuality().reset();
+      previousQuality = quality;
+    }
+    if (benchmarkSystem.benchmark.active?.meta &&
+        benchmarkSystem.benchmark.active.meta.graphics !== quality)
       benchmarkSystem.benchmark.finish('graphics changed');
     if (!graphicsSystem.renderer) return;
-    const ratio = targetPixelRatio();
-    if (Math.abs(graphicsSystem.renderer.getPixelRatio() - ratio) > 0.001)
-      graphicsSystem.renderer.setPixelRatio(ratio);
-    graphicsSystem.renderer.shadowMap.enabled =
-      settingsSystem.playerSettings.graphics === 'high' && !identitySystem.isTouch;
-    if (graphicsSystem.worldSunLight && graphicsSystem.renderer.shadowMap.enabled)
+    const profile = graphicsPresentation();
+    const renderer = graphicsSystem.renderer;
+    if (Math.abs(renderer.getPixelRatio() - profile.ratio) > 0.001)
+      renderer.setPixelRatio(profile.ratio);
+    const shadowsChanged = renderer.shadowMap.enabled !== profile.shadows;
+    renderer.shadowMap.enabled = profile.shadows;
+    if (graphicsSystem.worldSunLight && profile.shadows && shadowsChanged)
       graphicsSystem.worldSunLight.shadow.needsUpdate = true;
     scenerySystem.tuneGroundLight();
+    scenerySystem.updateDecorativeQuality?.();
     if (hudSystem.hudCanvas) hudSystem.resizeHudOverlay();
+  }
+  function sampleAdaptiveFrame(dt, eligible) {
+    if (settingsSystem.playerSettings.graphics !== 'auto') return;
+    if (autoQuality().sample(dt, eligible && !benchmarkSystem.benchmark.active))
+      applyGraphicsQuality();
   }
   Object.assign(graphicsSystem, {
     armoryModelSources,
     ensureThreeEngine,
     prepareGameRuntime,
     targetPixelRatio,
+    gameplayQuality,
+    isAutoGraphics: () => settingsSystem.playerSettings.graphics === 'auto',
+    graphicsPresentation,
+    sampleAdaptiveFrame,
     applyGraphicsQuality,
   });
 }

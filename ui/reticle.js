@@ -1,6 +1,8 @@
-import { markerShape } from '../game-feel.js?v=4.14.31';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.31';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.31';
+import { weaponFamily } from '../game-config.js?v=4.14.32';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.32';
+import { markerShape } from '../game-feel.js?v=4.14.32';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.32';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.32';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -50,14 +52,25 @@ export function installReticleSystem({
     const adsAmount = Math.max(0, Math.min(1, ads)),
       hideInAds = modelsSystem.weaponUsesIronSights(weapon) || weapon === 'grenadeLauncher',
       adsFade =
-        weapon === 'sniper'
+        weaponFamily(weapon) === 'sniper'
           ? 1 - playerSystem.smoothstep01((adsAmount - 0.16) / 0.2)
           : hideInAds
             ? 1 - playerSystem.smoothstep01((adsAmount - 0.52) / 0.42)
             : 1;
     if (adsFade <= 0.01) return;
     const color = headshot ? '#ffd36d' : hit ? '#fff' : 'rgba(255,255,255,.94)',
-      gap = replayGap ?? controllerSystem.accuracyCrosshairRadius();
+      gap = replayGap ?? controllerSystem.accuracyCrosshairRadius(),
+      display = reticleDisplay(loadoutSystem.attachmentsForWeapon(weapon)?.display);
+    if (display) {
+      c.save();
+      c.globalAlpha *= adsFade;
+      const family = weaponFamily(weapon);
+      const displayRadius = family === 'akimbo1887' ? Math.max(38, Math.min(64, gap * 1.12 + 10))
+        : family === 'shotgun' || family === 'semiShotgun' ? Math.max(8, gap) : gap;
+      drawReticleDisplay(c, x, y, displayRadius, display, headshot || hit ? color : '');
+      c.restore();
+      return;
+    }
     c.save();
     c.globalAlpha = adsFade;
     c.strokeStyle = color;
@@ -132,7 +145,7 @@ export function installReticleSystem({
       c.beginPath();
       c.arc(x, y, 1.8, 0, Math.PI * 2);
       c.fill();
-    } else if (weapon === 'shotgun' || weapon === 'semiShotgun') {
+    } else if (weaponFamily(weapon) === 'shotgun' || weaponFamily(weapon) === 'semiShotgun') {
       const r = Math.max(8, gap),
         arc = 0.5;
       c.beginPath();
@@ -145,9 +158,9 @@ export function installReticleSystem({
       c.arc(x, y, 1.5, 0, Math.PI * 2);
       c.fill();
     } else {
-      const len = weapon === 'machineGun' ? 9 : weapon === 'assault' ? 8 : weapon === 'sniper' ? 6 : 5.5,
+      const len = weaponFamily(weapon) === 'machineGun' ? 9 : weaponFamily(weapon) === 'assault' ? 8 : weaponFamily(weapon) === 'sniper' ? 6 : 5.5,
         inner = Math.max(3.5, gap);
-      if (weapon === 'sniper') c.lineWidth = 1.2;
+      if (weaponFamily(weapon) === 'sniper') c.lineWidth = 1.2;
       c.beginPath();
       c.moveTo(x - inner - len, y);
       c.lineTo(x - inner, y);
@@ -159,7 +172,7 @@ export function installReticleSystem({
       c.lineTo(x, y + inner + len);
       c.stroke();
       c.beginPath();
-      c.arc(x, y, weapon === 'assault' ? 1.35 : weapon === 'sniper' ? 1.1 : 1.6, 0, Math.PI * 2);
+      c.arc(x, y, weaponFamily(weapon) === 'assault' ? 1.35 : weaponFamily(weapon) === 'sniper' ? 1.1 : 1.6, 0, Math.PI * 2);
       c.fill();
     }
     c.restore();
@@ -287,6 +300,7 @@ export function installReticleSystem({
     c.globalAlpha = a;
     c.strokeStyle = 'rgba(8,11,13,.94)';
     c.fillStyle = 'rgba(8,11,13,.94)';
+    const display = reticleDisplay(loadoutSystem.attachmentsForWeapon(playerSystem.currentWeapon)?.display);
     c.lineCap = 'butt';
     c.lineWidth = 3.4;
     c.beginPath();
@@ -299,20 +313,23 @@ export function installReticleSystem({
     c.moveTo(cx, cy + post);
     c.lineTo(cx, cy + r - 8);
     c.stroke();
-    c.lineWidth = 1.35;
-    c.beginPath();
-    c.moveTo(cx - post, cy);
-    c.lineTo(cx - gap, cy);
-    c.moveTo(cx + gap, cy);
-    c.lineTo(cx + post, cy);
-    c.moveTo(cx, cy - post);
-    c.lineTo(cx, cy - gap);
-    c.moveTo(cx, cy + gap);
-    c.lineTo(cx, cy + post);
-    c.stroke();
-    c.beginPath();
-    c.arc(cx, cy, 1.65, 0, Math.PI * 2);
-    c.fill();
+    if (display) drawReticleDisplay(c, cx, cy, gap, display, headshot ? '#ffd36d' : hit ? '#fff' : '');
+    else {
+      c.lineWidth = 1.35;
+      c.beginPath();
+      c.moveTo(cx - post, cy);
+      c.lineTo(cx - gap, cy);
+      c.moveTo(cx + gap, cy);
+      c.lineTo(cx + post, cy);
+      c.moveTo(cx, cy - post);
+      c.lineTo(cx, cy - gap);
+      c.moveTo(cx, cy + gap);
+      c.lineTo(cx, cy + post);
+      c.stroke();
+      c.beginPath();
+      c.arc(cx, cy, 1.65, 0, Math.PI * 2);
+      c.fill();
+    }
     c.font = '900 9px system-ui';
     c.textAlign = 'center';
     c.fillStyle = 'rgba(255,255,255,.72)';
@@ -473,7 +490,7 @@ export function installReticleSystem({
         weaponLocked,
       );
     else if (
-      playerSystem.currentWeapon === 'sniper' &&
+      weaponFamily(playerSystem.currentWeapon) === 'sniper' &&
       opticsSystem.adsWanted &&
       opticsSystem.adsBlend >= controllerSystem.SNIPER_BREATH_READY_BLEND
     )
@@ -492,7 +509,7 @@ export function installReticleSystem({
       ammo = type === 'reload';
     const caption =
       ['flash', 'sticky', 'steady', 'mode'].includes(type) ||
-      (type === 'aim' && (playerSystem.currentWeapon === 'sniper' || opticsSystem.thermalOpticMode())) ||
+      (type === 'aim' && (weaponFamily(playerSystem.currentWeapon) === 'sniper' || opticsSystem.thermalOpticMode())) ||
       (type === 'jump' && (traversalSystem.ladderState || traversalSystem.traversal)) ||
       (type === 'fire' && infectionSystem.localInfected);
     if (disabled && !ammo) c.globalAlpha *= 0.44;
@@ -571,7 +588,9 @@ export function installReticleSystem({
       label =
         combatSystem.equipmentAimKind() === kind
           ? 'THROW'
-          : name + ' ' + (sessionSystem.godMode ? '∞' : playerSystem.equipment[kind] || 0);
+          : matchSystem.serverNow() < (playerSystem.equipmentDisruptedUntil || 0)
+            ? 'LOCK ' + Math.ceil((playerSystem.equipmentDisruptedUntil - matchSystem.serverNow()) / 1000) + 's'
+            : name + ' ' + (sessionSystem.godMode ? '∞' : playerSystem.equipment[kind] || 0);
     }
     c.textAlign = 'center';
     c.fillStyle = toggle && active ? tuningSystem.HUD_ACCENT : ink;
@@ -732,6 +751,7 @@ export function installReticleSystem({
     }
   }
   function weaponShotSoundId(weapon = 'pistol', suppressed = false) {
+    weapon = weaponFamily(weapon);
     if (suppressed) {
       if (weapon === 'pistol') return 'shotPistolSuppressed';
       if (weapon === 'akimbo1887') return 'shot1887Suppressed';

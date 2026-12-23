@@ -1,10 +1,10 @@
-import { smoothPropMesh } from './smooth-prop.js?v=4.14.31';
-import { finishCover, dressPlants } from './field-art.js?v=4.14.31';
-import { finishWalls } from './finish.js?v=4.14.31';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.31';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.31';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.31';
-import { ladderFrame } from '../movement-model.js?v=4.14.31';
+import { smoothPropMesh } from './smooth-prop.js?v=4.14.32';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.32';
+import { finishWalls } from './finish.js?v=4.14.32';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.32';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.32';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.32';
+import { ladderFrame } from '../movement-model.js?v=4.14.32';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -74,7 +74,7 @@ export function installTerrainSystem({
     if (r.startsWith('checkpoint')) return 'checkpoint';
     if (r === 'sandbag') return 'sandbag';
     if (r === 'brokenWall') return 'brokenWall';
-    if (['habitatPanel','habitatFrame','industrialPanel','steelFrame'].includes(r)) return r;
+    if (['habitatPanel','habitatFrame','industrialPanel','steelFrame','warehousePanel','steelColumn','concretePanel','gratedDeck','metalParapet','loadingDoor','openingPier','openingHeader','windowSill'].includes(r)) return r;
     if (r === 'crate') return 'crate';
     if (r === 'pipe') return 'pipe';
     if (r === 'tank' || r === 'tankCap') return 'tank';
@@ -88,6 +88,15 @@ export function installTerrainSystem({
   }
   function authoredPropMaterials() {
     return {
+      warehousePanel: scenerySystem.worldMat(0xa5b6b3, null,.82,.18),
+      steelColumn: scenerySystem.worldMat(0x525b58,null,.73,.32),
+      concretePanel: scenerySystem.worldMat(0xbab5a7,null,.96,0),
+      gratedDeck: scenerySystem.worldMat(0x889592,null,.80,.30),
+      metalParapet: scenerySystem.worldMat(0x697d78,null,.78,.24),
+      loadingDoor: scenerySystem.worldMat(0x899b9b,null,.75,.23),
+      openingPier: scenerySystem.worldMat(0xa7a398,null,.94,0),
+      openingHeader: scenerySystem.worldMat(0x68716e,null,.82,.18),
+      windowSill: scenerySystem.worldMat(0xafaba0,null,.94,0),
       wallLantern: scenerySystem.worldMat(0xffdfa5, null, 0.8, 0, { emissive: 0x704622, emissiveIntensity: 1.35 }),
       ochreWall: scenerySystem.worldMat(0xf4e1cc, 'plaster', 0.96, 0),
       fabricCanopy: scenerySystem.worldMat(0x667d87, 'sandbag', 1, 0),
@@ -144,7 +153,7 @@ export function installTerrainSystem({
     // Architectural faces have continuous light and material across separately
     // editable modules. The generic cover gradient is appropriate for crates,
     // but makes every horizontal masonry segment look like a separate block.
-    const architecturalRoles = new Set(['plasterWall','ochreWall','stoneTrim','woodShutter','blueGate']);
+    const architecturalRoles = new Set(['plasterWall','ochreWall','stoneTrim','woodShutter','blueGate','warehousePanel','steelColumn','concretePanel','gratedDeck','metalParapet','loadingDoor']);
     const flatTint = geometry => {
       const colors = new Float32Array(geometry.getAttribute('position').count * 3).fill(1);
       geometry.setAttribute('color', new graphicsSystem.THREE.Float32BufferAttribute(colors, 3));

@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.31';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.32';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.31';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.31';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.31';
+} from '../match-menu-ui.js?v=4.14.32';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.32';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.32';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.31';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.31';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.32';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.32';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.32';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -666,6 +666,16 @@ export function installOverlaysSystem({
         opticsSystem.adsBlend,
         headshotHit,
       );
+    if (!identitySystem.isTouch && devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE
+      && lifecycleSystem.shell.canPlay && matchAllowsMovement(matchSystem.matchState)
+      && !lifecycleSystem.playerPointerLocked() && !chatSystem.chatOpen) {
+      const hint='CLICK GAME TO CAPTURE MOUSE';
+      c.save();
+      c.font='750 12px system-ui'; c.textAlign='center';
+      const bw=Math.min(w-16,c.measureText(hint).width+28), bx=(w-bw)/2, by=h/2+42;
+      reticleSystem.roundRect(c,bx,by,bw,32,7,tuningSystem.HUD_SURFACE,tuningSystem.HUD_LINE);
+      c.fillStyle='#fff'; c.fillText(hint,w/2,by+16); c.restore();
+    }
     if (hitActive) reticleSystem.drawHitConfirm(c, w / 2, h / 2, now);
     if (rewardsSystem.killstreakTargeting) drawKillstreakTargeting(c, w, h);
     hudSystem.drawNetworkDiagnostics(c, w, h);

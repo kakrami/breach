@@ -1,7 +1,7 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.31';
-import { matchResultStat } from './match-results.js?v=4.14.31';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.32';
+import { matchResultStat } from './match-results.js?v=4.14.32';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -638,7 +638,7 @@ export function drawMatchDeath(c, options = {}) {
     });
   if (l.loadout) {
     const hint = options.controller ? 'A  ' : '';
-    button(c, l.loadout, hint + (options.loadoutLabel ? 'NEXT CLASS' : 'CHANGE LOADOUT'), {
+    button(c, l.loadout, hint + (options.loadoutLabel ? 'NEXT CLASS' : 'CHANGE CLASS'), {
       active: options.controller && options.focusId === 'loadout',
       primary: true,
     });

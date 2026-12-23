@@ -1,13 +1,13 @@
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.31';
-import { fadeFlash } from '../muzzle.js?v=4.14.31';
-import { reloadPose } from '../carry.js?v=4.14.31';
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.31';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.31';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.31';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.31';
-import { INFECTION } from '../infection-rules.js?v=4.14.31';
-import { WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.31';
-import { traversalPose } from '../movement-model.js?v=4.14.31';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.32';
+import { fadeFlash } from '../muzzle.js?v=4.14.32';
+import { reloadPose } from '../carry.js?v=4.14.32';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.32';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.32';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.32';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.32';
+import { INFECTION } from '../infection-rules.js?v=4.14.32';
+import { weaponFamily, WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.32';
+import { traversalPose } from '../movement-model.js?v=4.14.32';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,
@@ -122,7 +122,7 @@ export function installViewSystem({
       (soundSystem.localReloadAudio.weapon !== playerSystem.currentWeapon ||
         playerSystem.hp <= 0 ||
         combatSystem.combatActionActive() ||
-        (!playerSystem.reloadUntil && soundSystem.localReloadAudio.weapon !== 'shotgun'))
+        (!playerSystem.reloadUntil && weaponFamily(soundSystem.localReloadAudio.weapon) !== 'shotgun'))
     ) {
       soundSystem.localReloadAudio.handle?.stop();
       soundSystem.localReloadAudio = null;
@@ -295,13 +295,16 @@ export function installViewSystem({
       visualSightLock = sightLock * (1-reloadRelease),
       ironCommonX = commonX * (1 - visualSightLock),
       ironCommonY = commonY * (1 - visualSightLock);
+    const currentFamily = weaponFamily(playerSystem.currentWeapon);
+    const familyId = (id) => currentFamily === id ? playerSystem.currentWeapon : id;
+    const familyGroup = (id) => graphicsSystem.weaponViews[familyId(id)].group;
     const sightPose = (group, weapon, fallback) => {
         const mods = loadoutSystem.attachmentsForWeapon(weapon),
           opticId = String(mods?.optic || ''),
           opticPose = opticId ? group?.userData?.attachmentVisuals?.[opticId]?.userData?.adsPose : null;
         return opticPose ? opticPose : group.userData.adsPose || fallback;
       },
-      pistolPose = sightPose(graphicsSystem.pistolGroup, 'pistol', {
+      pistolPose = sightPose(familyGroup('pistol'), familyId('pistol'), {
         x: 0,
         y: -0.14,
         z: -0.54,
@@ -309,7 +312,7 @@ export function installViewSystem({
         ry: 0,
         rz: 0,
       }),
-      assaultPose = sightPose(graphicsSystem.assaultGroup, 'assault', {
+      assaultPose = sightPose(familyGroup('assault'), familyId('assault'), {
         x: 0,
         y: -0.165,
         z: -0.45,
@@ -317,7 +320,7 @@ export function installViewSystem({
         ry: 0,
         rz: 0,
       }),
-      umpPose = sightPose(graphicsSystem.umpGroup, 'ump', {
+      umpPose = sightPose(familyGroup('ump'), familyId('ump'), {
         x: 0,
         y: -0.155,
         z: -0.46,
@@ -325,7 +328,7 @@ export function installViewSystem({
         ry: 0,
         rz: 0,
       }),
-      machineGunPose = sightPose(graphicsSystem.machineGunGroup, 'machineGun', {
+      machineGunPose = sightPose(familyGroup('machineGun'), familyId('machineGun'), {
         x: 0,
         y: -0.178,
         z: -0.46,
@@ -333,7 +336,7 @@ export function installViewSystem({
         ry: 0,
         rz: 0,
       }),
-      shotgunPose = sightPose(graphicsSystem.shotgunGroup, 'shotgun', {
+      shotgunPose = sightPose(familyGroup('shotgun'), familyId('shotgun'), {
         x: 0,
         y: -0.116,
         z: -0.44,
@@ -341,7 +344,7 @@ export function installViewSystem({
         ry: 0,
         rz: 0,
       }),
-      semiShotgunPose = sightPose(graphicsSystem.semiShotgunGroup, 'semiShotgun', {
+      semiShotgunPose = sightPose(familyGroup('semiShotgun'), familyId('semiShotgun'), {
         x: 0,
         y: -0.118,
         z: -0.44,
@@ -357,12 +360,12 @@ export function installViewSystem({
         ry: 0,
         rz: 0,
       });
-    graphicsSystem.pistolGroup.position.set(
+    familyGroup('pistol').position.set(
       graphicsSystem.THREE.MathUtils.lerp(0.33, pistolPose.x, a) + ironCommonX,
       graphicsSystem.THREE.MathUtils.lerp(-0.25, pistolPose.y, a) + ironCommonY,
       graphicsSystem.THREE.MathUtils.lerp(-0.67, pistolPose.z, a) + kickZ + commonZ,
     );
-    graphicsSystem.pistolGroup.rotation.set(
+    familyGroup('pistol').rotation.set(
       graphicsSystem.THREE.MathUtils.lerp(-0.08, pistolPose.rx, a) + reloadCurve * 0.18 + kickPitch,
       graphicsSystem.THREE.MathUtils.lerp(-0.08, pistolPose.ry, a) - reloadCurve * 0.18 + kickYaw,
       graphicsSystem.THREE.MathUtils.lerp(0, pistolPose.rz, a) -
@@ -434,12 +437,12 @@ export function installViewSystem({
       if (graphicsSystem.akimboLeftLever) graphicsSystem.akimboLeftLever.rotation.x = -left.lever;
       if (graphicsSystem.akimboRightLever) graphicsSystem.akimboRightLever.rotation.x = -right.lever;
     }
-    graphicsSystem.assaultGroup.position.set(
+    familyGroup('assault').position.set(
       graphicsSystem.THREE.MathUtils.lerp(0.3, assaultPose.x, a) + ironCommonX,
       graphicsSystem.THREE.MathUtils.lerp(-0.27, assaultPose.y, a) + ironCommonY,
       graphicsSystem.THREE.MathUtils.lerp(-0.52, assaultPose.z, a) + kickZ + commonZ,
     );
-    graphicsSystem.assaultGroup.rotation.set(
+    familyGroup('assault').rotation.set(
       graphicsSystem.THREE.MathUtils.lerp(-0.06, assaultPose.rx, a) + reloadCurve * 0.16 + kickPitch,
       graphicsSystem.THREE.MathUtils.lerp(-0.055, assaultPose.ry, a) - reloadCurve * 0.14 + kickYaw,
       graphicsSystem.THREE.MathUtils.lerp(0, assaultPose.rz, a) -
@@ -448,12 +451,12 @@ export function installViewSystem({
         mobilityRoll +
         kickRoll,
     );
-    graphicsSystem.umpGroup.position.set(
+    familyGroup('ump').position.set(
       graphicsSystem.THREE.MathUtils.lerp(0.3, umpPose.x, a) + ironCommonX,
       graphicsSystem.THREE.MathUtils.lerp(-0.27, umpPose.y, a) + ironCommonY,
       graphicsSystem.THREE.MathUtils.lerp(-0.54, umpPose.z, a) + kickZ + commonZ,
     );
-    graphicsSystem.umpGroup.rotation.set(
+    familyGroup('ump').rotation.set(
       graphicsSystem.THREE.MathUtils.lerp(-0.06, umpPose.rx, a) + reloadCurve * 0.16 + kickPitch,
       graphicsSystem.THREE.MathUtils.lerp(-0.05, umpPose.ry, a) - reloadCurve * 0.14 + kickYaw,
       graphicsSystem.THREE.MathUtils.lerp(0, umpPose.rz, a) -
@@ -462,12 +465,12 @@ export function installViewSystem({
         mobilityRoll +
         kickRoll,
     );
-    graphicsSystem.machineGunGroup.position.set(
+    familyGroup('machineGun').position.set(
       graphicsSystem.THREE.MathUtils.lerp(0.3, machineGunPose.x, a) + ironCommonX,
       graphicsSystem.THREE.MathUtils.lerp(-0.29, machineGunPose.y, a) + ironCommonY,
       graphicsSystem.THREE.MathUtils.lerp(-0.55, machineGunPose.z, a) + kickZ + commonZ,
     );
-    graphicsSystem.machineGunGroup.rotation.set(
+    familyGroup('machineGun').rotation.set(
       graphicsSystem.THREE.MathUtils.lerp(-0.06, machineGunPose.rx, a) + reloadCurve * 0.18 + kickPitch,
       graphicsSystem.THREE.MathUtils.lerp(-0.05, machineGunPose.ry, a) - reloadCurve * 0.15 + kickYaw,
       graphicsSystem.THREE.MathUtils.lerp(0, machineGunPose.rz, a) -
@@ -476,12 +479,12 @@ export function installViewSystem({
         mobilityRoll +
         kickRoll,
     );
-    graphicsSystem.shotgunGroup.position.set(
+    familyGroup('shotgun').position.set(
       graphicsSystem.THREE.MathUtils.lerp(0.3, shotgunPose.x, a) + ironCommonX,
       graphicsSystem.THREE.MathUtils.lerp(-0.28, shotgunPose.y, a) + ironCommonY,
       graphicsSystem.THREE.MathUtils.lerp(-0.5, shotgunPose.z, a) + kickZ + commonZ,
     );
-    graphicsSystem.shotgunGroup.rotation.set(
+    familyGroup('shotgun').rotation.set(
       graphicsSystem.THREE.MathUtils.lerp(-0.06, shotgunPose.rx, a) + reloadCurve * 0.14 + kickPitch,
       graphicsSystem.THREE.MathUtils.lerp(-0.05, shotgunPose.ry, a) - reloadCurve * 0.12 + kickYaw,
       graphicsSystem.THREE.MathUtils.lerp(0, shotgunPose.rz, a) -
@@ -490,12 +493,12 @@ export function installViewSystem({
         mobilityRoll +
         kickRoll,
     );
-    graphicsSystem.semiShotgunGroup.position.set(
+    familyGroup('semiShotgun').position.set(
       graphicsSystem.THREE.MathUtils.lerp(0.3, semiShotgunPose.x, a) + ironCommonX,
       graphicsSystem.THREE.MathUtils.lerp(-0.28, semiShotgunPose.y, a) + ironCommonY,
       graphicsSystem.THREE.MathUtils.lerp(-0.5, semiShotgunPose.z, a) + kickZ + commonZ,
     );
-    graphicsSystem.semiShotgunGroup.rotation.set(
+    familyGroup('semiShotgun').rotation.set(
       graphicsSystem.THREE.MathUtils.lerp(-0.06, semiShotgunPose.rx, a) + reloadCurve * 0.14 + kickPitch,
       graphicsSystem.THREE.MathUtils.lerp(-0.05, semiShotgunPose.ry, a) - reloadCurve * 0.12 + kickYaw,
       graphicsSystem.THREE.MathUtils.lerp(0, semiShotgunPose.rz, a) -
@@ -504,7 +507,7 @@ export function installViewSystem({
         mobilityRoll +
         kickRoll,
     );
-    const battlePose = sightPose(graphicsSystem.battleRifleGroup, 'battleRifle', {
+    const battlePose = sightPose(familyGroup('battleRifle'), familyId('battleRifle'), {
       x: 0,
       y: -0.232,
       z: -0.28,
@@ -512,12 +515,12 @@ export function installViewSystem({
       ry: 0,
       rz: 0,
     });
-    graphicsSystem.battleRifleGroup.position.set(
+    familyGroup('battleRifle').position.set(
       graphicsSystem.THREE.MathUtils.lerp(0.28, battlePose.x, a) + ironCommonX,
       graphicsSystem.THREE.MathUtils.lerp(-0.3, battlePose.y, a) + ironCommonY,
       graphicsSystem.THREE.MathUtils.lerp(-0.65, battlePose.z, a) + kickZ + commonZ,
     );
-    graphicsSystem.battleRifleGroup.rotation.set(
+    familyGroup('battleRifle').rotation.set(
       graphicsSystem.THREE.MathUtils.lerp(-0.045, 0, a) + reloadCurve * 0.13 + kickPitch,
       graphicsSystem.THREE.MathUtils.lerp(-0.035, 0, a) - reloadCurve * 0.12 + kickYaw,
       -reloadRoll * 0.75 - deathRoll - mobilityRoll + kickRoll,
@@ -525,14 +528,14 @@ export function installViewSystem({
     const sniperPose = opticsSystem.sniperAdsPose(),
       sniperCenter = opticsSystem.sniperCenterAmount(),
       sniperEye = opticsSystem.sniperEyeAmount();
-    graphicsSystem.sniperGroup.position.set(
+    familyGroup('sniper').position.set(
       graphicsSystem.THREE.MathUtils.lerp(0.28, sniperPose.x, sniperCenter) + commonX * (1 - sniperCenter),
       graphicsSystem.THREE.MathUtils.lerp(-0.28, sniperPose.y, sniperCenter) + commonY * (1 - sniperCenter),
       graphicsSystem.THREE.MathUtils.lerp(-0.48, sniperPose.z, sniperEye) +
         kickZ +
         commonZ * (1 - sniperCenter),
     );
-    graphicsSystem.sniperGroup.rotation.set(
+    familyGroup('sniper').rotation.set(
       graphicsSystem.THREE.MathUtils.lerp(-0.055, sniperPose.rx, sniperCenter) +
         reloadCurve * 0.1 * (1 - sniperCenter) +
         kickPitch,
@@ -579,7 +582,7 @@ export function installViewSystem({
         mobilityRoll +
         kickRoll,
     );
-    const battleReload = reloading && playerSystem.currentWeapon === 'battleRifle',
+    const battleReload = reloading && weaponFamily(playerSystem.currentWeapon) === 'battleRifle',
       battleCycle = battleReload
         ? battleRifleCycle(1, 1 + Math.max(0, (reloadP - 0.6) / 0.4) * 1000, 1000)
         : battleRifleCycle(
@@ -617,18 +620,18 @@ export function installViewSystem({
         recorded && active
           ? recorded
           : {
-              shot: active ? (weapon === 'shotgun' ? pump : actionPulse) : 0,
+              shot: active ? (weaponFamily(weapon) === 'shotgun' ? pump : actionPulse) : 0,
               reload: active && reloading ? reloadP : 0,
               empty: (playerSystem.ammo[weapon] || 0) === 0,
               loaded: (playerSystem.ammo[weapon] || 0) > 0,
-              cycle: weapon === 'battleRifle' ? battleCycle : null,
+              cycle: weaponFamily(weapon) === 'battleRifle' ? battleCycle : null,
             },
       );
     }
     if (
       !replaysSystem.replayPlayback &&
       !battleReload &&
-      playerSystem.currentWeapon === 'battleRifle' &&
+      weaponFamily(playerSystem.currentWeapon) === 'battleRifle' &&
       battleCycle.active &&
       battleCycle.p >= 0.32 &&
       !combatSystem.battleRifleBoltSoundPlayed
@@ -640,43 +643,10 @@ export function installViewSystem({
     }
     const traversalViewActive = !!traversePoseNow;
     const traversalGunHidden = traversalViewActive && traverseCurve > .94;
-    graphicsSystem.battleRifleGroup.visible =
-      !traversalGunHidden && playerSystem.currentWeapon === 'battleRifle';
-    graphicsSystem.sniperGroup.visible =
-      !traversalGunHidden &&
-      playerSystem.currentWeapon === 'sniper' &&
-      !opticsSystem.sniperWeaponHiddenForScope();
-    graphicsSystem.shotgunGroup.visible =
-      !traversalGunHidden &&
-      playerSystem.currentWeapon === 'shotgun' &&
-      !opticsSystem.weaponHiddenForScope('shotgun');
-    graphicsSystem.semiShotgunGroup.visible =
-      !traversalGunHidden && playerSystem.currentWeapon === 'semiShotgun';
-    graphicsSystem.assaultGroup.visible =
-      !traversalGunHidden &&
-      playerSystem.currentWeapon === 'assault' &&
-      !opticsSystem.weaponHiddenForScope('assault');
-    graphicsSystem.umpGroup.visible =
-      !traversalGunHidden &&
-      playerSystem.currentWeapon === 'ump' &&
-      !opticsSystem.weaponHiddenForScope('ump');
-    graphicsSystem.machineGunGroup.visible =
-      !traversalGunHidden &&
-      playerSystem.currentWeapon === 'machineGun' &&
-      !opticsSystem.weaponHiddenForScope('machineGun');
-    graphicsSystem.grenadeLauncherGroup.visible =
-      !traversalGunHidden && playerSystem.currentWeapon === 'grenadeLauncher';
-    graphicsSystem.rpgGroup.visible =
-      !traversalGunHidden &&
-      playerSystem.currentWeapon === 'rpg' &&
-      !opticsSystem.weaponHiddenForScope('rpg');
-    graphicsSystem.pistolGroup.visible = !traversalGunHidden && playerSystem.currentWeapon === 'pistol';
-    if (graphicsSystem.akimboLeftGroup)
-      graphicsSystem.akimboLeftGroup.visible =
-        !traversalGunHidden && playerSystem.currentWeapon === 'akimbo1887';
-    if (graphicsSystem.akimboRightGroup)
-      graphicsSystem.akimboRightGroup.visible =
-        !traversalGunHidden && playerSystem.currentWeapon === 'akimbo1887';
+    for (const view of Object.values(graphicsSystem.weaponViews)) {
+      view.group.visible = !traversalGunHidden && view.id === playerSystem.currentWeapon &&
+        !opticsSystem.weaponHiddenForScope(view.id);
+    }
     const activeReloadGroup = modelsSystem.activeFirstPersonWeaponGroup();
     if (reloadPoseNow.yaw && activeReloadGroup) activeReloadGroup.rotation.y += reloadPoseNow.yaw;
     const shown = presentExchange(
@@ -704,20 +674,7 @@ export function installViewSystem({
         ? replaysSystem.replayPlayback.actor?.zombie
         : infectionSystem.localInfected
     ) {
-      for (const gun of [
-        graphicsSystem.pistolGroup,
-        graphicsSystem.akimboLeftGroup,
-        graphicsSystem.akimboRightGroup,
-        graphicsSystem.assaultGroup,
-        graphicsSystem.umpGroup,
-        graphicsSystem.machineGunGroup,
-        graphicsSystem.shotgunGroup,
-        graphicsSystem.semiShotgunGroup,
-        graphicsSystem.battleRifleGroup,
-        graphicsSystem.sniperGroup,
-        graphicsSystem.grenadeLauncherGroup,
-        graphicsSystem.rpgGroup,
-      ])
+      for (const gun of Object.values(graphicsSystem.weaponViews).map(v => v.group))
         if (gun) gun.visible = false;
     }
     if (graphicsSystem.mantleHands) {
@@ -767,20 +724,7 @@ export function installViewSystem({
         });
       }
     }
-    for (const flash of [
-      graphicsSystem.pistolFlash,
-      graphicsSystem.akimboLeftFlash,
-      graphicsSystem.akimboRightFlash,
-      graphicsSystem.assaultFlash,
-      graphicsSystem.umpFlash,
-      graphicsSystem.machineGunFlash,
-      graphicsSystem.shotgunFlash,
-      graphicsSystem.semiShotgunFlash,
-      graphicsSystem.battleRifleView?.flash,
-      graphicsSystem.sniperFlash,
-      graphicsSystem.grenadeLauncherFlash,
-      graphicsSystem.rpgFlash,
-    ])
+    for (const flash of Object.values(graphicsSystem.weaponViews).map(v => v.flash))
       fadeFlash(flash, dt);
   }
   function normalizeAngle(a) {

@@ -1,8 +1,10 @@
-import { dragAim } from '../touch-layout.js?v=4.14.31';
-import { dragStick } from './stick.js?v=4.14.31';
-import { touchStick } from '../game-feel.js?v=4.14.31';
-import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.31';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.31';
+import { weaponFamily } from '../game-config.js?v=4.14.32';
+import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.32';
+import { dragAim } from '../touch-layout.js?v=4.14.32';
+import { dragStick } from './stick.js?v=4.14.32';
+import { touchStick } from '../game-feel.js?v=4.14.32';
+import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.32';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.32';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -305,7 +307,7 @@ export function installTouchSystem({
       }
       if (
         !infectionSystem.localInfected &&
-        playerSystem.currentWeapon === 'sniper' &&
+        weaponFamily(playerSystem.currentWeapon) === 'sniper' &&
         opticsSystem.adsWanted &&
         opticsSystem.adsBlend >= controllerSystem.SNIPER_BREATH_READY_BLEND &&
         pointInCircle(p.x, p.y, layout.steady)
@@ -484,8 +486,9 @@ export function installTouchSystem({
         ({ dx, dy } = delta);
       }
       const beforePitch = playerSystem.pitch,
-        sens = controllerSystem.aimSensitivityScale() * settingsSystem.playerSettings.touchSensitivity;
-      controllerSystem.applyPlayerAimDelta(-dx * 0.006 * sens, -dy * 0.0052 * sens);
+        sens = controllerSystem.deviceAdsSensitivityScale('touch') * settingsSystem.playerSettings.touchSensitivity,
+        radiansPerPixel = touchLookRadiansPerPixel(Math.min(hudSystem.viewW, hudSystem.viewH));
+      controllerSystem.applyPlayerAimDelta(-dx * radiansPerPixel * sens, -dy * radiansPerPixel * sens);
       if (
         diagnosticsSystem.diagnosticsRecordingEnabled() &&
         devicesSystem.fireInputHeld() &&

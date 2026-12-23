@@ -1,5 +1,6 @@
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.31';
-import { durations, targets } from './benchmark.js?v=4.14.31';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.32';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.32';
+import { durations, targets } from './benchmark.js?v=4.14.32';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -9,11 +10,14 @@ import {
   OFFICIAL_MAP_ORDER,
   mapSpec,
   WEAPON_SPECS,
+  WEAPON_VARIANTS,
+  weaponFamily,
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
   MAX_MATCH_BOTS,
   MAX_BOTS_PER_TEAM,
   attachmentOptionsForWeapon,
+  ATTACHMENT_SLOTS,
   EQUIPMENT_SPECS,
   TACTICAL_EQUIPMENT,
   LETHAL_EQUIPMENT,
@@ -21,21 +25,20 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.31';
-import { INFECTION } from './infection-rules.js?v=4.14.31';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.31';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.31';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.31';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.31';
+} from './game-config.js?v=4.14.32';
+import { INFECTION } from './infection-rules.js?v=4.14.32';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.32';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.32';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.32';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.32';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
 const SETTINGS = {
   Controls: [
-    ['Look sensitivity', 'lookSensitivity', 0.5, 2, 0.05],
-    ['ADS sensitivity', 'adsSensitivity', 0.35, 1.25, 0.05],
-    ['Touch sensitivity', 'touchSensitivity', 0.5, 2, 0.05],
-    ['Vertical sensitivity', 'controllerVerticalSensitivity', 0.5, 1.5, 0.05],
+    ['Look speed', 'controllerLookSensitivity', 0.5, 2, 0.05],
+    ['ADS multiplier', 'controllerAdsSensitivity', 0.35, 1.25, 0.05],
+    ['Vertical speed', 'controllerVerticalSensitivity', 0.5, 1.5, 0.05],
     ['Aim response curve', 'controllerResponseCurve', ['dynamic', 'linear', 'standard']],
     ['Aim assist', 'controllerAimAssist', ['off', 'on']],
     ['Left stick deadzone', 'controllerMoveDeadzone', 0.02, 0.25, 0.01],
@@ -57,7 +60,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     resultsNeedsFocus: false,
     resultsReturnFocus: false,
     page: 'players',
-    edit: 'primary',
+    edit: 'classes',
     lastEdit: 'primary',
     drawer: '',
     inspect: false,
@@ -72,7 +75,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     matchPages: {},
     streakSlot: 0,
     railOffsets: {},
-    mapPage: 0,
+    mapOffsets: {},
     hostPage: 0,
     pending: null,
   };
@@ -90,6 +93,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     currentScreen = '',
     localClip = null,
     railInfo = null,
+    mapGallery = null,
     revision = 0;
   function node(id, label, action, disabled = false) {
     const key = screen.id + ':' + id;
@@ -347,6 +351,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     state.inspect = false;
     state.drawer = '';
     state.edit = id;
+    if (id !== 'classes') state.pickClass = false;
     if (['primary', 'secondary', 'tactical', 'lethal'].includes(id)) state.lastEdit = id;
     preview.reset(id === 'primary' || id === 'secondary' ? 'weapon' : 'equipment');
   }
@@ -358,7 +363,9 @@ export function createGameMenu({ ui, adapter, preview }) {
     let im = images.get(key);
     if (!im) {
       im = new Image();
-      im.src = new URL('./menu-assets/' + key + '?v=' + APP_VERSION, import.meta.url).href;
+      const variant = key.startsWith('weapon-') && WEAPON_VARIANTS[key.slice(7, -4)];
+      const asset = variant ? 'weapon-' + variant.family + '.png' : key === 'world-foundry.jpg' ? 'world-foundry.svg' : key;
+      im.src = new URL('./menu-assets/' + asset + '?v=' + APP_VERSION, import.meta.url).href;
       images.set(key, im);
     }
     if (!im.complete || !im.naturalWidth) return;
@@ -369,6 +376,11 @@ export function createGameMenu({ ui, adapter, preview }) {
     ctx.clip();
     ctx.globalAlpha *= alpha;
     ctx.drawImage(im, x + (w - im.width * z) / 2, y + (h - im.height * z) / 2, im.width * z, im.height * z);
+    const variant = key.startsWith('weapon-') && WEAPON_VARIANTS[key.slice(7, -4)];
+    if (variant) {
+      ctx.fillStyle = '#' + variant.palette.toString(16).padStart(6,'0');
+      ctx.fillRect(x + w * .18, y + h * .83, w * .64, Math.max(2, h * .045));
+    }
     ctx.restore();
   }
   function thumb(kind, id, atts, x, y, w, h, slot = '') {
@@ -384,6 +396,8 @@ export function createGameMenu({ ui, adapter, preview }) {
   // The lobby and pause share the same controls but retain separate histories.
   function controllerView(surface) {
     if (surface !== screen || !S) return null;
+    if (screen.id === 'connectionOverlay') return S.loadingClassChoice
+      ? {scope:'connection:starting-class',preferred:'loading-class-' + S.loadingActiveClass} : null;
     let page;
     if (state.pending)
       page =
@@ -421,9 +435,11 @@ export function createGameMenu({ ui, adapter, preview }) {
       'settings-Controls':
         state.device === 'touch'
           ? 'slider-touchSensitivity'
-          : state.device === 'sticks'
-            ? 'slider-controllerMoveDeadzone'
-            : 'slider-lookSensitivity',
+          : state.device === 'advanced'
+            ? 'slider-controllerVerticalSensitivity'
+            : state.device === 'mouse'
+              ? 'slider-lookSensitivity'
+              : 'slider-controllerLookSensitivity',
       'settings-Audio': 'setting-mute',
       'settings-Display': 'quality-' + S.settings.graphics,
       'settings-Benchmark': 'bench-quality-' + S.settings.graphics,
@@ -480,13 +496,17 @@ export function createGameMenu({ ui, adapter, preview }) {
     state.pending = null;
     state.page = page;
     state.fromClasses = false;
-    editSection(state.lastEdit);
+    state.pickClass = false;
+    editSection(page === 'loadout' ? 'classes' : state.lastEdit);
     adapter.page(page);
     if (page === 'cheats') {
       state.hostSection = section;
       if (section !== 'Bots') adapter.hostBegin();
     }
-    if (page === 'map') state.maps = S.map === 'custom-map' ? 'mine' : 'official';
+    if (page === 'map') {
+      state.maps = S.map === 'custom-map' ? 'mine' : 'official';
+      state.mapOffsets = {};
+    }
   }
   function closeResults() {
     if (!state.resultsOpen) return false;
@@ -509,6 +529,10 @@ export function createGameMenu({ ui, adapter, preview }) {
     return true;
   }
   function back() {
+    if (screen?.id === 'connectionOverlay' && S.loadingClassChoice) {
+      adapter.chooseLoadingClass();
+      return true;
+    }
     if (state.hud) {
       if (state.hud.moving) {
         state.hud.buttons = state.hud.moving;
@@ -559,7 +583,10 @@ export function createGameMenu({ ui, adapter, preview }) {
     }
     if (screen.id === 'settingsPanel') adapter.closeSettings();
     else if (screen.id === 'adminPanel') adapter.closeAdmin();
-    else if (screen.id === 'loadoutPanel') adapter.closeLoadout();
+    else if (screen.id === 'loadoutPanel') {
+      if (S.warmup) adapter.finishClassSelection();
+      else adapter.closeLoadout();
+    }
     else if (screen.id === 'pause') adapter.actions.resumeFromGesture();
     else adapter.actions.openLobbyQuitConfirm();
   }
@@ -696,7 +723,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     );
   }
   function stockLabel(w, slot) {
-    return slot === 'optic' ? 'IRON SIGHTS' : ['muzzle', 'underbarrel'].includes(slot) ? 'NONE' : 'FACTORY';
+    return slot === 'display' ? 'STANDARD' : slot === 'optic' ? 'IRON SIGHTS' : ['muzzle', 'underbarrel'].includes(slot) ? 'NONE' : 'FACTORY';
   }
   function selectionRail(key, items, selected, x, y, w, h, drawItem, limitCols = 0) {
     const gap = limitCols ? 6 : 7,
@@ -778,7 +805,39 @@ export function createGameMenu({ ui, adapter, preview }) {
       box(x + (offset / (w + max)) * w, y + h + 3, width, 2, T.accent);
     }
   }
+  function moveMapFocus(dx, dy) {
+    const a = ui.activeElement, info = mapGallery;
+    if ((!dx && !dy) || !info || !visible()) return false;
+    const i = info.nodes.indexOf(a), edit = info.actions.indexOf(a);
+    if (i < 0 && edit < 0) return false;
+    const index = i >= 0 ? i : info.selected;
+    const row = Math.floor(index / info.columns);
+    let target;
+    if (edit >= 0 && dx) target = info.actions[edit + Math.sign(dx)];
+    else if (edit >= 0 && dy < 0) target = info.nodes[index];
+    else if (i === info.selected && dy > 0 && info.actions.length) target = info.actions[0];
+    else {
+      const nextRow = row + Math.sign(dy);
+      const next = dy ? Math.min(nextRow * info.columns + index % info.columns, info.nodes.length - 1)
+        : index + Math.sign(dx);
+      if (dy && (nextRow < 0 || nextRow >= Math.ceil(info.nodes.length / info.columns))) return false;
+      if (!dy && Math.floor(next / info.columns) !== row) return false;
+      target = info.nodes[next];
+    }
+    if (!target || target.disabled) return false;
+    const targetIndex = info.nodes.indexOf(target);
+    const targetRow = Math.floor((targetIndex >= 0 ? targetIndex : index) / info.columns);
+    const start = targetRow * info.pitch, end = start + info.cardH;
+    let offset = state.mapOffsets[info.key] || 0;
+    if (start < offset) offset = start;
+    if (end > offset + info.h) offset = end - info.h;
+    state.mapOffsets[info.key] = clamp(offset, 0, info.max);
+    revision++;
+    return target;
+  }
   function moveRailFocus(dx, dy) {
+    const mapTarget = moveMapFocus(dx, dy);
+    if (mapTarget) return mapTarget;
     const active = ui.activeElement,
       a = active?._rail,
       info = railInfo;
@@ -1012,7 +1071,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     ctx.lineWidth = 2;
     ctx.stroke();
   }
-  function drawMenu(vp) {
+  function drawMenu(vp, registerScroll) {
     const aw = vp.width - vp.safe.left - vp.safe.right,
       ah = vp.height - vp.safe.top - vp.safe.bottom;
     scale = Math.min(Math.max(1, Math.min(aw / 940, ah / 434)), aw / 520, ah / 284);
@@ -1048,6 +1107,26 @@ export function createGameMenu({ ui, adapter, preview }) {
     const b = (id, label, x, y, w, action, opts = {}, h = 48) =>
       button(id, label, x, y, w, h, action, { size: small ? 12 : 13, ...opts });
     const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+    if (screen.id === 'connectionOverlay') {
+      box(0, 0, W, H, '#101b24');
+      text('CHOOSE STARTING CLASS', pad + 5, 17, 19, T.text, full - 160, 'display');
+      text(S.loadingCountdown + '  ·  Loading map…', pad + 5, 42, 12, accent, full - 160);
+      b('loading-keep-class', 'Keep current', pad + full - 150, 6, 150,
+        () => adapter.chooseLoadingClass(), { quiet:true });
+      const cols=3, cw=(full+6)/cols, rh=Math.min(108,(H-66)/2);
+      S.loadingClasses.forEach((item,i)=>{
+        const x=pad+(i%cols)*cw, y=60+Math.floor(i/cols)*rh,
+          w=cw-6, on=item.id===S.loadingActiveClass;
+        b('loading-class-'+item.id, '', x,y,w,()=>adapter.chooseLoadingClass(item.id),
+          {active:on,ariaLabel:'Equip '+item.name},rh-6);
+        text(item.name,x+8,y+10,15,on?accent:T.text,w-16,'display',700);
+        text(WEAPON_SPECS[item.primaryWeapon]?.short || item.primaryWeapon, x+8,y+32,12,T.text,w-16);
+        text(WEAPON_SPECS[item.secondaryWeapon]?.short || item.secondaryWeapon,x+8,y+49,11,muted,w-16);
+        if(on)text('STARTING',x+8,y+rh-19,10,accent,w-16);
+      });
+      return true;
+    }
+
     function tabs(items, active, x, y, w, select, prefix) {
       const d = w / items.length;
       items.forEach(([id, label], i) => {
@@ -1124,7 +1203,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         0,
         prefix,
         'GRAPHICS',
-        ['low', 'medium', 'high'],
+        ['auto', 'low', 'medium', 'high'],
         S.settings.graphics,
         (v) => adapter.setting('graphics', v),
         cap,
@@ -1707,7 +1786,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
       text(S.clock || '', x + width - 55, 15, 18, T.text, 55, 'display');
       const personal = [
-        ...(S.mode === 'infection' ? [] : [['pause-loadout', 'Loadout', 'kit', () => adapter.openLoadout()]]),
+        ...(S.mode === 'infection' ? [] : [['pause-loadout', 'Change class', 'kit', () => adapter.openLoadout()]]),
         ['pause-settings', 'Settings', 'settings', () => adapter.openSettings()],
       ];
       const room = [
@@ -1758,7 +1837,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         grouped = spec.teamBased && !spec.cooperative && S.mode !== 'infection',
         teams = grouped ? ['blue', 'red'] : ['ffa'],
         rows = teams.map((t) => S.roster.filter((p) => !grouped || p.team === t)),
-        showBots = !spec.cooperative;
+        showBots = true;
       artBackground(S.map === 'custom-map' ? 'cover.png' : 'world-' + S.map + '.jpg', [
         [0, '#030912cc'],
         [0.44, '#040c1444'],
@@ -1847,10 +1926,12 @@ export function createGameMenu({ ui, adapter, preview }) {
         const n = grouped ? S.rules.blueBots + S.rules.redBots : S.rules.ffaBots;
         setup(
           'difficulty',
-          'BOTS',
-          n ? n + '  /  ' + cap(S.rules.difficulty) : 'Off',
+          spec.cooperative ? 'DIFFICULTY' : 'BOTS',
+          spec.cooperative ? cap(S.rules.difficulty) : n ? n + '  /  ' + cap(S.rules.difficulty) : 'Off',
           cardY + 2 * cardH + 6,
-          S.host ? () => openHost('Bots') : null,
+          S.host ? (spec.cooperative
+            ? () => adapter.rule('difficulty', next(['easy','normal','hard','elite'], S.rules.difficulty))
+            : () => openHost('Bots')) : null,
         );
       }
       const total = Math.max(...rows.map((list) => list.length)),
@@ -1941,57 +2022,59 @@ export function createGameMenu({ ui, adapter, preview }) {
       box(0, 0, W, 48, '#0b1319ce');
       line(0, 48, W, 48);
       command('back', '', 'back', 0, 0, 48, back);
-      tabs(sections, slot, 48, 0, W - 48, editSection, 'edit-');
+      if (classes) {
+        text(S.warmup && state.pickClass ? 'STARTING LOADOUT' : 'LOADOUT', 60, 17, 17, T.text, W - 70, 'display');
+        if (sections.some(([id]) => id === 'streaks'))
+          b('edit-streaks', 'Killstreaks', W - 120, 0, 120, () => editSection('streaks'), { quiet: true });
+      } else tabs(sections, slot, 48, 0, W - 48, editSection, 'edit-');
       const end = H - 6,
         space = end - top;
       if (classes) {
-        const cw = (full + 5) / S.classes.length;
+        const choosing = !!state.pickClass,
+          selected = S.inMatch ? S.playClass : lobby ? S.startingClass : S.currentClass,
+          modeLabel = choosing
+            ? S.warmup ? 'Choose starting class' : S.inMatch ? 'Choose next class' : 'Choose starting class'
+            : 'Edit classes',
+          actionLabel = choosing ? 'Edit classes' : 'Choose class',
+          cols = Math.min(3, Math.max(1, S.classes.length)),
+          rows = Math.max(1, Math.ceil(S.classes.length / cols)),
+          cw = (full + 6) / cols,
+          gridY = top + 50,
+          rh = Math.min(112, (end - gridY + 6) / rows);
+        text(modeLabel, pad + 5, top + 8, 16, T.text, full - 176, 'display');
+        text(S.warmup && choosing ? S.clock : choosing ? 'Select a class to equip' : 'Select a class to edit',
+          pad + 5, top + 29, 11, muted, full - 176);
+        if (!S.warmup)
+          b('toggle-class-mode', actionLabel, pad + full - 166, top, 166,
+            () => { state.pickClass = !choosing; }, { quiet: true });
+        else b('keep-starting-class', 'Keep current', pad + full - 166, top, 166,
+          () => adapter.finishClassSelection(), { quiet: true });
         S.classes.forEach((item, i) => {
-          const x = pad + i * cw,
-            w = cw - 5,
-            on = item.id === (S.inMatch ? S.playClass : lobby ? S.startingClass : S.currentClass);
-          const desc = on
-            ? S.pendingClass && S.inMatch
-              ? 'Queued'
-              : 'Equipped'
-            : S.inMatch && !S.godMode
-              ? 'Next spawn'
-              : 'Equip';
-          b(
-            'class-' + item.id,
-            '',
-            x,
-            top,
-            w,
-            () => {
-              adapter.chooseClass(item.id);
-              if (!S.inMatch) {
-                state.fromClasses = true;
-                editSection(state.lastEdit);
-              }
-            },
-            { active: on, ariaLabel: desc + ' ' + item.name },
-            space - 52,
-          );
-          text(item.name, x + 7, top + 8, small ? 12 : 15, on ? accent : T.text, w - 12, 'display', 700);
-          thumb(
-            'weapon',
-            item.primaryWeapon,
-            item.primaryAttachments,
-            x + 4,
-            top + 30,
-            w - 8,
-            Math.min(96, space - 132),
-          );
-          text(WEAPON_SPECS[item.primaryWeapon]?.short, x + 7, end - 96, 12, T.text, w - 12);
-          text(desc.toUpperCase(), x + 7, end - 75, 10, on ? accent : muted, w - 12);
-          b('customize-' + item.id, 'Edit', x, end - 48, w - 48, () => editClass(item.id), {
-            ariaLabel: 'Edit ' + item.name,
-          });
-          b('rename-' + item.id, '✎', x + w - 48, end - 48, 48, () => adapter.rename(item.id), {
-            quiet: true,
-            ariaLabel: 'Rename ' + item.name,
-          });
+          const x = pad + (i % cols) * cw,
+            y = gridY + Math.floor(i / cols) * rh,
+            w = cw - 6,
+            h = rh - 6,
+            on = item.id === selected,
+            desc = on ? S.pendingClass && S.inMatch && !S.warmup ? 'QUEUED' : lobby || S.warmup ? 'STARTING' : 'EQUIPPED' : '';
+          // The card and its inline rename control are sibling hit targets; no overlap.
+          const mainW = choosing ? w : w - 48;
+          if (!choosing) box(x, y, w, h, on ? '#2e5567c9' : '#16293564', on ? '#91daf4' : '#ffffff20');
+          b('class-' + item.id, '', x, y, mainW,
+            () => choosing ? adapter.chooseClass(item.id) : editClass(item.id),
+            { active: on, quiet: !choosing, ariaLabel: (choosing ? 'Equip ' : 'Edit ') + item.name }, h);
+          text(item.name, x + 8, y + 15, small ? 13 : 15, on ? accent : T.text, mainW - 16, 'display', 700);
+          const primary = WEAPON_SPECS[item.primaryWeapon]?.short || item.primaryWeapon,
+            secondary = WEAPON_SPECS[item.secondaryWeapon]?.short || item.secondaryWeapon;
+          text(primary + '  /  ' + secondary, x + 8, y + 35, 11, T.text, mainW - 16);
+          if (h >= 84) {
+            thumb('weapon', item.primaryWeapon, item.primaryAttachments, x + 6, y + 43,
+              mainW - 12, Math.max(1, h - 61));
+            if (desc) text(desc, x + 8, y + h - 15, 10, accent, mainW - 16);
+          } else if (desc) text(desc, x + 8, y + h - 13, 10, accent, mainW - 16);
+          if (!choosing)
+            b('rename-' + item.id, '✎', x + mainW, y, 48, () => adapter.rename(item.id), {
+              quiet: true, ariaLabel: 'Rename ' + item.name,
+            }, 48);
         });
       } else if (slot === 'streaks') {
         const equipped = S.streaks,
@@ -2076,7 +2159,7 @@ export function createGameMenu({ ui, adapter, preview }) {
             : SECONDARY_WEAPONS;
         const parts = gear
           ? []
-          : ['stock', 'optic', 'magazine', 'underbarrel', 'barrel', 'muzzle'].filter(
+          : ATTACHMENT_SLOTS.filter(
               (k) => attachmentOptionsForWeapon(id, k).length,
             );
         const part = parts.includes(state.drawer) ? state.drawer : '',
@@ -2149,10 +2232,16 @@ export function createGameMenu({ ui, adapter, preview }) {
                 adapter.equip({ [slot + 'Attachments']: atts });
                 state.drawer = '';
               },
-              { active: on, ariaLabel: item.name },
+              { active: on, ariaLabel: item.description ? item.name + ', ' + item.description : item.name },
               rh - 4,
             );
-            if (item.description) {
+            if (part === 'display') {
+              const showNote = !!item.description && rh >= 100;
+              drawReticleDisplay(ctx, x + (cw - 4) / 2,
+                y + Math.max(16, (rh - (showNote ? 49 : 29)) / 2),
+                Math.min(13, Math.max(5, (rh-29)/4)), item.display);
+              if (showNote) wrap(item.description, x + 7, y + rh - 47, cw - 17, 10, muted, 1);
+            } else if (item.description) {
               thumb('part', id, atts, x + 6, y + 4, cw - 16, Math.max(1,rh - 60), part);
               wrap(item.description,x+7,y+rh-49,cw-17,small?10:11,muted,2);
             } else if (k || !['muzzle', 'underbarrel'].includes(part))
@@ -2163,10 +2252,14 @@ export function createGameMenu({ ui, adapter, preview }) {
           return;
         }
         const titleSize = small ? 24 : 33;
-        text(S.className.toUpperCase(), pad + 10, top + 2, 10, accent, sw - (state.inspect ? 165 : 68));
-        text(name, pad + 9, top + 15, titleSize, T.text, sw - (state.inspect ? 165 : 68), 'display', 700);
+        const displayAvailable = parts.includes('display') && !state.inspect;
+        const titleRight = state.inspect ? 165 : displayAvailable ? 154 : 68;
+        text(S.className.toUpperCase(), pad + 10, top + 2, 10, accent, sw - titleRight);
+        text(name, pad + 9, top + 15, titleSize, T.text, sw - titleRight, 'display', 700);
         if (state.inspect) previewTools(kind, pad + sw - 152, top, 152);
         else command('inspect', '', 'search', pad + sw - 48, top, 48, inspect);
+        if (displayAvailable)
+          b('part-display', 'HUD', pad + sw - 104, top, 52, () => (state.drawer = 'display'), { active: !!a.display, ariaLabel: 'HUD display' });
         const px = pad + 48,
           py = top + 48,
           pw = sw - 96,
@@ -2182,6 +2275,8 @@ export function createGameMenu({ ui, adapter, preview }) {
           });
           return;
         }
+        if (gear && EQUIPMENT_SPECS[id]?.description)
+          wrap(EQUIPMENT_SPECS[id].description, pad + 10, end - 89, sw - 20, small ? 11 : 13, muted, 2);
         const mid = py + (ph - 48) / 2;
         for (const d of [-1, 1])
           command(
@@ -2193,10 +2288,13 @@ export function createGameMenu({ ui, adapter, preview }) {
             48,
             () => select(d),
           );
-        const gap = sw / ids.length;
+        const maxTabs = Math.max(2, Math.floor(sw / 78));
+        const startTab = clamp(idx - Math.floor(maxTabs / 2), 0, Math.max(0, ids.length - maxTabs));
+        const visibleIds = ids.slice(startTab, startTab + maxTabs);
+        const gap = sw / visibleIds.length;
         const specs = gear ? EQUIPMENT_SPECS : WEAPON_SPECS;
-        ids.forEach((k, i) => {
-          const x = pad + i * gap;
+        visibleIds.forEach((k, j) => {
+          const i = startTab + j, x = pad + j * gap;
           const selected = k === id;
           b(
             'item-' + k,
@@ -2234,7 +2332,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         }));
         function project(snap) {
           const pins = [];
-          for (const part of parts) {
+          for (const part of parts.filter((slot) => slot !== 'display')) {
             const [u, v] = fallback[part],
               point = anchors[part] || { x: px + pw * u, y: py + ph * v };
             const candidates = snap
@@ -2368,15 +2466,16 @@ export function createGameMenu({ ui, adapter, preview }) {
         });
       } else if (pending.kind === 'weapons') {
         heading('SELECT WEAPON', full);
-        const row = (H - top - 6) / 2;
+        const row = (H - top - 6) / 2, cols = Math.max(2, Math.floor(full / 105));
         [PRIMARY_WEAPONS, SECONDARY_WEAPONS].forEach((ids, index) => {
           const y = top + index * row,
-            w = (full + 6) / ids.length - 6,
-            h = row - 29;
+            rows = Math.ceil(ids.length / cols),
+            w = (full + 6) / cols - 6,
+            h = Math.max(32, (row - 27) / rows - 3);
           text(index ? 'SECONDARY' : 'PRIMARY', pad, y + 3, 12, muted, full);
           ids.forEach((id, i) => {
-            const x = pad + i * (w + 6),
-              yy = y + 21,
+            const x = pad + (i % cols) * (w + 6),
+              yy = y + 21 + Math.floor(i / cols) * (h + 3),
               spec = WEAPON_SPECS[id],
               on = id === state.weapon;
             b(
@@ -2392,7 +2491,7 @@ export function createGameMenu({ ui, adapter, preview }) {
               { active: on, ariaLabel: spec.name },
               h,
             );
-            img('weapon-' + id + '.png', x + 6, yy + 5, w - 12, h - 31, false);
+            if (h >= 53) thumb('weapon', id, {}, x + 6, yy + 3, w - 12, h - 27);
             text(spec.short, x + 6, yy + h - 21, w < 95 ? 10 : 12, on ? accent : T.text, w - 12);
           });
         });
@@ -2680,85 +2779,116 @@ export function createGameMenu({ ui, adapter, preview }) {
         Math.min(230, free - 202),
         (id) => {
           state.maps = id;
-          offsets.set('maps', 0);
+          state.mapOffsets[id] = undefined;
           if (id === 'mine') adapter.refreshMaps();
         },
         'maps-',
       );
       const items = mine ? S.maps : OFFICIAL_MAP_ORDER;
-      const columns = mine ? (small ? 3 : 4) : (full >= 560 ? OFFICIAL_MAP_ORDER.length : 4),
-        count = columns - (mine ? 1 : 0),
-        start = pages('maps', items.length, count, pad + free - 144, fy),
-        cw = (full + 6) / columns;
-      // Creation belongs to the user's map library, not the match footer. Keep
-      // its tile anchored in the gallery even when saved maps are paginated.
+      const gap = 6, key = state.maps;
+      const outerColumns = small ? 3 : 4;
+      const createW = mine ? (full - gap * (outerColumns - 1)) / outerColumns : 0;
+      const gx = pad + (mine ? createW + gap : 0), gw = full - (gx - pad);
+      const columns = outerColumns - (mine ? 1 : 0);
+      const rows = Math.ceil(items.length / columns);
+      // Keep the creation action outside the saved-map scroller. Only the
+      // cards move; tabs, footer and other host controls retain their positions.
+      const cardH = Math.min(space, Math.max(112, Math.min(166, gw / columns * 0.72)));
+      const pitch = cardH + gap, contentH = Math.max(0, rows * pitch - gap);
+      const max = Math.max(0, contentH - space), scrollGutter = max ? 6 : 0;
+      const cardW = (gw - scrollGutter - gap * (columns - 1)) / columns;
+      const selected = items.findIndex((item) => mine
+        ? S.map === 'custom-map' && S.selectedMap === item.id
+        : S.map === item);
+      if (state.mapOffsets[key] === undefined) {
+        const selectedEnd = Math.floor(Math.max(0, selected) / columns) * pitch + cardH;
+        state.mapOffsets[key] = Math.max(0, selectedEnd - space);
+      }
+      const offset = state.mapOffsets[key] = clamp(state.mapOffsets[key], 0, max);
       if (mine) {
-        const w = cw - 6;
-        b('new-map', '', pad, top, w, () => adapter.actions.newMap(), {
+        b('new-map', '', pad, top, createW, () => adapter.actions.newMap(), {
           ariaLabel: 'Create map',
         }, space);
-        glyph('builder', pad + w / 2, top + space / 2 - 24, 32, blue);
-        text('Create map', pad + 11, top + space / 2 + 4, small ? 14 : 16, T.text, w - 22, 'sans', 700);
-        text('Open builder', pad + 11, top + space / 2 + 27, 11, muted, w - 22);
+        glyph('builder', pad + createW / 2, top + space / 2 - 24, 32, blue);
+        text('Create map', pad + 11, top + space / 2 + 4, small ? 14 : 16, T.text, createW - 22, 'sans', 700);
+        text('Open builder', pad + 11, top + space / 2 + 27, 11, muted, createW - 22);
       }
-      items.slice(start, start + count).forEach((item, i) => {
-        const x = pad + (i + (mine ? 1 : 0)) * cw,
-          w = cw - 6,
-          on = mine ? S.map === 'custom-map' && S.selectedMap === item.id : S.map === item;
+      mapGallery = { key, columns, cardH, pitch, max, h: space, selected, nodes: [], actions: [] };
+      const galleryClip = r(gx, top, gw - scrollGutter, space), previousClip = localClip;
+      localClip = galleryClip;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(galleryClip.x, galleryClip.y, galleryClip.width, galleryClip.height);
+      ctx.clip();
+      items.forEach((item, i) => {
+        const x = gx + (i % columns) * (cardW + gap),
+          y = top + Math.floor(i / columns) * pitch - offset,
+          bottom = y + cardH, w = cardW, on = selected === i;
+        const inView = bottom > top && y < end;
+        // Even off-screen cards retain semantic nodes for directional
+        // navigation; don't load art or paint text outside the viewport.
         if (mine) {
-          cell(
-            'saved-map-' + item.id,
-            item.name,
-            'Revision ' + (item.revision || 'Draft'),
-            x,
-            top,
-            w,
-            space - (on && S.host ? 53 : 0),
-            () => adapter.savedMap(item),
-            { active: on, disabled: !S.host },
-          );
-          if (on && S.host)
-            ['Edit', 'Delete'].forEach((a, j) =>
-              b('map-' + a, a, x + (j * w) / 2, end - 48, w / 2 - 2, () =>
-                a === 'Edit' ? adapter.actions.editMap() : adapter.actions.openMapDeleteConfirm(),
-              ),
-            );
-        } else {
-          img('world-' + item + '.jpg', x, top, w, space);
-          const fade = ctx.createLinearGradient(x, top, x, end);
-          fade.addColorStop(0, '#080c1100');
-          fade.addColorStop(0.52, '#080c1110');
-          fade.addColorStop(1, '#060b10ff');
-          box(x, top, w, space, fade, on ? accent : T.line);
-          if (on) {
-            box(x + 7, top + 7, 28, 28, accent);
-            glyph('check', x + 21, top + 21, 18, T.bg);
+          const label = item.name + ' Revision ' + (item.revision || 'Draft');
+          const actionH = on && S.host ? 53 : 0;
+          const n = b('saved-map-' + item.id, '', x, y, w, () => {
+            const rowStart = Math.floor(i / columns) * pitch;
+            const offset = state.mapOffsets[key] || 0;
+            // Selecting a partially visible card reveals its management buttons too.
+            state.mapOffsets[key] = clamp(
+              rowStart < offset ? rowStart : Math.max(offset, rowStart + cardH - space), 0, max);
+            adapter.savedMap(item);
+          },
+            { active: on, disabled: !S.host, size: 0, ariaLabel: label }, cardH - actionH);
+          mapGallery.nodes.push(n);
+          if (inView) {
+            text(item.name, x + 11, y + (cardH - actionH) / 2 - 19,
+              small ? 14 : 16, on ? accent : T.text, w - 20, 'sans', 700);
+            text('Revision ' + (item.revision || 'Draft'), x + 11, y + (cardH - actionH) / 2 + 3,
+              small ? 11 : 12, muted, w - 20);
           }
-          text(
-            mapSpec(item).name,
-            x + 8,
-            end - 34,
-            small ? 15 : 19,
-            on ? accent : T.text,
-            w - 14,
-            'display',
-            700,
-          );
-          if (on) box(x, end - 3, w, 3, accent);
-          b(
-            'map-' + item,
-            '',
-            x,
-            top,
-            w,
-            () => adapter.map(item),
-            { quiet: true, disabled: !S.host, ariaLabel: 'Select ' + cap(item) },
-            space,
-          );
+          if (on && S.host) ['Edit', 'Delete'].forEach((a, j) => {
+            const n = b('map-' + a, a, x + j * (w + 2) / 2, bottom - 48, (w - 2) / 2, () =>
+              a === 'Edit' ? adapter.actions.editMap() : adapter.actions.openMapDeleteConfirm());
+            mapGallery.actions.push(n);
+          });
+        } else {
+          if (inView) {
+            img('world-' + item + '.jpg', x, y, w, cardH);
+            const fade = ctx.createLinearGradient(x, y, x, bottom);
+            fade.addColorStop(0, '#080c1100');
+            fade.addColorStop(0.52, '#080c1110');
+            fade.addColorStop(1, '#060b10ff');
+            box(x, y, w, cardH, fade, on ? accent : T.line);
+            if (on) {
+              box(x + 7, y + 7, 28, 28, accent);
+              glyph('check', x + 21, y + 21, 18, T.bg);
+            }
+            text(mapSpec(item).name, x + 8, bottom - 34, small ? 15 : 19,
+              on ? accent : T.text, w - 14, 'display', 700);
+            if (on) box(x, bottom - 3, w, 3, accent);
+          }
+          const n = b('map-' + item, '', x, y, w, () => adapter.map(item),
+            { quiet: true, disabled: !S.host, ariaLabel: 'Select ' + mapSpec(item).name }, cardH);
+          mapGallery.nodes.push(n);
         }
       });
+      ctx.restore();
+      localClip = previousClip;
+      if (max > 0) {
+        const thumbH = Math.max(16, space * space / contentH);
+        box(gx + gw - 2, top, 2, space, T.line);
+        box(gx + gw - 2, top + (space - thumbH) * offset / max, 2, thumbH, accent);
+        registerScroll({
+          node: roots.get(screen.id), rect: physical(r(gx, top, gw, space)), max: max * scale, maxX: 0,
+          get offset() { return (state.mapOffsets[key] || 0) * scale; },
+          set offset(value) {
+            state.mapOffsets[key] = clamp(value / scale, 0, max);
+            revision++;
+          },
+        });
+      }
       if (mine && !items.length)
-        text(S.mapsLoading ? 'Loading…' : 'No saved maps', pad + cw + 8, top + 14, 18, muted, full - cw - 12);
+        text(S.mapsLoading ? 'Loading…' : 'No saved maps', gx + 8, top + 14, 18, muted, gw - 16);
     } else if (settingsScreen || hostOptions) {
       const tab = settingsScreen ? state.settings : state.hostSection;
       if (hostOptions && !S.host) text('Host access required', pad, top + 14, 16, muted, full);
@@ -2768,7 +2898,7 @@ export function createGameMenu({ ui, adapter, preview }) {
           w = full - choiceWidth - gap,
           quality = S.settings.graphics,
           ratio = S.renderRatio,
-          high = quality === 'high',
+          high = S.renderShadows ?? (quality === 'high' && !S.touchDevice),
           terrain = S.map && S.map !== 'custom-map' ? S.map : 'highlands';
         text(
           'SCREEN MODE',
@@ -2831,13 +2961,13 @@ export function createGameMenu({ ui, adapter, preview }) {
         box(x, top, w, ph, shade);
         sectionTitle(
           'RESOLUTION SAMPLE',
-          quality === 'low' ? 'PERFORMANCE' : high ? 'DETAIL' : 'BALANCED',
+          quality === 'auto' ? 'AUTO · ' + (S.renderQuality || 'Balanced').toUpperCase() : quality === 'low' ? 'PERFORMANCE' : quality === 'high' ? 'DETAIL' : 'BALANCED',
           x + 14,
           top + ph - 53,
           w - 25,
         );
-        text('Render scale   ' + ratio + '×', x, end - 41, 13, T.text, w);
-        text('Dynamic shadows   ' + (high && !S.touchDevice ? 'On' : 'Off'), x, end - 20, 12, T.blue, w);
+        text('Render scale   ' + Number(ratio.toFixed(2)) + '×', x, end - 41, 13, T.text, w);
+        text('Dynamic shadows   ' + (high ? 'On' : 'Off'), x, end - 20, 12, T.blue, w);
       } else if (settingsScreen && tab === 'Benchmark') {
         const meter = adapter.benchmark,
           active = meter.active,
@@ -2895,7 +3025,7 @@ export function createGameMenu({ ui, adapter, preview }) {
           });
         } else {
           const label = active ? ' · PAUSED' : row.reason === 'complete' ? '' : ' · PARTIAL';
-          const title = cap(row.graphics) + '  /  ' + timeLabel(row.seconds) + label;
+          const title = cap(row.graphics) + (row.graphics === 'auto' && row.effectiveQuality ? ' · ' + row.effectiveQuality : '') + '  /  ' + timeLabel(row.seconds) + label;
           text(title, x, top + 3, small ? 13 : 16, T.text, w - (active ? 0 : 104));
           text(
             row.width +
@@ -3232,13 +3362,17 @@ export function createGameMenu({ ui, adapter, preview }) {
           audio = tab === 'Audio';
         const groups = {
           touch: [
-            ['Touch look', 'touchSensitivity', 0.5, 2, 0.05],
-            ['Aim down sights', 'adsSensitivity', 0.35, 1.25, 0.05],
+            ['Look speed', 'touchSensitivity', 0.5, 2, 0.05],
+            ['ADS multiplier', 'touchAdsSensitivity', 0.35, 1.25, 0.05],
             ['Button opacity', 'touchOpacity', 0.4, 1, 0.05],
             ['Aim while firing', 'dragFire', [true, false]],
           ],
-          aim: SETTINGS.Controls.filter((_, i) => [0, 1, 3, 4, 5].includes(i)),
-          sticks: SETTINGS.Controls.slice(6),
+          aim: SETTINGS.Controls.slice(0, 2),
+          advanced: SETTINGS.Controls.slice(2),
+          mouse: [
+            ['Look speed', 'lookSensitivity', 0.5, 2, 0.05],
+            ['ADS multiplier', 'adsSensitivity', 0.35, 1.25, 0.05],
+          ],
         };
         const fields = controlsTab
           ? groups[state.device]
@@ -3255,9 +3389,9 @@ export function createGameMenu({ ui, adapter, preview }) {
         line(fieldX - gap / 2, top + 10, fieldX - gap / 2, end - 10, '#bbd6ee31');
         if (controlsTab) {
           const groups = [
-            ['aim', 'Aiming'],
-            ['sticks', 'Stick deadzones'],
-            ...(S.touchDevice ? [['touch', 'Touch']] : []),
+            ['aim', 'Controller'],
+            ...(S.touchDevice ? [['touch', 'Touch']] : [['mouse', 'Mouse']]),
+            ['advanced', 'Advanced'],
           ];
           const first = top + (space - groups.length * 48) / 2;
           groups.forEach(([id, name], i) => {
@@ -3433,8 +3567,17 @@ export function createGameMenu({ ui, adapter, preview }) {
           const n = slider(key, left, yy, width, 48, v, min, max, step, change, commit, 10, baseline);
           n.setAttribute('aria-label', label);
           n.setAttribute('aria-valuetext', display);
+          if (controlsTab && Number.isFinite(baseline)) {
+            if (label === 'ADS multiplier')
+              n.setAttribute('aria-description', state.device === 'mouse' ? 'Adjusts look speed while aiming.' : 'Adjusts look speed while aiming; zoom is scaled automatically.');
+            else n.removeAttribute('aria-description');
+            n.setAttribute('aria-valuetext', display + '; default ' +
+              (/Opacity|Deadzone/.test(key) ? Math.round(baseline * 100) + '%' : baseline.toFixed(2) + '×'));
+          }
           n.dataset.fieldRow = String(i);
         });
+        if (controlsTab && state.device !== 'advanced' && end - (base + shown * pitch) >= 20)
+          text(state.device === 'mouse' ? 'Slider tick = default' : 'ADS follows zoom · slider tick = default', fieldX + 8, base + shown * pitch + 5, 11, T.muted, fieldW - 16);
         if (hostOptions && S.inputMode === 'controller' && !small && fields.length <= count)
           text('Live for everyone', pad + 175, fy + 18, 12, T.blue, 170);
         hints(fields.length > count);
@@ -3470,19 +3613,30 @@ export function createGameMenu({ ui, adapter, preview }) {
         }
       }
       if (settingsScreen && !['Benchmark', 'Diagnostics'].includes(tab)) {
-        const hud = tab === 'Controls' && S.touchDevice;
+        const controls = tab === 'Controls', hud = controls && S.touchDevice;
+        const device = state.device === 'touch' ? 'Touch' : state.device === 'mouse' ? 'Mouse' : 'Controller';
+        const resetKeys = device === 'Touch'
+          ? ['touchSensitivity', 'touchAdsSensitivity', 'touchOpacity', 'dragFire', 'hudButtons']
+          : device === 'Mouse' ? ['lookSensitivity', 'adsSensitivity'] : SETTINGS.Controls.map((field) => field[1]);
         b(
           'reset',
-          'Reset all settings…',
+          controls ? 'Restore defaults…' : 'Reset all settings…',
           pad + (hud ? 148 : 0),
           fy,
           142,
-          () =>
-            (state.pending = {
+          () => {
+            state.pending = controls ? {
+              kind: 'scope',
+              items: [
+                [device, device + ' controls', 'Restore only ' + device.toLowerCase() + ' controls to defaults.', () => adapter.settingsReset(resetKeys)],
+                ['All', 'all settings', 'Restore all controls, touch layout, display and audio defaults.', () => adapter.settingsReset()],
+              ],
+            } : {
               title: 'Reset all settings?',
               detail: 'Restore controls, touch layout, display and audio defaults on this device.',
               run: () => adapter.settingsReset(),
-            }),
+            };
+          },
           { quiet: true, size: 12 },
         );
         if (tab === 'Display') hints();
@@ -3500,14 +3654,22 @@ export function createGameMenu({ ui, adapter, preview }) {
     hit: hitNode,
     registerScroll = () => {},
   }) {
-    if (!['menu', 'lobbyScreen', 'loadoutPanel', 'settingsPanel', 'adminPanel', 'pause'].includes(root.id))
+    if (!['menu', 'lobbyScreen', 'loadoutPanel', 'settingsPanel', 'adminPanel', 'pause', 'connectionOverlay'].includes(root.id))
       return false;
+    if (root.id === 'connectionOverlay') {
+      const loadingState = adapter.snapshot();
+      if (!loadingState.loadingClassChoice) {
+        if (currentScreen === root.id) { S=loadingState; currentScreen=''; }
+        return false;
+      }
+    }
     ctx = context;
     mark = markNode;
     hit = hitNode;
     screen = root;
     S = adapter.snapshot();
     railInfo = null;
+    mapGallery = null;
     if (!roots.has(screen.id)) {
       const container = ui.createElement('div');
       container.dataset.integratedMenu = 'true';
@@ -3517,7 +3679,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     for (const [key, n] of controls) if (key.startsWith(screen.id + ':')) n.hidden = true;
     if (currentScreen !== screen.id) {
       state.hud = null;
-      state.device = S.touchDevice && S.inputMode !== 'controller' ? 'touch' : 'aim';
+      state.device = S.inputMode === 'controller' ? 'aim' : S.touchDevice ? 'touch' : 'mouse';
       if (screen.id === 'lobbyScreen') state.browse = false;
       state.pending = null;
 
@@ -3529,11 +3691,12 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
       if (screen.id === 'lobbyScreen' && !['settingsPanel', 'loadoutPanel'].includes(currentScreen)) {
         state.page = 'players';
-        state.edit = state.lastEdit;
+        state.edit = 'classes';
       }
       if (screen.id === 'loadoutPanel' && currentScreen !== 'settingsPanel') {
         state.fromClasses = false;
-        editSection(S.inMatch ? 'classes' : state.lastEdit);
+        state.pickClass = S.inMatch;
+        editSection('classes');
       }
       currentScreen = screen.id;
     }
@@ -3562,11 +3725,12 @@ export function createGameMenu({ ui, adapter, preview }) {
       drawLastResults(viewport, registerScroll);
       return true;
     }
-    return drawMenu(viewport);
+    return drawMenu(viewport, registerScroll);
   }
   function visible() {
     return (
       !!screen &&
+      (screen.id !== 'connectionOverlay' || S.loadingClassChoice) &&
       !screen.hidden &&
       !screen.classList.contains('hide') &&
       ![
@@ -3574,7 +3738,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         'chatComposer',
         'lobbyQuitConfirm',
         'mapDeleteConfirm',
-        'connectionOverlay',
+        ...(screen.id === 'connectionOverlay' ? [] : ['connectionOverlay']),
         'entryScreen',
         'rotateGate',
       ].some((id) => {
@@ -3601,6 +3765,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       return true;
     }
     if (screen.id === 'loadoutPanel' || (screen.id === 'lobbyScreen' && state.page === 'loadout')) {
+      if (state.edit === 'classes') return true;
       const tabs = kitTabs();
       editSection(tabs[(tabs.indexOf(state.edit) + direction + tabs.length) % tabs.length]);
       return true;

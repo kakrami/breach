@@ -1,5 +1,5 @@
-import { createContacts } from '../lighting.js?v=4.14.31';
-import { WEAPON_ORDER } from '../game-config.js?v=4.14.31';
+import { createContacts } from '../lighting.js?v=4.14.32';
+import { WEAPON_ORDER, weaponFamily } from '../game-config.js?v=4.14.32';
 export function installGeometrySystem({
   widgetsSystem,
   graphicsSystem,
@@ -66,9 +66,10 @@ export function installGeometrySystem({
     graphicsSystem.weaponViews = Object.fromEntries(
       WEAPON_ORDER.filter((id) => id !== 'akimbo1887').map((id) => [
         id,
-        modelsSystem.buildArsenalWeapon(id, id === 'battleRifle' ? 0.8 : 1),
+        modelsSystem.buildArsenalWeapon(id, weaponFamily(id) === 'battleRifle' ? 0.8 : 1),
       ]),
     );
+    for (const view of Object.values(graphicsSystem.weaponViews)) view.group.visible = false;
     graphicsSystem.pistolGroup = graphicsSystem.weaponViews.pistol.group;
     graphicsSystem.pistolGroup.visible = false;
     graphicsSystem.pistolFlash = graphicsSystem.weaponViews.pistol.flash;

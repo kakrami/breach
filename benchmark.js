@@ -1,4 +1,4 @@
-import { createTimings } from './timings.js?v=4.14.31';
+import { createTimings } from './timings.js?v=4.14.32';
 // Measure intervals between live game frames, independent of the physics clock.
 // The reference rate is a comparison point. It never caps the renderer.
 const KEY = 'breach.benchmark.v1',
@@ -14,7 +14,7 @@ function readHistory(storage) {
       .filter(
         (r) =>
           r &&
-          ['low', 'medium', 'high'].includes(r.graphics) &&
+          ['auto', 'low', 'medium', 'high'].includes(r.graphics) &&
           targets.includes(r.target) &&
           Number.isFinite(r.fps) &&
           Number.isFinite(r.seconds) &&

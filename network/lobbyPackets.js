@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.31';
+import { mergeRoomResult } from '../match-results.js?v=4.14.32';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -9,10 +9,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.31';
-import { teamLabel } from '../team-model.js?v=4.14.31';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.31';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
+import { teamLabel } from '../team-model.js?v=4.14.32';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.32';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.32';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -124,6 +124,7 @@ export function createLobbyPackets({
       playerSystem.jumpSeq = Math.max(0, Math.floor(Number(m.self.jumpSeq) || 0));
       traversalSystem.resetTraversal();
       playerSystem.hp = m.self.hp ?? 100;
+      playerSystem.equipmentDisruptedUntil = Number(m.self.equipmentDisruptedUntil) || 0;
       scoresSystem.myStats = {
         kills: Number(m.self.kills) || 0,
         deaths: Number(m.self.deaths) || 0,

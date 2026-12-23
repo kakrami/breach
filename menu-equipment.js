@@ -1,3 +1,4 @@
+import { TACTICAL_PULSES } from './tactical-pulses.js?v=4.14.32';
 export function equipmentModel(G, id) {
   const group = new G.Group(),
     metal = new G.MeshStandardMaterial({ color: 0x424b46, metalness: 0.65, roughness: 0.36 }),
@@ -17,6 +18,22 @@ export function equipmentModel(G, id) {
   };
   const cylinder = (radius, height, material, y) =>
     add(new G.CylinderGeometry(radius, radius, height, 24), material, 0, y, 0);
+  if (TACTICAL_PULSES[id]) {
+    const spec = TACTICAL_PULSES[id];
+    const glow = new G.MeshStandardMaterial({ color: spec.color, emissive: spec.color, emissiveIntensity: 0.4, roughness: 0.35 });
+    const shapes = {
+      repair: () => new G.CylinderGeometry(0.3, 0.3, 0.23, 12),
+      cleanse: () => new G.SphereGeometry(0.29, 16, 12),
+      supply: () => new G.BoxGeometry(0.47, 0.34, 0.47),
+      disrupt: () => new G.OctahedronGeometry(0.36, 0),
+    };
+    add(shapes[id](), dark);
+    const band = add(new G.TorusGeometry(0.31, 0.034, 8, 32), glow);
+    band.rotation.x = Math.PI / 2;
+    add(new G.CylinderGeometry(0.13, 0.13, 0.06, 16), glow, 0, 0.22);
+    group.updateMatrixWorld(true);
+    return group;
+  }
   if (id === 'flash' || id === 'smoke') {
     const r = id === 'flash' ? 0.19 : 0.215,
       h = id === 'flash' ? 0.69 : 0.82;

@@ -121,4 +121,5 @@ export function addMeadow(T, root, height, limit, light) {
   const grass = new T.Mesh(geometry, mat);
   grass.raycast = () => {};
   root.add(grass);
+  return grass;
 }

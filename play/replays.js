@@ -1,7 +1,8 @@
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.31';
-import { recoil } from '../carry.js?v=4.14.31';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.32';
+import { recoil } from '../carry.js?v=4.14.32';
 import {
   resolveWeaponRules,
+  weaponFamily,
   REPLAY_PRE_MS,
   REPLAY_POST_MS,
   REPLAY_KILLCAM_POST_MS,
@@ -11,14 +12,14 @@ import {
   WEAPON_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.31';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.31';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.31';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.31';
-import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.31';
-import { actorScale } from '../actor-rules.js?v=4.14.31';
-import { normalizeTeam } from '../team-model.js?v=4.14.31';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.31';
+} from '../game-config.js?v=4.14.32';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.32';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.32';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.32';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.32';
+import { actorScale } from '../actor-rules.js?v=4.14.32';
+import { normalizeTeam } from '../team-model.js?v=4.14.32';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.32';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {
@@ -847,7 +848,7 @@ export function installReplaysSystem({
       age >= 0 && age < combatSystem.weaponVisualKickProfile(weapon).actionMs
         ? Math.sin((Math.PI * age) / combatSystem.weaponVisualKickProfile(weapon).actionMs)
         : 0;
-    if (weapon === 'shotgun') {
+    if (weaponFamily(weapon) === 'shotgun') {
       const p = graphicsSystem.THREE.MathUtils.clamp((age - 150) / 470, 0, 1);
       shot =
         p < 0.44
@@ -855,7 +856,7 @@ export function installReplaysSystem({
           : 1 - graphicsSystem.THREE.MathUtils.smoothstep(p, 0.44, 1);
     }
     const cycle =
-      weapon === 'battleRifle'
+      weaponFamily(weapon) === 'battleRifle'
         ? reload
           ? battleRifleCycle(1, 1 + Math.max(0, (reload - 0.6) / 0.4) * 1000, 1000)
           : battleRifleCycle(Number.isFinite(age) ? event.at : 0, at, rules.cooldownMs)
@@ -971,18 +972,18 @@ export function installReplaysSystem({
       if (!event || event.actionPlayed) continue;
       const age = playAt - event.at,
         cue =
-          event.weapon === 'battleRifle'
+          weaponFamily(event.weapon) === 'battleRifle'
             ? 'battleRifleBolt'
-            : event.weapon === 'shotgun'
+            : weaponFamily(event.weapon) === 'shotgun'
               ? 'shotgunPump'
               : event.weapon === 'akimbo1887'
                 ? 'action1887'
                 : '';
       const delay =
-        event.weapon === 'battleRifle'
+        weaponFamily(event.weapon) === 'battleRifle'
           ? resolveWeaponRules(rulesSystem.worldSettings, event.weapon, killer.primaryAttachments)
               .cooldownMs * 0.32
-          : event.weapon === 'shotgun'
+          : weaponFamily(event.weapon) === 'shotgun'
             ? 350
             : 270;
       if (cue && age >= delay) {
@@ -1004,7 +1005,7 @@ export function installReplaysSystem({
     // aim, optics, weapon state, health, or victim-directed fallback.
     opticsSystem.adsBlend = Number.isFinite(killer.aimBlend)
       ? killer.aimBlend : +!!killer.ads;
-    const zoom = killer.weapon === 'sniper' ? opticsSystem.sniperZoomAmount()
+    const zoom = weaponFamily(killer.weapon) === 'sniper' ? opticsSystem.sniperZoomAmount()
       : playerSystem.smoothstep01(opticsSystem.adsBlend);
     graphicsSystem.camera.fov = killer.cameraPose?.fov ?? graphicsSystem.THREE.MathUtils.lerp(
       opticsSystem.baseFov,

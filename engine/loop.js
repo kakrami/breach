@@ -1,9 +1,9 @@
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.31';
-import { movementClock } from '../character-motion.js?v=4.14.31';
-import { advanceDrive } from '../locomotion.js?v=4.14.31';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.31';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.31';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.31';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.32';
+import { movementClock } from '../character-motion.js?v=4.14.32';
+import { advanceDrive } from '../locomotion.js?v=4.14.32';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.32';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.32';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.32';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -48,15 +48,21 @@ export function installLoopSystem({
   viewSystem,
   reticleSystem,
 }) {
+  let dedicatedHudThisFrame = false, adaptiveEligibleThisFrame = false;
+  function compositeHud() {
+    dedicatedHudThisFrame = graphicsSystem.isAutoGraphics();
+    if (dedicatedHudThisFrame) return;
+    graphicsSystem.renderer.autoClear = false;
+    graphicsSystem.renderer.clearDepth();
+    graphicsSystem.renderer.render(hudSystem.hudScene, hudSystem.hudCamera);
+    graphicsSystem.renderer.autoClear = true;
+  }
   function renderReplayFrame(now = performance.now()) {
     scenerySystem.updateShadows();
     overlaysSystem.drawHud(now);
     graphicsSystem.renderer.autoClear = true;
     graphicsSystem.renderer.render(graphicsSystem.scene, graphicsSystem.camera);
-    graphicsSystem.renderer.autoClear = false;
-    graphicsSystem.renderer.clearDepth();
-    graphicsSystem.renderer.render(hudSystem.hudScene, hudSystem.hudCamera);
-    graphicsSystem.renderer.autoClear = true;
+    compositeHud();
   }
   // A single clock drives menus, input, the editor, live play and replay.
   // Queue the next tick first so an exception cannot stop the clock.
@@ -70,7 +76,14 @@ export function installLoopSystem({
     try {
       frameSystem.nativeRenderer.tick();
     } finally {
-      if (graphicsSystem.engineReady) runGameFrame(elapsed);
+      if (graphicsSystem.engineReady) {
+        dedicatedHudThisFrame = adaptiveEligibleThisFrame = false;
+        try { runGameFrame(elapsed); }
+        finally {
+          hudSystem.setDedicatedHudVisible(dedicatedHudThisFrame && !widgetsSystem.tree.hidden);
+          graphicsSystem.sampleAdaptiveFrame(elapsed, adaptiveEligibleThisFrame);
+        }
+      }
       else devicesSystem.updateGamepadInput(Math.min(0.1, elapsed));
     }
   }
@@ -216,15 +229,23 @@ export function installLoopSystem({
     try {
       graphicsSystem.renderer.autoClear = true;
       graphicsSystem.renderer.render(graphicsSystem.scene, graphicsSystem.camera);
-      if (showMatchCanvas) {
-        graphicsSystem.renderer.autoClear = false;
-        graphicsSystem.renderer.clearDepth();
-        graphicsSystem.renderer.render(hudSystem.hudScene, hudSystem.hudCamera);
-        graphicsSystem.renderer.autoClear = true;
-      }
+      if (showMatchCanvas) compositeHud();
     } finally {
       endTimer?.();
     }
+    adaptiveEligibleThisFrame =
+      lifecycleSystem.shell.canPlay &&
+      matchAllowsMovement(matchSystem.matchState) &&
+      playerSystem.hp > 0 &&
+      !chatSystem.chatOpen &&
+      !scoresSystem.scoreboardOpen &&
+      !infectionSystem.infectionBuying() &&
+      !rewardsSystem.killstreakTargeting &&
+      !replaysSystem.replayPending &&
+      !widgetsSystem.tree.hidden &&
+      graphicsSystem.graphicsContextAvailable &&
+      connectionSystem.socket?.readyState === WebSocket.OPEN &&
+      sampleAt === null;
     if (sampleAt !== null && benchmarkSystem.benchmark.active) {
       if (
         !lifecycleSystem.shell.canPlay ||
