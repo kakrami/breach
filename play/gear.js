@@ -6,11 +6,12 @@ import {
   LETHAL_EQUIPMENT,
   normalizeTactical,
   normalizeLethal,
+  normalizeMelee,
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.45';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.45';
+} from '../game-config.js?v=4.14.46';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.46';
 export function installGearSystem({
   infectionSystem,
   loadoutSystem,
@@ -28,6 +29,7 @@ export function installGearSystem({
   modelsSystem,
   equipmentSystem,
 }) {
+  gearSystem.activeMelee = 'commando';
   gearSystem.pendingClassId = '';
   gearSystem.pendingLoadout = null;
   gearSystem.loadoutDraft = null;
@@ -108,6 +110,7 @@ export function installGearSystem({
       if (lifecycleSystem.shell.inLobby)
         loadoutSystem.rememberEquipment(gearSystem.tacticalEquipment, gearSystem.lethalEquipment);
     }
+    if (Object.hasOwn(m,'melee')) gearSystem.activeMelee=normalizeMelee(m.melee);
     gearSystem.pendingLoadout =
       m.pendingLoadout && typeof m.pendingLoadout === 'object'
         ? loadoutSystem.normalizeLoadoutChoice(m.pendingLoadout)
@@ -198,6 +201,7 @@ export function installGearSystem({
     gearSystem.lethalEquipment = identitySystem.preferredLethal;
     gearSystem.loadoutClasses = normalizeLoadoutClasses(identitySystem.preferredLoadoutClasses);
     gearSystem.activeClassId = identitySystem.preferredActiveClassId;
+    gearSystem.activeMelee=normalizeMelee(gearSystem.loadoutClasses.find(c=>c.id===gearSystem.activeClassId)?.melee);
     gearSystem.killstreakSelection = normalizeKillstreakSelection(identitySystem.preferredKillstreakSelection);
   }
   Object.assign(gearSystem, { applyAuthoritativeLoadout, freshClientFireReady, restoreClasses });

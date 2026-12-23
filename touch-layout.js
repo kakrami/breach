@@ -11,6 +11,7 @@ export const touchLabels = {
   flash: 'Tactical',
   sticky: 'Lethal',
   mode: 'Mode / hold',
+  melee: 'Melee',
 };
 const ids = Object.keys(touchLabels);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -35,7 +36,24 @@ export function readButtons(value) {
 function clearOf(p, b) {
   return Math.hypot(p.x - clamp(p.x, b.x, b.x + b.w), p.y - clamp(p.y, b.y, b.y + b.h)) >= p.r + 2;
 }
-export function fitButtons(layout, buttons) {
+export function findMeleePosition(layout, preferred = layout.melee) {
+  const {left,top,w,h}=layout.bounds,r=preferred?.r||22;
+  const clear=p=>p.x-r>=left+3 && p.x+r<=left+w-3 && p.y-r>=top+50 && p.y+r<=top+h-3 &&
+    Math.hypot(p.x-left-w/2,p.y-top-h/2)>=r+30 &&
+    Math.hypot(p.x-layout.joy.x,p.y-layout.joy.y)>=r+layout.joy.r*.65+2 &&
+    [layout.map,layout.menu,layout.chat,layout.streak].every(b=>clearOf(p,b)) &&
+    ids.filter(id=>id!=='melee').every(id=>!layout[id]||Math.hypot(p.x-layout[id].x,p.y-layout[id].y)>=r+layout[id].r+2);
+  if(preferred&&clear(preferred))return preferred;
+  let best=null,score=Infinity;
+  const anchor=preferred||{x:left+w*.73,y:top+h*.35};
+  for(let y=top+50+r;y<=top+h-r-3;y+=4)for(let x=left+r+3;x<=left+w-r-3;x+=4){
+    const p={x,y,r};if(!clear(p))continue;
+    const d=(x-anchor.x)**2+(y-anchor.y)**2;
+    if(d<score){best=p;score=d;}
+  }
+  return best;
+}
+export function fitButtons(layout, buttons, { migrateMelee = true } = {}) {
   const { left, top, w, h } = layout.bounds;
   const next = { ...layout };
   for (const id of ids) {
@@ -54,12 +72,16 @@ export function fitButtons(layout, buttons) {
       return null;
     next[id] = c;
   }
+  if (migrateMelee && !buttons.melee && next.melee) {
+    next.melee=findMeleePosition(next,next.melee);
+    if(!next.melee)return null;
+  }
   for (const id of ids)
     if (buttons[id]) {
       const c = next[id];
       for (const key of ids) {
         const b = next[key];
-        if (key !== id && Math.hypot(c.x - b.x, c.y - b.y) < c.r + b.r + 2) return null;
+        if (key !== id && b && Math.hypot(c.x - b.x, c.y - b.y) < c.r + b.r + 2) return null;
       }
     }
   // Hold breath and fire mode are mutually exclusive.
@@ -75,7 +97,7 @@ export function placeButton(base, buttons, id, x, y, r) {
     r,
   };
   const result = { ...buttons, [id]: pos };
-  return fitButtons(base, result) ? result : null;
+  return fitButtons(base, result,{migrateMelee:false}) ? result : null;
 }
 
 // Firing and aiming are separate actions owned by the same pointer. Ignore

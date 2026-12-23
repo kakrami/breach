@@ -1,5 +1,5 @@
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.45';
-import { recoil } from '../carry.js?v=4.14.45';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.46';
+import { recoil } from '../carry.js?v=4.14.46';
 import {
   resolveWeaponRules,
   weaponFamily,
@@ -10,16 +10,17 @@ import {
   REPLAY_FINAL_SLOW_POST_MS,
   REPLAY_FINAL_SLOW_RATE,
   WEAPON_SPECS,
+  MELEE_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.45';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.45';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.45';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.45';
-import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.45';
-import { actorScale } from '../actor-rules.js?v=4.14.45';
-import { normalizeTeam } from '../team-model.js?v=4.14.45';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.45';
+} from '../game-config.js?v=4.14.46';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.46';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.46';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.46';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.46';
+import { actorScale } from '../actor-rules.js?v=4.14.46';
+import { normalizeTeam } from '../team-model.js?v=4.14.46';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.46';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {
@@ -446,6 +447,15 @@ export function installReplaysSystem({
         dead: t < 1 ? av.dead : bv.dead,
       });
     }
+    const meleeEvents=replaysSystem.replayPlayback?.events||[];
+    for(const actor of out.values())actor.meleePresentation=null;
+    for(const e of meleeEvents){
+      if(e.at>playAt)break;
+      if(e.type==='melee'&&MELEE_SPECS[e.kind]&&playAt-e.at<MELEE_SPECS[e.kind].cooldownMs){
+        const actor=out.get(String(e.actorId));
+        if(actor)actor.meleePresentation={kind:e.kind,startedAt:e.at};
+      }
+    }
     return out;
   }
   function replayEnvironmentAt(playAt) {
@@ -576,12 +586,9 @@ export function installReplaysSystem({
           component.lever.rotation.x = -cycle.lever;
         }
     }
-    avatarsSystem.updateOperatorPose(
-      r,
-      replaysSystem.replayPlayback?.playAt ?? performance.now(),
-      actor,
-      pose,
-    );
+    const playAt = replaysSystem.replayPlayback?.playAt ?? performance.now();
+    avatarsSystem.updateOperatorPose(r,playAt,actor,pose);
+    avatarsSystem.presentReplayMelee?.(r,actor,playAt);
   }
   function restoreRemoteAfterReplay(r) {
     if (!r?.group) return;
@@ -753,7 +760,8 @@ export function installReplaysSystem({
     graphicsSystem.camera.updateProjectionMatrix();
     const events = replaysSystem.replayEvents
       .filter(event => event.at <= timing.clipEndAt && (event.at >= timing.clipStartAt ||
-        (event.type==='ufoVisual' && event.phase==='ufoAbduct' && event.killAt+1450>=timing.clipStartAt)))
+        (event.type==='ufoVisual' && event.phase==='ufoAbduct' && event.killAt+1450>=timing.clipStartAt) ||
+        (event.type==='melee' && event.at+(MELEE_SPECS[event.kind]?.cooldownMs||0)>=timing.clipStartAt)))
       .sort((a, b) => a.at - b.at)
       .map((event) => ({
         ...event,
@@ -1146,7 +1154,7 @@ export function installReplaysSystem({
       }
       drawReplayVitals(c, w, h, actor, replay.playAt, loadoutSystem.effectiveWeaponSpec(actor.weapon)?.mag, options);
     }
-    const weapon = WEAPON_SPECS[replay.weapon]?.name || String(replay.weapon || 'WEAPON').toUpperCase(),
+    const weapon = MELEE_SPECS[replay.weapon]?.name || WEAPON_SPECS[replay.weapon]?.name || String(replay.weapon || 'WEAPON').toUpperCase(),
       detail = [
         weapon,
         replay.headshot ? 'HEADSHOT' : '',

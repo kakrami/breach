@@ -1,7 +1,8 @@
-import { ignite } from '../muzzle.js?v=4.14.45';
-import { INFECTION } from '../infection-rules.js?v=4.14.45';
+import { ignite } from '../muzzle.js?v=4.14.46';
+import { INFECTION } from '../infection-rules.js?v=4.14.46';
 import {
   WEAPON_ORDER,
+  MELEE_SPECS, normalizeMelee,
   weaponFamily,
   nextFireDeadline,
   WEAPON_SPECS,
@@ -9,11 +10,12 @@ import {
   weaponHasAttachment,
   weaponHeatAfterDelay,
   weaponHeatAfterShot,
-} from '../game-config.js?v=4.14.45';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.45';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.45';
+} from '../game-config.js?v=4.14.46';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.46';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.46';
 export function installCombatSystem({
   graphicsSystem,
+  gearSystem,
   avatarsSystem,
   rulesSystem,
   infectionSystem,
@@ -40,20 +42,22 @@ export function installCombatSystem({
   combatSystem.battleRifleCycleStartedAt = 0;
   combatSystem.battleRifleCycleDuration = 1000;
   combatSystem.battleRifleBoltSoundPlayed = false;
+  combatSystem.meleeReadyAt = 0;
+  combatSystem.meleePresentation = null;
   function equipmentAimKind() {
     return combatSystem.combatAction.phase === combatSystem.COMBAT_ACTION.EQUIPMENT_AIM
       ? combatSystem.combatAction.kind
       : '';
   }
   function combatWeaponAvailable(now = performance.now()) {
-    return (
+    return now >= combatSystem.meleeReadyAt && (
       combatSystem.combatAction.phase === combatSystem.COMBAT_ACTION.READY ||
       (combatSystem.combatAction.phase === combatSystem.COMBAT_ACTION.WEAPON_RECOVER &&
         now >= combatSystem.combatAction.recoverUntil)
     );
   }
   function combatActionActive() {
-    return combatSystem.combatAction.phase !== combatSystem.COMBAT_ACTION.READY;
+    return performance.now()<combatSystem.meleeReadyAt || combatSystem.combatAction.phase !== combatSystem.COMBAT_ACTION.READY;
   }
   function startBattleRifleCycle(
     now = performance.now(),
@@ -734,6 +738,46 @@ export function installCombatSystem({
       avatarsSystem?.reduceMotion?.matches,
     );
   }
+  function currentMelee() {
+    return normalizeMelee(gearSystem?.activeMelee ?? loadoutSystem.selectedLoadout?.()?.melee);
+  }
+  function requestMelee() {
+    if (infectionSystem.localInfected) return requestShot();
+    const now=performance.now();
+    if(!lifecycleSystem.shell.canPlay || !matchAllowsCombat(matchSystem.matchState) ||
+      playerSystem.hp<=0 || traversalSystem.traversal || traversalSystem.ladderState ||
+      infectionSystem.infectionBuying() || !combatWeaponAvailable(now) ||
+      (rulesSystem.currentGameMode()==='infection' && matchSystem.matchState.infectionPhase!=='active'))return false;
+    const kind=currentMelee(), spec=MELEE_SPECS[kind];
+    movementSystem.cancelSprint();
+    equipmentSystem.setAim(false);
+    clearFireInput();
+    predictionSystem.sendCurrentState(true);
+    if(!connectionSystem.send({t:'melee',round:matchSystem.matchState.infectionRound}))return false;
+    combatSystem.meleeReadyAt=now+spec.cooldownMs;
+    combatSystem.meleePresentation={kind,startedAt:now,session:matchSystem.matchState.sessionId};
+    soundSystem.playSoundCue('infectionClaw',kind==='soccerBall'?.75:.4);
+    return true;
+  }
+  function applyMeleeAck(m) {
+    const now=performance.now();
+    if(m.accepted===false){
+      combatSystem.meleePresentation=null;
+      combatSystem.meleeReadyAt=Math.max(now,now+Math.max(0,Number(m.readyAt)-matchSystem.serverNow()||0));
+    } else {
+      combatSystem.meleeReadyAt=Math.max(now,now+Math.max(0,Number(m.readyAt)-matchSystem.serverNow()||0));
+    }
+  }
+  function acceptLocalMelee(m) {
+    const kind=normalizeMelee(m.kind), now=performance.now();
+    combatSystem.meleeReadyAt=Math.max(now,now+Math.max(0,Number(m.recoveryUntil)-matchSystem.serverNow()||0));
+    if(combatSystem.meleePresentation?.kind!==kind)
+      combatSystem.meleePresentation={kind,startedAt:now,session:matchSystem.matchState.sessionId};
+  }
+  function resetMelee() {
+    combatSystem.meleeReadyAt=0;
+    combatSystem.meleePresentation=null;
+  }
   function requestShot(hand = 'right', repeating = false) {
     if (infectionSystem.localInfected) {
       const now = performance.now();
@@ -895,6 +939,7 @@ export function installCombatSystem({
       requestShot('right', true);
   }
   function resetShotHistory() {
+    resetMelee();
     playerSystem.lastLocalShotAt = 0;
     combatSystem.localShotHeat = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
     combatSystem.localShotHeatAt = Object.fromEntries(WEAPON_ORDER.map((name) => [name, 0]));
@@ -938,6 +983,7 @@ export function installCombatSystem({
     weaponActionPulse,
     updateAimRecoil,
     requestShot,
+    requestMelee, currentMelee, applyMeleeAck, acceptLocalMelee, resetMelee,
     updateFireControl,
   });
 }

@@ -1,4 +1,4 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.45';
+import { roleMovement } from '../actor-rules.js?v=4.14.46';
 export function installSnapshotSystem({
   replaysSystem,
   graphicsSystem,
@@ -85,7 +85,7 @@ export function installSnapshotSystem({
       if (rev >= (pending.loadoutRev || 0)) {
         pending.loadoutRev = rev;
         for (const key of ['activeClassId', 'pendingClassId', 'loadoutClasses', 'weapon', 'primaryWeapon',
-          'secondaryWeapon', 'primaryAttachments', 'secondaryAttachments', 'tactical', 'lethal',
+          'secondaryWeapon', 'primaryAttachments', 'secondaryAttachments', 'tactical', 'lethal', 'melee',
           'ammo', 'equipment', 'pendingLoadout', 'reloadAt', 'reloadWeapon'])
           if (Object.hasOwn(m,key)) pending.self[key] = m[key];
       }

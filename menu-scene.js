@@ -1,7 +1,8 @@
-import { infectionModel } from './infection-models.js?v=4.14.45';
+import { buildMeleeModel } from './melee-model.js?v=4.14.46';
+import { infectionModel } from './infection-models.js?v=4.14.46';
 // One renderer; cached thumbnails have their own pose and camera framing.
 // Weapon meshes borrow neutral armory templates, independent of live action.
-import { equipmentModel, streakModel } from './menu-equipment.js?v=4.14.45';
+import { equipmentModel, streakModel } from './menu-equipment.js?v=4.14.46';
 export function createMenuScene({ ready, weaponModel, partModel }) {
   let G,
     renderer,
@@ -51,7 +52,9 @@ export function createMenuScene({ ready, weaponModel, partModel }) {
   }
   function make(kind, id, attachments, slot) {
     const model =
-      kind === 'infection'
+      kind === 'melee'
+        ? buildMeleeModel(G,id)
+        : kind === 'infection'
         ? infectionModel(G, id)
         : kind === 'weapon'
           ? weaponModel(id, attachments)
@@ -176,7 +179,7 @@ export function createMenuScene({ ready, weaponModel, partModel }) {
       -0.16,
       kind === 'infection'
         ? Math.PI + 0.45
-        : kind === 'equipment' || kind === 'streak'
+        : kind === 'equipment' || kind === 'streak' || kind === 'melee'
           ? 0.5
           : kind === 'part' && attachments.optic?.startsWith('thermal')
             ? Math.PI / 2 + 0.58
@@ -205,7 +208,7 @@ export function createMenuScene({ ready, weaponModel, partModel }) {
     pivot.clear();
     if (oldChildren.length) pivot.add(...oldChildren);
     pivot.rotation.copy(rotation);
-    if (kind === 'infection' || kind === 'equipment' || kind === 'streak') model.userData.menuOwned = true;
+    if (kind === 'infection' || kind === 'equipment' || kind === 'streak' || kind === 'melee') model.userData.menuOwned = true;
     disposeOwned(model);
     return out;
   }

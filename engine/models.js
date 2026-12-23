@@ -1,13 +1,13 @@
-import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.45';
-import { dressProp } from '../prop-art.js?v=4.14.45';
-import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.45';
+import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.46';
+import { dressProp } from '../prop-art.js?v=4.14.46';
+import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.46';
 import {
   WEAPON_ORDER,
   weaponFamily,
   normalizeWeaponAttachments,
   attachmentOptionsForWeapon,
   weaponHasAttachment,
-} from '../game-config.js?v=4.14.45';
+} from '../game-config.js?v=4.14.46';
 export function installModelsSystem({
   replaysSystem,
   graphicsSystem,
@@ -1010,6 +1010,79 @@ export function installModelsSystem({
     g.visible = false;
     return g;
   }
+  // Abstract holographic game art. These modules are visually distinct
+  // from existing real-style attachment art and share the usual aim anchors.
+  function makeArcadeLens({sightY,z,mountY,eyeZ},prism=false) {
+    const T=graphicsSystem.THREE,g=new T.Group(),
+      shell=attachmentVisualMaterial(0x293640,.16,.48),
+      trim=attachmentVisualMaterial(prism?0xa891ff:0x54e0cd,.25,.4),
+      clear=new T.MeshBasicMaterial({color:prism?0xc4a8ff:0x8effdf,transparent:true,opacity:.10,depthWrite:false}),
+      ret=opticReticleMaterials();
+    const put=(geometry,mat,x,y,zz)=>{const a=new T.Mesh(geometry,mat);a.position.set(x,y,zz);g.add(a);return a;};
+    put(new T.BoxGeometry(.067,.018,.080),shell,0,mountY+.009,z);
+    if(prism){
+      const rim=put(new T.TorusGeometry(.035,.005,6,6),trim,0,sightY,z);
+      rim.rotation.z=Math.PI/6;
+      const rear=put(new T.TorusGeometry(.035,.005,6,6),shell,0,sightY,z-.04);
+      rear.rotation.z=Math.PI/6;
+      for(let k=0;k<6;k++){
+        const theta=k*Math.PI/3+Math.PI/6;
+        put(new T.BoxGeometry(.012,.012,.05),shell,Math.cos(theta)*.033,sightY+Math.sin(theta)*.033,z-.02);
+      }
+    }else{
+      // Two floating half-arcs create a distinct, open silhouette.
+      for(const a of [0,Math.PI]){
+        const ring=put(new T.TorusGeometry(.030,.004,6,24,Math.PI*.72),trim,0,sightY,z);
+        ring.rotation.z=a+Math.PI*.15;
+      }
+      for(const side of [-1,1])put(new T.BoxGeometry(.008,.045,.014),shell,side*.029,sightY-.018,z);
+    }
+    put(new T.CircleGeometry(prism?.030:.027,24),clear,0,sightY,z-.003);
+    const aim=put(new T.CircleGeometry(.0023,18),ret.core,0,sightY,z-.005);
+    if(prism){
+      const diamond=put(new T.RingGeometry(.006,.007,4),ret.core,0,sightY,z-.0055);
+      diamond.rotation.z=Math.PI/4;
+    }
+    aim.renderOrder=10;
+    g.userData.aimPoint=aim;
+    g.userData.adsPose={x:0,y:-sightY,z:Number(eyeZ)-Number(z-.003),rx:0,ry:0,rz:0};
+    return g;
+  }
+  function makeArcadeCell(mag,surge=false) {
+    const T=graphicsSystem.THREE,g=new T.Group(),[w,h,d]=mag.userData.magSize,
+      shell=attachmentVisualMaterial(0x313b45,.2,.58),
+      glow=new T.MeshBasicMaterial({color:surge?0xff975b:0x50ddf2});
+    const put=(geo,mat,x,y,z)=>{const a=new T.Mesh(geo,mat);a.position.set(x,y,z);g.add(a);};
+    // The visible pod is an arcade power cell, not firearm internals.
+    for(const side of [-1,1]){
+      put(new T.BoxGeometry(w*.24,h*.55,d*.55),shell,side*w*.62,-h*.08,0);
+      if(surge){
+        for(let i=0;i<3;i++)put(new T.BoxGeometry(w*.035,h*.11,d*.35),glow,side*w*.75,h*(i*.15-.21),0);
+      }else{
+        for(let i=0;i<2;i++)put(new T.BoxGeometry(w*.04,h*.38,d*.11),glow,side*w*.75,-h*.08,(i-.5)*d*.27);
+      }
+    }
+    g.visible=false;
+    return g;
+  }
+  function makeArcadeModule({z,y},dash=false){
+    const T=graphicsSystem.THREE,g=new T.Group(),
+      shell=attachmentVisualMaterial(0x27313e,.2,.48),
+      glow=new T.MeshBasicMaterial({color:dash?0xf9d35f:0x61e3aa});
+    const put=(geo,mat,x,yy,zz)=>{const a=new T.Mesh(geo,mat);a.position.set(x,yy,zz);g.add(a);return a;};
+    put(new T.BoxGeometry(.075,.02,.09),shell,0,y+.028,z);
+    if(dash){
+      for(const side of [-1,1]){
+        const a=put(new T.BoxGeometry(.022,.053,.095),shell,side*.032,y,z);a.rotation.z=side*.25;
+        const strip=put(new T.BoxGeometry(.008,.038,.067),glow,side*.046,y,z);strip.rotation.z=side*.25;
+      }
+    }else{
+      const drum=put(new T.CylinderGeometry(.031,.031,.082,8),shell,0,y,z);drum.rotation.x=Math.PI/2;
+      const a=put(new T.TorusGeometry(.030,.003,6,8),glow,0,y,z-.04);a.rotation.z=Math.PI/8;
+      put(new T.BoxGeometry(.012,.009,.045),glow,0,y-.029,z);
+    }
+    return g;
+  }
   function setupWeaponAttachmentVisuals(group, weapon, opts = {}) {
     if (!group) return;
     const flash = opts.flash || null,
@@ -1034,6 +1107,17 @@ export function installModelsSystem({
     group.userData.attachmentStockBaseParts = (opts.stockBaseParts || []).filter(Boolean);
     group.userData.attachmentBipodBaseParts = (opts.bipodBaseParts || []).filter(Boolean);
     if (opts.redDot) registerAttachmentVisual(group, 'redDot', makeRedDotAttachment(opts.redDot));
+    if (opts.riftLens) registerAttachmentVisual(group,'riftLens',makeArcadeLens(opts.riftLens));
+    if (opts.prismLens) registerAttachmentVisual(group,'prismLens',makeArcadeLens(opts.prismLens,true));
+    if (opts.relayModule) registerAttachmentVisual(group,'relayModule',makeArcadeModule(opts.relayModule));
+    if (opts.dashModule) registerAttachmentVisual(group,'dashModule',makeArcadeModule(opts.dashModule,true));
+    if(opts.mag?.userData?.magSize){
+      for(const id of ['tempoCell','surgeCell'])if(opts[id]){
+        const cell=makeArcadeCell(opts.mag,id==='surgeCell');
+        (group.userData.attachmentVisuals ||= {})[id]=cell;
+        opts.mag.add(cell);
+      }
+    }
     if (opts.holoSight) registerAttachmentVisual(group, 'holoSight', makeHoloAttachment(opts.holoSight));
     if (opts.combatOptic) registerAttachmentVisual(group, 'combatOptic', makeCombatOptic(opts.combatOptic));
     for (const id of ['precisionScope6x', 'longRangeScope8x'])
@@ -1218,7 +1302,12 @@ export function installModelsSystem({
     };
     for (const item of attachmentOptionsForWeapon(weapon)) {
       const id = item.id;
-      if (id === 'redDot')
+      if (id === 'riftLens' || id === 'prismLens')
+        options[id] = {...optic,sightY:m.y+(id==='riftLens'?.050:.065)};
+      else if(id==='relayModule'||id==='dashModule')
+        options[id]={z:m.handZ-.11,y:m.handY-.055};
+      else if(id==='tempoCell'||id==='surgeCell')options[id]=true;
+      else if (id === 'redDot')
         options[id] = {
           ...optic,
           sightY: m.y + 0.041,
@@ -1303,7 +1392,7 @@ export function installModelsSystem({
     if (weaponFamily(weapon) === 'pistol') {
       // Both sights and the slide-mounted reflex optic reciprocate together.
       g.updateMatrixWorld(true);
-      for (const part of [g.userData.attachmentVisuals?.redDot].filter(Boolean)) v.bolt.attach(part);
+      for (const part of ['redDot','riftLens'].map(id=>g.userData.attachmentVisuals?.[id]).filter(Boolean)) v.bolt.attach(part);
       for (const part of g.userData.frontSightParts || []) part.userData.baseSightZ = part.position.z;
     }
     dressProp(graphicsSystem.THREE, v);

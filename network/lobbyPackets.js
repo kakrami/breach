@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.45';
+import { mergeRoomResult } from '../match-results.js?v=4.14.46';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -6,13 +6,14 @@ import {
   SECONDARY_WEAPONS,
   normalizeTactical,
   normalizeLethal,
+  normalizeMelee,
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.45';
-import { teamLabel } from '../team-model.js?v=4.14.45';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.45';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.45';
+} from '../game-config.js?v=4.14.46';
+import { teamLabel } from '../team-model.js?v=4.14.46';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.46';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.46';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -146,6 +147,7 @@ export function createLobbyPackets({
       loadoutSystem.applyAttachmentState(m.self);
       gearSystem.tacticalEquipment = normalizeTactical(m.self.tactical);
       gearSystem.lethalEquipment = normalizeLethal(m.self.lethal);
+      gearSystem.activeMelee=normalizeMelee(m.self.melee,gearSystem.loadoutClasses?.find(c=>c.id===gearSystem.activeClassId)?.melee);
       gearSystem.pendingLoadout = m.self.pendingLoadout
         ? loadoutSystem.normalizeLoadoutChoice(m.self.pendingLoadout)
         : null;
@@ -264,6 +266,7 @@ export function createLobbyPackets({
           loadoutSystem.applyAttachmentState(p);
           gearSystem.tacticalEquipment = normalizeTactical(p.tactical);
           gearSystem.lethalEquipment = normalizeLethal(p.lethal);
+          gearSystem.activeMelee=normalizeMelee(p.melee,gearSystem.loadoutClasses?.find(c=>c.id===gearSystem.activeClassId)?.melee);
           gearSystem.pendingLoadout = null;
           loadoutSystem.rememberPrimary(gearSystem.primaryWeapon);
           loadoutSystem.rememberSecondary(gearSystem.secondaryWeapon);
@@ -421,6 +424,7 @@ export function createLobbyPackets({
         loadoutSystem.applyAttachmentState(self);
         gearSystem.tacticalEquipment = normalizeTactical(self.tactical);
         gearSystem.lethalEquipment = normalizeLethal(self.lethal);
+        gearSystem.activeMelee=normalizeMelee(self.melee,gearSystem.loadoutClasses?.find(c=>c.id===gearSystem.activeClassId)?.melee);
         gearSystem.pendingLoadout = null;
         loadoutSystem.rememberPrimary(gearSystem.primaryWeapon);
         loadoutSystem.rememberSecondary(gearSystem.secondaryWeapon);

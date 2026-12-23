@@ -1,15 +1,16 @@
-import { createRoomBrowser } from '../room-discovery.js?v=4.14.45';
+import { createRoomBrowser } from '../room-discovery.js?v=4.14.46';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   loadoutClassById,
+  normalizeMelee,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=4.14.45';
-import { createBotDecoder } from './botDecoder.js?v=4.14.45';
-import { createMessageHandler } from './messages.js?v=4.14.45';
+} from '../game-config.js?v=4.14.46';
+import { createBotDecoder } from './botDecoder.js?v=4.14.46';
+import { createMessageHandler } from './messages.js?v=4.14.46';
 export function installRoomsSystem(game) {
   const handleMessage = createMessageHandler(game);
   const {
@@ -127,6 +128,7 @@ export function installRoomsSystem(game) {
     };
     gearSystem.tacticalEquipment = identitySystem.preferredTactical;
     gearSystem.lethalEquipment = identitySystem.preferredLethal;
+    gearSystem.activeMelee=normalizeMelee(identitySystem.preferredLoadoutClasses?.find(c=>c.id===identitySystem.preferredActiveClassId)?.melee);
     gearSystem.pendingLoadout = null;
     sessionSystem.pendingTeam = '';
     preferencesSystem.preferences.setItem('breachName', sessionSystem.myName);
@@ -190,6 +192,7 @@ export function installRoomsSystem(game) {
       };
       gearSystem.tacticalEquipment = c.tactical;
       gearSystem.lethalEquipment = c.lethal;
+      gearSystem.activeMelee=c.melee;
     }
     gearSystem.pendingLoadout = null;
     sessionSystem.pendingTeam = '';
@@ -265,6 +268,7 @@ export function installRoomsSystem(game) {
             secondaryAttachments: gearSystem.secondaryAttachments,
             tactical: gearSystem.tacticalEquipment,
             lethal: gearSystem.lethalEquipment,
+            melee: gearSystem.activeMelee,
             loadoutClasses: gearSystem.loadoutClasses,
             activeClassId: gearSystem.activeClassId,
             killstreakSelection: gearSystem.killstreakSelection,

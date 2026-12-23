@@ -1,10 +1,10 @@
-import { weaponFamily } from '../game-config.js?v=4.14.45';
-import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.45';
-import { dragAim } from '../touch-layout.js?v=4.14.45';
-import { dragStick } from './stick.js?v=4.14.45';
-import { touchStick } from '../game-feel.js?v=4.14.45';
-import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.45';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.45';
+import { weaponFamily } from '../game-config.js?v=4.14.46';
+import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.46';
+import { dragAim } from '../touch-layout.js?v=4.14.46';
+import { dragStick } from './stick.js?v=4.14.46';
+import { touchStick } from '../game-feel.js?v=4.14.46';
+import { normalizeKillstreakSelection } from '../game-config.js?v=4.14.46';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.46';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -315,6 +315,10 @@ export function installTouchSystem({
         if (!opticsSystem.sniperBreathExhausted) devicesSystem.touchRoles.set(e.pointerId, 'steady');
         return;
       }
+      if (!infectionSystem.localInfected && layout.melee && pointInCircle(p.x,p.y,layout.melee)) {
+        devicesSystem.touchRoles.set(e.pointerId,'melee');
+        combatSystem.requestMelee?.();hudSystem.invalidate();return;
+      }
       if (pointInCircle(p.x, p.y, layout.leftFire)) {
         devicesSystem.touchVisual.leftFireUntil = performance.now() + 150;
         hudSystem.invalidate();
@@ -594,6 +598,7 @@ export function installTouchSystem({
     // Editor HUD consumes its visible controls before this shared movement handler.
     if (builderSystem.builderSession) return p.x <= layout.moveBoundary;
     const buttons = [layout.leftFire, layout.flash];
+    if(layout.melee&&!infectionSystem.localInfected)buttons.push(layout.melee);
     if (rulesSystem.currentGameMode() !== 'infection') buttons.push(layout.sticky);
     if (playerSystem.currentWeapon === 'assault') buttons.push(layout.mode);
     if (

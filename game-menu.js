@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.45';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.45';
-import { durations, targets } from './benchmark.js?v=4.14.45';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.46';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.46';
+import { durations, targets } from './benchmark.js?v=4.14.46';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -19,19 +19,20 @@ import {
   attachmentOptionsForWeapon,
   ATTACHMENT_SLOTS,
   EQUIPMENT_SPECS,
+  MELEE_SPECS, MELEE_ORDER, normalizeMelee,
   TACTICAL_EQUIPMENT,
   LETHAL_EQUIPMENT,
   KILLSTREAK_ORDER,
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.45';
-import { INFECTION } from './infection-rules.js?v=4.14.45';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.45';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.45';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.45';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.45';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.45';
+} from './game-config.js?v=4.14.46';
+import { INFECTION } from './infection-rules.js?v=4.14.46';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.46';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.46';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.46';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.46';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.46';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -346,6 +347,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       'secondary',
       'tactical',
       'lethal',
+      'melee',
       ...(!S.inMatch && (!S.inLobby || S.mode !== 'infection') ? ['streaks'] : []),
     ];
   }
@@ -354,8 +356,8 @@ export function createGameMenu({ ui, adapter, preview }) {
     state.inspect = false;
     state.drawer = '';
     state.edit = id;
-    if (['primary', 'secondary', 'tactical', 'lethal'].includes(id)) state.lastEdit = id;
-    preview.reset(id === 'primary' || id === 'secondary' ? 'weapon' : 'equipment');
+    if (['primary', 'secondary', 'tactical', 'lethal', 'melee'].includes(id)) state.lastEdit = id;
+    preview.reset(id === 'primary' || id === 'secondary' ? 'weapon' : id==='melee'?'melee':'equipment');
   }
   function link(id, label, x, y, w, h, action, opts = {}) {
     return button(id, label, x, y, w, h, action, { quiet: true, ...opts });
@@ -366,7 +368,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (!im) {
       im = new Image();
       const variant = key.startsWith('weapon-') && WEAPON_VARIANTS[key.slice(7, -4)];
-      const asset = variant ? 'weapon-' + variant.family + '.png' : key === 'world-foundry.jpg' ? 'world-foundry.svg' : key;
+      const asset = variant ? key.replace(/\.png$/, '.svg') : key === 'world-foundry.jpg' ? 'world-foundry.svg' : key;
       im.src = new URL('./menu-assets/' + asset + '?v=' + APP_VERSION, import.meta.url).href;
       images.set(key, im);
     }
@@ -378,11 +380,6 @@ export function createGameMenu({ ui, adapter, preview }) {
     ctx.clip();
     ctx.globalAlpha *= alpha;
     ctx.drawImage(im, x + (w - im.width * z) / 2, y + (h - im.height * z) / 2, im.width * z, im.height * z);
-    const variant = key.startsWith('weapon-') && WEAPON_VARIANTS[key.slice(7, -4)];
-    if (variant) {
-      ctx.fillStyle = '#' + variant.palette.toString(16).padStart(6,'0');
-      ctx.fillRect(x + w * .18, y + h * .83, w * .64, Math.max(2, h * .045));
-    }
     ctx.restore();
   }
   function thumb(kind, id, atts, x, y, w, h, slot = '') {
@@ -414,7 +411,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     else page = screen.id;
     if (page === 'loadout' || page === 'loadoutPanel') {
       const slot = state.edit,
-        gear = slot === 'lethal' || slot === 'tactical';
+        gear = slot === 'lethal' || slot === 'tactical' || slot === 'melee';
       const weapon = S.loadout[slot + 'Weapon'];
       const preferred = state.inspect
         ? 'finish-inspect'
@@ -424,7 +421,7 @@ export function createGameMenu({ ui, adapter, preview }) {
             ? 'class-' + (S.classId || S.currentClass)
             : slot === 'streaks'
               ? 'streak-slot-' + state.streakSlot
-              : 'item-' + (gear ? S.loadout[slot] : weapon);
+              : 'item-' + (slot==='melee'?normalizeMelee(S.loadout.melee):gear ? S.loadout[slot] : weapon);
       return {
         scope: screen.id + ':kit-' + slot + '-' + (state.inspect ? 'inspect' : state.drawer || 'main'),
         preferred,
@@ -556,7 +553,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
       if (state.inspect) {
         state.inspect = false;
-        preview.reset(['primary', 'secondary'].includes(state.edit) ? 'weapon' : 'equipment');
+        preview.reset(['primary', 'secondary'].includes(state.edit) ? 'weapon' : state.edit==='melee'?'melee':'equipment');
         return;
       }
     }
@@ -639,7 +636,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       previewH = controls ? Math.max(1, h - controlH - 6) : h;
     const n = node(
       'hero',
-      'Rotate ' + (WEAPON_SPECS[id]?.name || EQUIPMENT_SPECS[id]?.name || id) + ' preview',
+      'Rotate ' + (WEAPON_SPECS[id]?.name || EQUIPMENT_SPECS[id]?.name || MELEE_SPECS[id]?.name || id) + ' preview',
       () => {},
     );
     n.dataset.menuPreview = 'true';
@@ -1157,9 +1154,9 @@ export function createGameMenu({ ui, adapter, preview }) {
         if(rowH>=55) text(Object.values(atts).filter(Boolean).length+' ATTACHMENTS',right+9,y+rowH-19,10,muted,rw-visualW-18);
         thumb('weapon',id,atts,right+rw-visualW-4,y+4,visualW,Math.max(1,rowH-12));
       }
-      const gy=top+2*rowH, gw=(rw-4)/2;
-      for(const [i,slot] of ['tactical','lethal'].entries()){
-        const x=right+i*(gw+4), id=selected[slot], spec=EQUIPMENT_SPECS[id];
+      const gy=top+2*rowH, gw=(rw-8)/3;
+      for(const [i,slot] of ['tactical','lethal','melee'].entries()){
+        const x=right+i*(gw+4), id=slot==='melee'?normalizeMelee(selected.melee):selected[slot], spec=slot==='melee'?MELEE_SPECS[id]:EQUIPMENT_SPECS[id];
         box(x,gy,gw,40,'#0a1824bc');
         text(slot.toUpperCase(),x+7,gy+4,10,muted,gw-14);
         text(spec?.short||id,x+7,gy+19,small?11:14,T.text,gw-14,'display',700);
@@ -2058,7 +2055,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     function armScreen() {
       const slot = state.edit,
         classes = slot === 'classes',
-        gear = slot === 'tactical' || slot === 'lethal';
+        gear = slot === 'tactical' || slot === 'lethal' || slot === 'melee';
       const sections = kitTabs().map((id) => [id, id === 'secondary' && small ? 'Sidearm' : cap(id)]);
       const bg = ctx.createRadialGradient(W * 0.34, H * 0.52, 1, W * 0.34, H * 0.52, W * 0.52);
       bg.addColorStop(0, '#53626a');
@@ -2094,8 +2091,9 @@ export function createGameMenu({ ui, adapter, preview }) {
           const penX=x+Math.min(w-48,ctx.measureText(item.name).width+10);
           const primary=WEAPON_SPECS[item.primaryWeapon]?.short||item.primaryWeapon,
             secondary=WEAPON_SPECS[item.secondaryWeapon]?.short||item.secondaryWeapon;
-          text(primary+'  /  '+secondary,x+8,y+32,11,muted,mainW-16);
-          if(h>=78)thumb('weapon',item.primaryWeapon,item.primaryAttachments,x+6,y+42,mainW-12,Math.max(1,h-48));
+          text(primary+' / '+secondary,x+8,y+32,11,muted,w-16);
+          text(MELEE_SPECS[normalizeMelee(item.melee)].short,x+8,y+46,10,muted,w-16);
+          if(h>=90)thumb('weapon',item.primaryWeapon,item.primaryAttachments,x+6,y+57,mainW-12,Math.max(1,h-61));
           b('rename-'+item.id,'',penX,y,48,()=>adapter.rename(item.id),{quiet:true,ariaLabel:'Rename '+item.name},48);
           glyph('pen',penX+9,y+19,13,muted);
         });
@@ -2170,10 +2168,10 @@ export function createGameMenu({ ui, adapter, preview }) {
           );
         });
       } else {
-        const kind = gear ? 'equipment' : 'weapon',
-          id = S.loadout[gear ? slot : slot + 'Weapon'],
+        const kind = slot==='melee'?'melee':gear?'equipment':'weapon',
+          id = slot==='melee'?normalizeMelee(S.loadout.melee):S.loadout[gear ? slot : slot + 'Weapon'],
           a = gear ? {} : S.loadout[slot + 'Attachments'] || {};
-        const ids = gear
+        const ids = slot==='melee'?MELEE_ORDER:gear
           ? slot === 'tactical'
             ? TACTICAL_EQUIPMENT
             : LETHAL_EQUIPMENT
@@ -2187,7 +2185,7 @@ export function createGameMenu({ ui, adapter, preview }) {
             );
         const part = parts.includes(state.drawer) ? state.drawer : '',
           idx = ids.indexOf(id),
-          name = (gear ? EQUIPMENT_SPECS : WEAPON_SPECS)[id].name;
+          name = (slot==='melee'?MELEE_SPECS:gear ? EQUIPMENT_SPECS : WEAPON_SPECS)[id].name;
         const statsW = gear ? 0 : Math.max(151, full * 0.255),
           sw = full - statsW - (gear ? 0 : 14),
           sx = pad + full - statsW;
@@ -2265,8 +2263,14 @@ export function createGameMenu({ ui, adapter, preview }) {
                 Math.min(13, Math.max(5, (rh-29)/4)), item.display);
               if (showNote) wrap(item.description, x + 7, y + rh - 47, cw - 17, 10, muted, 1);
             } else if (item.description) {
-              thumb('part', id, atts, x + 6, y + 4, cw - 16, Math.max(1,rh - 60), part);
-              wrap(item.description,x+7,y+rh-49,cw-17,small?10:11,muted,2);
+              if(rh>=90) {
+                thumb('part',id,atts,x+6,y+4,cw-16,rh-65,part);
+                wrap(item.description,x+7,y+rh-52,cw-17,small?10:11,muted,2);
+              } else {
+                // A compact attachment tile is a readable gameplay choice,
+                // not an image so tiny that it crowds the tradeoffs.
+                wrap(item.description,x+7,y+6,cw-17,small?10:11,muted,Math.max(1,Math.min(2,Math.floor((rh-29)/14))));
+              }
             } else if (k || !['muzzle', 'underbarrel'].includes(part))
               thumb('part', id, atts, x + 6, y + 4, cw - 16, rh - 33, part);
             else line(x + cw * 0.4, y + rh * 0.36, x + cw * 0.6, y + rh * 0.36, muted, 2);
@@ -2298,8 +2302,8 @@ export function createGameMenu({ ui, adapter, preview }) {
           });
           return;
         }
-        if (gear && EQUIPMENT_SPECS[id]?.description)
-          wrap(EQUIPMENT_SPECS[id].description, pad + 10, end - 89, sw - 20, small ? 11 : 13, muted, 2);
+        if (gear && (slot==='melee'?MELEE_SPECS[id]:EQUIPMENT_SPECS[id])?.description)
+          wrap((slot==='melee'?MELEE_SPECS[id]:EQUIPMENT_SPECS[id]).description, pad + 10, end - 89, sw - 20, small ? 11 : 13, muted, 2);
         const mid = py + (ph - 48) / 2;
         for (const d of [-1, 1])
           command(
@@ -2321,7 +2325,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         offsets.set(tabKey, startTab);
         const visibleIds = ids.slice(startTab, startTab + maxTabs);
         const gap = sw / Math.min(maxTabs, ids.length);
-        const specs = gear ? EQUIPMENT_SPECS : WEAPON_SPECS;
+        const specs = slot==='melee'?MELEE_SPECS:gear ? EQUIPMENT_SPECS : WEAPON_SPECS;
         visibleIds.forEach((k, j) => {
           const i = startTab + j, x = pad + j * gap;
           const selected = k === id;
@@ -3652,7 +3656,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (state.resultsOpen || !state.inspect) return false;
     if (
       !visible() ||
-      !['primary', 'secondary', 'tactical', 'lethal'].includes(state.edit) ||
+      !['primary', 'secondary', 'tactical', 'lethal', 'melee'].includes(state.edit) ||
       !(screen.id === 'loadoutPanel' || (screen.id === 'lobbyScreen' && state.page === 'loadout'))
     )
       return false;

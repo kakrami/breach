@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.45';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.45';
-import { markerShape } from '../game-feel.js?v=4.14.45';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.45';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.45';
+import { weaponFamily } from '../game-config.js?v=4.14.46';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.46';
+import { markerShape } from '../game-feel.js?v=4.14.46';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.46';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.46';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -481,6 +481,7 @@ export function installReticleSystem({
       weaponLocked,
     );
     drawRoundControl(c, L.swap, now < devicesSystem.touchVisual.swapUntil, 'swap', weaponLocked);
+    if(L.melee)drawRoundControl(c,L.melee,now<(combatSystem.meleeReadyAt||0),'melee',weaponLocked);
     if (playerSystem.currentWeapon === 'assault')
       drawRoundControl(
         c,
@@ -508,7 +509,7 @@ export function installReticleSystem({
       toggle = type === 'mode',
       ammo = type === 'reload';
     const caption =
-      ['flash', 'sticky', 'steady', 'mode'].includes(type) ||
+      ['flash', 'sticky', 'steady', 'mode','melee'].includes(type) ||
       (type === 'aim' && (weaponFamily(playerSystem.currentWeapon) === 'sniper' || opticsSystem.thermalOpticMode())) ||
       (type === 'jump' && (traversalSystem.ladderState || traversalSystem.traversal)) ||
       (type === 'fire' && infectionSystem.localInfected);
@@ -570,6 +571,7 @@ export function installReticleSystem({
     }
     let label = '';
     if (type === 'fire') label = 'CLAWS';
+    else if(type==='melee')label='MELEE';
     else if (type === 'mode') label = playerSystem.assaultFireMode.toUpperCase();
     else if (type === 'aim') label = opticsSystem.adsWanted ? 'EXIT' : opticsSystem.activeScopeZoomLabel();
     else if (type === 'steady') label = 'HOLD';
@@ -621,6 +623,11 @@ export function installReticleSystem({
         c.fill();
         c.fillRect(x0 - q * 0.126, y0 + q * 0.39, q * 0.252, q * 0.1);
       }
+    } else if(type==='melee'){
+      c.beginPath();
+      c.moveTo(x-q*.6,y+q*.52);c.lineTo(x+q*.45,y-q*.58);c.lineTo(x+q*.66,y-q*.65);c.lineTo(x+q*.56,y-q*.42);
+      c.lineTo(x-q*.43,y+q*.65);c.closePath();c.stroke();
+      c.beginPath();c.moveTo(x-q*.62,y+q*.1);c.lineTo(x-q*.1,y+q*.63);c.stroke();
     } else if (type === 'aim') {
       c.beginPath();
       c.arc(x, y, q * 0.59, 0, 2 * Math.PI);

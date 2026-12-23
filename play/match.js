@@ -1,23 +1,24 @@
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.45';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.46';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
   normalizeTactical,
   normalizeLethal,
+  normalizeMelee,
   normalizeLoadoutClassId,
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.45';
-import { teamLabel } from '../team-model.js?v=4.14.45';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.45';
+} from '../game-config.js?v=4.14.46';
+import { teamLabel } from '../team-model.js?v=4.14.46';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.46';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.45';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.45';
+} from '../gameplay-phase.js?v=4.14.46';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.46';
 // The timed selector must never leave a mouse user stranded on the pause menu.
 export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
   if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
@@ -376,6 +377,7 @@ export function installMatchSystem({
       loadoutSystem.applyAttachmentState(self);
       gearSystem.tacticalEquipment = normalizeTactical(self.tactical);
       gearSystem.lethalEquipment = normalizeLethal(self.lethal);
+      gearSystem.activeMelee=normalizeMelee(self.melee,gearSystem.loadoutClasses?.find(c=>c.id===gearSystem.activeClassId)?.melee);
       gearSystem.pendingLoadout = null;
       loadoutSystem.rememberPrimary(gearSystem.primaryWeapon);
       loadoutSystem.rememberSecondary(gearSystem.secondaryWeapon);
@@ -671,6 +673,7 @@ export function installMatchSystem({
       loadoutSystem.applyAttachmentState(player);
       gearSystem.tacticalEquipment = normalizeTactical(player.tactical);
       gearSystem.lethalEquipment = normalizeLethal(player.lethal);
+      gearSystem.activeMelee=normalizeMelee(player.melee,gearSystem.loadoutClasses?.find(c=>c.id===gearSystem.activeClassId)?.melee);
       gearSystem.pendingLoadout = null;
       loadoutSystem.rememberPrimary(gearSystem.primaryWeapon);
       loadoutSystem.rememberSecondary(gearSystem.secondaryWeapon);

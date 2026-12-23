@@ -4,8 +4,8 @@ import {
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.45';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.45';
+} from '../game-config.js?v=4.14.46';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.46';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,
@@ -284,6 +284,7 @@ export function installNavigationSystem({
       };
       gearSystem.tacticalEquipment = c.tactical;
       gearSystem.lethalEquipment = c.lethal;
+      gearSystem.activeMelee=c.melee;
     }
     gearSystem.pendingLoadout = null;
     playerSystem.currentWeapon = gearSystem.primaryWeapon;

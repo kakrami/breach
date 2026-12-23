@@ -1,13 +1,15 @@
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.45';
-import { fadeFlash } from '../muzzle.js?v=4.14.45';
-import { reloadPose } from '../carry.js?v=4.14.45';
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.45';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.45';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.45';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.45';
-import { INFECTION } from '../infection-rules.js?v=4.14.45';
-import { weaponFamily, WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.45';
-import { traversalPose } from '../movement-model.js?v=4.14.45';
+import { meleePose } from '../melee-presentation.js?v=4.14.46';
+import { buildMeleeModel } from '../melee-model.js?v=4.14.46';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.46';
+import { fadeFlash } from '../muzzle.js?v=4.14.46';
+import { reloadPose } from '../carry.js?v=4.14.46';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.46';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.46';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.46';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.46';
+import { INFECTION } from '../infection-rules.js?v=4.14.46';
+import { weaponFamily, WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.46';
+import { traversalPose } from '../movement-model.js?v=4.14.46';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,
@@ -114,6 +116,51 @@ export function installViewSystem({
       applyViewMotion(graphicsSystem.akimboRightGroup, pose, drop, amount);
     } else applyViewMotion(modelsSystem.activeFirstPersonWeaponGroup(), pose, drop, amount);
     return playerSystem.currentWeapon;
+  }
+  const meleeViews=new Map();
+  function presentMelee(now, actor) {
+    const camera=graphicsSystem.camera;
+    const presentation=actor?.meleePresentation || (!actor && combatSystem.meleePresentation);
+    for (const group of meleeViews.values()) {group.visible=false;if(group.userData.dropkickBoot)group.userData.dropkickBoot.visible=false;}
+    if (!presentation || !camera || (!actor && (playerSystem.hp<=0 || !lifecycleSystem.shell.inMatch ||
+      presentation.session!==matchSystem.matchState.sessionId || infectionSystem.localInfected)) ||
+      (!actor && traversalSystem.traversal)) return;
+    const time=actor?replaysSystem.replayPlayback.playAt:now;
+    const age=time-presentation.startedAt;
+    if(age<0)return;
+    const kind=presentation.kind, pose=meleePose(kind,age);
+    if(!pose.visible)return;
+    let model=meleeViews.get(kind);
+    if(!model){
+      model=buildMeleeModel(graphicsSystem.THREE,kind);
+      meleeViews.set(kind,model);camera.add(model);
+    }
+    // Draw the equipped tool, not the usual firearm. No camera motion or
+    // gameplay transform is applied by this presentation.
+    model.visible=true;
+    model.scale.setScalar(kind==='sword'?.63:kind==='soccerBall'?.25:.43);
+    const weight=pose.weight;
+    model.position.set(pose.x,pose.y-(1-weight)*.5,pose.z);
+    model.rotation.set(pose.rx,pose.ry,pose.rz);
+    if(kind==='soccerBall') model.rotation.x-=pose.strike*Math.PI*2;
+    for(const view of Object.values(graphicsSystem.weaponViews))view.group.visible=false;
+    if(graphicsSystem.firstPersonHands)graphicsSystem.firstPersonHands.visible=false;
+    if(kind!=='soccerBall')handsSystem.presentMeleeHand?.(model,kind);
+    if(graphicsSystem.mantleHands)graphicsSystem.mantleHands.visible=false;
+    if(kind==='soccerBall'){
+      // Staged first-person boot swings into view as the ball flies away.
+      let boot=model.userData.dropkickBoot;
+      if(!boot){
+        const G=graphicsSystem.THREE;
+        boot=new G.Group();
+        const m=new G.MeshStandardMaterial({color:0x333e43,roughness:.7});
+        const a=new G.Mesh(new G.BoxGeometry(.14,.27,.13),m);a.position.y=-.12;boot.add(a);
+        const b=new G.Mesh(new G.BoxGeometry(.15,.12,.27),m);b.position.set(0,.03,-.06);boot.add(b);
+        camera.add(boot);model.userData.dropkickBoot=boot;
+      }
+      boot.visible=true;boot.position.set(.20,-.75+pose.strike*.42,-.56-pose.strike*.14);
+      boot.rotation.x=-.45+pose.strike*1.25;
+    }
   }
   function updateWeaponView(dt) {
     const now = performance.now();
@@ -724,6 +771,7 @@ export function installViewSystem({
         });
       }
     }
+    presentMelee(now,actor);
     for (const flash of Object.values(graphicsSystem.weaponViews).map(v => v.flash))
       fadeFlash(flash, dt);
   }

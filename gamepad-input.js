@@ -53,10 +53,9 @@ export function createReloadButtonAction({holdMs=450}={}) {
     },
   };
 }
-// In a match, offer a second hold gesture because Xbox Edge can take View
-// for fullscreen. Leave stick clicks alone in text entry and menus.
+// View opens the scoreboard; right stick belongs to the melee action.
 export function scoreboardButton(buttons) {
-  return buttons[GAMEPAD_BUTTON.VIEW] || (buttons[GAMEPAD_BUTTON.RS] && !buttons[GAMEPAD_BUTTON.LS]);
+  return !!buttons[GAMEPAD_BUTTON.VIEW];
 }
 // Console browsers may reserve View or Menu. Both stick clicks are a
 // game-level fallback; the console's own system buttons remain untouched.

@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.45';
-import { TACTICAL_PULSES } from '../tactical-pulses.js?v=4.14.45';
-import { traversalGrip, traversalPresentation } from '../traversal-presentation.js?v=4.14.45';
-import { handTransfer } from '../carry.js?v=4.14.45';
-import { createHands, createEquipmentToken } from '../operator.js?v=4.14.45';
+import { weaponFamily } from '../game-config.js?v=4.14.46';
+import { TACTICAL_PULSES } from '../tactical-pulses.js?v=4.14.46';
+import { traversalGrip, traversalPresentation } from '../traversal-presentation.js?v=4.14.46';
+import { handTransfer } from '../carry.js?v=4.14.46';
+import { createHands, createEquipmentToken } from '../operator.js?v=4.14.46';
 export function installHandsSystem({
   replaysSystem,
   graphicsSystem,
@@ -88,6 +88,7 @@ export function installHandsSystem({
         (!traversalViewActive || !!traversal) &&
         (!scopedHidden || !!traversal);
     graphicsSystem.firstPersonHands.visible = alive;
+    for (const mesh of [graphicsSystem.fpLeftHand, graphicsSystem.fpRightHand, graphicsSystem.fpLeftForearm, graphicsSystem.fpRightForearm]) if(mesh) mesh.visible=true;
     if (!alive) {
       if (graphicsSystem.fpEquipmentProp) graphicsSystem.fpEquipmentProp.visible = false;
       return;
@@ -197,5 +198,21 @@ export function installHandsSystem({
       );
     }
   }
-  Object.assign(handsSystem, { initFirstPersonHandRig, updateFirstPersonHandRig });
+  function presentMeleeHand(model, kind) {
+    if (!graphicsSystem.firstPersonHands || !graphicsSystem.fpRigScratch) return;
+    const { fpLeftHand, fpLeftForearm, fpRightHand, fpRightForearm } = graphicsSystem;
+    graphicsSystem.firstPersonHands.visible = true;
+    fpLeftHand.visible = fpLeftForearm.visible = false;
+    // The boxing glove replaces the usual hand mesh. Other props sit in its grip.
+    fpRightHand.visible = kind !== 'glove';
+    fpRightForearm.visible = true;
+    if(graphicsSystem.fpEquipmentProp)graphicsSystem.fpEquipmentProp.visible=false;
+    const gripY = kind === 'sword' ? -.40 : kind === 'commando' ? -.20 : -.38;
+    const grip = graphicsSystem.fpRigScratch.p0.set(0,gripY*model.scale.y,0)
+      .applyQuaternion(model.quaternion).add(model.position);
+    fpRightHand.position.copy(grip);
+    fpRightHand.quaternion.copy(model.quaternion);
+    updateForearmMesh(fpRightForearm,1,grip);
+  }
+  Object.assign(handsSystem, { initFirstPersonHandRig, updateFirstPersonHandRig, presentMeleeHand });
 }

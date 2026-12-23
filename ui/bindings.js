@@ -1,5 +1,5 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.45';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.45';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.46';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.46';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -685,6 +685,7 @@ export function installBindingsSystem({
           'KeyR',
           'KeyQ',
           'KeyB',
+          'KeyV',
           'KeyF',
           'KeyG',
           'Digit1',
@@ -701,6 +702,7 @@ export function installBindingsSystem({
       if (e.code === 'Space' && !e.repeat) movementSystem.tryJump();
       if (e.code === 'KeyC' && !e.repeat) movementSystem.toggleCrouch();
       if (e.code === 'KeyR' && !e.repeat) equipmentSystem.doReload();
+      if (e.code === 'KeyV' && !e.repeat) combatSystem.requestMelee?.();
       if (e.code === 'Digit1' && !e.repeat) equipmentSystem.switchWeapon(gearSystem.primaryWeapon);
       if (e.code === 'Digit2' && !e.repeat) equipmentSystem.switchWeapon(gearSystem.secondaryWeapon);
       if (e.code === 'Digit3' && !e.repeat) rewardsSystem.requestKillstreak(gearSystem.killstreakSelection[0]);

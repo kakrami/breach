@@ -1,18 +1,20 @@
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.45';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.45';
-import { syncFlash } from '../muzzle.js?v=4.14.45';
-import { recoil } from '../carry.js?v=4.14.45';
-import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.45';
-import { advanceDrive } from '../locomotion.js?v=4.14.45';
-import { poseOperator } from '../operator.js?v=4.14.45';
-import { gaitStep } from '../game-feel.js?v=4.14.45';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.45';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.45';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.45';
-import { actorScale } from '../actor-rules.js?v=4.14.45';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.45';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.45';
-import { traversalPose } from '../movement-model.js?v=4.14.45';
+import { meleePose } from '../melee-presentation.js?v=4.14.46';
+import { buildMeleeModel } from '../melee-model.js?v=4.14.46';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.46';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.46';
+import { syncFlash } from '../muzzle.js?v=4.14.46';
+import { recoil } from '../carry.js?v=4.14.46';
+import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.46';
+import { advanceDrive } from '../locomotion.js?v=4.14.46';
+import { poseOperator } from '../operator.js?v=4.14.46';
+import { gaitStep } from '../game-feel.js?v=4.14.46';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.46';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.46';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.46';
+import { actorScale } from '../actor-rules.js?v=4.14.46';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.46';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.46';
+import { traversalPose } from '../movement-model.js?v=4.14.46';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,
@@ -170,6 +172,40 @@ export function installAvatarsSystem({
     r.model.rotation.x = 0.1 * dp;
     r.model.position.y = 0.21 * dp;
     return dp;
+  }
+  function presentRemoteMelee(r,srv,dead,traversing,laddering) {
+    const m=r.meleePresentation;
+    if(r.meleeProp)r.meleeProp.visible=false;
+    if(!m || dead || traversing || laddering || r.zombie)return;
+    const age=srv-m.startedAt;
+    if(age<0)return;
+    const p=meleePose(m.kind,age);
+    if(!p.visible){r.meleePresentation=null;return;}
+    if(r.meleePropKind!==m.kind){
+      if(r.meleeProp){r.model.remove(r.meleeProp);effectsSystem.disposeObject3D(r.meleeProp);}
+      r.meleeProp=buildMeleeModel(graphicsSystem.THREE,m.kind);
+      r.meleePropKind=m.kind;r.model.add(r.meleeProp);
+    }
+    const prop=r.meleeProp;
+    // Hide the assembled held weapon, not its component meshes. The normal
+    // operator pose restores the assembled group when the swing ends.
+    if(r[r.weapon])r[r.weapon].visible=false;
+    prop.visible=true;
+    prop.scale.setScalar(m.kind==='sword'?.62:m.kind==='soccerBall'?.25:.44);
+    // The actor faces its local -Z; pose is applied after the regular rig pose.
+    const a=p.strike,w=p.weight;
+    if(m.kind==='soccerBall'){
+      prop.position.set(.05,1.20-.5*a,-.4-a*1.4);
+      prop.rotation.set(-a*6,0,0);
+      r.rig.legR.rotation.x=-a*1.9;r.rig.kneeR.rotation.x=-a*.3;
+      r.rig.armR.rotation.x=-.7*w;r.rig.armL.rotation.x=-1.0*w;
+    }else{
+      prop.position.set(.35-(m.kind==='sword'?a*.7:a*.22),1.2+a*.18,-.35-a*.45);
+      prop.rotation.set(p.rx,0,p.rz);
+      r.rig.armR.rotation.set(-.8-a*1.1, m.kind==='sword'?-a*1.1:0,.35-a*.3);
+      r.rig.elbowR.rotation.x=.35*(1-a);
+      r.rig.armL.rotation.x=-.7*w;
+    }
   }
   function updateRemoteVisuals(dt) {
     const now = performance.now(),
@@ -425,6 +461,7 @@ export function installAvatarsSystem({
       }
       if (r.bossView) updateBossPresentation(r, srv);
       updateOperatorPose(r, now);
+      presentRemoteMelee(r,remoteRenderAt,dead,traversing,laddering);
       if (r.godRing?.visible) {
         r.godRing.rotation.z += dt * 1.8;
         r.godRing.material.opacity = 0.66 + 0.24 * Math.sin(now * 0.004 + r.group.position.x);
@@ -552,6 +589,13 @@ export function installAvatarsSystem({
   }
   Object.assign(avatarsSystem, {
     applyDeathPose,
+    presentReplayMelee(r,actor,playAt) {
+      if(!r)return;
+      const saved=r.meleePresentation;
+      r.meleePresentation=actor?.meleePresentation;
+      try {presentRemoteMelee(r,playAt,!!actor?.dead,!!actor?.traversing,!!actor?.ladder);}
+      finally{r.meleePresentation=saved;}
+    },
     syncRemoteBodyVisual,
     updateOperatorPose,
     disposeRemoteTag,

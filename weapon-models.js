@@ -1,9 +1,10 @@
-import { createMuzzle } from './muzzle.js?v=4.14.45';
+import { createMuzzle } from './muzzle.js?v=4.14.46';
+import { styleVariantModel } from './weapon-variant-models.js?v=4.14.46';
 // Shared physical models. Coordinates, component replacements and action poses
 // are identical in the armory, first person, remote players and replay.
-import { installWeaponIronSights } from './iron-sights.js?v=4.14.45';
-import { WEAPON_SPECS, WEAPON_VARIANTS, weaponFamily } from './game-config.js?v=4.14.45';
-import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.14.45';
+import { installWeaponIronSights } from './iron-sights.js?v=4.14.46';
+import { WEAPON_SPECS, WEAPON_VARIANTS, weaponFamily } from './game-config.js?v=4.14.46';
+import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.14.46';
 
 const smooth = (p, a, b) => {
   const t = Math.max(0, Math.min(1, (p - a) / (b - a)));
@@ -17,35 +18,8 @@ export function createWeaponModel(T, id) {
     const v = createWeaponModel(T, variant.family);
     v.id = id;
     v.group.name = id;
-    // Independent fictional presentation kit; the inherited rig preserves
-    // the working action, hand anchors, sight alignment and muzzle pose.
-    const shell = new T.MeshStandardMaterial({ color: variant.palette, roughness: 0.65, metalness: 0.22 });
-    shell.userData.preservePreviewTone = true;
-    const accent = new T.MeshStandardMaterial({ color: variant.stripe, roughness: 0.59, metalness: 0.15 });
-    accent.userData.preservePreviewTone = true;
-    let panel = null;
-    v.group.traverse((node) => {
-      if (node.isMesh && /receiver|handguard|fore-end-shell|stock-body|slide|frame|stock-shell/.test(node.name)) {
-        node.material = shell;
-        if (!panel && /receiver|slide|frame/.test(node.name)) panel = node;
-      }
-    });
-    if (panel) {
-      panel.updateMatrixWorld(true);
-      const bounds = new T.Box3().setFromObject(panel);
-      const center = bounds.getCenter(new T.Vector3()), size = bounds.getSize(new T.Vector3());
-      const count = Object.keys(WEAPON_VARIANTS).indexOf(id) % 3 + 1;
-      for (const sign of [-1, 1]) {
-        for (let i = 0; i < count; i++) {
-          const badge = new T.Mesh(new T.BoxGeometry(0.004, Math.min(0.035, size.y * 0.30), 0.026), accent);
-          badge.name = 'fictional-edition-badge';
-          badge.position.copy(center);
-          badge.position.x = sign > 0 ? bounds.max.x + 0.003 : bounds.min.x - 0.003;
-          badge.position.z += (i - (count - 1) * 0.5) * 0.034;
-          v.group.add(badge);
-        }
-      }
-    }
+    // Independent authored silhouette; the family supplies action and pose only.
+    styleVariantModel(T,v,variant,id);
     return v;
   }
   if (id === 'battleRifle') {

@@ -1,6 +1,6 @@
-import { fitButtons } from '../touch-layout.js?v=4.14.45';
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.45';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.45';
+import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.46';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.46';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.46';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -420,6 +420,7 @@ export function installHudSystem({
         y: modeY,
         r: modeR,
       },
+      melee: { x: swapX, y: swapY-swapR-22-8, r:22 },
       steady: {
         x: modeX,
         y: modeY,
@@ -432,6 +433,7 @@ export function installHudSystem({
         h: 34,
       },
     };
+    if(identitySystem.isTouch)layout.melee=findMeleePosition(layout,layout.melee)||layout.melee;
     if (preview || !identitySystem.isTouch) return layout;
     return fitButtons(layout, settingsSystem.playerSettings?.hudButtons || {}) || layout;
   }

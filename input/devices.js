@@ -1,8 +1,9 @@
-import { weaponFamily } from '../game-config.js?v=4.14.45';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.45';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.45';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.45';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.45';
+import { weaponFamily } from '../game-config.js?v=4.14.46';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.46';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.46';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.46';
+import { createMeleeClick } from '../melee-presentation.js?v=4.14.46';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.46';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -46,7 +47,7 @@ export function installDevicesSystem({
   function mouseCaptureRequired() {
     return !xboxBrowser && !consoleControllerOwned() && devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE;
   }
-  const menuTap=createMenuTapInput();
+  const menuTap=createMenuTapInput(), meleeClick=createMeleeClick();
   const reloadButtonAction = createReloadButtonAction();
   devicesSystem.touchRoles = new Map();
   devicesSystem.mouseFireDown = false;
@@ -136,6 +137,7 @@ export function installDevicesSystem({
     movementSystem.keys.clear();
     if (rewardsSystem.killstreakTargeting) rewardsSystem.closeKillstreakTargeting();
     devicesSystem.gamepadInput.reset();
+    meleeClick.reset();
     widgetsSystem.uiGestures.cancel();
     for (const key of [...loadoutSystem.loadoutPreviewAdsKeys])
       loadoutSystem.setLoadoutAdsPreview(key, false);
@@ -190,6 +192,7 @@ export function installDevicesSystem({
         setActiveInputMode(devicesSystem.INPUT_MODE.CONTROLLER, {quiet:true});
     }
     if (!enabled) {
+      meleeClick.reset();
       menuTap.reset();
       clearControllerGameplayInput();
       return;
@@ -199,6 +202,7 @@ export function installDevicesSystem({
       : '';
     if (devicesSystem.gamepadFrame.connected && key !== lastGamepadKey) {
       lastGamepadKey = key;
+      meleeClick.reset();
       menuTap.reset();
       controllerNavigationSystem.clearControllerUiFocus();
       controllerNavigationSystem.resetControllerUiAxis();
@@ -246,13 +250,14 @@ export function installDevicesSystem({
       setActiveInputMode(devicesSystem.INPUT_MODE.CONTROLLER, {
         quiet: true,
       });
-    if (!controllerInputActive()) {menuTap.reset();return;}
+    if (!controllerInputActive()) {menuTap.reset();meleeClick.reset();return;}
     const frame=devicesSystem.gamepadFrame,
       menuPressed=menuTap.read(frame,performance.now(),context),
       pressed=frame.pressed.map((v,i)=>i===GAMEPAD_BUTTON.MENU?menuPressed:v),
       released = devicesSystem.gamepadFrame.released,
       buttons = devicesSystem.gamepadFrame.buttons;
     if (replaysSystem.replayPresentation?.()) {
+      meleeClick.reset();
       clearControllerGameplayInput();
       controllerNavigationSystem.clearControllerUiFocus();
       if (pressed[GAMEPAD_BUTTON.X] && replaysSystem.replayPresentation?.()?.canSkip)
@@ -260,6 +265,7 @@ export function installDevicesSystem({
       return;
     }
     if (lifecycleSystem.shell.inBuilder) {
+      meleeClick.reset();
       controllerNavigationSystem.clearControllerUiFocus();
       if (lifecycleSystem.playerMovementActive()) {
         controllerSystem.applyControllerAim(dt);
@@ -273,6 +279,7 @@ export function installDevicesSystem({
       return;
     }
     if (chatSystem.chatOpen || chatSystem.gameTextEditorTarget) {
+      meleeClick.reset();
       clearControllerGameplayInput();
       controllerNavigationSystem.handleControllerUiNavigation(pressed);
       if (chatSystem.chatOpen && Math.abs(devicesSystem.gamepadFrame.lookY) > 0.18)
@@ -280,6 +287,7 @@ export function installDevicesSystem({
       return;
     }
     if (lifecycleSystem.shell.inMatch && controllerPausePressed({...frame,pressed})) {
+      meleeClick.reset();
       combatSystem.clearFireInput();
       equipmentSystem.cancelEquipmentAction();
       if (lifecycleSystem.shell.panel === SHELL_PANEL.SETTINGS) {
@@ -305,8 +313,9 @@ export function installDevicesSystem({
       navigationSystem.openPause();
       return;
     }
-    if (overlaysSystem.matchCanvasHandleController(pressed, dt)) return;
+    if (overlaysSystem.matchCanvasHandleController(pressed, dt)) {meleeClick.reset();return;}
     if (!lifecycleSystem.shell.canPlay) {
+      meleeClick.reset();
       reloadButtonAction.reset();
       devicesSystem.gamepadFireDown = false;
       combatSystem.endRecoilBurst();
@@ -324,6 +333,7 @@ export function installDevicesSystem({
       if (activeKey.startsWith('match-') || activeKey.startsWith('lobby-'))
         loadoutSystem.setLoadoutAdsPreview(activeKey, false);
     if (infectionSystem.infectionBuying()) {
+      meleeClick.reset();
       clearControllerGameplayInput();
       traversalSystem.traversalConsumedIntentSeq = traversalSystem.traversalIntentSeq;
       traversalSystem.traversalIntentUntil = 0;
@@ -357,12 +367,14 @@ export function installDevicesSystem({
       return;
     }
     if (!matchAllowsMovement(matchSystem.matchState)) {
+      meleeClick.reset();
       clearControllerGameplayInput();
       controllerNavigationSystem.clearControllerUiFocus();
       return;
     }
     controllerNavigationSystem.clearControllerUiFocus();
     if (rewardsSystem.killstreakTargeting) {
+      meleeClick.reset();
       clearControllerGameplayInput();
       rewardsSystem.updateControllerKillstreakTarget(dt, pressed);
       return;
@@ -370,6 +382,7 @@ export function installDevicesSystem({
     // Scoreboard is a read-only hold overlay. While the scoreboard is held, consume the
     // controller so D-pad shortcuts cannot accidentally deploy streaks or open chat.
     if (scoresSystem.scoreboardOpen) {
+      meleeClick.reset();
       clearControllerGameplayInput();
       if (pressed[GAMEPAD_BUTTON.B]) {
         controllerNavigationSystem.controllerScoreboardHeld = false;
@@ -407,6 +420,8 @@ export function installDevicesSystem({
     // Use this poll's stick position for the trigger edge and sustained fire alike.
     if (playerSystem.hp > 0) controllerSystem.applyControllerAim(dt);
     else controllerSystem.resetControllerAimMotion();
+    if(playerSystem.hp>0 && meleeClick.read(frame,performance.now(),context))combatSystem.requestMelee?.();
+    else if(playerSystem.hp<=0)meleeClick.reset();
     if (!infectionSystem.localInfected && playerSystem.currentWeapon === 'akimbo1887') {
       if (controllerOwnsAim) {
         controllerOwnsAim = false;

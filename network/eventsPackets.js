@@ -1,6 +1,7 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.45';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.46';
 export function createEventsPackets({
   mapsSystem,
+  identitySystem,
   replaysSystem,
   rulesSystem,
   gearSystem,
@@ -20,6 +21,17 @@ export function createEventsPackets({
 }) {
   return {
     shot: (m) => effectsSystem.handleShot(m),
+    meleeAck: (m) => combatSystem.applyMeleeAck(m),
+    meleeAttack(m) {
+      replaysSystem.recordReplayEvent({type:'melee',actorId:m.id,kind:m.kind,at:m.at});
+      if(identitySystem.samePlayerId(m.id,identitySystem.clientId)) combatSystem.acceptLocalMelee(m);
+      else {
+        const r=actorsSystem.remotes.get(m.id);
+        if(!r)return;
+        r.meleePresentation={kind:m.kind,startedAt:Number(m.at)||matchSystem.serverNow()};
+        if(!replaysSystem.replayPlayback) soundSystem.playSpatialCue('infectionClaw',r.group.position.x,r.group.position.y+1,r.group.position.z,14,.42);
+      }
+    },
     projectileState: (m) => effectsSystem.updateLauncherProjectileState(m),
     mapDetail(m) {
       if(m.session!==matchSystem.matchState?.sessionId)return;

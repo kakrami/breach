@@ -1,4 +1,4 @@
-import { armoryStatRows } from '../armory-stats.js?v=4.14.45';
+import { armoryStatRows } from '../armory-stats.js?v=4.14.46';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
@@ -12,21 +12,22 @@ import {
   attachmentAccuracyModsForWeapon,
   attachmentAdsMoveAddForWeapon,
   resolveWeaponSpec,
-  EQUIPMENT_SPECS,
+  EQUIPMENT_SPECS, MELEE_SPECS,
   TACTICAL_EQUIPMENT,
   LETHAL_EQUIPMENT,
   normalizeTactical,
   normalizeLethal,
+  normalizeMelee,
   normalizeLoadoutClassId,
   normalizeLoadoutClassName,
   normalizeLoadoutDefinition,
   normalizeLoadoutClasses,
   loadoutClassById,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.45';
-import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.45';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.45';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.45';
+} from '../game-config.js?v=4.14.46';
+import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.46';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.46';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.46';
 export function installLoadoutSystem({
   replaysSystem,
   widgetsSystem,
@@ -182,6 +183,7 @@ export function installLoadoutSystem({
       push({text:'REDUCED DAMAGE AFTER COVER',good:false});
     }
     push(modifierTag('DAMAGE', mods.damage));
+    if(Number.isFinite(Number(mods.cooldownMs)) && Number(mods.cooldownMs)>0)push(modifierTag('FIRE RATE',1/Number(mods.cooldownMs)));
     push(modifierTag('VELOCITY', mods.bulletSpeed));
     push(modifierTag('RANGE', mods.falloffEnd));
     const recoilVals = [mods.recoilPitch, mods.recoilYaw].map(Number).filter(Number.isFinite);
@@ -280,7 +282,7 @@ export function installLoadoutSystem({
   }
   function attachmentDescriptionForWeapon(item, weapon) {
     if (!item) return '';
-    if (item.display) return item.description;
+    if (item.description) return item.description;
     return attachmentEffectTags(item, weapon)
       .map((tag) => tag.text)
       .join(' · ');
@@ -1004,7 +1006,7 @@ export function installLoadoutSystem({
         ),
       );
       const equipment = widgetsSystem.tree.createElement('small');
-      equipment.textContent = `${EQUIPMENT_SPECS[item.tactical]?.short || item.tactical} · ${EQUIPMENT_SPECS[item.lethal]?.short || item.lethal}`;
+      equipment.textContent = `${EQUIPMENT_SPECS[item.tactical]?.short || item.tactical} · ${EQUIPMENT_SPECS[item.lethal]?.short || item.lethal} · ${MELEE_SPECS[normalizeMelee(item.melee)].short}`;
       main.append(head, weapons, equipment);
       main.addEventListener('click', () => switchLoadoutClass(surface, item.id));
       const edit = widgetsSystem.tree.createElement('button');
@@ -1064,7 +1066,7 @@ export function installLoadoutSystem({
     controllerNavigationSystem.queueControllerUiFocus(`class-item:${surface}-primary`);
   }
   function combatItemName(kind) {
-    return EQUIPMENT_SPECS[kind]?.name || WEAPON_SPECS[kind]?.name || String(kind || '').toUpperCase();
+    return MELEE_SPECS[kind]?.name || EQUIPMENT_SPECS[kind]?.name || WEAPON_SPECS[kind]?.name || String(kind || '').toUpperCase();
   }
   function selectedLoadout() {
     return {
@@ -1077,6 +1079,7 @@ export function installLoadoutSystem({
       ),
       tactical: gearSystem.tacticalEquipment,
       lethal: gearSystem.lethalEquipment,
+      melee: normalizeMelee(lifecycleSystem.shell.inMatch ? gearSystem.activeMelee : gearSystem.loadoutClasses?.find(c=>c.id===gearSystem.activeClassId)?.melee),
     };
   }
   function applyAttachmentState(value = {}) {
@@ -1104,7 +1107,7 @@ export function installLoadoutSystem({
       JSON.stringify(x.primaryAttachments) === JSON.stringify(y.primaryAttachments) &&
       JSON.stringify(x.secondaryAttachments) === JSON.stringify(y.secondaryAttachments) &&
       x.tactical === y.tactical &&
-      x.lethal === y.lethal
+      x.lethal === y.lethal && x.melee === y.melee
     );
   }
   function syncMatchLoadoutEditor() {
