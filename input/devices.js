@@ -1,9 +1,9 @@
-import { weaponFamily } from '../game-config.js?v=4.14.54';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.54';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.54';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.54';
-import { createMeleeClick } from '../melee-presentation.js?v=4.14.54';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.54';
+import { weaponFamily } from '../game-config.js?v=4.14.55';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.55';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.55';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.55';
+import { createMeleeClick } from '../melee-presentation.js?v=4.14.55';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.55';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -184,6 +184,7 @@ export function installDevicesSystem({
       }
     }
     if (devicesSystem.gamepadFrame.connected) consoleMissingAt=null;
+    if (devicesSystem.gamepadFrame.console) settingsSystem?.activateConsoleGraphics?.();
     if (!mousePreferred && devicesSystem.gamepadFrame.connected && (xboxBrowser || consoleOwned || devicesSystem.gamepadFrame.console)) {
       const first = !consoleOwned || !previousConnected;
       consoleOwned = true;
@@ -539,6 +540,7 @@ export function installDevicesSystem({
     // Baseline once without consuming a user action. A first active pad
     // enters controller mode; its held confirm is still blocked until release.
     devicesSystem.gamepadFrame = devicesSystem.gamepadInput.poll();
+    if (devicesSystem.gamepadFrame.console) settingsSystem?.activateConsoleGraphics?.();
     const preference=preferencesSystem?.preferences?.getItem('breachControllerPreferred');
     mousePreferred=preference==='0' && !xboxBrowser;
     controllerPreferred=!mousePreferred && (preference==='1' || xboxBrowser || devicesSystem.gamepadFrame.meaningful);

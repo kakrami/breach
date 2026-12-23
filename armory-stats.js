@@ -1,4 +1,4 @@
-import {soccerStyle} from './soccer-rules.js?v=4.14.54';
+import {soccerStyle} from './soccer-rules.js?v=4.14.55';
 import {
   WEAPON_SPECS,
   ATTACHMENTS,
@@ -6,7 +6,7 @@ import {
   resolveWeaponAccuracy,
   weaponHasAttachment,
   weaponFamily,
-} from './game-config.js?v=4.14.54';
+} from './game-config.js?v=4.14.55';
 
 // Actual units come from the same resolved rules as firing/reloading. Display
 // scales are constants, never inferred from the hovered or equipped build.

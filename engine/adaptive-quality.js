@@ -6,8 +6,22 @@ export const AUTO_TIERS = Object.freeze([
   { name: 'Balanced', touch: 1.25, desktop: 1.5, shadows: false, decoration: true },
   { name: 'Detail', touch: 1.5, desktop: 2, shadows: true, decoration: true },
 ].map(Object.freeze));
-export function createAdaptiveQuality(touch) {
-  const initial = touch ? 2 : 3, max = initial;
+export function isPerformanceConsole(environment = globalThis) {
+  const n = environment.navigator || {};
+  return /\b(?:Xbox|Tesla)\b/i.test(String(n.userAgent || ''));
+}
+export function renderRatio(ratio, width, height, maxPixels = Infinity) {
+  return Math.min(ratio, Math.sqrt(maxPixels / Math.max(1, width * height)));
+}
+export const CONSOLE_TIERS = Object.freeze([
+  { name: 'Minimum', touch: .5, desktop: .5, pixels: 640 * 360, shadows: false, decoration: false },
+  { name: 'Performance', touch: .7, desktop: .7, pixels: 960 * 540, shadows: false, decoration: false },
+  { name: 'Balanced', touch: 1, desktop: 1, pixels: 1280 * 720, shadows: false, decoration: false },
+  { name: 'Detail', touch: 1, desktop: 1, pixels: 1600 * 900, shadows: false, decoration: true },
+].map(Object.freeze));
+export function createAdaptiveQuality(touch, consoleBrowser = false) {
+  const initial = consoleBrowser || touch ? 2 : 3, max = consoleBrowser ? 3 : initial;
+  const profiles = consoleBrowser ? CONSOLE_TIERS : AUTO_TIERS;
   let tier = initial, elapsed = 0, frames = 0, slow = 0, fast = 0, cooldown = 0, primed = false;
   function clearWindow() { elapsed = frames = 0; }
   function pause() { clearWindow(); slow = fast = 0; primed = false; }
@@ -25,17 +39,17 @@ export function createAdaptiveQuality(touch) {
     if (elapsed < 2) return false;
     const fps = frames / elapsed;
     clearWindow();
-    slow = fps < 42 ? slow + 1 : 0;
+    slow = fps < (consoleBrowser ? 52 : 48) ? slow + 1 : 0;
     fast = fps > 55 ? fast + 1 : 0;
-    const next = slow >= 2 ? Math.max(0, tier - 1) : fast >= 6 ? Math.min(max, tier + 1) : tier;
+    const next = slow >= (consoleBrowser ? 1 : 2) ? Math.max(0, tier - 1) : fast >= 6 ? Math.min(max, tier + 1) : tier;
     if (next === tier) return false;
+    cooldown = consoleBrowser && next < tier ? 2 : 4;
     tier = next;
-    cooldown = 4;
     slow = fast = 0;
     primed = false;
     return true;
   }
-  return { sample, pause, reset, get tier() { return tier; }, get profile() { return AUTO_TIERS[tier]; } };
+  return { sample, pause, reset, get tier() { return tier; }, get profile() { return profiles[tier]; } };
 }
 
 // Baseline is fixed across adaptive tiers: combat FX and actor visibility do not

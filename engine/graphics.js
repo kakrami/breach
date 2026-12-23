@@ -1,4 +1,4 @@
-import { createAdaptiveQuality, baseGameplayQuality } from './adaptive-quality.js?v=4.14.54';
+import { createAdaptiveQuality, baseGameplayQuality, renderRatio } from './adaptive-quality.js?v=4.14.55';
 export function installGraphicsSystem({
   graphicsSystem,
   identitySystem,
@@ -73,7 +73,7 @@ export function installGraphicsSystem({
   graphicsSystem.fpEquipmentProp = undefined;
   graphicsSystem.fpRigScratch = undefined;
   graphicsSystem.graphicsContextAvailable = true;
-  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=4.14.54';
+  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=4.14.55';
   graphicsSystem.engineReady = false;
   engineLoadPromise = null;
   graphicsSystem.engineInitialized = false;
@@ -127,14 +127,19 @@ export function installGraphicsSystem({
       .catch(() => {});
     return true;
   }
-  let adaptive, previousQuality;
+  let adaptive, previousQuality, previousPlatform;
   function autoQuality() {
-    return adaptive ||= createAdaptiveQuality(identitySystem.isTouch);
+    const platform = identitySystem.performanceConsole ? 'console' : identitySystem.isTouch ? 'touch' : 'desktop';
+    if (platform !== previousPlatform) {
+      adaptive = createAdaptiveQuality(identitySystem.isTouch, !!identitySystem.performanceConsole);
+      previousPlatform = platform;
+    }
+    return adaptive;
   }
   function gameplayQuality() {
     // Auto never lowers actor detail or changes the visibility of gameplay FX.
     const quality = settingsSystem.playerSettings.graphics;
-    return baseGameplayQuality(quality, identitySystem.isTouch);
+    return baseGameplayQuality(quality, identitySystem.isTouch || identitySystem.performanceConsole);
   }
   function graphicsPresentation() {
     const quality = settingsSystem.playerSettings.graphics;
@@ -142,7 +147,8 @@ export function installGraphicsSystem({
       const p = autoQuality().profile;
       return {
         name: p.name,
-        ratio: Math.min(devicePixelRatio || 1, identitySystem.isTouch ? p.touch : p.desktop),
+        ratio: renderRatio(Math.min(devicePixelRatio || 1, identitySystem.isTouch ? p.touch : p.desktop),
+          hudSystem.viewW || globalThis.innerWidth || 1, hudSystem.viewH || globalThis.innerHeight || 1, p.pixels),
         shadows: p.shadows && !identitySystem.isTouch,
         decoration: p.decoration,
       };
@@ -152,7 +158,9 @@ export function installGraphicsSystem({
       ? (identitySystem.isTouch ? 1.25 : 1.5) : (identitySystem.isTouch ? 1.5 : 2);
     return {
       name: high ? 'Detail' : quality === 'low' ? 'Performance' : 'Balanced',
-      ratio: Math.min(devicePixelRatio || 1, cap),
+      ratio: renderRatio(Math.min(devicePixelRatio || 1, cap), hudSystem.viewW || globalThis.innerWidth || 1,
+        hudSystem.viewH || globalThis.innerHeight || 1,
+        identitySystem.performanceConsole ? (high ? 2560 * 1440 : quality === 'medium' ? 1920 * 1080 : 1280 * 720) : Infinity),
       shadows: high && !identitySystem.isTouch,
       decoration: quality !== 'low',
     };
@@ -164,7 +172,7 @@ export function installGraphicsSystem({
       autoQuality().reset();
       previousQuality = quality;
     }
-    if (benchmarkSystem.benchmark.active?.meta &&
+    if (benchmarkSystem.benchmark?.active?.meta &&
         benchmarkSystem.benchmark.active.meta.graphics !== quality)
       benchmarkSystem.benchmark.finish('graphics changed');
     if (!graphicsSystem.renderer) return;

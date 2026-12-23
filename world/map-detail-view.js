@@ -1,4 +1,4 @@
-import { mapDetails } from '../map-detail.js?v=4.14.54';
+import { mapDetails } from '../map-detail.js?v=4.14.55';
 
 const words={
  highlands:['GENERAL STORE','POST OFFICE','NORTH ROAD','LOCAL MARKET','REPAIR SHOP','KEEP CLEAR'],
@@ -46,6 +46,26 @@ function placed(T,group,geom,mat,def){
   const mesh=new T.Mesh(geom,mat);
   mesh.position.set(def.x,def.y,def.z);mesh.rotation.y=def.yaw||0;
   mesh.scale.set(def.w,def.h,def.d??1);group.add(mesh);return mesh;
+}
+// Bake box transforms into material batches. Each destructible keeps its own
+// visibility group, so break/reset and cover rendering remain independent.
+function batchBoxes(T, parent, roots, geometry) {
+  parent.updateMatrixWorld(true);
+  const inverse = new T.Matrix4().copy(parent.matrixWorld).invert();
+  const batches = new Map();
+  for (const root of roots) root.traverse(m => {
+    if (!m.isMesh || m.geometry !== geometry) return;
+    if (!batches.has(m.material)) batches.set(m.material, []);
+    batches.get(m.material).push(new T.Matrix4().multiplyMatrices(inverse, m.matrixWorld));
+  });
+  for (const root of roots) parent.remove(root);
+  for (const [material, matrices] of batches) {
+    const mesh = new T.InstancedMesh(geometry, material, matrices.length);
+    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    parent.add(mesh);
+  }
 }
 export function buildMapDetails(T,root,world,state={}) {
   const data=mapDetails(world),group=new T.Group();group.name='Map details';root.add(group);
@@ -96,8 +116,9 @@ export function buildMapDetails(T,root,world,state={}) {
         const tape=new T.Mesh(box,tapeMat);tape.position.x=x;tape.scale.set(d.w*.12,d.h*1.015,d.d*1.015);obj.add(tape);
       }
     }
-    group.add(obj);obj.visible=state[d.id]!==0;pieces.set(d.id,{obj,def:d});
+    group.add(obj);batchBoxes(T,obj,[...obj.children],box);obj.visible=state[d.id]!==0;pieces.set(d.id,{obj,def:d});
   }
+  const fixturesStart=group.children.length;
   const overheadMat=new T.MeshStandardMaterial({color:0xffedca,emissive:theme==='moon'?0xb0dbed:0xd1a878,emissiveIntensity:1.4,roughness:.45});
   for(const d of data.fixtures){
     if(d.kind==='ceilingLight'){placed(T,group,box,overheadMat,d);continue;}
@@ -115,6 +136,7 @@ export function buildMapDetails(T,root,world,state={}) {
       for(const x of [-.45,.45]){const screw=new T.Mesh(box,slatMat);screw.position.set(x,.0,.55);screw.scale.set(.06,.16,.12);back.add(screw);}
     }
   }
+  batchBoxes(T,group,group.children.slice(fixturesStart),box);
   function sync(next={},animate=false){
     for(const [id,{obj,def:d}] of pieces){
       const visible=next[id]!==0;

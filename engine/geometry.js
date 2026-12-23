@@ -1,5 +1,5 @@
-import { createContacts } from '../lighting.js?v=4.14.54';
-import { WEAPON_ORDER, weaponFamily } from '../game-config.js?v=4.14.54';
+import { createContacts } from '../lighting.js?v=4.14.55';
+import { WEAPON_ORDER, weaponFamily } from '../game-config.js?v=4.14.55';
 export function installGeometrySystem({
   widgetsSystem,
   graphicsSystem,
@@ -30,7 +30,7 @@ export function installGeometrySystem({
     graphicsSystem.camera.rotation.order = 'YXZ';
     graphicsSystem.renderer = new graphicsSystem.THREE.WebGLRenderer({
       canvas: widgetsSystem.canvas,
-      antialias: true,
+      antialias: !identitySystem.performanceConsole,
       powerPreference: 'high-performance',
     });
     graphicsSystem.renderer.setPixelRatio(1);

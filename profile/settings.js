@@ -1,6 +1,7 @@
-import { readButtons } from '../touch-layout.js?v=4.14.54';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.54';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.54';
+import { isPerformanceConsole } from '../engine/adaptive-quality.js?v=4.14.55';
+import { readButtons } from '../touch-layout.js?v=4.14.55';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.55';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.55';
 export function installSettingsSystem({
   preferencesSystem,
   graphicsSystem,
@@ -59,15 +60,16 @@ export function installSettingsSystem({
       sfxVolume: numeric('sfxVolume', 0, 1),
       musicVolume: numeric('musicVolume', 0, 1),
       graphics: ['auto', 'low', 'medium', 'high'].includes(saved.graphics)
-        ? saved.graphics
+        ? (identitySystem.performanceConsole && saved.graphics === 'high' && !saved.graphicsExplicit ? 'auto' : saved.graphics)
         : DEFAULT_PLAYER_SETTINGS.graphics,
       diagnostics: saved.diagnostics === 'on' ? 'on' : 'off',
     };
   }
+  let graphicsExplicit = false;
   function savePlayerSettings() {
     preferencesSystem.preferences.setItem(
       'breachPlayerSettings',
-      JSON.stringify(settingsSystem.playerSettings),
+      JSON.stringify({...settingsSystem.playerSettings, graphicsExplicit}),
     );
   }
   function normalizePlayerSettingsValue(value = {}) {
@@ -183,11 +185,12 @@ export function installSettingsSystem({
     savePlayerChoice(key, Number(el.value));
   }
   function savePlayerChoice(key, value) {
+    if (key === 'graphics') graphicsExplicit = true;
     const next = normalizePlayerSettingsValue({
       ...settingsSystem.playerSettings,
       [key]: value,
     });
-    if (playerSettingsEqual(next, settingsSystem.playerSettings)) return;
+    if (playerSettingsEqual(next, settingsSystem.playerSettings)) { if(key === 'graphics') savePlayerSettings(); return; }
     const graphics = next.graphics !== settingsSystem.playerSettings.graphics;
     settingsSystem.playerSettings = next;
     savePlayerSettings();
@@ -258,6 +261,8 @@ export function installSettingsSystem({
     settingsSystem.masterMuted = preferencesSystem.preferences.getItem('breachMuted') === '1';
   }
   function loadSettings() {
+    identitySystem.performanceConsole = isPerformanceConsole() || !!identitySystem.performanceConsole;
+    try { graphicsExplicit = !!JSON.parse(preferencesSystem.preferences.getItem('breachPlayerSettings') || '{}')?.graphicsExplicit; } catch {}
     DEFAULT_PLAYER_SETTINGS = Object.freeze({
       lookSensitivity: 1,
       adsSensitivity: 1,
@@ -276,13 +281,23 @@ export function installSettingsSystem({
       masterVolume: 0.85,
       sfxVolume: 0.9,
       musicVolume: 0.55,
-      graphics: identitySystem.isTouch ? 'auto' : 'high',
+      graphics: 'auto',
       diagnostics: 'off',
     });
     settingsSystem.playerDefaults = DEFAULT_PLAYER_SETTINGS;
     settingsSystem.playerSettings = loadPlayerSettings();
   }
+  function activateConsoleGraphics() {
+    if (identitySystem.performanceConsole) return;
+    identitySystem.performanceConsole = true;
+    if (!graphicsExplicit && settingsSystem.playerSettings.graphics === 'high') {
+      settingsSystem.playerSettings.graphics = 'auto';
+      savePlayerSettings();
+    }
+    if (graphicsSystem.renderer) graphicsSystem.applyGraphicsQuality();
+  }
   Object.assign(settingsSystem, {
+    activateConsoleGraphics,
     savePlayerSettings,
     normalizePlayerSettingsValue,
     setSettingsStatus,

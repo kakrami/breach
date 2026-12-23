@@ -1,6 +1,6 @@
-import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.54';
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.54';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.54';
+import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.55';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.55';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.55';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -38,7 +38,7 @@ export function installHudSystem({
     lastDraw = -Infinity;
   }
   function beginDraw(now, scoped, animating) {
-    const interval = devicesSystem.touchGameplayControlsVisible() ? 33 : 16;
+    const interval = devicesSystem.touchGameplayControlsVisible() || identitySystem.performanceConsole ? 33 : 16;
     if (!animating && scoped === lastScoped && now - lastDraw < interval) return false;
     lastDraw = now;
     lastScoped = scoped;
@@ -111,7 +111,7 @@ export function installHudSystem({
     if (!hudSystem.hudCanvas) return;
     const quality = graphicsSystem.gameplayQuality(),
       hudMax = quality === 'low' ? 1 : quality === 'medium' ? 1.25 : identitySystem.isTouch ? 1.4 : 1.75;
-    hudSystem.hudScale = Math.min(devicePixelRatio || 1, hudMax);
+    hudSystem.hudScale = Math.min(devicePixelRatio || 1, hudMax, identitySystem.performanceConsole ? Math.sqrt(1920 * 1080 / (hudSystem.viewW * hudSystem.viewH)) : Infinity);
     const width = Math.max(2, Math.round(hudSystem.viewW * hudSystem.hudScale)),
       height = Math.max(2, Math.round(hudSystem.viewH * hudSystem.hudScale));
     // Uploaded texture dimensions are immutable. Replace the GPU resource when

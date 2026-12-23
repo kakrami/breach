@@ -1,5 +1,5 @@
-import {soccerBallModel} from '../soccer-model.js?v=4.14.54';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.54';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.55';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.55';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
@@ -12,8 +12,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.54';
-import { dressLight } from '../lighting.js?v=4.14.54';
+} from '../game-config.js?v=4.14.55';
+import { dressLight } from '../lighting.js?v=4.14.55';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -291,9 +291,9 @@ export function installEffectsSystem({
       driftZ: (Math.random() - 0.5) * 0.12,
     });
     const cap =
-      baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'low'
+      baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch || identitySystem.performanceConsole) === 'low'
         ? 16
-        : baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'medium'
+        : baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch || identitySystem.performanceConsole) === 'medium'
           ? 24
           : 34;
     while (effectsSystem.rocketTrailPuffs.length > cap) {
@@ -516,7 +516,7 @@ export function installEffectsSystem({
       launcherUpScratch = new graphicsSystem.THREE.Vector3(0, 1, 0);
     }
     const trailInterval =
-      baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'low'
+      baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch || identitySystem.performanceConsole) === 'low'
         ? 72
         : baseGameplayQuality(settingsSystem.playerSettings.graphics, identitySystem.isTouch) === 'medium'
           ? 56
