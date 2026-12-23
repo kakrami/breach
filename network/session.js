@@ -1,4 +1,4 @@
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.47';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.48';
 export function installSessionSystem({
   rulesSystem,
   loadoutSystem,

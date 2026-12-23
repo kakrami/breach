@@ -24,8 +24,24 @@ export function buildMeleeModel(G, id) {
     const cuff=box(.43,.31,.38,dark,0,-.27,0);
     box(.35,.12,.389,accent,0,-.29,0);
     for(let i=0;i<3;i++)box(.075,.015,.02,white,-.12+i*.12,.1,.285);
+  }else if(id==='sword'){
+    // Recognizable long, gently curved samurai-style game silhouette.
+    const shape=new G.Shape();shape.moveTo(-.052,-.16);shape.lineTo(.052,-.16);
+    shape.bezierCurveTo(.073,.24,.10,.72,.205,1.04);
+    shape.quadraticCurveTo(.12,1.01,.104,.94);
+    shape.bezierCurveTo(.035,.68,-.03,.24,-.052,-.16);shape.closePath();
+    mesh(new G.ExtrudeGeometry(shape,{depth:.024,bevelEnabled:true,bevelSize:.005,bevelThickness:.005,bevelSegments:1,steps:1}),light,0,0,-.012);
+    const guard=mesh(new G.CylinderGeometry(.16,.16,.037,24),dark,0,-.17,0);guard.scale.z=.72;
+    box(.10,.38,.105,grip,0,-.38,0);
+    for(let i=0;i<7;i++){
+      for(const sign of [-1,1]){
+        const wrap=box(.12,.026,.012,dark,0,-.54+i*.048,sign*.056);wrap.rotation.z=(i%2?1:-1)*.68;
+      }
+    }
+    box(.118,.04,.12,dark,0,-.58,0);
+    box(.112,.055,.10,accent,0,-.21,0);
   }else{
-    const sword=id==='sword', h=sword?1.14:.54, w=sword?.12:.17, bottom=sword?-.55:-.35;
+    const h=.54, w=.17, bottom=-.35;
     // Exaggerated silhouette: stylized tapered blade with a curved tip.
     const shape=new G.Shape();shape.moveTo(-w,0);shape.lineTo(w,0);
     shape.quadraticCurveTo(w*1.2,h*.5,w*.42,h*.88);

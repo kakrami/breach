@@ -1,4 +1,4 @@
-import { normalizePlayerName } from '../player-name.js?v=4.14.47';
+import { normalizePlayerName } from '../player-name.js?v=4.14.48';
 import {
   normalizeTactical,
   normalizeLethal,
@@ -8,9 +8,9 @@ import {
   loadoutClassById,
   DEFAULT_KILLSTREAK_SELECTION,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.47';
-import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.47';
-import { detectInputPlatform } from '../app-lifecycle.js?v=4.14.47';
+} from '../game-config.js?v=4.14.48';
+import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.48';
+import { detectInputPlatform } from '../app-lifecycle.js?v=4.14.48';
 export function installIdentitySystem({
   widgetsSystem,
   preferencesSystem,

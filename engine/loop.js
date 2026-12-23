@@ -1,9 +1,10 @@
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.47';
-import { movementClock } from '../character-motion.js?v=4.14.47';
-import { advanceDrive } from '../locomotion.js?v=4.14.47';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.47';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.47';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.47';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.48';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.48';
+import { movementClock } from '../character-motion.js?v=4.14.48';
+import { advanceDrive } from '../locomotion.js?v=4.14.48';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.48';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.48';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.48';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -391,10 +392,12 @@ export function installLoopSystem({
       quakeX = quakeFade * (Math.sin(now * 0.047 + quakeSeed * 0.01) * 0.115 + Math.sin(now * 0.096) * 0.05),
       quakeY = quakeFade * (Math.sin(now * 0.064 + 1.4) * 0.082),
       quakeZ = quakeFade * (Math.cos(now * 0.043 + quakeSeed * 0.013) * 0.115);
+    const launched=playerSystem.hp<=0 && playerSystem.soccerLaunch
+      ? advanceSoccerLaunch(playerSystem.soccerLaunch,dt,mapsSystem.activeWorldCollision) : null;
     graphicsSystem.camera.position.set(
-      movementSystem.position.x + cameraCorrectionX + quakeX,
-      cameraY + quakeY,
-      movementSystem.position.z + cameraCorrectionZ + quakeZ,
+      launched ? launched.x : movementSystem.position.x + cameraCorrectionX + quakeX,
+      launched ? launched.y+.65 : cameraY + quakeY,
+      launched ? launched.z : movementSystem.position.z + cameraCorrectionZ + quakeZ,
     );
     const liveYaw = movementSystem.effectiveAimYaw(),
       deathYaw = Number.isFinite(opticsSystem.deathViewTargetYaw)

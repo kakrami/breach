@@ -158,9 +158,12 @@ function radial(x, y, dz, curve) {
   const scale = Math.pow(Math.min(1, (length - dz) / (1 - dz)), curve) / length;
   return { x: x * scale, y: y * scale };
 }
-function consolePlatform(p, navigator = globalThis.navigator) {
-  return /\b(?:Xbox|Tesla)\b/i.test(String(navigator?.userAgent || '')) ||
+function teslaPlatform(p, navigator = globalThis.navigator) {
+  return /\bTesla\b/i.test(String(navigator?.userAgent || '')) ||
     /tesla virtual gamepad/i.test(String(p?.id || '')) || teslaLabelLayout.test(String(p?.id || ''));
+}
+function consolePlatform(p, navigator = globalThis.navigator) {
+  return /\bXbox\b/i.test(String(navigator?.userAgent || '')) || teslaPlatform(p,navigator);
 }
 const keyButton = Object.freeze({
   Enter:0, Space:0, ' ':0, Escape:1, BrowserBack:1, GoBack:1,
@@ -294,6 +297,10 @@ export function createGamepadInput({
     axisBlocked = [false, false],
     needsBaseline = true,
     destroyed = false;
+  // Some Tesla browser bridges expose the virtual controller only during
+  // active input. Retain its identity between neutral samples; never retain
+  // held buttons or stick values. Explicit disconnect still clears it.
+  let teslaIdlePad = null;
   let activity = new Map(),
     lastButtons = zero(),
     lastAxes = [0, 0, 0, 0];
@@ -309,6 +316,7 @@ export function createGamepadInput({
     }
   };
   const disconnected = (event) => {
+    if (event.gamepad?.index === teslaIdlePad?.index) teslaIdlePad = null;
     if (event.gamepad?.index === selected) {
       selected = -1;
       key = '';
@@ -330,8 +338,17 @@ export function createGamepadInput({
     const next = available.find((p) => p.index !== selected && active(p) && !activity.get(p.index));
     activity = new Map(available.map((p) => [p.index, active(p)]));
     const pad = next || current || available[0];
-    selected = pad?.index ?? -1;
-    return pad;
+    if (pad) {
+      selected = pad.index;
+      teslaIdlePad = teslaPlatform(pad) ? {index:pad.index,id:pad.id,mapping:pad.mapping,connected:true,buttons:Array(pad.buttons.length).fill(0),axes:Array(pad.axes.length).fill(0),virtualIdle:true} : null;
+      return pad;
+    }
+    // A blocked API, or an explicitly present disconnected/unsupported pad,
+    // is not an idle sample. Only an empty successful sample is compatible.
+    if (teslaIdlePad && lastSample.apiAvailable && !lastSample.error && !lastSample.pads.length) return teslaIdlePad;
+    teslaIdlePad = null;
+    selected = -1;
+    return undefined;
   }
   function reset() {
     needsBaseline = true;
@@ -388,6 +405,7 @@ export function createGamepadInput({
         index: pad.index,
         id: String(pad.id),
         mapping: normalizedMapping(pad),
+        virtualIdle: !!pad.virtualIdle,
         meaningful,
       });
     }
@@ -403,6 +421,7 @@ export function createGamepadInput({
       index: pad.index,
       id: String(pad.id),
       mapping: normalizedMapping(pad),
+      virtualIdle: !!pad.virtualIdle,
       moveX: move.x,
       moveY: move.y,
       lookX: look.x,
@@ -420,6 +439,8 @@ export function createGamepadInput({
     });
   }
   function status() {
+    if(teslaIdlePad && lastSample.apiAvailable && !lastSample.error && !lastSample.pads.length)
+      return {state:'connected',label:'Controller ready',detail:'Tesla controller waiting for input.',mapping:normalizedMapping(teslaIdlePad),buttons:teslaIdlePad.buttons.length,axes:teslaIdlePad.axes.length};
     return controllerConnectionSummary(lastSample,selected);
   }
   function nativeDuplicate(event,frame) {
@@ -446,6 +467,7 @@ export function createGamepadInput({
     destroyed = true;
     reset();
     activity.clear();
+    teslaIdlePad = null;
     globalThis.removeEventListener?.('gamepadconnected', connected);
     globalThis.removeEventListener?.('gamepaddisconnected', disconnected);
   }

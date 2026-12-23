@@ -1,5 +1,5 @@
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.47';
-import { recoil } from '../carry.js?v=4.14.47';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.48';
+import { recoil } from '../carry.js?v=4.14.48';
 import {
   resolveWeaponRules,
   weaponFamily,
@@ -13,14 +13,14 @@ import {
   MELEE_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.47';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.47';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.47';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.47';
-import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.47';
-import { actorScale } from '../actor-rules.js?v=4.14.47';
-import { normalizeTeam } from '../team-model.js?v=4.14.47';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.47';
+} from '../game-config.js?v=4.14.48';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.48';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.48';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.48';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.48';
+import { actorScale } from '../actor-rules.js?v=4.14.48';
+import { normalizeTeam } from '../team-model.js?v=4.14.48';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.48';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {
@@ -204,9 +204,9 @@ export function installReplaysSystem({
       crouchBlend: movementSystem.crouchBlend,
       slideBlend: movementSystem.slideViewBlend,
       sprintBlend: movementSystem.sprintViewBlend,
-      x: Number(movementSystem.position.x) || 0,
-      y: Number(movementSystem.position.y) || 0,
-      z: Number(movementSystem.position.z) || 0,
+      x: Number(playerSystem.soccerLaunch?.x ?? movementSystem.position.x) || 0,
+      y: Number(playerSystem.soccerLaunch?.y ?? movementSystem.position.y) || 0,
+      z: Number(playerSystem.soccerLaunch?.z ?? movementSystem.position.z) || 0,
       yaw: Number(playerSystem.yaw) || 0,
       pitch: Number(playerSystem.pitch) || 0,
       hp: playerSystem.hp,
@@ -237,7 +237,7 @@ export function installReplaysSystem({
       name: String(r.name || 'Player'),
       team: normalizeTeam(r.team),
       bot: !!r.bot,
-      serverPose: r.snapshots?.at(-1),
+      serverPose: r.soccerLaunch && r.hp<=0 ? null : r.snapshots?.at(-1),
       zombie: !!r.zombie,
       drive: recordDrive(r.drive),
       phase: r.animPhase,

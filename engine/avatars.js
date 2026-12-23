@@ -1,20 +1,21 @@
-import { meleePose } from '../melee-presentation.js?v=4.14.47';
-import { buildMeleeModel } from '../melee-model.js?v=4.14.47';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.47';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.47';
-import { syncFlash } from '../muzzle.js?v=4.14.47';
-import { recoil } from '../carry.js?v=4.14.47';
-import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.47';
-import { advanceDrive } from '../locomotion.js?v=4.14.47';
-import { poseOperator } from '../operator.js?v=4.14.47';
-import { gaitStep } from '../game-feel.js?v=4.14.47';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.47';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.47';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.47';
-import { actorScale } from '../actor-rules.js?v=4.14.47';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.47';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.47';
-import { traversalPose } from '../movement-model.js?v=4.14.47';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.48';
+import { meleePose } from '../melee-presentation.js?v=4.14.48';
+import { buildMeleeModel } from '../melee-model.js?v=4.14.48';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.48';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.48';
+import { syncFlash } from '../muzzle.js?v=4.14.48';
+import { recoil } from '../carry.js?v=4.14.48';
+import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.48';
+import { advanceDrive } from '../locomotion.js?v=4.14.48';
+import { poseOperator } from '../operator.js?v=4.14.48';
+import { gaitStep } from '../game-feel.js?v=4.14.48';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.48';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.48';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.48';
+import { actorScale } from '../actor-rules.js?v=4.14.48';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.48';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.48';
+import { traversalPose } from '../movement-model.js?v=4.14.48';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,
@@ -244,7 +245,15 @@ export function installAvatarsSystem({
       // A confirmed capture has no ground corpse. A new living snapshot
       // resets visibility; unrelated deaths retain their normal pose.
       r.group.visible = !(dead && r.ufoDeath);
+      if(dead && r.soccerLaunch){
+        const p=advanceSoccerLaunch(r.soccerLaunch,dt,mapsSystem.activeWorldCollision);
+        r.group.position.set(p.x,p.y,p.z);
+      }
       applyDeathPose(r, dead && !r.ufoDeath, dt);
+      if(dead && r.soccerLaunch && !r.soccerLaunch.settled){
+        r.model.rotation.x=-Math.min(1.2,r.soccerLaunch.age*2.7);
+        r.model.rotation.z=.25+Math.sin(r.soccerLaunch.age*4)*.3;
+      }
       updateRemoteNameTagPresentation(r);
       if (!dead) {
         r.crouchBlend = playerSystem.expFollow(r.crouchBlend || 0, r.crouched ? 1 : 0, 13, dt);

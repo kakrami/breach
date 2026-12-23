@@ -1,4 +1,5 @@
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.47';
+import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.48';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.48';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -9,16 +10,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.47';
-import { teamLabel } from '../team-model.js?v=4.14.47';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.47';
+} from '../game-config.js?v=4.14.48';
+import { teamLabel } from '../team-model.js?v=4.14.48';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.48';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.47';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.47';
+} from '../gameplay-phase.js?v=4.14.48';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.48';
 // The timed selector must never leave a mouse user stranded on the pause menu.
 export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
   if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
@@ -311,6 +312,7 @@ export function installMatchSystem({
     playerSystem.lastShotVisualAt = 0;
     combatSystem.battleRifleCycleStartedAt = 0;
     playerSystem.wastedUntil = 0;
+    playerSystem.soccerLaunch = null;
     rewardsSystem.ufoLocalDeath = false;
     opticsSystem.lastWastedBy = '';
     opticsSystem.lastWastedWeapon = '';
@@ -438,6 +440,7 @@ export function installMatchSystem({
       targetRemote.hp = m.hp;
       if (m.wasted) {
         targetRemote.ufoDeath = m.weapon === 'ufo';
+        if(m.weapon==='soccerBall') targetRemote.soccerLaunch=createSoccerLaunch(targetRemote.group.position,m.knockback);
         targetRemote.group.visible = !targetRemote.ufoDeath;
         targetRemote.traversal = null;
         targetRemote.ladder = null;
@@ -476,6 +479,7 @@ export function installMatchSystem({
       playerSystem.syncLocalStatus();
       if (m.wasted) {
         rewardsSystem.ufoLocalDeath = m.weapon === 'ufo';
+        playerSystem.soccerLaunch=m.weapon==='soccerBall'?createSoccerLaunch(movementSystem.position,m.knockback):null;
         rewardsSystem.killstreakControlUntil = 0;
         enterLocalDeath(m);
       }
@@ -558,6 +562,7 @@ export function installMatchSystem({
     if (!player?.id) return;
     const selfRespawn = player.id === identitySystem.clientId;
     if (selfRespawn) {
+      if(Number(player.hp)>0)playerSystem.soccerLaunch=null;
       rewardsSystem.ufoLocalDeath = Number(player.hp) <= 0 && !!player.ufoDeath;
       rewardsSystem.ufoLocalLift = 0;
       rewardsSystem.killstreakControlUntil = 0;
