@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.36';
+} from '../game-config.js?v=4.14.37';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.36';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.36';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.36';
+} from '../team-model.js?v=4.14.37';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.37';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.37';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -245,6 +245,8 @@ export function installLobbySystem({
         0,
         Math.min(MAX_MATCH_BOTS, Math.floor(Number(draft.ffaBots) || 0) + Math.sign(delta)),
       );
+    if (spec.teamBased && draft.mode!=='infection') draft.ffaBots=draft.blueBots+draft.redBots;
+    else {draft.blueBots=Math.ceil(draft.ffaBots/2);draft.redBots=Math.floor(draft.ffaBots/2);}
     lobbySystem.lobbyMatchDraft = draft;
     lobbySystem.lobbyMatchDirty = !sameLobbyMatchDraft(
       lobbySystem.lobbyMatchDraft,
@@ -410,8 +412,8 @@ export function installLobbySystem({
           '',
           'lobby-team-players',
           {},
-          list.length
-            ? sorted(list).map(playerRow)
+          list.some(p=>!p.bot)
+            ? sorted(list.filter(p=>!p.bot)).map(playerRow)
             : [widgetsSystem.uiNode('div', 'Open slot', 'lobby-empty-team')],
         ),
       ]);
@@ -985,6 +987,20 @@ export function installLobbySystem({
     renderLobbyRoster(lobbyDisplayMode());
     setLobbyActionState();
   }
+  function setLobbyRuleDraft(key,value) {
+    if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
+    refreshLobbyDraftOwnership();
+    const draft=lobbySystem.lobbyMatchDraft, spec=gameModeSpec(draft.mode),
+      limited=spec.scoreType==='team'||spec.scoreType==='player';
+    if(key==='difficulty' && ['easy','normal','hard','elite'].includes(value)) {}
+    else if(key==='minimap' && draft.mode!=='infection' && ['standard','all','directional'].includes(value)) {}
+    else if(key==='scoreLimit' && limited) value=Math.max(5,Math.min(100,Math.round(Number(value)||spec.scoreLimit)));
+    else if(key==='timeLimit' && limited) value=Math.max(2,Math.min(30,Math.round(Number(value)||spec.timeLimitMs/60000)));
+    else return;
+    lobbySystem.lobbyMatchDraft={...draft,[key]:value};
+    lobbySystem.lobbyMatchDirty=!sameLobbyMatchDraft(lobbySystem.lobbyMatchDraft,committedLobbyMatchDraft());
+    syncLobby();
+  }
   function setLobbyModeDraft(mode, preset = null) {
     if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
     refreshLobbyDraftOwnership();
@@ -1005,8 +1021,15 @@ export function installLobbySystem({
       lobbySystem.lobbyMapDraft !== normalizeMapId(mapsSystem.currentMapId) ||
       (lobbySystem.lobbyMapDraft === 'custom-map' &&
         mapsSystem.customMapFingerprintValue !== mapsSystem.activeCustomMapFingerprint);
+    const previous=gameModeSpec(prior.mode), upcoming=gameModeSpec(next),
+      wasGrouped=previous.teamBased&&!previous.cooperative&&prior.mode!=='infection',
+      willGroup=upcoming.teamBased&&!upcoming.cooperative&&next!=='infection',
+      total=wasGrouped?prior.blueBots+prior.redBots:prior.ffaBots,
+      counts=wasGrouped&&!willGroup?{ffaBots:total}:!wasGrouped&&willGroup
+        ?{blueBots:Math.ceil(total/2),redBots:Math.floor(total/2)}:{};
     lobbySystem.lobbyMatchDraft = {
       ...prior,
+      ...counts,
       ...preset,
       mode: next,
       mod: next === 'moon' ? 'moon' : 'normal',
@@ -1017,9 +1040,6 @@ export function installLobbySystem({
     );
     infectionSystem.infectionStartProblem = '';
     syncLobby();
-  }
-  function applyBotPreset() {
-    setLobbyModeDraft('ffa', { ffaBots: 1, scoreLimit: 5, timeLimit: 2 });
   }
   function updateCustomMapLobbyUi() {
     const status = controlsSystem.$('lobbyCustomMapStatus');
@@ -1244,7 +1264,7 @@ export function installLobbySystem({
     showLobby,
     updateLobbyMatchDraftFromControls,
     setLobbyModeDraft,
-    applyBotPreset,
+    setLobbyRuleDraft,
     updateCustomMapLobbyUi,
     setLobbyMapDraft,
     setLobbyLoadoutDraft,

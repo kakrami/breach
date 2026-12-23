@@ -1,6 +1,6 @@
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.36';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.36';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.36';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.37';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.37';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.37';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,

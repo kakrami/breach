@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.36';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.36';
+import { weaponFamily } from '../game-config.js?v=4.14.37';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.37';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.36';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.36';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.36';
+} from '../game-config.js?v=4.14.37';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.37';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.37';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -325,21 +325,8 @@ export function installMenuSystem({
           });
       },
       mode: lobbySystem.setLobbyModeDraft,
-      botPreset: lobbySystem.applyBotPreset,
       map: lobbySystem.setLobbyMapDraft,
-      rule(key, value) {
-        if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
-        const controls = {
-          difficulty: widgetsSystem.lobbyBotDifficulty,
-          scoreLimit: widgetsSystem.lobbyScoreLimit,
-          timeLimit: widgetsSystem.lobbyTimeLimit,
-          minimap: widgetsSystem.lobbyMinimapMode,
-        };
-        if (controls[key]) {
-          controlsSystem.setGameControlValue(controls[key], value);
-          lobbySystem.updateLobbyMatchDraftFromControls();
-        }
-      },
+      rule: lobbySystem.setLobbyRuleDraft,
       refreshMaps() {
         librarySystem.mapGalleryTab = 'mine';
         void librarySystem.refreshMapLibrary({

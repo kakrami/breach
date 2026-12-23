@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.36';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.36';
-import { durations, targets } from './benchmark.js?v=4.14.36';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.37';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.37';
+import { durations, targets } from './benchmark.js?v=4.14.37';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -25,12 +25,12 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.36';
-import { INFECTION } from './infection-rules.js?v=4.14.36';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.36';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.36';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.36';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.36';
+} from './game-config.js?v=4.14.37';
+import { INFECTION } from './infection-rules.js?v=4.14.37';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.37';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.37';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.37';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.37';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -402,7 +402,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     let page;
     if (state.pending)
       page =
-        state.pending.kind === 'weapons' ? 'picker' : state.pending.kind === 'scope' ? 'scope' : 'confirm';
+        state.pending.kind === 'weapons' ? 'picker' : state.pending.kind === 'lobby-choice' ? 'lobby-choice' : state.pending.kind === 'scope' ? 'scope' : 'confirm';
     else if (state.resultsOpen) page = 'results';
     else if (screen.id === 'settingsPanel') page = state.hud ? 'hud' : 'settings-' + state.settings;
     else if (screen.id === 'adminPanel') page = S.rosterOnly ? 'roster' : state.hostSection;
@@ -447,6 +447,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       'settings-Diagnostics': 'record',
       confirm: 'confirm-stay',
       picker: 'host-weapon-' + state.weapon,
+      'lobby-choice': 'choice-' + state.pending?.selected,
       match: 'mode-' + S.mode,
       map: state.maps === 'mine' ? 'maps-mine' : 'map-' + S.map,
       Bots: 'skill-' + S.botConfig?.difficulty,
@@ -456,29 +457,15 @@ export function createGameMenu({ ui, adapter, preview }) {
       Players: 'godMode-' + S.selfId,
     };
     return {
-      scope: screen.id + ':' + page + (page === 'settings-Controls' ? '-' + state.device : ''),
+      scope: screen.id + ':' + page + (page === 'settings-Controls' ? '-' + state.device : '') + (page==='lobby-choice'?':'+state.pending.title:''),
       preferred: preferred[page],
-      modal: page === 'confirm' || page === 'picker' || page === 'scope',
+      modal: ['confirm','picker','scope','lobby-choice'].includes(page),
     };
   }
-  function setupView() {
-    return (
-      S.inLobby &&
-      (state.page === 'match' ||
-        state.page === 'map' ||
-        (state.page === 'cheats' && state.hostSection === 'Bots'))
-    );
-  }
   function botOptions() {
-    return !gameModeSpec(S.mode).cooperative && (S.inLobby || S.mode !== 'infection');
+    return !gameModeSpec(S.mode).cooperative && S.mode !== 'infection';
   }
   function hostTabs() {
-    if (setupView())
-      return [
-        ['match', 'Mode & rules'],
-        ...(S.mode === 'moon' ? [] : [['map', 'Map']]),
-        ...(botOptions() ? [['Bots', 'Bots']] : []),
-      ];
     return [
       ...(!S.inLobby && botOptions() ? [['Bots', 'Bots']] : []),
       ['Movement', 'Movement'],
@@ -489,16 +476,17 @@ export function createGameMenu({ ui, adapter, preview }) {
   }
   function openHost(tab) {
     if (!S.host) return;
-    if (tab === 'match' || tab === 'map') return go(tab);
+    if (tab === 'map') return go('map');
+    if (tab === 'Bots' && S.inLobby) return go('players');
     if (S.inLobby && state.page !== 'cheats') return go('cheats', tab);
     state.hostSection = tab;
   }
   function go(page, section = 'Movement') {
     state.pending = null;
-    state.page = page;
+    state.page = page === 'match' ? 'players' : page;
     state.fromClasses = false;
     editSection(page === 'loadout' ? 'classes' : state.lastEdit);
-    adapter.page(page);
+    adapter.page(state.page);
     if (page === 'cheats') {
       state.hostSection = section;
       if (section !== 'Bots') adapter.hostBegin();
@@ -1470,7 +1458,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       });
       glyph('user', x + 17, 24, 18, muted);
       text(S.name, x + 34, 17, 13, T.text, width - 59);
-      controlIcon('✎', x + width - 15, 24, muted);
+      ctx.font='600 13px Inter, Arial, sans-serif';
+      controlIcon('✎', x+Math.min(width-15,42+ctx.measureText(S.name||'').width),24,muted);
     }
     function heading(title, width, action = back) {
       command('back', '', 'back', pad, 0, 48, action);
@@ -1889,8 +1878,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       const spec = gameModeSpec(S.mode),
         grouped = spec.teamBased && !spec.cooperative && S.mode !== 'infection',
         teams = grouped ? ['blue', 'red'] : ['ffa'],
-        rows = teams.map((t) => S.roster.filter((p) => !grouped || p.team === t)),
-        showBots = true;
+        rows = teams.map((t) => S.roster.filter((p) => !p.bot && !p.zombie && (!grouped || p.team === t)));
       artBackground(S.map === 'custom-map' ? 'cover.png' : 'world-' + S.map + '.jpg', [
         [0, '#030912cc'],
         [0.44, '#040c1444'],
@@ -1915,81 +1903,52 @@ export function createGameMenu({ ui, adapter, preview }) {
       );
       command('Settings', '', 'settings', W - pad - 48, 0, 48, () => adapter.openSettings());
       const margin = small ? pad : inset,
-        gap = small ? 8 : 18,
-        totalW = W - margin * 2,
-        left = Math.floor(totalW * (grouped ? 0.31 : 0.38)),
-        rightW = totalW - left - gap,
-        panelX = margin + left + gap,
-        cardW = grouped ? (rightW - 6) / 2 : rightW;
-      const note = S.spawnProblem || S.lobbyStatus;
-      const avail = Math.min(360, Math.max(140, space - 28)),
-        cardH = Math.min(58, (avail - (showBots ? 6 : 4)) / (showBots ? 3 : 2)),
-        baseY = top + 28 + Math.max(0, (space - 28 - avail) / 2),
-        cardY = baseY + (avail - (2 * cardH + (showBots ? cardH + 6 : 4))) / 2;
-      if (note) wrap(note, margin, top, totalW, 11, S.spawnProblem ? T.red : accent, 2);
-      function setup(id, title, value, y, action) {
-        fillFade(margin, y, left, cardH, '#091824f5', '#0c1a26c9');
-        line(margin, y + cardH - 1, margin + left, y + cardH - 1, '#92bcd549');
-        if (action)
-          b(
-            id,
-            '',
-            margin,
-            y,
-            left,
-            action,
-            { quiet: true, size: 0, ariaLabel: title + ': ' + value },
-            cardH,
-          );
-
-        text(title, margin + 12, y + cardH / 2 - 18, 10, muted, left - 23);
-        text(
-          value.toUpperCase(),
-          margin + 12,
-          y + cardH / 2 - 2,
-          small ? 16 : 19,
-          T.text,
-          left - 40,
-          'display',
-        );
-        if (action) glyph('next', margin + left - 16, y + cardH / 2, 16, T.blue);
+        gap = small ? 8 : 14,
+        totalW = W - margin*2,
+        left = Math.floor(totalW * (grouped ? .42 : .46)),
+        rightW = totalW-left-gap,
+        panelX=margin+left+gap,
+        cardW=grouped?(rightW-6)/2:rightW;
+      const note=S.spawnProblem||S.lobbyStatus,
+        avail=Math.min(300,Math.max(144,space-12)),
+        baseY=top+Math.max(0,(space-avail)/2),
+        cardH=Math.min(72,avail/3),
+        cw=(left-4)/2,
+        limited=['team','player'].includes(spec.scoreType);
+      if(note) text(note,margin,fy-15,10,S.spawnProblem?T.red:accent,totalW);
+      const options=(title,selected,items,apply)=>()=>{state.pending={
+        kind:'lobby-choice',title,selected,items,apply};};
+      const modeOptions=['tdm','ffa','infection','zombies','moon','sandbox'].map(id=>{const m=GAME_MODES[id];return [id,m.name,m.short];});
+      const difficulty=['easy','normal','hard','elite'];
+      const mapsEnabled=S.mode!=='moon';
+      function setup(id,title,value,i,action){
+        const x=margin+(i%2)*(cw+4),y=baseY+Math.floor(i/2)*cardH,w=cw;
+        box(x,y,w,cardH-2,'#091824ee','#ffffff15');
+        if(action)b(id,'',x,y,w,action,{quiet:true,size:0,ariaLabel:title+': '+value},cardH);
+        text(title,x+8,y+6,10,muted,w-16);
+        text(String(value).toUpperCase(),x+8,y+24,w<135?12:16,T.text,w-(action?23:16),'display',700);
+        if(action)glyph('next',x+w-10,y+cardH-16,11,T.blue);
       }
-      const limits = ['team', 'player'].includes(spec.scoreType)
-        ? S.rules.scoreLimit + ' kills · ' + S.rules.timeLimit + ' min'
-        : S.mode === 'infection'
-          ? INFECTION.rounds + ' rounds'
-          : spec.cooperative
-            ? 'Co-op survival'
-            : 'No time limit';
-      setup(
-        'tab-match',
-        S.host && left >= 186 ? 'RULES  /  ' + limits : limits,
-        left < 213 ? spec.short : spec.name,
-        cardY,
-        S.host ? () => go('match') : null,
-      );
-      setup(
-        'tab-map',
-        S.mode === 'moon' ? 'FIXED MAP' : 'MAP',
-        S.mapName,
-        cardY + cardH + 3,
-        S.host && S.mode !== 'moon' ? () => go('map') : null,
-      );
-      if (showBots) {
-        const n = grouped ? S.rules.blueBots + S.rules.redBots : S.rules.ffaBots;
-        setup(
-          'difficulty',
-          spec.cooperative ? 'DIFFICULTY' : 'BOTS',
-          spec.cooperative ? cap(S.rules.difficulty) : n ? n + '  /  ' + cap(S.rules.difficulty) : 'Off',
-          cardY + 2 * cardH + 6,
-          S.host ? (spec.cooperative
-            ? () => adapter.rule('difficulty', next(['easy','normal','hard','elite'], S.rules.difficulty))
-            : () => openHost('Bots')) : null,
-        );
+      setup('tab-match','MODE',cw<170?spec.short:spec.name,0,S.host?options('Game mode',S.mode,modeOptions,adapter.mode):null);
+      setup('tab-map',mapsEnabled?'MAP':'FIXED MAP',S.mapName,1,S.host&&mapsEnabled?()=>go('map'):null);
+      if(limited){
+        setup('scoreLimit','SCORE LIMIT',S.rules.scoreLimit+' kills',2,S.host?options('Score limit',S.rules.scoreLimit,
+          Array.from({length:20},(_,i)=>[(i+1)*5,String((i+1)*5)]),v=>adapter.rule('scoreLimit',v)):null);
+        setup('timeLimit','TIME LIMIT',S.rules.timeLimit+' min',3,S.host?options('Time limit',S.rules.timeLimit,
+          Array.from({length:29},(_,i)=>[i+2,(i+2)+' min']),v=>adapter.rule('timeLimit',v)):null);
+      }else{
+        setup('mode-rules','RULES',S.mode==='infection'?INFECTION.rounds+' rounds':spec.cooperative?'Co-op survival':'No limits',2,null);
+        setup('mode-duration','FORMAT',S.mode==='infection'?'Survive / infect':spec.cooperative?'Waves':'Open play',3,null);
       }
+      setup('difficulty','DIFFICULTY',cap(S.rules.difficulty),4,S.host?options('Bot difficulty',S.rules.difficulty,
+        difficulty.map(v=>[v,cap(v)]),v=>adapter.rule('difficulty',v)):null);
+      setup('minimap','MINIMAP',S.mode==='infection'?'Mode fixed':cap(S.rules.minimap||'standard'),5,
+        S.host&&S.mode!=='infection'?options('Minimap',S.rules.minimap||'standard',
+          [['standard','Standard'],['all','Always on'],['directional','Directional']],v=>adapter.rule('minimap',v)):null);
       const total = Math.max(...rows.map((list) => list.length)),
         quickBots = S.host && !spec.cooperative,
-        rosterHead = quickBots ? 97 : 48,
+        showCount = !spec.cooperative,
+        rosterHead = showCount ? 97 : 48,
         capacity = Math.max(1, Math.floor((avail - rosterHead) / 32)),
         split = !grouped && cardW >= 338,
         count = capacity * (split ? 2 : 1),
@@ -2038,34 +1997,35 @@ export function createGameMenu({ ui, adapter, preview }) {
             text(w < 192 ? 'YOU' : 'YOUR TEAM', x + w - (w < 192 ? 38 : 81), y + 18, 11, accent, 80);
           else
             b('team-' + t, 'JOIN', x + w - 75, y, 75, () => adapter.team(t), {
-              quiet: true,
+              quiet: false,
               ariaLabel: 'Join ' + name,
             });
         } else text(total, x + w - 36, y + 15, 18, tone, 32, 'display');
-        if (quickBots) {
-          const botTeam = grouped ? t : 'ffa',
-            qty = grouped ? Number(S.rules[t + 'Bots']) || 0 : Number(S.rules.ffaBots) || 0,
-            max = grouped ? MAX_BOTS_PER_TEAM : MAX_MATCH_BOTS,
-            by = y + 49, size = Math.min(48, (w - 30) / 2);
-          line(x + 6, by, x+w-6, by, T.line);
-          b('quick-bots-' + botTeam + '-minus', '−', x+2, by, size,
-            () => adapter.bots(botTeam,-1),
-            {quiet:true, size:20, disabled:qty<=0, ariaLabel:'Remove bot from '+name}, 48);
-          b('quick-bots-' + botTeam + '-plus', '+', x+w-size-2, by, size,
-            () => adapter.bots(botTeam,1),
-            {quiet:true, size:20, disabled:qty>=max, ariaLabel:'Add bot to '+name}, 48);
-          text(qty + ' AI', x+size+6, by+17, small ? 12 : 14, tone, Math.max(1,w-2*size-12),'display');
+        if(showCount){
+          const botTeam=grouped?t:'ffa',qty=Number(grouped?S.rules[t+'Bots']:S.rules.ffaBots)||0,
+            max=grouped?MAX_BOTS_PER_TEAM:MAX_MATCH_BOTS,by=y+49;
+          line(x+6,by,x+w-6,by,T.line);
+          const groupW=Math.min(w,168),gx=x+(w-groupW)/2,centerW=groupW-96;
+          if(quickBots){
+            b('quick-bots-'+botTeam+'-minus','−',gx,by,48,()=>adapter.bots(botTeam,-1),
+              {quiet:true,size:18,disabled:qty<=0,ariaLabel:'Remove bot from '+name});
+            b('quick-bots-'+botTeam+'-plus','+',gx+groupW-48,by,48,()=>adapter.bots(botTeam,1),
+              {quiet:true,size:18,disabled:qty>=max,ariaLabel:'Add bot to '+name});
+            const label=centerW<46?String(qty):qty+' AI', tx=gx+48;
+            ctx.font='700 13px Inter, Arial';
+            text(label,tx+Math.max(0,(centerW-ctx.measureText(label).width)/2),by+17,13,tone,centerW,'sans',700);
+          }else text(qty+' AI',x+9,by+16,13,tone,w-18,'display');
         }
         const col = split ? w / 2 : w;
         rows[k].slice(start, start + count).forEach((p, i) => {
           const px = x + Math.floor(i / visible) * col,
             py = y + rosterHead + (i % visible) * pitch;
-          const role = p.bot ? 'AI' : p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : '';
+          const role = p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : '';
           if (p.self) box(px, py, col, pitch, '#caff4514');
           line(px + 8, py, px + col - 8, py, '#ffffff20');
-          glyph(p.bot ? 'bot' : 'user', px + 16, py + pitch / 2, 14, tone);
+          glyph('user', px + 16, py + pitch / 2, 14, tone);
           text(
-            p.bot ? p.name.replace(/^(ALPHA|BRAVO) /, '') : p.name,
+            p.name,
             px + 30,
             py + pitch / 2 - 7,
             13,
@@ -2508,6 +2468,28 @@ export function createGameMenu({ ui, adapter, preview }) {
           );
           glyph('next', x + w - 34, yy + 29, 16, T.blue);
         });
+      } else if (pending.kind === 'lobby-choice') {
+        const w=Math.min(600,full), x=(W-w)/2, h=Math.min(H-16,326),
+          y=(H-h)/2, cols=pending.items.length<=6?2:Math.max(2,Math.floor((w-20)/84)),
+          cw=(w-20)/cols, pitch=50, rows=Math.max(1,Math.floor((h-(pending.items.length<=6?54:96))/pitch)),
+          capacity=rows*cols, key='choice-'+pending.title,
+          last=Math.max(0,Math.ceil(pending.items.length/capacity)-1);
+        if(pending.page===undefined)pending.page=Math.max(0,Math.floor(pending.items.findIndex(v=>v[0]===pending.selected)/capacity));
+        pending.page=clamp(pending.page,0,last);
+        box(x,y,w,h,'#101d28','#66869a');
+        text(pending.title.toUpperCase(),x+12,y+15,18,T.text,w-70,'display');
+        b('choice-close','×',x+w-48,y,48,back,{quiet:true,size:20,ariaLabel:'Close choices'});
+        pending.items.slice(pending.page*capacity,(pending.page+1)*capacity).forEach(([v,label,short],i)=>{
+          const xx=x+10+(i%cols)*cw,yy=y+48+Math.floor(i/cols)*pitch;
+          b('choice-'+v,label,xx,yy,cw-3,()=>{
+            pending.apply(v);state.pending=null;
+          },{active:v===pending.selected,size:13,ariaLabel:label},48);
+        });
+        if(last){
+          b('choice-prev','‹',x+10,y+h-48,48,()=>pending.page--,{disabled:pending.page===0,size:20});
+          text((pending.page+1)+' / '+(last+1),x+w/2-22,y+h-31,12,muted,50);
+          b('choice-next','›',x+w-58,y+h-48,48,()=>pending.page++,{disabled:pending.page===last,size:20});
+        }
       } else if (pending.kind === 'weapons') {
         command('back', '', 'back', pad, 0, 48, back);
         const group = pending.group || (SECONDARY_WEAPONS.includes(state.weapon) ? 'secondary' : 'primary');
@@ -2569,24 +2551,14 @@ export function createGameMenu({ ui, adapter, preview }) {
     line(0, fy - 2, W, fy - 2);
     const actionW = small ? 104 : 146,
       free = settingsScreen && state.settings === 'Benchmark' ? full - actionW - 6 : full;
-    if (S.host && (hostOptions || (lobby && ['match', 'map'].includes(page)))) {
-      const titleW = small ? 112 : 176;
-      command('back', '', 'back', pad, 0, 48, back);
-      const setup = setupView();
-      if (small) text(setup ? 'SETUP' : 'HOST', pad + 51, 15, 16, T.text, 60, 'display');
-      else {
-        text(setup ? 'MATCH SETUP' : 'HOST CONTROLS', pad + 51, 7, 17, T.text, 122, 'display');
-        text(setup ? 'At match start' : 'Live for everyone', pad + 51, 28, 11, T.blue, 121);
-      }
-      tabs(
-        hostTabs(),
-        hostOptions ? state.hostSection : page,
-        pad + titleW,
-        0,
-        full - titleW,
-        openHost,
-        'section-',
-      );
+    if (S.host && lobby && page==='map'){
+      heading('SELECT MAP',200);
+    } else if(S.host && hostOptions){
+      const titleW=small?112:176;
+      command('back','','back',pad,0,48,back);
+      text(small?'HOST':'HOST CONTROLS',pad+51,small?15:7,small?16:17,T.text,titleW-53,'display');
+      if(!small)text('Live for everyone',pad+51,28,11,T.blue,121);
+      tabs(hostTabs(),state.hostSection,pad+titleW,0,full-titleW,openHost,'section-');
     } else if (settingsScreen) {
       const titleW = small ? 48 : 156;
       if (small) command('back', '', 'back', pad, 0, 48, back);
@@ -2663,140 +2635,6 @@ export function createGameMenu({ ui, adapter, preview }) {
           free - pager - w - 12,
         );
       }
-    } else if (page === 'match') {
-      const modes = ['tdm', 'ffa', 'infection', 'zombies', 'moon', 'sandbox'].map((id) => GAME_MODES[id]),
-        spec = gameModeSpec(S.mode),
-        left = Math.floor(full * 0.57);
-      const cols = 2,
-        cw = left / cols,
-        rh = Math.min(68, space / Math.ceil(modes.length / cols));
-      modes.forEach((m, i) => {
-        const x = pad + (i % cols) * cw,
-          y = top + Math.floor(i / cols) * rh;
-        const on = m.id === S.mode;
-        b(
-          'mode-' + m.id,
-          '',
-          x,
-          y,
-          cw - 5,
-          () => adapter.mode(m.id),
-          { active: on, disabled: !S.host, ariaLabel: m.name },
-          rh - 4,
-        );
-        const descriptions = {
-          tdm: 'Two teams',
-          ffa: 'Solo competition',
-          infection: 'Survive or infect',
-          zombies: 'Co-op survival',
-          moon: 'Free for all on the Moon',
-          sandbox: 'Practice without limits',
-        };
-        const label = cw < 169 && m.name.length > 13 ? m.short : m.name;
-        const detail = rh >= 60;
-        if (on) box(x, y + 6, 3, rh - 16, T.blue);
-        text(
-          label,
-          x + 11,
-          y + rh / 2 - (detail ? 19 : 10),
-          cw < 169 ? 16 : 18,
-          on ? blue : T.text,
-          cw - 22,
-          'display',
-        );
-        if (detail)
-          text(label === m.name ? descriptions[m.id] : m.name, x + 11, y + rh / 2 + 5, 11, muted, cw - 23);
-      });
-      const x = pad + left + 6,
-        w = full - left - 6;
-      if (S.mode === 'infection') {
-        text('INFECTION', x, top + 8, 19, accent, w);
-        wrap(
-          INFECTION.rounds +
-            ' rounds · ' +
-            Math.round(INFECTION.roundMs / 60000) +
-            ' min each. Prepare for ' +
-            Math.round(INFECTION.buyMs / 1000) +
-            's. Survive the timer or infect every survivor.',
-          x,
-          top + 46,
-          w,
-          14,
-          T.text,
-          6,
-        );
-      } else {
-        if (['team', 'player'].includes(spec.scoreType)) {
-          [
-            ['scoreLimit', 'Score', 5, 100, 5],
-            ['timeLimit', 'Minutes', 2, 30, 1],
-          ].forEach(([key, label, min, max, inc], i) => {
-            const v = S.rules[key],
-              y = top + i * rh;
-            line(x, y + 48, x + w, y + 48, T.line);
-            text(label + '   ' + v, x + 8, y + 16, 13, T.text, w - 110);
-            for (const d of [-1, 1])
-              b(
-                key + d,
-                d < 0 ? '−' : '+',
-                x + w - (d < 0 ? 100 : 48),
-                y,
-                48,
-                () => adapter.rule(key, clamp(v + d * inc, min, max)),
-                {
-                  size: 20,
-                  disabled: !S.host || (d < 0 ? v <= min : v >= max),
-                  ariaLabel: (d < 0 ? 'Decrease ' : 'Increase ') + label,
-                },
-              );
-          });
-        } else
-          wrap(
-            spec.cooperative
-              ? 'Survive waves together. Players return at the next wave.'
-              : 'Open play without score or time limits.',
-            x,
-            top + 18,
-            w,
-            14,
-            T.text,
-            4,
-          );
-        b(
-          'minimap',
-          'Minimap    /    ' + cap(S.rules.minimap) + '   ↻',
-          x,
-          top + rh * 2,
-          w,
-          () => adapter.rule('minimap', next(['standard', 'all', 'directional'], S.rules.minimap)),
-          { disabled: !S.host },
-        );
-      }
-      const preset =
-        S.mode === 'ffa' && S.rules.ffaBots === 1 && S.rules.scoreLimit === 5 && S.rules.timeLimit === 2;
-      b(
-        'practice',
-        preset ? 'Preset selected' : 'Use bot preset',
-        pad,
-        fy,
-        145,
-        () => adapter.botPreset(),
-        {
-          active: preset,
-          disabled: preset,
-          ariaLabel: 'Set free-for-all with one bot, five kills and two minutes',
-          compactVisual: true,
-        },
-        36,
-      );
-      text(
-        'Free-for-all   /   1 bot   /   5 kills   /   2 min',
-        pad + 158,
-        fy + 17,
-        small ? 11 : 13,
-        muted,
-        full - 160,
-      );
     } else if (page === 'map') {
       const mine = state.maps === 'mine';
       tabs(
@@ -3256,30 +3094,14 @@ export function createGameMenu({ ui, adapter, preview }) {
         const count = counts.reduce((a, b) => a + b, 0);
         const lx = pad + 10;
         sectionTitle(
-          lobby ? 'MATCH SETUP' : 'LIVE MATCH',
+          'LIVE MATCH',
           count + ' ' + (count === 1 ? 'BOT' : 'BOTS'),
           lx,
           start + 10,
           side - 15,
         );
-        const dx = (side - 24) / 8;
-        for (let i = 0; i < MAX_MATCH_BOTS; i++) {
-          glyph(
-            'bot',
-            lx + dx * ((i % 8) + 0.5),
-            start + 76 + Math.floor(i / 8) * Math.min(dx, 22),
-            Math.min(dx - 3, 25),
-            grouped
-              ? i % MAX_BOTS_PER_TEAM >= counts[Math.floor(i / MAX_BOTS_PER_TEAM)]
-                ? '#526473'
-                : i >= MAX_BOTS_PER_TEAM
-                  ? '#ff9879'
-                  : blue
-              : i >= count
-                ? '#526473'
-                : blue,
-          );
-        }
+        text('Live changes',lx,start+65,12,muted,side-15);
+        text('Apply immediately',lx,start+83,12,muted,side-15);
         teams.forEach((t, i) => {
           const yy = start + i * pitch,
             name = grouped ? teamLabel(t) : 'Total bots',
@@ -3294,7 +3116,7 @@ export function createGameMenu({ ui, adapter, preview }) {
               fieldX + fieldW - (d < 0 ? 146 : 48),
               yy,
               48,
-              () => (lobby ? adapter.bots(t, d) : adapter.liveBots(t, d)),
+              () => (adapter.liveBots(t, d)),
               {
                 size: 21,
                 quiet: true,
@@ -3313,12 +3135,12 @@ export function createGameMenu({ ui, adapter, preview }) {
             fieldX + i * d,
             yy + 16,
             d - 4,
-            () => (lobby ? adapter.rule('difficulty', level) : adapter.liveDifficulty(level)),
+            () => (adapter.liveDifficulty(level)),
             { active: cfg.difficulty === level, compactVisual: true },
             35,
           ),
         );
-        text(lobby ? 'Applies at match start' : 'Live for everyone', pad + 4, fy + 17, 12, muted, full);
+        text('Live for everyone', pad + 4, fy + 17, 12, muted, full);
       } else if (tab === 'Players') {
         const people = S.roster.filter((p) => !p.bot && !p.zombie),
           rows = Math.floor((space - 24) / 50),
@@ -3741,6 +3563,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       closeResults();
     if (root.id === 'adminPanel' && !S.host) state.pending = null;
     if (root.id === 'lobbyScreen') {
+      if(!S.host && state.pending?.kind==='lobby-choice')state.pending=null;
       if (
         (!S.host && ['cheats', 'match', 'map'].includes(state.page)) ||
         (state.page === 'loadout' && S.mode === 'infection')
@@ -3750,7 +3573,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         (state.page === 'map' && S.mode === 'moon') ||
         (state.page === 'cheats' && state.hostSection === 'Bots' && !botOptions())
       )
-        go('match');
+        go('players');
     }
     if (state.resultsOpen) {
       drawLastResults(viewport, registerScroll);
@@ -3788,7 +3611,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (
       S.host &&
       ((screen.id === 'adminPanel' && !S.rosterOnly) ||
-        (screen.id === 'lobbyScreen' && ['match', 'map', 'cheats'].includes(state.page)))
+        (screen.id === 'lobbyScreen' && state.page==='cheats'))
     ) {
       const tabs = hostTabs().map(([id]) => id),
         active = screen.id === 'adminPanel' || state.page === 'cheats' ? state.hostSection : state.page;

@@ -1,4 +1,4 @@
-import { TACTICAL_PULSES } from './tactical-pulses.js?v=4.14.36';
+import { TACTICAL_PULSES } from './tactical-pulses.js?v=4.14.37';
 export function equipmentModel(G, id) {
   const group = new G.Group(),
     metal = new G.MeshStandardMaterial({ color: 0x424b46, metalness: 0.65, roughness: 0.36 }),
