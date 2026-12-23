@@ -1,5 +1,5 @@
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.29';
-import { recoil } from '../carry.js?v=4.14.29';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.30';
+import { recoil } from '../carry.js?v=4.14.30';
 import {
   resolveWeaponRules,
   REPLAY_PRE_MS,
@@ -9,14 +9,15 @@ import {
   REPLAY_FINAL_SLOW_RATE,
   WEAPON_SPECS,
   CROUCH_HEIGHT,
-} from '../game-config.js?v=4.14.29';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.29';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.29';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.29';
-import { drawMatchNotice, drawMatchReplay } from '../match-menu-ui.js?v=4.14.29';
-import { actorScale } from '../actor-rules.js?v=4.14.29';
-import { normalizeTeam } from '../team-model.js?v=4.14.29';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.29';
+  weaponSpreadRadians,
+} from '../game-config.js?v=4.14.30';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.30';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.30';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.30';
+import { drawMatchNotice, drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.30';
+import { actorScale } from '../actor-rules.js?v=4.14.30';
+import { normalizeTeam } from '../team-model.js?v=4.14.30';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.30';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, without extending respawn.
 export function replayTiming(kind, killAt, shotAt) {
@@ -68,15 +69,17 @@ function timelineAt(replay, elapsed) {
 }
 // Replay frames contain interpolated characters drawn a little behind server time.
 // For a bot camera, use server timestamps and prefer the exact view at each shot.
-export function botCameraTrack(frames, events, killerId) {
+export function botCameraTrack(frames, events, killerId, human = false) {
   const poses = new Map();
   for (const event of events) {
-    if (event.type !== 'shot' || event.ownerId !== killerId || !event.botView) continue;
-    const { x, y, z, yaw, pitch, ads } = event.botView;
+    if (event.type !== 'shot' || event.ownerId !== killerId) continue;
+    const view = human ? event.playerView : event.botView;
+    if (!view) continue;
+    const { x, y, z, yaw, pitch, ads } = view;
     if (![event.at, x, y, z, yaw, pitch].every(Number.isFinite)) continue;
-    poses.set(event.at, { at: event.at, x, y, z, yaw, pitch, ads: !!ads });
+    poses.set(event.at, { ...view, at: event.at, x, y, z, yaw, pitch, ads: !!ads });
   }
-  if (!poses.size) return null;
+  if (!poses.size && !human) return null;
   // Simulation ticks have fractional milliseconds. A rounded network timestamp
   // can otherwise precede the same shot by less than the interpolator's 1 ms floor.
   const shotTimes = [...poses.keys()];
@@ -85,7 +88,7 @@ export function botCameraTrack(frames, events, killerId) {
     if (pose && !shotTimes.some((at) => Math.abs(pose.at - at) < 1)) poses.set(pose.at, pose);
   }
   const snapshots = [...poses.values()].sort((a, b) => a.at - b.at);
-  return { snapshots };
+  return snapshots.length ? { snapshots } : null;
 }
 // A pose is continuous. A death or respawn only takes effect at its server timestamp.
 // Evaluate from clip time so slow motion and seeking produce the same pose.
@@ -96,6 +99,38 @@ export function replayDeathAt(events, playAt, sampledDead) {
     if (event.at <= playAt) return event.type === 'death' ? event.at : null;
   }
   return events[0].type === 'respawn' && sampledDead ? -Infinity : null;
+}
+// Only display values actually recorded for the viewed actor. Unknown numbers
+// are omitted; a bot's panel is simulated telemetry rather than a real player HUD.
+export function replayVitals(actor, playAt, capacity) {
+  const health = Number.isFinite(actor.hp)
+    ? `${Math.max(0, Math.ceil(actor.hp))} HP` : '';
+  const ammo = actor.godMode ? '∞' : Number.isFinite(actor.ammoCount)
+    ? String(Math.max(0, Math.floor(actor.ammoCount))) +
+      (Number.isFinite(capacity) ? ` / ${capacity}` : '') : '';
+  const reloading = Number.isFinite(actor.reloadAt) && actor.reloadAt > playAt &&
+    (!actor.reloadWeapon || actor.reloadWeapon === actor.weapon);
+  return { health, ammo: actor.zombie ? '' : ammo, reloading };
+}
+function drawReplayVitals(c, w, h, actor, playAt, capacity, options = {}) {
+  const { health, ammo, reloading } = replayVitals(actor, playAt, capacity);
+  const parts = [health, ammo, reloading ? 'RELOADING' : ''].filter(Boolean);
+  if (!parts.length) return;
+  c.save();
+  c.textAlign = 'left';
+  c.textBaseline = 'middle';
+  c.shadowColor = 'rgba(0,0,0,.85)';
+  c.shadowBlur = 4;
+  c.font = '800 14px system-ui';
+  const label = parts.join('  ·  ');
+  const view = matchMenuViewport({ ...options, w, h });
+  const available = Math.max(48, view.w - (options.canSkip ? Math.min(176, view.w) + 8 : 0));
+  const width = Math.min(available, c.measureText(label).width + 24), y = view.y + view.h - 31;
+  c.fillStyle = 'rgba(6,16,25,.75)';
+  c.fillRect(view.x, y-14, width, 28);
+  c.fillStyle = '#fff';
+  c.fillText(label, view.x+12, y, Math.max(16,width-24));
+  c.restore();
 }
 export function installReplaysSystem({
   replaysSystem,
@@ -170,6 +205,12 @@ export function installReplaysSystem({
       z: Number(movementSystem.position.z) || 0,
       yaw: Number(playerSystem.yaw) || 0,
       pitch: Number(playerSystem.pitch) || 0,
+      hp: playerSystem.hp,
+      maxHp: infectionSystem.localMaxHp,
+      godMode: !!sessionSystem.godMode,
+      cameraPose: { x: graphicsSystem.camera.position.x, y: graphicsSystem.camera.position.y,
+        z: graphicsSystem.camera.position.z, yaw: graphicsSystem.camera.rotation.y,
+        pitch: graphicsSystem.camera.rotation.x, roll: graphicsSystem.camera.rotation.z, fov: graphicsSystem.camera.fov },
       dead: playerSystem.hp <= 0,
       ufoDeath: playerSystem.hp <= 0 && !!rewardEffectsSystem.localUfoDeath?.(),
       weapon: WEAPON_SPECS[playerSystem.currentWeapon] ? playerSystem.currentWeapon : 'pistol',
@@ -192,7 +233,7 @@ export function installReplaysSystem({
       name: String(r.name || 'Player'),
       team: normalizeTeam(r.team),
       bot: !!r.bot,
-      serverPose: r.bot ? r.snapshots?.at(-1) : undefined,
+      serverPose: r.snapshots?.at(-1),
       zombie: !!r.zombie,
       drive: recordDrive(r.drive),
       phase: r.animPhase,
@@ -210,6 +251,9 @@ export function installReplaysSystem({
       pitch: Number.isFinite(Number(r.renderPitch))
         ? Number(r.renderPitch)
         : (r.snapshots.at(-1)?.pitch ?? 0),
+      hp: r.hp,
+      maxHp: r.maxHp,
+      godMode: !!r.godMode,
       dead: r.hp <= 0,
       ufoDeath: r.hp <= 0 && !!r.ufoDeath,
       weapon: WEAPON_SPECS[r.weapon] ? r.weapon : 'pistol',
@@ -248,10 +292,10 @@ export function installReplaysSystem({
     const at = matchSystem.serverNow(),
       actors = [];
     const self = replayActorSnapshotLocal();
-    if (self) actors.push(self);
+    if (self) actors.push({ ...self, capturedAt: at });
     for (const r of actorsSystem.remotes.values()) {
       const actor = replayActorSnapshotRemote(r);
-      if (actor) actors.push(actor);
+      if (actor) actors.push({ ...actor, capturedAt: at });
     }
     replaysSystem.replayHistory.push({
       at,
@@ -277,6 +321,7 @@ export function installReplaysSystem({
     recordReplayEvent({
       type: 'shot',
       botView: m.botView,
+      playerView: m.playerView,
       at: replayEventTime(m),
       ownerId: String(m.ownerId || ''),
       weapon: WEAPON_SPECS[m.weapon] ? m.weapon : 'pistol',
@@ -377,7 +422,7 @@ export function installReplaysSystem({
       const mixPose = (key, flag) =>
         graphicsSystem.THREE.MathUtils.lerp(av[key] ?? +!!av[flag], bv[key] ?? +!!bv[flag], t);
       out.set(id, {
-        ...(t < 0.5 ? av : bv),
+        ...(t < 1 ? av : bv),
         phase: (av.phase || 0) + viewSystem.normalizeAngle((bv.phase || 0) - (av.phase || 0)) * t,
         drive: mixDrive(av.drive, bv.drive, t),
         gait: mixPose('gait'),
@@ -391,6 +436,10 @@ export function installReplaysSystem({
         z: graphicsSystem.THREE.MathUtils.lerp(Number(av.z) || 0, Number(bv.z) || 0, t),
         yaw: (Number(av.yaw) || 0) + yawDelta * t,
         pitch: graphicsSystem.THREE.MathUtils.lerp(Number(av.pitch) || 0, Number(bv.pitch) || 0, t),
+        cameraPose: av.cameraPose && bv.cameraPose ? Object.fromEntries(
+          ['x','y','z','yaw','pitch','roll','fov'].map(key => [key,
+            key === 'yaw' ? av.cameraPose.yaw + viewSystem.normalizeAngle(bv.cameraPose.yaw - av.cameraPose.yaw) * t :
+            graphicsSystem.THREE.MathUtils.lerp(av.cameraPose[key], bv.cameraPose[key], t)])) : av.cameraPose || bv.cameraPose,
         dead: t < 1 ? av.dead : bv.dead,
       });
     }
@@ -534,6 +583,7 @@ export function installReplaysSystem({
   function restoreRemoteAfterReplay(r) {
     if (!r?.group) return;
     r.drive = null;
+    reticleSystem.restoreRemoteThermalSignature(r, false);
     r.group.visible = !(r.hp <= 0 && r.ufoDeath);
     actorsSystem.restoreRemotePose(r);
     const normalDeath = r.hp <= 0 && !r.ufoDeath;
@@ -652,6 +702,8 @@ export function installReplaysSystem({
       adsWanted: opticsSystem.adsWanted,
       adsBlend: opticsSystem.adsBlend,
       cameraFov: graphicsSystem.camera.fov,
+      weaponKickZ: playerSystem.weaponKickZ,
+      weaponKickVelocity: playerSystem.weaponKickVelocity,
       cameraPosition: graphicsSystem.camera.position.clone(),
       cameraRotation: graphicsSystem.camera.rotation.clone(),
       markerVisibility: actorsSystem.teammateDeathMarkers.map((marker) => [marker, !!marker.sprite?.visible]),
@@ -703,7 +755,7 @@ export function installReplaysSystem({
       ...timing,
       frames,
       events,
-      botTrack: descriptor.attacker.bot ? botCameraTrack(frames, events, killerId) : null,
+      cameraTrack: botCameraTrack(frames, events, killerId, !descriptor.attacker.bot),
       eventIndex: 0,
       startedAt: performance.now(),
       killerId,
@@ -711,6 +763,7 @@ export function installReplaysSystem({
       shots: {},
       saved,
     };
+    playerSystem.weaponKickZ = playerSystem.weaponKickVelocity = 0;
     applyReplayEnvironment(replayEnvironmentAt(timing.clipStartAt));
     diagnosticsSystem.diagnosticsVisualEvent('replay_started', {
       kind: descriptor.kind,
@@ -861,13 +914,21 @@ export function installReplaysSystem({
       const localActor = actors.get(String(identitySystem.clientId));
       replaysSystem.replayLocalActor.group.visible =
         !!localActor && !identitySystem.samePlayerId(identitySystem.clientId, replay.killerId);
-      if (localActor)
+      if (localActor) {
+        reticleSystem.restoreRemoteThermalSignature(replaysSystem.replayLocalActor, false);
         replaySetActorPose(replaysSystem.replayLocalActor, localActor, {
           cameraActor: identitySystem.samePlayerId(identitySystem.clientId, replay.killerId),
         });
+      }
     }
-    if (replay.botTrack) {
-      const track = replay.botTrack;
+    const triggerEvent = replay.shots[replay.killerId];
+    const triggerView = triggerEvent?.playerView || triggerEvent?.botView;
+    if (triggerView && triggerEvent.weapon === killer.weapon &&
+        (triggerEvent.at >= killer.capturedAt || triggerEvent.at === playAt)) {
+      if (Number.isFinite(triggerView.ammoCount)) killer.ammoCount = triggerView.ammoCount;
+    }
+    if (replay.cameraTrack && !killer.cameraPose) {
+      const track = replay.cameraTrack;
       const view = snapshotSystem.remoteSnapshotAt(track, Math.min(playAt, track.snapshots.at(-1).at));
       if (view) {
         killer.x = view.x;
@@ -876,6 +937,14 @@ export function installReplaysSystem({
         killer.yaw = view.yaw;
         killer.pitch = view.pitch;
         killer.ads = view.ads;
+        if (Number.isFinite(view.aimBlend)) killer.aimBlend = view.aimBlend;
+        if (typeof view.crouched === 'boolean') killer.crouched = view.crouched;
+        if (typeof view.sliding === 'boolean') killer.sliding = view.sliding;
+        if (triggerView && triggerEvent.at === playAt) {
+          if (Number.isFinite(triggerView.aimBlend)) killer.aimBlend = triggerView.aimBlend;
+          if (Number.isFinite(triggerView.ammoCount)) killer.ammoCount = triggerView.ammoCount;
+          if (Number.isFinite(triggerView.hp)) killer.hp = triggerView.hp;
+        }
       }
     }
     replay.actor = killer;
@@ -913,44 +982,41 @@ export function installReplaysSystem({
       replay.weaponSignature = signature;
     }
     opticsSystem.adsWanted = !!killer.ads;
-    opticsSystem.adsBlend = playerSystem.expFollow(
-      opticsSystem.adsBlend,
-      opticsSystem.adsWanted ? 1 : 0,
-      14,
-      liveDt,
-    );
-    graphicsSystem.camera.fov = graphicsSystem.THREE.MathUtils.lerp(
+    // Replay state belongs to the killer. Never use the dead local player's
+    // aim, optics, weapon state, health, or victim-directed fallback.
+    opticsSystem.adsBlend = Number.isFinite(killer.aimBlend)
+      ? killer.aimBlend : +!!killer.ads;
+    const zoom = killer.weapon === 'sniper' ? opticsSystem.sniperZoomAmount()
+      : playerSystem.smoothstep01(opticsSystem.adsBlend);
+    graphicsSystem.camera.fov = killer.cameraPose?.fov ?? graphicsSystem.THREE.MathUtils.lerp(
       opticsSystem.baseFov,
-      loadoutSystem.effectiveWeaponSpec(playerSystem.currentWeapon).adsFov,
-      playerSystem.smoothstep01(opticsSystem.adsBlend),
+      loadoutSystem.effectiveWeaponSpec(killer.weapon).adsFov,
+      zoom,
     );
     graphicsSystem.camera.updateProjectionMatrix();
     applyReplayEnvironment(replayEnvironmentAt(playAt));
-    const eyeHeight =
-      graphicsSystem.THREE.MathUtils.lerp(
-        mapsSystem.PLAYER_HEIGHT,
-        CROUCH_HEIGHT,
-        playerSystem.smoothstep01(killer.crouchBlend ?? +!!killer.crouched),
-      ) -
-      0.13 * (killer.slideBlend ?? +!!killer.sliding);
-    graphicsSystem.camera.position.set(
-      Number(killer.x) || 0,
-      (Number(killer.y) || 0) + eyeHeight,
-      Number(killer.z) || 0,
-    );
-    graphicsSystem.camera.rotation.y = Number(killer.yaw) || 0;
-    let replayPitch = Number(killer.pitch) || 0;
-    if (killer.bot && !replay.botTrack && Math.abs(replayPitch) < 0.001) {
-      const victim = actors.get(String(replay.victim.id || ''));
-      if (victim) {
-        const dx = (Number(victim.x) || 0) - (Number(killer.x) || 0),
-          dz = (Number(victim.z) || 0) - (Number(killer.z) || 0),
-          dy = (Number(victim.y) || 0) + 1.1 - graphicsSystem.camera.position.y;
-        replayPitch = Math.atan2(dy, Math.max(0.01, Math.hypot(dx, dz)));
+    const eyeHeight = graphicsSystem.THREE.MathUtils.lerp(
+      mapsSystem.PLAYER_HEIGHT, CROUCH_HEIGHT,
+      playerSystem.smoothstep01(killer.crouchBlend ?? +!!killer.crouched),
+    ) - 0.13 * (killer.slideBlend ?? +!!killer.sliding);
+    const pose = killer.cameraPose || {
+      x: killer.x, y: killer.y + eyeHeight, z: killer.z,
+      yaw: killer.yaw, pitch: killer.pitch, roll: 0,
+    };
+    graphicsSystem.camera.position.set(pose.x, pose.y, pose.z);
+    graphicsSystem.camera.rotation.y = pose.yaw;
+    graphicsSystem.camera.rotation.x = graphicsSystem.THREE.MathUtils.clamp(pose.pitch, -1.4, 1.4);
+    graphicsSystem.camera.rotation.z = pose.roll;
+    opticsSystem.updateThermalOpticWorld();
+    const thermal = opticsSystem.thermalOpticMode();
+    if (thermal && opticsSystem.thermalOpticScopeAmount() > .9 && !killer.dead) {
+      const teamBased = rulesSystem.currentModeSpec().teamBased;
+      for (const r of [...actorsSystem.remotes.values(), replaysSystem.replayLocalActor].filter(Boolean)) {
+        const actor = actors.get(String(r.id));
+        if (actor && actor.id !== killer.id && !actor.dead && (!teamBased || actor.team !== killer.team))
+          reticleSystem.setRemoteThermalSignature(r, thermal);
       }
     }
-    graphicsSystem.camera.rotation.x = graphicsSystem.THREE.MathUtils.clamp(replayPitch, -1.4, 1.4);
-    graphicsSystem.camera.rotation.z = 0;
     viewSystem.updateWeaponView(Math.min(0.05, liveDt * rate));
     return true;
   }
@@ -967,6 +1033,7 @@ export function installReplaysSystem({
       try {
         graphicsSystem.scene?.remove(replaysSystem.replayLocalActor.group);
       } catch {}
+      reticleSystem.restoreRemoteThermalSignature(replaysSystem.replayLocalActor, true);
       effectsSystem.disposeObject3D(replaysSystem.replayLocalActor.group);
       replaysSystem.replayLocalActor = null;
     }
@@ -990,6 +1057,9 @@ export function installReplaysSystem({
     graphicsSystem.camera.fov = replay.saved.cameraFov;
     graphicsSystem.camera.updateProjectionMatrix();
     replaysSystem.replayPlayback = null;
+    playerSystem.weaponKickZ = replay.saved.weaponKickZ;
+    playerSystem.weaponKickVelocity = replay.saved.weaponKickVelocity;
+    opticsSystem.updateThermalOpticWorld();
     modelsSystem.syncLocalWeaponModel();
     actorsSystem.updateTeammateDeathMarkers(performance.now());
     if (
@@ -1036,6 +1106,23 @@ export function installReplaysSystem({
   function drawReplayHud(c, w, h) {
     const replay = replaysSystem.replayPlayback;
     if (!replay) return;
+    const actor = replay.actor, options = { ...overlaysSystem.matchCanvasOptions(), canSkip: replay.kind === 'killcam' };
+    if (actor) {
+      const mask = opticsSystem.activeScopeMaskAmount(), scope = opticsSystem.activeScopeReticleAmount();
+      if (mask > 0.002) {
+        reticleSystem.drawScopeMask(c, w, h, mask);
+        reticleSystem.drawThermalOptic(c, w, h, opticsSystem.thermalOpticAmount());
+      }
+      if (scope > 0.002) reticleSystem.drawScopeReticle(c, w, h, false, false, scope);
+      else if (!actor.zombie && !actor.dead) {
+        const spread = weaponSpreadRadians(actor.weapon, (actor.gait || 0) * rulesSystem.movementSettings.runSpeed,
+          rulesSystem.movementSettings.runSpeed, opticsSystem.adsBlend, !!actor.crouched, !!actor.airborne,
+          0, !!actor.sliding, loadoutSystem.attachmentsForWeapon(actor.weapon)),
+          gap = Math.max(3.5, Math.min(52, Math.tan(spread) * h * .5 / Math.tan(graphicsSystem.camera.fov * Math.PI / 360)));
+        reticleSystem.drawWeaponCrosshair(c, w/2, h/2, actor.weapon, false, opticsSystem.adsBlend, false, gap);
+      }
+      drawReplayVitals(c, w, h, actor, replay.playAt, loadoutSystem.effectiveWeaponSpec(actor.weapon)?.mag, options);
+    }
     const weapon = WEAPON_SPECS[replay.weapon]?.name || String(replay.weapon || 'WEAPON').toUpperCase(),
       detail = [
         weapon,
@@ -1051,7 +1138,7 @@ export function installReplaysSystem({
       ...overlaysSystem.matchCanvasOptions(),
       title: replay.kind === 'final' ? 'FINAL KILL' : 'KILLCAM',
       players: `${replay.attacker.name || 'Player'} → ${replay.victim.name || 'Player'}`,
-      detail,
+      detail: (replay.attacker.bot ? 'BOT POV' : 'RECONSTRUCTED POV') + ' · ' + detail,
       progress: replayProgress(),
       canSkip: replay.kind === 'killcam',
     });

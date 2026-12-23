@@ -1,4 +1,5 @@
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.29';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.30';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak } from '../game-config.js?v=4.14.30';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -344,9 +345,8 @@ export function installRewardEffectsSystem({
     };
     return effectsSystem.solarEnvironmentBaseline;
   }
-  // The solar streak's sun and expanding wave are separate scene objects:
-  // the sun collapses while the wave travels outward, rather than a flat disc
-  // retreating from a full-screen flash. Both share the effect's lifetime.
+  // The falling sun physically meets the surface; the subsequent plasma bloom,
+  // spreading molten fragments and ejecta are distinct world-space visuals.
   function buildSolarNukeVisual(m) {
     const T = graphicsSystem.THREE,
       baseline = captureSolarEnvironment(),
@@ -422,9 +422,13 @@ export function installRewardEffectsSystem({
       }),
     );
     sunRoot.add(halo, core);
-    sunRoot.position.set(limit * .86, Math.max(125, limit * 1.26), limit * .62);
-    sunRoot.scale.setScalar(7.5);
-    const endPos = new T.Vector3(limit * .08, 50, limit * .06);
+    const impactX = 0, impactZ = 0,
+      impactY = mapsSystem.worldSupportHeight(impactX, impactZ, 1000, false),
+      impactRadius = Math.max(24, Math.min(38, limit * .32)),
+      impactPos = new T.Vector3(impactX, Number.isFinite(impactY) ? impactY : 0, impactZ),
+      endPos = impactPos.clone().add(new T.Vector3(0, impactRadius, 0));
+    sunRoot.position.set(limit * .53, Math.max(120, limit * 1.5), limit * .39);
+    sunRoot.scale.setScalar(11);
     const shell = new T.Mesh(
       new T.SphereGeometry(1, 48, 28),
       new T.ShaderMaterial({
@@ -449,7 +453,7 @@ export function installRewardEffectsSystem({
         toneMapped: false,
       }),
     );
-    shell.position.copy(endPos);
+    shell.position.copy(impactPos);
     shell.visible = false;
     const ring = new T.Mesh(
       new T.RingGeometry(.87, 1, 64, 1),
@@ -466,11 +470,37 @@ export function installRewardEffectsSystem({
       }),
     );
     ring.rotation.x = -Math.PI/2;
-    ring.position.set(endPos.x, mapsSystem.terrainHeight(endPos.x,endPos.z)+1.3,endPos.z);
+    ring.position.copy(impactPos);
+    ring.position.y += .45;
     ring.visible = false;
-    root.add(sunRoot,shell,ring);
+    // A volumetric, roiling fireball rises as the approaching sun hits.
+    // Use one sphere instead of dozens of intersecting transparent sprites.
+    const bloom = new T.Mesh(new T.SphereGeometry(1, 36, 24), new T.ShaderMaterial({
+      vertexShader,
+      uniforms: { time: { value: 0 }, opacity: { value: 0 } },
+      fragmentShader: `
+        uniform float time; uniform float opacity;
+        varying vec3 vLocal; varying vec3 vNormal; varying vec3 vView;
+        void main() {
+          vec3 p=normalize(vLocal);
+          float n=sin(p.x*9.+sin(p.y*8.+time*2.)*3.)
+                 *sin(p.z*10.+sin(p.x*7.-time*1.5)*2.)
+                 +.32*sin((p.x+p.y+p.z)*27.-time*2.8);
+          float cells=smoothstep(-.3,.8,n);
+          float face=max(0.,dot(normalize(vNormal),normalize(vView)));
+          float rim=pow(face,.4);
+          vec3 hot=mix(vec3(.8,.055,.005),vec3(1.,.43,.02),cells);
+          hot=mix(hot,vec3(1.,.94,.56),smoothstep(.3,1.,n)*rim);
+          gl_FragColor=vec4(hot,opacity*rim*(.52+.48*cells));
+        }`,
+      toneMapped: false, transparent: true, depthWrite: false,
+      blending: T.NormalBlending,
+    }));
+    bloom.visible = false;
+    bloom.position.copy(impactPos);
+    root.add(sunRoot,shell,ring,bloom);
     return {
-      root, sunRoot, core, halo, shell, ring, limit,
+      root, sunRoot, core, halo, shell, ring, bloom, limit, impactPos, impactRadius,
       startPos: sunRoot.position.clone(), endPos,
       baseExposure: baseline.exposure,
       baseSunIntensity: baseline.sunIntensity,
@@ -534,8 +564,8 @@ export function installRewardEffectsSystem({
     const g = c.createRadialGradient(-12, -10, 4, 0, 0, 118);
     g.addColorStop(0, 'rgba(5,4,3,.98)');
     g.addColorStop(0.32, 'rgba(17,10,6,.96)');
-    g.addColorStop(0.66, 'rgba(48,23,11,.88)');
-    g.addColorStop(0.86, 'rgba(98,42,13,.60)');
+    g.addColorStop(0.66, 'rgba(96,21,5,.94)');
+    g.addColorStop(0.86, 'rgba(169,48,8,.78)');
     g.addColorStop(1, 'rgba(122,54,16,.12)');
     c.fillStyle = g;
     c.fillRect(-128, -128, 256, 256);
@@ -552,8 +582,8 @@ export function installRewardEffectsSystem({
     for (let i = 0; i < 14; i++) {
       const a = ((seed + i * 421) % 6283) / 1000,
         len = 28 + ((seed + i * 71) % 5200) / 100;
-      c.strokeStyle = i % 3 === 0 ? 'rgba(255,92,18,.34)' : 'rgba(9,5,3,.66)';
-      c.lineWidth = i % 3 === 0 ? 1.2 : 2.1;
+      c.strokeStyle = i % 3 === 0 ? 'rgba(255,212,64,.98)' : 'rgba(255,68,5,.95)';
+      c.lineWidth = i % 3 === 0 ? 2.8 : 4.5;
       c.beginPath();
       let x = Math.cos(a) * 12,
         y = Math.sin(a) * 12;
@@ -590,13 +620,14 @@ export function installRewardEffectsSystem({
         side: graphicsSystem.THREE.DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: -3,
+        toneMapped: false,
       }),
       smokeTex = effectsSystem.getSharedSmokeTexture(),
       candidates = [];
     const addCandidate = (x, z, w, d, y, kind, index) => {
       if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(y)) return;
-      const width = Math.max(1.5, Math.min(7.2, Number(w) || 3.2)),
-        depth = Math.max(1.5, Math.min(7.2, Number(d) || 3.2)),
+      const width = Math.max(2.2, Math.min(11, Number(w) || 4.2)),
+        depth = Math.max(2.2, Math.min(11, Number(d) || 4.2)),
         mark = new graphicsSystem.THREE.Mesh(markGeo, markMat);
       mark.rotation.x = -Math.PI / 2;
       mark.rotation.z = ((seed + index * 313) % 6283) / 1000;
@@ -685,10 +716,10 @@ export function installRewardEffectsSystem({
     }
     const groundItems = [],
       limit = Math.max(22, minimapSystem.minimapWorldLimit() * 0.88),
-      groundCount = identitySystem.isTouch ? 7 : 12;
+      groundCount = identitySystem.isTouch ? 18 : 30;
     for (let i = 0; i < groundCount * 2 && groundItems.length < groundCount; i++) {
       const a = i * 2.3999632297 + (seed % 6283) / 1000,
-        r = 12 + (i / (groundCount * 2 - 1)) * Math.max(8, limit - 12),
+        r = 4 + Math.sqrt((i % groundCount + .5) / groundCount) * Math.max(8, limit - 4),
         x = Math.cos(a) * r,
         z = Math.sin(a) * r,
         ground = mapsSystem.terrainHeight(x, z),
@@ -697,8 +728,8 @@ export function installRewardEffectsSystem({
       groundItems.push({
         x,
         z,
-        w: 3.4 + (i % 4) * 0.45,
-        d: 2.9 + ((i + 2) % 4) * 0.42,
+        w: 6.2 + (i % 4) * 1.2,
+        d: 5.8 + ((i + 2) % 4) * .95,
         y: ground + 0.04,
         kind: 'ground',
         index: 2000 + i,
@@ -708,6 +739,7 @@ export function installRewardEffectsSystem({
       ...spreadPick(buildingItems, identitySystem.isTouch ? 11 : 18),
       ...spreadPick(propItems, identitySystem.isTouch ? 8 : 12),
       ...groundItems,
+      {x:solar.impactPos.x,z:solar.impactPos.z,y:solar.impactPos.y+.04,w:11,d:11,kind:'ground',index:3333},
     ];
     selected.forEach((item, i) =>
       addCandidate(item.x, item.z, item.w, item.d, item.y, item.kind, item.index + i * 17),
@@ -726,9 +758,54 @@ export function installRewardEffectsSystem({
     embers.frustumCulled = false;
     embers.visible = false;
     root.add(embers);
+    // Central radial splash plus distributed lava fountains; a single point
+    // draw call, bounded by graphics/input tier, with deterministic motion.
+    const T = graphicsSystem.THREE, count = identitySystem.isTouch || settingsSystem.playerSettings?.graphics === 'low' ? 320 : 720,
+      positions = new Float32Array(count * 3), sizes = new Float32Array(count),
+      heat = new Float32Array(count), droplets = [],
+      random = i => { const n=Math.sin(seed*.013+i*78.233)*43758.5453; return n-Math.floor(n); };
+    for (let i=0;i<count;i++) {
+      const central = i < count*.35,
+        candidate = candidates[(i * 17) % candidates.length],
+        origin = central ? solar.impactPos : candidate,
+        a=random(i*7+1)*Math.PI*2,
+        speed=central ? 22+random(i*7+2)*52 : 3+random(i*7+2)*14;
+      droplets.push({
+        x:origin.x, y:origin.y+.45, z:origin.z,
+        vx:Math.cos(a)*speed, vz:Math.sin(a)*speed,
+        vy:central ? 16+random(i*7+3)*36 : 8+random(i*7+3)*22,
+        delay:central ? random(i*7+4)*.20 : Math.hypot(origin.x-solar.impactPos.x,origin.z-solar.impactPos.z)/Math.max(1,solar.limit)*.55+random(i*7+4)*.85,
+        life:1.0+random(i*7+5)*1.95,
+        size:central ? 1.1+random(i*7+6)*2.9 : .55+random(i*7+6)*1.4,
+      });
+    }
+    const lavaGeo = new T.BufferGeometry();
+    lavaGeo.setAttribute('position',new T.BufferAttribute(positions,3));
+    lavaGeo.setAttribute('size',new T.BufferAttribute(sizes,1));
+    lavaGeo.setAttribute('heat',new T.BufferAttribute(heat,1));
+    const lava = new T.Points(lavaGeo,new T.ShaderMaterial({
+      vertexShader:`
+        attribute float size; attribute float heat; varying float vHeat;
+        void main(){vHeat=heat; vec4 mv=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*mv; gl_PointSize=clamp(size*330./max(1.,-mv.z),0.,72.);}
+      `,
+      fragmentShader:`
+        varying float vHeat;
+        void main(){
+          if(vHeat<=0.) discard;
+          vec2 p=gl_PointCoord*2.-1.;
+          float r=length(p*(.9+.16*sin(p.yx*7.))), a=1.-smoothstep(.50,1.,r);
+          float core=1.-smoothstep(.05,.64,r);
+          vec3 c=mix(vec3(1.,.05,.002),vec3(1.,.62,.04),clamp(vHeat,0.,1.));
+          c=mix(c,vec3(1.,.99,.66),core*vHeat);
+          gl_FragColor=vec4(c,a*vHeat);
+        }`,
+      transparent:true, depthWrite:false, blending:T.NormalBlending, toneMapped:false,
+    }));
+    lava.frustumCulled=false; lava.visible=false; root.add(lava);
     effectsSystem.addLiveTransient(root, 'solar-aftermath');
     const field = {
-      root,candidates,embers,
+      root,candidates,embers,lava,droplets,blastAt:solar.blastAt,
       createdAt: performance.now(),
       seed,
     };
@@ -773,6 +850,24 @@ export function installRewardEffectsSystem({
   }
   function updateSolarBurnAftermath(dt, now = performance.now()) {
     for (const field of effectsSystem.solarBurnFx) {
+      const lava = field.lava;
+      if (lava) {
+        const seconds = (matchSystem.serverNow()-field.blastAt)*.001;
+        lava.visible=seconds>=0 && seconds<4;
+        if (lava.visible) {
+          const {position,size,heat}=lava.geometry.attributes;
+          for(let j=0;j<field.droplets.length;j++){
+            const d=field.droplets[j], t=seconds-d.delay;
+            // Stylized arcs of molten sun plasma, not a simulation of real physics.
+            const y=d.y+d.vy*t-17*t*t;
+            const active=t>=0 && t<d.life && y>=d.y-.6;
+            position.setXYZ(j,d.x+d.vx*t,y,d.z+d.vz*t);
+            size.setX(j,active ? d.size*(1-.35*t/d.life) : 0);
+            heat.setX(j,active ? Math.max(.1,1-t/d.life) : 0);
+          }
+          position.needsUpdate=size.needsUpdate=heat.needsUpdate=true;
+        }
+      }
       const attr = field.embers?.geometry.attributes.position;
       let emberAlpha = 0, emberIndex = 0;
       for (const candidate of field.candidates || []) {
@@ -837,13 +932,12 @@ export function installRewardEffectsSystem({
   }
   function applyEarthquakeAimPull(dt) {
     if (matchSystem.serverNow() >= rewardsSystem.earthquakeControlUntil || playerSystem.hp <= 0) return;
-    const t = performance.now() * 0.001,
+    const at = matchSystem.serverNow(),
       seed = rewardsSystem.earthquakeControlSeed || 1,
-      strength = Math.max(0.8, rewardsSystem.earthquakeControlStrength || 1),
-      yawPull = (Math.sin(t * 5.1 + seed * 0.013) + 0.55 * Math.sin(t * 9.6 + seed * 0.021)) * 0.052 * strength,
-      pitchPull =
-        (Math.cos(t * 4.4 + seed * 0.017) + 0.48 * Math.sin(t * 8.2 + seed * 0.009)) * 0.03 * strength;
-    controllerSystem.applyPlayerAimDelta(yawPull * dt, pitchPull * dt);
+      strength = rewardsSystem.earthquakeControlStrength || 1,
+      previous = earthquakeAimOffset(at - Math.max(0, dt) * 1000, seed, strength),
+      current = earthquakeAimOffset(at, seed, strength);
+    controllerSystem.applyPlayerAimDelta(current.yaw - previous.yaw, current.pitch - previous.pitch);
   }
   function drawKillstreakEnvironmentOverlay(c, w, h, now) {
     const localCapture = effectsSystem.killstreakFx.find(f=>f.type==='ufoAbduct' &&
@@ -974,15 +1068,34 @@ export function installRewardEffectsSystem({
       ring.position.y = 0.12 + i * 0.035;
       rings.add(ring);
     }
-    // The pulse already delivered its supplies. This short, non-blocking field marker
-    // acknowledges receipt rather than pretending that a collectible crate remains.
+    const crate = new G.Group();
+    const bodyMat = new G.MeshBasicMaterial({color: 0x31463b}),
+      trimMat = new G.MeshBasicMaterial({color: 0x92f6b4}),
+      darkMat = new G.MeshBasicMaterial({color: 0x182b23});
+    const box = (w, h, d, x, y, z, mat) => {
+      const mesh = new G.Mesh(new G.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      crate.add(mesh);
+    };
+    box(1.6, .68, 1.0, 0, .34, 0, bodyMat);
+    box(1.67, .1, 1.07, 0, .72, 0, trimMat);
+    box(.16, .76, 1.08, -.53, .4, 0, darkMat);
+    box(.16, .76, 1.08, .53, .4, 0, darkMat);
+    box(.5, .13, 1.09, 0, .41, 0, trimMat);
+    box(.13, .5, 1.09, 0, .41, 0, trimMat);
+    root.add(crate);
+    // Tall, non-blocking beacon and persistent boundary identify the claim area.
     const marker = new G.Group(),
       markMaterial = new G.MeshBasicMaterial({ color: 0xa4ffe1, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
     marker.add(new G.Mesh(new G.BoxGeometry(0.77, 0.22, 0.13), markMaterial),
       new G.Mesh(new G.BoxGeometry(0.22, 0.77, 0.13), markMaterial));
-    marker.position.y = 2.4;
+    marker.position.y = 3.1;
     root.add(marker);
-    return { root, rings, marker, markMaterial, radius };
+    const beacon = new G.Mesh(new G.CylinderGeometry(.035, .17, 3.1, 12),
+      new G.MeshBasicMaterial({color: 0x79efaa, transparent: true, opacity: .38, depthWrite: false, toneMapped: false}));
+    beacon.position.y = 1.55;
+    root.add(beacon);
+    return { root, rings, marker, markMaterial, radius, crate, beacon };
   }
   // UFO pose is deterministic at a server/clip timestamp. Replay evaluates
   // the same visual rather than the generic sideways collapse.
@@ -1135,17 +1248,42 @@ export function installRewardEffectsSystem({
   function clearReplayUfoVisuals(active) {
     for (const f of active?.values() || []) { graphicsSystem.scene?.remove(f.root); effectsSystem.disposeObject3D(f.root); }
   }
+  function removeResupplyVisuals(predicate = () => true) {
+    for (let i = effectsSystem.killstreakFx.length - 1; i >= 0; i--) {
+      const f = effectsSystem.killstreakFx[i];
+      if (f.type !== 'resupply' || !predicate(f)) continue;
+      effectsSystem.removeLiveTransient(f.root);
+      effectsSystem.disposeObject3D(f.root);
+      effectsSystem.killstreakFx.splice(i, 1);
+    }
+  }
+  function restoreResupplyZones(zones) {
+    // The welcome snapshot is the complete active supply state for this
+    // player. Rebuild on the current scene; no duplicate markers or old claims.
+    removeResupplyVisuals();
+    for (const m of zones || [])
+      if (m.kind === 'resupply' && Number(m.endsAt) > matchSystem.serverNow())
+        handleKillstreakFx({ ...m, phase: 'start', quiet: true });
+  }
   function handleKillstreakFx(m) {
     const kind = normalizeKillstreak(m.kind);
     if (!kind) return;
+    if (kind === 'resupply' && m.phase === 'end') {
+      removeResupplyVisuals(f => f.id === String(m.id || ''));
+      return;
+    }
     if (kind === 'resupply' && m.phase === 'receipt') {
+      const zone = effectsSystem.killstreakFx.find(f => f.type === 'resupply' && f.id === String(m.id || ''));
+      if (zone) zone.claimedLocally = true;
       if (!replaysSystem.replayPlayback) {
         const restored = [];
         if (Number(m.healthRestored) > 0) restored.push('+' + Math.ceil(m.healthRestored) + ' HP');
-        if (Number(m.ammoRestored) > 0) restored.push('AMMO');
-        if (Number(m.equipmentRestored) > 0) restored.push('EQUIPMENT');
-        feedbackSystem.showToast(restored.length ? 'SUPPLY DROP · ' + restored.join(' · ') : 'SUPPLIES ALREADY FULL',
-          { duration: 1700, priority: 5, key: 'resupply-receipt' });
+        if (Number(m.ammoRestored) > 0) restored.push('AMMO +' + m.ammoRestored);
+        if (Number(m.equipmentRestored) > 0) restored.push('GEAR +' + m.equipmentRestored);
+        if (restored.length) {
+          scoresSystem.queueAnnouncer('SUPPLY REPLENISHED', restored.join(' · '), 2300, 9);
+          feedbackSystem.showToast(restored.join(' · '), { duration: 2200, priority: 7, key: 'supply-' + m.id });
+        }
       }
       return;
     }
@@ -1163,11 +1301,20 @@ export function installRewardEffectsSystem({
           );
       }
       if (kind === 'resupply') {
+        if (enemy || (Number(m.endsAt) > 0 && Number(m.endsAt) <= matchSystem.serverNow())) return;
+        const existing = effectsSystem.killstreakFx.find(f => f.type === 'resupply' && f.id === String(m.id || ''));
+        if (existing) {
+          if (m.claimedLocally === true) existing.claimedLocally = true;
+          return;
+        }
+        if (mine && !replayMuted && !m.quiet)
+          scoresSystem.queueAnnouncer('SUPPLY ZONE ACTIVE', '12s · ONE REFILL PER PLAYER', 2000, 6);
         if (!graphicsSystem.scene || !graphicsSystem.THREE) return;
         addKillstreakVisual({
           type: 'resupply', id: String(m.id || ''), ...buildResupplyVisual(m),
+          claimedLocally: m.claimedLocally === true,
           start: Number(m.startedAt) || matchSystem.serverNow(),
-          end: Number(m.endsAt) || matchSystem.serverNow() + 1600,
+          end: Number(m.endsAt) || matchSystem.serverNow() + 12000,
         });
       } else if (kind === 'ufo') {
         if (!replayMuted)
@@ -1295,7 +1442,7 @@ export function installRewardEffectsSystem({
         );
       flight.add(rock, glow);
       const x = Number(m.x) || 0, y = Number(m.y) || 0, z = Number(m.z) || 0,
-        ring = asteroidWarningRing(x, z, Number(m.radius) || 8.2, 0xff8b54, 0.86),
+        ring = asteroidWarningRing(x, z, Number(m.radius) || KILLSTREAK_SPECS.asteroids.impactRadius, 0xff8b54, 0.86),
         start = Number(m.warnAt) || matchSystem.serverNow(),
         impactAt = Number(m.impactAt) || start + 620;
       flight.position.set(x + 7, y + 42, z - 6);
@@ -1422,15 +1569,17 @@ export function installRewardEffectsSystem({
       const f = effectsSystem.killstreakFx[i];
       let expired = false;
       if (f.type === 'resupply') {
-        const p = Math.max(0, Math.min(1, (srv - f.start) / Math.max(1, f.end - f.start)));
+        const age = Math.max(0, srv - f.start), fade = Math.min(1, Math.max(0, (f.end - srv) / 750));
         f.rings.children.forEach((ring, i) => {
-          const q = Math.max(0, Math.min(1, (p - i * 0.22) / 0.78));
+          const q = i ? (age % 1450) / 1450 : Math.min(1, age / 350);
           ring.scale.setScalar(Math.max(0.2, f.radius * playerSystem.smoothstep01(q)));
-          ring.material.opacity = (0.78 - i * 0.2) * Math.min(1, q * 12) * (1 - q);
+          ring.material.opacity = fade * (i ? .62 * (1 - q) : .48);
         });
-        f.marker.position.y = 2.4 + p * 1.1;
+        f.marker.position.y = 3.1 + .2 * Math.sin(age * .003);
         f.marker.rotation.y = now * 0.0018;
-        f.markMaterial.opacity = 0.9 * (1 - p);
+        f.markMaterial.opacity = .9 * fade;
+        f.beacon.material.opacity = .36 * fade;
+        f.crate.position.y = Math.max(0, 1.3 * (1 - age / 240));
         expired = srv >= f.end;
       } else if (f.type === 'ufoFlyby') {
         const duration = Math.max(1, f.end - f.start),
@@ -1556,7 +1705,7 @@ export function installRewardEffectsSystem({
       } else if (f.type === 'solarnuke') {
         const math = graphicsSystem.THREE.MathUtils,
           pre = math.clamp((srv-f.start)/Math.max(1,f.blastAt-f.start),0,1),
-          approach = playerSystem.smoothstep01(pre),
+          approach = pre * pre,
           lightRamp = playerSystem.smoothstep01(Math.max(0,(pre-.12)/.88)),
           post = Math.max(0,srv-f.blastAt),
           postP = math.clamp(post/Math.max(1,f.end-f.blastAt),0,1);
@@ -1568,7 +1717,7 @@ export function installRewardEffectsSystem({
         }
         if (!f.blasted) {
           f.sunRoot.position.lerpVectors(f.startPos,f.endPos,approach);
-          f.sunRoot.scale.setScalar(math.lerp(7.5,30,approach));
+          f.sunRoot.scale.setScalar(math.lerp(11,f.impactRadius,approach));
           f.sunRoot.rotation.y += dt*.14;
           f.core.material.uniforms.time.value = srv*.001;
           f.core.material.uniforms.charge.value = lightRamp;
@@ -1576,11 +1725,20 @@ export function installRewardEffectsSystem({
           f.halo.material.uniforms.strength.value = .45+.5*lightRamp;
           updateSolarBurnProgress(f,approach,now,false);
         } else {
-          const collapse = playerSystem.smoothstep01(math.clamp(post/350,0,1)),
+          const collapse = math.clamp(post/160,0,1),
             wave = math.clamp(post/2100,0,1),
-            waveFade = (1-wave)*(1-wave);
-          f.sunRoot.visible = post < 350;
-          f.sunRoot.scale.setScalar(Math.max(.05,30*(1-collapse)));
+            waveFade = (1-wave)*(1-wave),
+            bloomP = math.clamp(post/1900,0,1);
+          // The sun vanishes into the rising eruption, never retreats upward.
+          f.sunRoot.visible = post < 160;
+          f.sunRoot.scale.setScalar(Math.max(.05,f.impactRadius*(1-collapse)));
+          f.sunRoot.position.copy(f.impactPos);
+          f.sunRoot.position.y += f.sunRoot.scale.x;
+          f.bloom.visible = post < 1900;
+          f.bloom.scale.set(f.impactRadius*(.65+2.8*bloomP),f.impactRadius*(.48+1.3*bloomP),f.impactRadius*(.65+2.8*bloomP));
+          f.bloom.position.y = f.impactPos.y+f.bloom.scale.y*.65;
+          f.bloom.material.uniforms.time.value = post*.001;
+          f.bloom.material.uniforms.opacity.value = Math.pow(1-bloomP,1.3)*.92;
           f.shell.visible = post < 2100;
           f.shell.scale.setScalar(math.lerp(12,f.limit*2.1,wave));
           f.shell.material.uniforms.opacity.value = .63*waveFade;
@@ -1731,6 +1889,7 @@ export function installRewardEffectsSystem({
     clearReplayUfoVisuals,
     localUfoDeath: () => !!rewardsSystem.ufoLocalDeath,
     handleKillstreakFx,
+    restoreResupplyZones,
     updateKillstreakFx,
     clearKillstreakFx,
     spawnDetonationFx,

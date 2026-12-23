@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.29';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.30';
 export function createEventsPackets({
   mapsSystem,
   replaysSystem,
@@ -54,12 +54,9 @@ export function createEventsPackets({
         rewardsSystem.earthquakeControlSeed = Math.floor(
           Number(m.seed) || rewardsSystem.earthquakeControlSeed || 1,
         );
-        rewardsSystem.earthquakeControlStrength = Math.max(
-          rewardsSystem.earthquakeControlStrength,
-          Math.max(0.7, Number(m.strength) || 1),
-        );
-        playerSystem.knockX += Number(m.pushX) || 0;
-        playerSystem.knockZ += Number(m.pushZ) || 0;
+        rewardsSystem.earthquakeControlStrength = Math.max(0.7, Math.min(1.3, Number(m.strength) || 1));
+        playerSystem.knockX = Math.max(-7.5, Math.min(7.5, playerSystem.knockX + (Number(m.pushX) || 0)));
+        playerSystem.knockZ = Math.max(-7.5, Math.min(7.5, playerSystem.knockZ + (Number(m.pushZ) || 0)));
       }
     },
     killstreakFx: (m) => rewardEffectsSystem.handleKillstreakFx(m),

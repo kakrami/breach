@@ -1,4 +1,4 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.29';
+import { roleMovement } from '../actor-rules.js?v=4.14.30';
 export function installSnapshotSystem({
   replaysSystem,
   graphicsSystem,
@@ -19,7 +19,7 @@ export function installSnapshotSystem({
   let viewDelay, delayMean, jitter, sampleCount, observedAt;
   snapshotSystem.pendingGameSnapshot = null;
   snapshotSystem.localDrive = null;
-  function gameSnapshot(self, players = [], bots = [], at = undefined) {
+  function gameSnapshot(self, players = [], bots = [], at = undefined, resupplyZones = undefined) {
     const stamp = Number(at),
       mark = (p) =>
         p && Number.isFinite(stamp) && !Number.isFinite(Number(p.at))
@@ -33,6 +33,7 @@ export function installSnapshotSystem({
       self: mark(self) || null,
       players: Array.isArray(players) ? players.map(mark) : [],
       bots: Array.isArray(bots) ? bots.map(mark) : [],
+      ...(Array.isArray(resupplyZones) ? { resupplyZones: resupplyZones.map(zone => ({ ...zone })) } : {}),
     };
   }
   // Events received while the renderer starts belong to the pending round.
@@ -55,6 +56,26 @@ export function installSnapshotSystem({
       if (local) pending.self = next;
     };
     // Consume live-only events here. Roster changes also go to the lobby.
+    if (m.t === 'killstreakFx' && m.kind === 'resupply') {
+      const zones = pending.resupplyZones ||= [];
+      const index = zones.findIndex(zone => zone.id === m.id);
+      if (m.phase === 'start') {
+        if (index < 0) zones.push({ ...m, quiet: true });
+        return true;
+      }
+      if (m.phase === 'end') {
+        if (index >= 0) zones.splice(index, 1);
+        // Also apply the live cleanup if a renderer already exists.
+        return false;
+      }
+      if (m.phase === 'receipt' && index >= 0) zones[index].claimedLocally = true;
+    }
+    if (m.t === 'loadout' && m.action === 'resupply' && pending.self) {
+      // The welcome inventory can become stale while the engine loads. Preserve
+      // any authoritative supply refill for the eventual respawn/snapshot merge.
+      Object.assign(pending.self, { ammo: m.ammo, equipment: m.equipment,
+        reloadAt: m.reloadAt, reloadWeapon: m.reloadWeapon });
+    }
     if (m.t === 'botState' || m.t === 'bots') {
       if (Number.isFinite(m.at)) {
         if (m.at < pending.botRosterAt) return true;
@@ -110,6 +131,8 @@ export function installSnapshotSystem({
         actorsSystem.upsertRemote(player, true);
     }
     for (const bot of snapshot.bots) actorsSystem.upsertRemote(bot, true);
+    if (Array.isArray(snapshot.resupplyZones))
+      rewardEffectsSystem.restoreResupplyZones(snapshot.resupplyZones);
     lobbySystem.syncPauseContext();
     return true;
   }
@@ -170,6 +193,7 @@ export function installSnapshotSystem({
       yaw: Number.isFinite(player.yaw) ? player.yaw : (previous?.yaw ?? 0),
       pitch: Number.isFinite(player.pitch) ? player.pitch : (previous?.pitch ?? 0),
       ads: player.ads ?? previous?.ads ?? r.ads,
+      aimBlend: Number.isFinite(player.adsAmount) ? player.adsAmount : undefined,
       crouched: player.crouched ?? previous?.crouched ?? r.crouched,
       sprinting: player.sprinting ?? previous?.sprinting ?? r.sprinting,
       sliding: player.sliding ?? previous?.sliding ?? r.sliding,
@@ -211,6 +235,8 @@ export function installSnapshotSystem({
         yaw: a.yaw + yawDelta * t,
         pitch: graphicsSystem.THREE.MathUtils.lerp(Number(a.pitch) || 0, Number(b.pitch) || 0, t),
         ads: t < 0.5 ? a.ads : b.ads,
+        aimBlend: Number.isFinite(a.aimBlend) && Number.isFinite(b.aimBlend)
+          ? graphicsSystem.THREE.MathUtils.lerp(a.aimBlend, b.aimBlend, t) : undefined,
         crouched: t < 0.5 ? a.crouched : b.crouched,
         sprinting: t < 0.5 ? a.sprinting : b.sprinting,
         sliding: t < 0.5 ? a.sliding : b.sliding,

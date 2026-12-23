@@ -1,6 +1,6 @@
-import { markerShape } from '../game-feel.js?v=4.14.29';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.29';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.29';
+import { markerShape } from '../game-feel.js?v=4.14.30';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.30';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.30';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -45,8 +45,8 @@ export function installReticleSystem({
     }
     c.restore();
   }
-  function drawWeaponCrosshair(c, x, y, weapon, hit, ads = 0, headshot = false) {
-    if (combatSystem.combatActionActive()) return;
+  function drawWeaponCrosshair(c, x, y, weapon, hit, ads = 0, headshot = false, replayGap = null) {
+    if (replayGap == null && combatSystem.combatActionActive()) return;
     const adsAmount = Math.max(0, Math.min(1, ads)),
       hideInAds = modelsSystem.weaponUsesIronSights(weapon) || weapon === 'grenadeLauncher',
       adsFade =
@@ -57,7 +57,7 @@ export function installReticleSystem({
             : 1;
     if (adsFade <= 0.01) return;
     const color = headshot ? '#ffd36d' : hit ? '#fff' : 'rgba(255,255,255,.94)',
-      gap = controllerSystem.accuracyCrosshairRadius();
+      gap = replayGap ?? controllerSystem.accuracyCrosshairRadius();
     c.save();
     c.globalAlpha = adsFade;
     c.strokeStyle = color;
@@ -769,6 +769,7 @@ export function installReticleSystem({
     drawHitConfirm,
     drawScopeMask,
     restoreRemoteThermalSignature,
+    setRemoteThermalSignature,
     syncThermalOpticSignatures,
     drawThermalOptic,
     drawScopeReticle,

@@ -1,5 +1,5 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.29';
-import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.29';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.30';
+import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.30';
 export function installMinimapSystem({
   widgetsSystem,
   mapsSystem,
@@ -21,6 +21,7 @@ export function installMinimapSystem({
   reticleSystem,
   hudSystem,
   replaysSystem,
+  effectsSystem,
 }) {
   minimapSystem.minimapStaticCache = null;
   let reconPulse = null;
@@ -419,6 +420,25 @@ export function installMinimapSystem({
           c.stroke();
         }
       }
+    }
+    for (const zone of effectsSystem?.killstreakFx || []) {
+      if (zone.type !== 'resupply' || zone.claimedLocally || zone.end <= matchSystem.serverNow() || !zone.root) continue;
+      const center = toMap(zone.root.position.x, zone.root.position.z),
+        point = clampMinimapMarker(center);
+      c.save();
+      c.beginPath();
+      c.arc(center.x, center.y, zone.radius * ppm, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(107,255,167,.11)';
+      c.fill();
+      c.strokeStyle = 'rgba(117,255,175,.8)';
+      c.lineWidth = 1;
+      c.stroke();
+      c.fillStyle = '#152a22';
+      c.fillRect(point.x - 5, point.y - 5, 10, 10);
+      c.fillStyle = '#9bffbb';
+      c.fillRect(point.x - 1, point.y - 4, 2, 8);
+      c.fillRect(point.x - 4, point.y - 1, 8, 2);
+      c.restore();
     }
     if (rulesSystem.currentGameMode() === 'moon') {
       const markers = [
