@@ -1,8 +1,8 @@
-import { createGameMenu } from '../game-menu.js?v=4.14.43';
-import { createMenuScene } from '../menu-scene.js?v=4.14.43';
-import { createNativeRenderer } from '../native-layout.js?v=4.14.43';
-import { installCanvasInteractionGuards } from '../canvas-input.js?v=4.14.43';
-import { createUiFocusScope } from '../ui-focus.js?v=4.14.43';
+import { createGameMenu } from '../game-menu.js?v=4.14.44';
+import { createMenuScene } from '../menu-scene.js?v=4.14.44';
+import { createNativeRenderer } from '../native-layout.js?v=4.14.44';
+import { installCanvasInteractionGuards } from '../canvas-input.js?v=4.14.44';
+import { createUiFocusScope } from '../ui-focus.js?v=4.14.44';
 export function installFrameSystem({
   widgetsSystem,
   graphicsSystem,

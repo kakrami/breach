@@ -8,11 +8,11 @@ export function menuDialogLayout(width,height,{kind='choice',count=0,detailLines
     cols=count===3?3:count>3?2:Math.min(count,2);
     w=Math.min(maxW,count>4?440:count===3?420:360);
     rows=Math.ceil(count/Math.max(1,cols));
-    h=header+rows*(row+gap)+pad-gap;
+    h=header+rows*(row+gap)+60;
   }else if(kind==='range'){
     w=Math.min(maxW,400);h=218;
   }else if(kind==='scope'){
-    w=Math.min(maxW,400);h=header+count*58+pad;
+    w=Math.min(maxW,400);h=header+count*(row+gap)+60;
   }else{
     w=Math.min(maxW,420);h=header+Math.max(38,detailLines*18)+pad+row+pad;
   }

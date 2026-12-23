@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.43';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.43';
-import { durations, targets } from './benchmark.js?v=4.14.43';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.44';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.44';
+import { durations, targets } from './benchmark.js?v=4.14.44';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -25,13 +25,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.43';
-import { INFECTION } from './infection-rules.js?v=4.14.43';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.43';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.43';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.43';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.43';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.43';
+} from './game-config.js?v=4.14.44';
+import { INFECTION } from './infection-rules.js?v=4.14.44';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.44';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.44';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.44';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.44';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.44';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -119,6 +119,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       roots.get(screen.id).append(n);
       controls.set(key, n);
     }
+    delete n.dataset.dialogFooter;
+    delete n.dataset.sliderStepper;
     n._action = action;
     n.dataset.actionContext = [
       screen.id,
@@ -1268,7 +1270,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         right = W - pad - (paged ? 151 : 0);
       const label = padMode
         ? editing
-          ? '←  →   Adjust      A / B   Finish'
+          ? '← → Adjust    ↑ ↓ Move    A Finish'
           : 'LB / RB   Tabs      A   ' + (slider ? 'Adjust' : 'Select') + '      B   Back'
         : hostOptions
           ? 'Live for everyone'
@@ -1280,7 +1282,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         room < width
           ? padMode
             ? editing
-              ? '← → Adjust   B Finish'
+              ? '← → Adjust   ↑ ↓ Move'
               : room < 180
                 ? 'A Select   B Back'
                 : 'LB / RB Tabs    A Select    B Back'
@@ -2461,58 +2463,63 @@ export function createGameMenu({ ui, adapter, preview }) {
         box(x+3,y+5,w,h,'#00000055');
         box(x,y,w,h,'#101d28','#536c7c');
         box(x,y,w,2,T.blue);
-        text((pending.title||'Restore defaults').toUpperCase(),x+12,y+15,18,T.text,w-(kind==='confirm'||kind==='range'?24:103),'display');
-        // Every modal has a cancellation route, including touch on its backdrop.
-        if(kind!=='confirm'&&kind!=='range'){
-          const n=b(kind==='scope'?'cancel-reset':'choice-close','Cancel',x+w-84,y,84,back,
-            {quiet:true,size:12,ariaLabel:'Cancel'});
-          registerDialog(physical(r(x,y,w,h)),n,back);
-        }
+        text((pending.title||'Restore defaults').toUpperCase(),x+12,y+15,18,T.text,w-24,'display');
         return d;
       }
+      // Shared footer: Cancel always on the left, the explicit action on the
+      // right. Choice/range changes are drafts until Done, including controller.
+      function dialogFooter(d, cancelId, actionId, label, action, opts={}) {
+        const {x,y,w,h,pad}=d, bw=(w-pad*2-8)/2, fy=y+h-52;
+        const cancel=b(cancelId,'Cancel',x+pad,fy,bw,back,{quiet:true});
+        cancel.dataset.dialogFooter='left';
+        registerDialog(physical(r(x,y,w,h)),cancel,back);
+        if(action){
+          const confirm=b(actionId,label,x+pad+bw+8,fy,bw,action,{primary:!opts.danger,...opts});
+          confirm.dataset.dialogFooter='right';
+        }
+      }
       if (pending.kind === 'scope') {
-        const {x,y,w,pad,header}=dialog('scope',pending.items.length);
+        const d=dialog('scope',pending.items.length),{x,y,w,pad,header,row,gap}=d;
         pending.items.forEach(([scope,label,detail,run], i) => {
-          const yy=y+header+i*58;
+          const yy=y+header+i*(row+gap);
           b(i?'reset-'+scope:'reset-current','',x+pad,yy,w-pad*2,()=>{
             state.pending={title:'Reset '+label+'?',detail,run,parent:pending};
-          },{ariaLabel:'Reset '+label},54);
+          },{ariaLabel:'Reset '+label},row);
           text(cap(label),x+pad+10,yy+9,15,i?T.red:T.text,w-64);
           text(i===0?'Only this selection':scope==='All'?'All applicable settings':'Every weapon in this room',
-            x+pad+10,yy+31,11,muted,w-64);
+            x+pad+10,yy+28,11,muted,w-64);
           glyph('next',x+w-32,yy+27,15,T.blue);
         });
+        dialogFooter(d,'cancel-reset');
       } else if (pending.kind === 'lobby-choice') {
-        const {x,y,w,pad,header,row,gap,cols}=dialog('choice',pending.items.length);
+        const d=dialog('choice',pending.items.length),{x,y,w,pad,header,row,gap,cols}=d;
         const cw=(w-pad*2-(cols-1)*gap)/cols;
         pending.items.forEach(([v,label],i)=>{
           const xx=x+pad+(i%cols)*(cw+gap),yy=y+header+Math.floor(i/cols)*(row+gap);
           b('choice-'+v,label,xx,yy,cw,()=>{
-            pending.apply(v);state.pending=null;
+            pending.selected=v;
           },{active:v===pending.selected,size:13,ariaLabel:label},row);
         });
+        dialogFooter(d,'choice-close','choice-done','Done',()=>{pending.apply(pending.selected);state.pending=null;});
       } else if (pending.kind === 'lobby-range') {
-        const {x,y,w,h,pad}=dialog('range');
+        const d=dialog('range'),{x,y,w,h,pad}=d;
         const {min,max,step,unit,key}=pending, val=pending.value,
           mid=y+70, left=x+pad, right=x+w-pad;
         const valueLabel=val+' '+unit;
         ctx.font='700 24px Inter, Arial';
         text(valueLabel,x+(w-ctx.measureText(valueLabel).width)/2,y+49,24,T.text,w-24,'sans',700);
         const set=v=>{pending.value=clamp(v,min,max);};
-        b('range-minus','−',left,mid+5,48,()=>set(val-step),{size:22,disabled:val<=min,ariaLabel:'Decrease '+pending.title}).dataset.sliderStepper='true';
-        b('range-plus','+',right-48,mid+5,48,()=>set(val+step),{size:22,disabled:val>=max,ariaLabel:'Increase '+pending.title}).dataset.sliderStepper='true';
+        b('range-minus','−',left,mid+5,48,()=>set(val-step),{size:22,disabled:val<=min,ariaLabel:'Decrease '+pending.title});
+        b('range-plus','+',right-48,mid+5,48,()=>set(val+step),{size:22,disabled:val>=max,ariaLabel:'Increase '+pending.title});
         const trackX=left+58,trackW=right-left-116;
         const n=slider('lobby-range',trackX,mid+7,trackW,44,val,min,max,step,set,set);
         n.setAttribute('aria-label',pending.title);n.setAttribute('aria-valuetext',valueLabel);
         text(String(min),trackX,mid+55,10,muted,34);
         text(String(max),trackX+trackW-25,mid+55,10,muted,25);
         // Commit the draft once; Cancel or B leaves the lobby setting unchanged.
-        b('range-done','Done',right-100,y+h-60,100,()=>{
+        dialogFooter(d,'range-cancel','range-done','Done',()=>{
           if(pending.apply) pending.apply(pending.value);else adapter.rule(key,pending.value);state.pending=null;
-        },{primary:true});
-        const cancel=b('range-cancel','Cancel',left,y+h-60,100,back,{quiet:true});
-        registerDialog(physical(r(x,y,w,h)),cancel,back);
-        if(S.inputMode==='controller')text('A adjust · B back',left+104,y+h-43,10,muted,Math.max(0,w-232));
+        });
       } else if (pending.kind === 'weapons') {
         command('back', '', 'back', pad, 0, 48, back);
         const group = pending.group || (SECONDARY_WEAPONS.includes(state.weapon) ? 'secondary' : 'primary');
@@ -2532,22 +2539,11 @@ export function createGameMenu({ ui, adapter, preview }) {
           text(spec.short,x+6,yy+h-21,w<95?10:12,on?accent:T.text,w-12);
         });
       } else {
-        const {x,y,w,h,pad}=dialog('confirm',0,3);
+        const d=dialog('confirm',0,3),{x,y,w,pad}=d;
         wrap(pending.detail,x+pad,y+48,w-2*pad,14,muted,3);
-        const cancel=b('confirm-stay','Cancel',x+pad,y+h-60,(w-32)/2,back,{quiet:true});
-        registerDialog(physical(r(x,y,w,h)),cancel,back);
-        b(
-          pending.id || 'confirm-reset',
-          pending.label || 'Reset',
-          x + w / 2 + 4,
-          y + h - 60,
-          (w - 32) / 2,
-          () => {
-            state.pending = null;
-            pending.run();
-          },
-          { danger: pending.label !== 'Grant' },
-        );
+        dialogFooter(d,'confirm-stay',pending.id || 'confirm-reset',pending.label || 'Reset',()=>{
+          state.pending=null;pending.run();
+        },{danger:pending.label!=='Grant'});
       }
       ctx.restore();
       return true;
@@ -3426,7 +3422,7 @@ export function createGameMenu({ ui, adapter, preview }) {
                 disabled: d < 0 ? v <= min : v >= max,
                 ariaLabel: (d < 0 ? 'Decrease ' : 'Increase ') + label,
               },
-            ).dataset.sliderStepper = 'true';
+            );
           const n = slider(key, left, yy, width, 48, v, min, max, step, change, commit, 10, baseline);
           n.setAttribute('aria-label', label);
           n.setAttribute('aria-valuetext', display);

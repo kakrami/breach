@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.43';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.43';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.43';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.43';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.43';
+import { weaponFamily } from '../game-config.js?v=4.14.44';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.44';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.44';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.44';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.44';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -46,6 +46,7 @@ export function installDevicesSystem({
   function mouseCaptureRequired() {
     return !xboxBrowser && !consoleControllerOwned() && devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE;
   }
+  const menuTap=createMenuTapInput();
   const reloadButtonAction = createReloadButtonAction();
   devicesSystem.touchRoles = new Map();
   devicesSystem.mouseFireDown = false;
@@ -172,6 +173,7 @@ export function installDevicesSystem({
         setActiveInputMode(devicesSystem.INPUT_MODE.CONTROLLER, {quiet:true});
     }
     if (!enabled) {
+      menuTap.reset();
       clearControllerGameplayInput();
       return;
     }
@@ -219,8 +221,10 @@ export function installDevicesSystem({
       setActiveInputMode(devicesSystem.INPUT_MODE.CONTROLLER, {
         quiet: true,
       });
-    if (!controllerInputActive()) return;
-    const pressed = devicesSystem.gamepadFrame.pressed,
+    if (!controllerInputActive()) {menuTap.reset();return;}
+    const frame=devicesSystem.gamepadFrame,
+      menuPressed=menuTap.read(frame),
+      pressed=frame.pressed.map((v,i)=>i===GAMEPAD_BUTTON.MENU?menuPressed:v),
       released = devicesSystem.gamepadFrame.released,
       buttons = devicesSystem.gamepadFrame.buttons;
     if (replaysSystem.replayPresentation?.()) {
@@ -250,7 +254,7 @@ export function installDevicesSystem({
         chatSystem.scrollNativeChatHistory(devicesSystem.gamepadFrame.lookY * 620 * dt);
       return;
     }
-    if (lifecycleSystem.shell.inMatch && controllerPausePressed(devicesSystem.gamepadFrame)) {
+    if (lifecycleSystem.shell.inMatch && controllerPausePressed({...frame,pressed})) {
       combatSystem.clearFireInput();
       equipmentSystem.cancelEquipmentAction();
       if (lifecycleSystem.shell.panel === SHELL_PANEL.SETTINGS) {
@@ -520,8 +524,9 @@ export function installDevicesSystem({
         ? consoleOwnsNativeInput(event,{textEntry:!!chatSystem.gameTextEditorTarget || !!chatSystem.chatOpen, allowTouch:identitySystem.isTouch && !xboxBrowser})
         : false;
       if (!blocked) return false;
+      const reserved = browserReservedGameControl(event);
       devicesSystem.controllerRecording?.decision?.('native_blocked',{type:event.type,key:['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','Tab',' ','PageUp','PageDown'].includes(event.key)?event.key:undefined});
-      event.preventDefault?.();
+      if (!reserved) event.preventDefault?.();
       event.stopImmediatePropagation?.();
       return true;
     };

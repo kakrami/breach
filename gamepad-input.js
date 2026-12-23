@@ -66,6 +66,24 @@ export function controllerPausePressed(frame) {
     (h[GAMEPAD_BUTTON.LS] && h[GAMEPAD_BUTTON.RS] && (p[GAMEPAD_BUTTON.LS] || p[GAMEPAD_BUTTON.RS])));
 }
 
+// Start is a short-tap game action. Long holds belong to the browser.
+// Track physical release independently of menu/lifecycle context.
+export function createMenuTapInput({holdMs=500}={}) {
+  let began=null;
+  return {
+    reset(){began=null;},
+    read(frame,now=performance.now()){
+      if(!frame?.connected){began=null;return false;}
+      const held=!!frame.physicalHeld?.[GAMEPAD_BUTTON.MENU];
+      if(frame.pressed?.[GAMEPAD_BUTTON.MENU])began=now;
+      if(held)return false;
+      const tap=began!==null && now-began<holdMs;
+      began=null;
+      return tap;
+    }
+  };
+}
+
 // Tesla's Nintendo bridge advertises a standard layout but sends face
 // buttons by printed label. Microsoft 045e:02d1 is a different device.
 const teslaLabelLayout = /\bvendor[ :]+045a\b.*\bproduct[ :]+02d1\b/i;
@@ -171,6 +189,13 @@ export function matchesConsoleNativeInput(event,pad,previousFrame) {
 // Console browsers can emit navigation/pointer events out of phase with
 // Gamepad API samples (including after the button is released). Once the
 // console pad owns input, use one stream, not frame-matched deduplication.
+// Browser/system menu commands must remain available when the game owns
+// controller input. Stop delivery to the game, never cancel their default.
+export function browserReservedGameControl(event) {
+  return event?.type==='contextmenu' ||
+    /^key/.test(event?.type||'') && ([event.key,event.code].some(k=>['ContextMenu','Menu','GamepadMenu','GamepadStart','BrowserBack','BrowserForward','GoBack','GoForward','F11','F10'].includes(k)) ||
+      (event.altKey && ['ArrowLeft','ArrowRight','F4'].includes(event.key)));
+}
 export function consoleOwnsNativeInput(event, { textEntry = false, allowTouch = true } = {}) {
   const type = String(event?.type || '');
   if (/^(pointer|mouse|click|dblclick|wheel|contextmenu)/.test(type))

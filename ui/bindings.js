@@ -1,5 +1,5 @@
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.43';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.43';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.44';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.44';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -362,7 +362,7 @@ export function installBindingsSystem({
       hudSystem.invalidate();
       feedbackSystem.showToast('GRAPHICS RESTORED · RESUME WHEN READY');
     });
-    widgetsSystem.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    widgetsSystem.canvas.addEventListener('contextmenu', (e) => { if (!devicesSystem.consoleControllerOwned()) e.preventDefault(); });
     widgetsSystem.canvas.addEventListener('pointerdown', touchSystem.onCanvasPointerDown, {
       passive: false,
     });
@@ -377,6 +377,7 @@ export function installBindingsSystem({
     });
     widgetsSystem.canvas.addEventListener('lostpointercapture', touchSystem.onCanvasPointerEnd);
     const suppressNativeUI = (e) => {
+      if (e.type==='contextmenu' && devicesSystem.consoleControllerOwned()) return;
       if (!chatSystem.isEditableTarget(e.target)) {
         e.preventDefault();
         const sel = window.getSelection?.();

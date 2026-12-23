@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.43';
-import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.43';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.44';
+import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.44';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -210,7 +210,7 @@ export function installControllerNavigationSystem({
       if (renderer.visibleScreens?.at(-1) !== surface.id) return [];
       return [...new Set(renderer.hits.filter(({node,screen}) =>
         screen === surface && controllerElementVisible(node,surface) &&
-        node.dataset.menuPreview !== 'true' && node.dataset.sliderStepper !== 'true'
+        node.dataset.menuPreview !== 'true'
       ).map(({node}) => node))];
     }
     const selector =
@@ -512,6 +512,23 @@ export function installControllerNavigationSystem({
     }
     const list = controllerFocusableElements();
     if (!list.length) return false;
+    if (frameSystem.integratedMenu?.controllerView?.(controllerUiSurface())?.modal) {
+      const footer = list.filter(el=>el.dataset.dialogFooter);
+      const body = list.filter(el=>!el.dataset.dialogFooter);
+      const cx=el=>{const r=el.getBoundingClientRect();return r.left+r.width/2;};
+      const cy=el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;};
+      const nearest=(items,anchor)=>items.reduce((best,el)=>!best||Math.abs(cx(el)-cx(anchor))<Math.abs(cx(best)-cx(anchor))?el:best,null);
+      if (footer.includes(current)) {
+        if(dx){const ordered=[...footer].sort((a,b)=>cx(a)-cx(b));const next=ordered[ordered.indexOf(current)+dx];if(next)setControllerUiFocus(next);return true;}
+        if(dy<0&&body.length){const bottom=Math.max(...body.map(cy));const next=nearest(body.filter(el=>Math.abs(cy(el)-bottom)<12),current);if(next)setControllerUiFocus(next);return true;}
+        if(dy>0)return true;
+      } else if(dy>0&&footer.length&&!body.some(el=>cy(el)>cy(current)+12)){
+        // Centered controls go to the primary action; side controls follow columns.
+        const preferred=footer.find(el=>el.dataset.dialogFooter==='right');
+        const next=footer.length===2 && Math.abs(cx(current)-(cx(footer[0])+cx(footer[1]))/2)<4 ? preferred : nearest(footer,current);
+        if(next){setControllerUiFocus(next);return true;}
+      }
+    }
     // The weapon pins sit at different heights. Traverse in screen order
     // so that a raised optic or a low magazine can never be skipped.
     if (dx && controllerFocusScope.includes(':kit-')) {
@@ -773,7 +790,7 @@ export function installControllerNavigationSystem({
       }
       if (controllerUiEditing) {
         clearControllerUiEditing();
-        return true;
+        if (!frameSystem.integratedMenu?.controllerView?.(surface)?.modal) return true;
       }
       finishControllerUiAdjustment();
       if (chatSystem.chatOpen) {
@@ -926,8 +943,8 @@ export function installControllerNavigationSystem({
     const nav = controllerUiDirection(pressed);
     if (nav) {
       if (controllerUiEditing === focus && controllerEditableField(focus)) {
-        if (nav.dx) stepControllerField(focus, nav.dx);
-        return true;
+        if (nav.dx) { stepControllerField(focus, nav.dx); return true; }
+        clearControllerUiEditing(); // vertical input always exits adjustment and moves focus
       }
       finishControllerUiAdjustment();
       return moveControllerUiFocus(nav.dx, nav.dy);
