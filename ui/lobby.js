@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.86';
+} from '../game-config.js?v=4.14.87';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.86';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.86';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.86';
+} from '../team-model.js?v=4.14.87';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.87';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.87';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -104,6 +104,18 @@ export function installLobbySystem({
       const row = normalizeLobbyParticipant(player);
       if (row && row.id !== identitySystem.clientId) lobbySystem.lobbyParticipants.set(row.id, row);
     }
+  }
+  function reconcileLobbyHumans(players){
+    const ids=new Set(players.map(p=>String(p.id)));
+    let changed=false;
+    for(const [id,p] of lobbySystem.lobbyParticipants)if(!p.bot&&!ids.has(id)){lobbySystem.lobbyParticipants.delete(id);changed=true;}
+    for(const p of players){
+      const next=normalizeLobbyParticipant(p);
+      if(!next||next.id===identitySystem.clientId)continue;
+      const prev=lobbySystem.lobbyParticipants.get(next.id);
+      if(!prev||JSON.stringify(prev)!==JSON.stringify(next)){lobbySystem.lobbyParticipants.set(next.id,next);changed=true;}
+    }
+    if(changed)renderLobbyRoster(lobbyDisplayMode());
   }
   function upsertLobbyParticipant(player) {
     const row = normalizeLobbyParticipant(player);
@@ -1245,6 +1257,7 @@ export function installLobbySystem({
   });
   Object.assign(lobbySystem, {
     replaceLobbyParticipants,
+    reconcileLobbyHumans,
     upsertLobbyParticipant,
     removeLobbyParticipant,
     syncLobbyBots,

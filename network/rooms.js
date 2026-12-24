@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=4.14.86';
+import { createRoomBrowser } from '../room-discovery.js?v=4.14.87';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -8,9 +8,9 @@ import {
   normalizeMelee,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=4.14.86';
-import { createBotDecoder } from './botDecoder.js?v=4.14.86';
-import { createMessageHandler } from './messages.js?v=4.14.86';
+} from '../game-config.js?v=4.14.87';
+import { createBotDecoder } from './botDecoder.js?v=4.14.87';
+import { createMessageHandler } from './messages.js?v=4.14.87';
 export function installRoomsSystem(game) {
   const handleMessage = createMessageHandler(game);
   const {
@@ -407,6 +407,7 @@ export function installRoomsSystem(game) {
         setStatus('This player joined in another tab.', 'error');
         return;
       }
+      if(e.code===4003){navigationSystem.leaveMatch();setStatus('Removed by host.','error');return;}
       if (e.code === 4009) {
         navigationSystem.leaveMatch();
         setStatus(e.reason || 'MATCH UPDATED · CREATE A NEW MATCH', 'error');

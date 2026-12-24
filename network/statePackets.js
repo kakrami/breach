@@ -10,6 +10,8 @@ export function createStatePackets({
   traversalSystem,
   metricsSystem,
   actorsSystem,
+  lobbySystem,
+  lifecycleSystem,
 }) {
   return {
     moonSupply: (m) => moonSystem.syncMoonSupply(m),
@@ -48,6 +50,8 @@ export function createStatePackets({
       }
     },
     pong(m) {
+      if(lifecycleSystem?.shell.inLobby&&Array.isArray(m.lobbyPlayers))
+        lobbySystem?.reconcileLobbyHumans?.(m.lobbyPlayers);
       const echoed = Number(m.clientAt) || connectionSystem.lastPingLocalAt;
       if (echoed && Number.isFinite(Number(m.at))) {
         const received = Date.now(),

@@ -1,21 +1,21 @@
-import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.86';
-import {buildDevourerBoundaries} from './devourer-boundaries.js?v=4.14.86';
-import { mapDetails } from '../map-detail.js?v=4.14.86';
-import { buildMapDetails } from './map-detail-view.js?v=4.14.86';
-import { addTreeLine } from './field-art.js?v=4.14.86';
-import { addMeadow } from './finish.js?v=4.14.86';
-import { createLabelPicker } from '../presentation.js?v=4.14.86';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.86';
-import { sunlight } from '../lighting.js?v=4.14.86';
-import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.86';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.86';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.86';
-import { createMoonSky } from '../mod-environment.js?v=4.14.86';
-import { gameModSpec } from '../game-config.js?v=4.14.86';
+import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.87';
+import {buildDevourerBoundaries} from './devourer-boundaries.js?v=4.14.87';
+import { mapDetails } from '../map-detail.js?v=4.14.87';
+import { buildMapDetails } from './map-detail-view.js?v=4.14.87';
+import { addTreeLine } from './field-art.js?v=4.14.87';
+import { addMeadow } from './finish.js?v=4.14.87';
+import { createLabelPicker } from '../presentation.js?v=4.14.87';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.87';
+import { sunlight } from '../lighting.js?v=4.14.87';
+import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.87';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.87';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.87';
+import { createMoonSky } from '../mod-environment.js?v=4.14.87';
+import { gameModSpec } from '../game-config.js?v=4.14.87';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.14.86';
+} from '../authored-world-geometry.js?v=4.14.87';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,

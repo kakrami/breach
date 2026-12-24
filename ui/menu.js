@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.86';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.86';
+import { weaponFamily } from '../game-config.js?v=4.14.87';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.87';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.86';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.86';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.86';
+} from '../game-config.js?v=4.14.87';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.87';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.87';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -221,6 +221,7 @@ export function installMenuSystem({
           lobbyStatus: controlsSystem.$('lobbyStatus')?.textContent || '',
           room: sessionSystem.currentRoom,
           host: sessionSystem.isMatchAdmin,
+          owner: sessionSystem.matchOwnerId===identitySystem.clientId,
           inLobby: lifecycleSystem.shell.inLobby,
           inMatch: lifecycleSystem.shell.inMatch,
           warmup: lifecycleSystem.shell.inMatch && matchSystem.matchState.status === 'warmup',
@@ -552,6 +553,9 @@ export function installMenuSystem({
           godMode: p.godMode,
           admin: p.admin,
         };
+      },
+      kickPlayer(p){
+        if(sessionSystem.matchOwnerId===identitySystem.clientId&&!p.self&&!p.bot&&!p.owner)connectionSystem.send({t:'adminPlayer',targetId:p.id,action:'kick'});
       },
       playerFlag(p, key, value) {
         if (sessionSystem.isMatchAdmin && connectionSystem.socket?.readyState === WebSocket.OPEN)

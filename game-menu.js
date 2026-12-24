@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.86';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.86';
-import { durations, targets } from './benchmark.js?v=4.14.86';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.87';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.87';
+import { durations, targets } from './benchmark.js?v=4.14.87';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -26,13 +26,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.86';
-import { INFECTION } from './infection-rules.js?v=4.14.86';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.86';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.86';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.86';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.86';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.86';
+} from './game-config.js?v=4.14.87';
+import { INFECTION } from './infection-rules.js?v=4.14.87';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.87';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.87';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.87';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.87';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.87';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -2008,7 +2008,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         list.forEach((p, i) => {
           const px = x + Math.floor(i / visible) * col,
             py = y + rosterHead + (i % visible) * pitch;
-          const role = p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : '', switchable=grouped&&p.self;
+          const role = p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : '', switchable=grouped&&p.self, kickable=S.owner&&!p.self&&!p.owner;
           if (p.self) box(px, py, col, pitch, '#caff4514');
           line(px + 8, py, px + col - 8, py, '#ffffff20');
           glyph('user', px + 16, py + pitch / 2, 14, tone);
@@ -2018,13 +2018,16 @@ export function createGameMenu({ ui, adapter, preview }) {
             py + pitch / 2 - 7,
             13,
             p.self ? accent : T.text,
-            Math.max(12,col - (switchable?(col>=190?122:78):role?79:36)),
+            Math.max(12,col - (switchable?(col>=190?122:78):kickable?(col>=190?108:72):role?79:36)),
           );
           if(switchable){
             const dest=t==='blue'?'red':'blue';
             b('team-'+dest,'',px+col-48,py,48,()=>adapter.team(dest),
               {quiet:true,ariaLabel:'Switch to '+(dest==='blue'?'Alpha':'Bravo')},pitch);
             glyph('swap',px+col-24,py+pitch/2,17,tone);
+            if(col>=190)text(role,px+col-88,py+pitch/2-5,10,muted,40);
+          }else if(kickable){
+            b('kick-'+p.id,'Kick',px+col-45,py,45,()=>{state.pending={id:'confirm-kick',title:'Remove player?',detail:p.name+' will be removed from this lobby.',label:'Kick',run:()=>adapter.kickPlayer(p)};},{quiet:true,danger:true,ariaLabel:'Kick '+p.name},pitch);
             if(col>=190)text(role,px+col-88,py+pitch/2-5,10,muted,40);
           }else text(role,px+col-44,py+pitch/2-5,10,muted,43);
         });

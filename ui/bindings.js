@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.86';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.86';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.86';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.87';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.87';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.87';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -430,10 +430,12 @@ export function installBindingsSystem({
         if (!e.isTrusted) return;
         if (e.pointerType === 'touch' || e.pointerType === 'pen') {
           devicesSystem.activateTouchInputMode();
+          // A tap on a phone menu must not disconnect its paired controller.
+          if(devicesSystem.controllerInputActive() && e.target !== widgetsSystem.canvas) return;
           devicesSystem.setActiveInputMode(devicesSystem.INPUT_MODE.TOUCH, {
             quiet: true,
           });
-        } else if (e.pointerType === 'mouse')
+        } else if (e.pointerType === 'mouse' && !e.sourceCapabilities?.firesTouchEvents)
           devicesSystem.setActiveInputMode(devicesSystem.INPUT_MODE.KEYBOARD_MOUSE, {
             quiet: true,
           });
