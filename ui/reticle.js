@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.69';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.69';
-import { markerShape } from '../game-feel.js?v=4.14.69';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.69';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.69';
+import { weaponFamily } from '../game-config.js?v=4.14.70';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.70';
+import { markerShape } from '../game-feel.js?v=4.14.70';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.70';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.70';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -241,7 +241,7 @@ export function installReticleSystem({
       });
       r.rig.thermal.userData.thermalOpticSignature = true;
     }
-    r.rig.thermal.color.set(mode === 'white' ? 0xf4f7ff : 0xff8e24);
+    r.rig.thermal.color.set(mode === 'red' ? 0xff2828 : mode === 'white' ? 0xf4f7ff : 0xff8e24);
     r.rig.mesh.material = r.rig.thermal;
     r.thermalActive = true;
   }
@@ -256,10 +256,11 @@ export function installReticleSystem({
   function syncThermalOpticSignatures() {
     // A lobby can receive its roster before the 3D scene exists.
     if (!graphicsSystem.engineReady || !actorsSystem.remotes.size) return;
-    const mode = opticsSystem.thermalOpticMode(),
-      active = !!mode && opticsSystem.thermalOpticScopeAmount() > 0.9 && playerSystem.hp > 0;
+    const creature = !!opticsSystem.devourerThermalActive?.(),
+      mode = creature ? 'red' : opticsSystem.thermalOpticMode(),
+      active = creature || (!!mode && opticsSystem.thermalOpticScopeAmount() > 0.9 && playerSystem.hp > 0);
     for (const r of actorsSystem.remotes.values()) {
-      const visibleHeat = active && r.hp > 0 && !rulesSystem.modeFriendly(r.team);
+      const visibleHeat = active && r.hp > 0 && (creature || !rulesSystem.modeFriendly(r.team));
       if (visibleHeat) setRemoteThermalSignature(r, mode);
       else if (r.thermalActive) restoreRemoteThermalSignature(r);
     }

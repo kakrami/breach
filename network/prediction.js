@@ -1,7 +1,7 @@
-import { weaponFamily } from '../game-config.js?v=4.14.69';
-import { InputHistory } from './input-history.js?v=4.14.69';
-import { MAX_BATCH } from '../character-motion.js?v=4.14.69';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.69';
+import { weaponFamily } from '../game-config.js?v=4.14.70';
+import { InputHistory } from './input-history.js?v=4.14.70';
+import { MAX_BATCH } from '../character-motion.js?v=4.14.70';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.70';
 export function installPredictionSystem({
   builderSystem,
   graphicsSystem,

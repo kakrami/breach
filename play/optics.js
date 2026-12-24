@@ -1,7 +1,7 @@
-import { unit as clamp01 } from '../game-feel.js?v=4.14.69';
-import { ATTACHMENTS, weaponFamily } from '../game-config.js?v=4.14.69';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.69';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.69';
+import { unit as clamp01 } from '../game-feel.js?v=4.14.70';
+import { ATTACHMENTS, weaponFamily } from '../game-config.js?v=4.14.70';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.70';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.70';
 export function installOpticsSystem({
   graphicsSystem,
   loadoutSystem,
@@ -15,6 +15,8 @@ export function installOpticsSystem({
   lifecycleSystem,
   controllerSystem,
   scenerySystem,
+  rewardsSystem,
+  replaysSystem,
 }) {
   let sniperBreathSteadyBlend,
     sniperSwayScopeBlend,
@@ -89,7 +91,13 @@ export function installOpticsSystem({
       return playerSystem.smoothstep01((sniperAdsMotion() - 0.66) / 0.28);
     return playerSystem.smoothstep01((thermalOpticScopeAmount() - 0.42) / 0.48);
   }
+  // Creature vision is independent of the equipped rifle and its ADS state.
+  function devourerThermalActive() {
+    return !!rewardsSystem?.killstreakTargeting?.devourerId &&
+      playerSystem.hp > 0 && !replaysSystem?.replayPlayback;
+  }
   function thermalOpticWorldAmount() {
+    if (devourerThermalActive()) return 1;
     if (!thermalOpticMode()) return 0;
     if (weaponFamily(playerSystem.currentWeapon) === 'sniper')
       return playerSystem.smoothstep01((sniperMaskAmount() - 0.88) / 0.1);
@@ -146,7 +154,7 @@ export function installOpticsSystem({
       opticsSystem.thermalOpticFogState = graphicsSystem.scene.fog.color.clone();
   }
   function updateThermalOpticWorld() {
-    const mode = thermalOpticMode(),
+    const mode = devourerThermalActive() ? 'white' : thermalOpticMode(),
       amount = thermalOpticWorldAmount(),
       now = performance.now();
     if (scenerySystem.modSkyRoot?.isMesh) scenerySystem.modSkyRoot.visible = amount < 0.5;
@@ -342,6 +350,7 @@ export function installOpticsSystem({
     activeScopeReticleAmount,
     thermalOpticAmount,
     thermalOpticWorldAmount,
+    devourerThermalActive,
     updateThermalOpticWorld,
     sniperCenterAmount,
     sniperEyeAmount,
