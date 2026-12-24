@@ -4,9 +4,9 @@ import {
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.71';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.71';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.71';
+} from '../game-config.js?v=4.14.72';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.72';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.72';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,

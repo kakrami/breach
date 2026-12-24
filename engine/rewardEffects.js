@@ -1,8 +1,9 @@
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.71';
-import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.71';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.71';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.71';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.71';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.72';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.72';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.72';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.72';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.72';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.72';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -393,11 +394,11 @@ export function installRewardEffectsSystem({
                          +.55*sin(p.z*19.+p.x*15.+time*.42);
             float cracks=1.-smoothstep(.025,.19,abs(coarse));
             float broken=smoothstep(-.45,.2,coarse);
-            vec3 crust=mix(vec3(.09,.008,.002),vec3(.53,.055,.006),cell);
-            vec3 molten=mix(vec3(.94,.14,.009),vec3(1.,.85,.31),filaments);
+            vec3 crust=mix(vec3(.94,.29,.027),vec3(1.,.76,.24),cell);
+            vec3 molten=mix(vec3(1.,.83,.36),vec3(1.,1.,.94),filaments);
             vec3 color=mix(crust,molten,max(cracks,broken*.72));
             color=mix(color,vec3(1.,.96,.62),cracks*(.62+.25*charge));
-            color*=.74+.26*limb;
+            color=mix(color,vec3(1.,.98,.83),.40+.28*limb);
             gl_FragColor = vec4(color,1.);
           }`,
         toneMapped: false,
@@ -405,7 +406,7 @@ export function installRewardEffectsSystem({
       }),
     );
     const halo = new T.Mesh(
-      new T.SphereGeometry(1.34, 34, 24),
+      new T.SphereGeometry(1.75, 34, 24),
       new T.ShaderMaterial({
         vertexShader,
         uniforms: { time: { value: 0 }, strength: { value: .5 } },
@@ -417,10 +418,10 @@ export function installRewardEffectsSystem({
           varying vec3 vView;
           void main() {
             float facing = abs(dot(normalize(vNormal), normalize(vView)));
-            float glow = pow(1.-facing,2.4)*smoothstep(.01,.24,facing);
+            float glow = pow(1.-facing,1.2)*smoothstep(.015,.25,facing);
             float arcs = .60+.40*sin(vLocal.x*17.+vLocal.y*24.
                                   +sin(vLocal.z*14.+time)*2.3);
-            gl_FragColor = vec4(1.,.36+.30*facing,.035,
+            gl_FragColor = vec4(1.,.57+.36*facing,.15,
                                   glow*arcs*strength);
           }`,
         transparent: true,
@@ -445,8 +446,8 @@ export function installRewardEffectsSystem({
     tail.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),flight);
     for(let i=0;i<3;i++){
       const mat=new T.MeshBasicMaterial({color:[0xff3a05,0xff8528,0xffd67c][i],transparent:true,opacity:[.12,.16,.20][i],depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
-      const plume=new T.Mesh(new T.ConeGeometry(.85-i*.16,3.9+i*.30,24,1,true),mat);
-      plume.position.y=2.25+i*.23;tail.add(plume);
+      const plume=new T.Mesh(new T.ConeGeometry(.85-i*.16,6.8+i*.40,24,1,true),mat);
+      plume.position.y=3.70+i*.30;tail.add(plume);
     }
     sunRoot.add(tail);
     const shell = new T.Mesh(
@@ -631,7 +632,6 @@ export function installRewardEffectsSystem({
       ),
       root = new graphicsSystem.THREE.Group(),
       texture = solarBurnTexture(seed),
-      markGeo = new graphicsSystem.THREE.PlaneGeometry(1, 1),
       markMat = new graphicsSystem.THREE.MeshBasicMaterial({
         map: texture,
         transparent: true,
@@ -659,20 +659,17 @@ export function installRewardEffectsSystem({
     });
     const addCandidate = (x, z, w, d, y, kind, index) => {
       if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(y)) return;
-      const width = Math.max(2.2, Math.min(11, Number(w) || 4.2)),
-        depth = Math.max(2.2, Math.min(11, Number(d) || 4.2)),
-        mark = new graphicsSystem.THREE.Mesh(markGeo, markMat);
-      mark.rotation.x = -Math.PI / 2;
-      mark.rotation.z = ((seed + index * 313) % 6283) / 1000;
-      mark.position.set(x, y + 0.035, z);
-      mark.scale.set(width * 0.18, depth * 0.18, 1);
-      mark.visible = false;
-      root.add(mark);
-      const pool=new graphicsSystem.THREE.Mesh(markGeo,magmaMat);
-      pool.rotation.copy(mark.rotation);pool.position.copy(mark.position);pool.position.y+=.035;
-      pool.scale.set(width*.88,depth*.88,1);pool.visible=false;root.add(pool);
+      const width = Math.max(4,Math.min(24,(Number(w)||4.2)*1.55)),
+        depth = Math.max(4,Math.min(24,(Number(d)||4.2)*1.55)),
+        yaw=((seed+index*313)%6283)/1000,
+        support=(px,pz)=>mapsSystem.worldSupportHeight(px,pz,1000,false,.001),
+        geo=solarSurfacePatch(graphicsSystem.THREE,support,x,z,width,depth,yaw),
+        mark=new graphicsSystem.THREE.Mesh(geo,markMat);
+      mark.visible=false;root.add(mark);
+      const pool=new graphicsSystem.THREE.Mesh(geo,magmaMat);
+      pool.position.y=.012;pool.visible=false;root.add(pool);
       const smoke = [];
-      const smokeCount = kind === 'building' && !identitySystem.isTouch ? 2 : 1;
+      const smokeCount = identitySystem.isTouch ? 1 : 2;
       for (let s = 0; s < smokeCount; s++) {
         const mat = new graphicsSystem.THREE.SpriteMaterial({
             map: smokeTex,
@@ -682,7 +679,7 @@ export function installRewardEffectsSystem({
             depthWrite: false,
           }),
           sprite = new graphicsSystem.THREE.Sprite(mat),
-          size = 1.8 + Math.min(width, depth) * 0.22 + s * 0.25;
+          size = 5.2 + Math.min(width, depth) * 0.52 + s * 1.1;
         sprite.scale.set(size, size, 1);
         sprite.position.set(
           x + (s ? width * 0.16 : -width * 0.08),
@@ -752,7 +749,7 @@ export function installRewardEffectsSystem({
     }
     const groundItems = [],
       limit = Math.max(22, minimapSystem.minimapWorldLimit() * 0.88),
-      groundCount = identitySystem.isTouch ? 18 : 30;
+      groundCount = identitySystem.isTouch ? 24 : 38;
     for (let i = 0; i < groundCount * 2 && groundItems.length < groundCount; i++) {
       const a = i * 2.3999632297 + (seed % 6283) / 1000,
         r = 4 + Math.sqrt((i % groundCount + .5) / groundCount) * Math.max(8, limit - 4),
@@ -764,8 +761,8 @@ export function installRewardEffectsSystem({
       groundItems.push({
         x,
         z,
-        w: 6.2 + (i % 4) * 1.2,
-        d: 5.8 + ((i + 2) % 4) * .95,
+        w: 10.2 + (i % 4) * 1.4,
+        d: 9.8 + ((i + 2) % 4) * 1.15,
         y: ground + 0.04,
         kind: 'ground',
         index: 2000 + i,
@@ -775,7 +772,7 @@ export function installRewardEffectsSystem({
       ...spreadPick(buildingItems, identitySystem.isTouch ? 11 : 18),
       ...spreadPick(propItems, identitySystem.isTouch ? 8 : 12),
       ...groundItems,
-      {x:solar.impactPos.x,z:solar.impactPos.z,y:solar.impactPos.y+.04,w:11,d:11,kind:'ground',index:3333},
+      {x:solar.impactPos.x,z:solar.impactPos.z,y:solar.impactPos.y+.04,w:18,d:18,kind:'ground',index:3333},
     ];
     selected.forEach((item, i) =>
       addCandidate(item.x, item.z, item.w, item.d, item.y, item.kind, item.index + i * 17),
@@ -925,11 +922,8 @@ export function installRewardEffectsSystem({
         if(candidate.pool)candidate.pool.visible=matchSystem.serverNow()>=field.blastAt;
         const age = Math.max(0, now - candidate.burnAt),
           grow = playerSystem.smoothstep01(Math.min(1, age / 520));
-        candidate.mark.scale.set(
-          candidate.width * (0.18 + 0.82 * grow),
-          candidate.depth * (0.18 + 0.82 * grow),
-          1,
-        );
+        // Fixed world-space conforming decals cannot be scaled about a central plane.
+        candidate.mark.visible=grow>.03;
         for (let i = 0; i < candidate.smoke.length; i++) {
           const sprite = candidate.smoke[i],
             u = sprite.userData || {},
@@ -937,12 +931,12 @@ export function installRewardEffectsSystem({
             lifeP = Math.min(1, age / life),
             fade = lifeP < 0.72 ? 1 : Math.max(0, 1 - (lifeP - 0.72) / 0.28),
             smokeGrow = playerSystem.smoothstep01(Math.min(1, age / 900));
-          sprite.material.opacity = 0.34 * smokeGrow * fade;
+          sprite.material.opacity = 0.47 * smokeGrow * fade;
           sprite.position.x =
             (u.startX || candidate.x) + Math.sin(now * 0.00105 + (u.phase || 0)) * (0.24 + i * 0.08);
           sprite.position.z =
             (u.startZ || candidate.z) + Math.cos(now * 0.00092 + (u.phase || 0)) * (0.22 + i * 0.07);
-          sprite.position.y = (u.startY || candidate.y) + Math.min(7.5, age * 0.00042 * (1 + i * 0.08));
+          sprite.position.y = (u.startY || candidate.y) + Math.min(9.0, age * 0.00042 * (1 + i * 0.08));
           if (lifeP >= 1) sprite.visible = false;
         }
       }
@@ -1004,7 +998,12 @@ export function installRewardEffectsSystem({
       c.fillRect(0, 0, w, h);
     }
     const solar = activeSolarNukeVisual();
-    if (!solar) return;
+    if (!solar) {
+      const field=effectsSystem.solarBurnFx.at(-1),age=field?(matchSystem.serverNow()-field.blastAt):Infinity;
+      const haze=age>=0&&age<22000?.17*(1-age/22000):0;
+      if(haze>.002){c.fillStyle=`rgba(106,65,43,${haze})`;c.fillRect(0,0,w,h);}
+      return;
+    }
     const srv = matchSystem.serverNow(),
       pre = graphicsSystem.THREE.MathUtils.clamp(
         (srv - solar.start) / Math.max(1, solar.blastAt - solar.start),
@@ -1016,7 +1015,7 @@ export function installRewardEffectsSystem({
       heat = solar.blasted
         ? Math.max(0, 1 - playerSystem.smoothstep01(post / Math.max(1, solar.end - solar.blastAt)))
         : 0.72 * lightRamp,
-      veil = Math.min(0.24, heat * 0.15);
+      veil = Math.min(0.30, heat * (solar.blasted?.24:.18));
     if (veil > 0.002) {
       c.fillStyle = `rgba(255,117,34,${veil})`;
       c.fillRect(0, 0, w, h);
@@ -1495,7 +1494,7 @@ export function installRewardEffectsSystem({
             ? null
             : soundSystem.playSoundCue('ksSolarCharge', 0.94, {
                 priority: 8,
-                maxDuration: 6.2,
+                maxDuration: SOLAR_PRESENTATION_MS/1000+.2,
               }),
           entry = addKillstreakVisual({
             type: 'solarnuke',
@@ -1503,8 +1502,8 @@ export function installRewardEffectsSystem({
             ...fx,
             audioHandles: charge ? [charge] : [],
             start: Number(m.startedAt) || matchSystem.serverNow(),
-            blastAt: Number(m.blastAt) || matchSystem.serverNow() + 6000,
-            end: Number(m.endsAt) || matchSystem.serverNow() + 10000,
+            blastAt: Number(m.blastAt) || matchSystem.serverNow() + SOLAR_PRESENTATION_MS,
+            end: Number(m.endsAt) || matchSystem.serverNow() + SOLAR_PRESENTATION_MS + SOLAR_AFTERGLOW_MS,
             blasted: false,
           });
         entry.burnField = prepareSolarBurnField(entry, m);
@@ -1713,7 +1712,7 @@ export function installRewardEffectsSystem({
       if(f.flash)f.flash.material.opacity=.30*Math.max(0,1-post/600);
       for(const sprite of f.smokeSprites)sprite.material.opacity=.30*Math.max(0,1-post/2100);
     }else if(f.type==='solarnuke'){
-      const pre=math.clamp((at-(c.startedAt||c.impact-6000))/6000,0,1),approach=pre*pre;
+      const start=c.startedAt||c.impact-SOLAR_PRESENTATION_MS,pre=math.clamp((at-start)/Math.max(1,c.impact-start),0,1),approach=pre*pre;
       f.sunRoot.visible=at<c.impact+160;
       if(at<c.impact){
         const v=solarVisualApproach(f.limit,pre,f.impactPos.y);f.sunRoot.position.set(...v.position);f.sunRoot.scale.setScalar(v.radius);f.tail.visible=true;

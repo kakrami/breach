@@ -1,5 +1,6 @@
-import {devourerCameraPose} from './devourer-visual.js?v=4.14.71';
-import {solarVisualApproach} from './solar-cinematic.js?v=4.14.71';
+import {devourerCameraPose} from './devourer-visual.js?v=4.14.72';
+import {solarVisualApproach} from './solar-cinematic.js?v=4.14.72';
+import {SOLAR_PRESENTATION_MS} from './game-config.js?v=4.14.72';
 // Presentation-only cinematic tracks, using recorded game events and clip time.
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const unit=(v)=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l)};
@@ -28,7 +29,7 @@ export function selectCinematic(kill,events){
 export function cinematicTiming(kind,killAt,cinematic){
  if(!cinematic)return null;
  const flight=cinematic.kind==='soccerBall';
- const start=flight?cinematic.start:cinematic.kind==='ufo'?(cinematic.startAt||killAt-3200):cinematic.kind==='asteroids'?(cinematic.warnAt||killAt-620):cinematic.kind==='solarnuke'?killAt-3800:killAt-950;
+ const start=flight?cinematic.start:cinematic.kind==='ufo'?(cinematic.startAt||killAt-3200):cinematic.kind==='asteroids'?(cinematic.warnAt||killAt-620):cinematic.kind==='solarnuke'?(cinematic.startedAt||killAt-SOLAR_PRESENTATION_MS):killAt-950;
  const clipStartAt=Math.max(killAt-3800,start-(flight?700:250));
  const slowStartAt=flight?cinematic.start:Math.max(clipStartAt,killAt-850);
  const slowEndAt=killAt+(flight?500:850),clipEndAt=killAt+(flight?2000:2100);
@@ -51,7 +52,7 @@ export function effectCamera(c,at,victim,worldLimit=80){
  const p=clamp((at-(c.startAt||c.warnAt||c.impact-1000))/Math.max(1,c.impact-(c.startAt||c.warnAt||c.impact-1000)),0,1);
  const v=victim?[victim.x,victim.y+1.1,victim.z]:origin;
  if(c.kind==='solarnuke'){
-  const limit=Math.max(72,worldLimit),pre=clamp((at-(c.startedAt||c.impact-6000))/6000,0,1);
+  const limit=Math.max(72,worldLimit),start=c.startedAt||c.impact-SOLAR_PRESENTATION_MS,pre=clamp((at-start)/Math.max(1,c.impact-start),0,1);
   const sun=solarVisualApproach(limit,pre,origin[1]).position;
   const center=at<c.impact?mix(sun,v,.38):mix(origin,v,.50);
   return {position:[center[0]+limit*.72,Math.max(center[1]+limit*.62,38),center[2]+limit*.89],look:center};

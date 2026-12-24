@@ -1,10 +1,10 @@
-import { smoothPropMesh } from './smooth-prop.js?v=4.14.71';
-import { finishCover, dressPlants } from './field-art.js?v=4.14.71';
-import { finishWalls } from './finish.js?v=4.14.71';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.71';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.71';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.71';
-import { ladderFrame } from '../movement-model.js?v=4.14.71';
+import { smoothPropMesh } from './smooth-prop.js?v=4.14.72';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.72';
+import { finishWalls } from './finish.js?v=4.14.72';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.72';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.72';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.72';
+import { ladderFrame } from '../movement-model.js?v=4.14.72';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
