@@ -4,8 +4,8 @@ import {
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.89';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.89';
+} from '../game-config.js?v=4.14.90';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.90';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,
@@ -227,6 +227,7 @@ export function installNavigationSystem({
     sessionSystem.matchOwnerId = '';
     lobbySystem.lobbyParticipants.clear();
     snapshotSystem.pendingGameSnapshot = null;
+    lobbySystem.resetLobbySetupSync();
     lobbySystem.lobbyMatchDraft = null;
     lobbySystem.lobbyMatchDirty = false;
     lobbySystem.lobbyMapDraft = '';

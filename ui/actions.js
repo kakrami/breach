@@ -1,6 +1,6 @@
-import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.89';
-import { otherTeam } from '../team-model.js?v=4.14.89';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.89';
+import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.90';
+import { otherTeam } from '../team-model.js?v=4.14.90';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.90';
 export function installActionsSystem({
   widgetsSystem,
   builderSystem,
@@ -97,6 +97,7 @@ export function installActionsSystem({
     loadoutSystem.rememberLoadoutClasses(gearSystem.loadoutClasses, setup.classId);
     connectionSystem.send({
       t: 'startMatch',
+      useRoomSetup:true,
       setup,
     });
     controlsSystem.$('lobbyStatus').textContent = 'Starting match…';

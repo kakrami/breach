@@ -1,8 +1,8 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.89';
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.89';
-import { matchResultStat } from './match-results.js?v=4.14.89';
+import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.90';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.90';
+import { matchResultStat } from './match-results.js?v=4.14.90';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -649,9 +649,7 @@ export function drawMatchDeath(c, options = {}) {
 export function layoutMatchTarget(options = {}) {
   const view = matchMenuViewport(options);
   if(options.devourer){
-    const buttonW=Math.min(120,view.w*.28),size=Math.min(110,view.h*.32,view.w*.26);
-    const cancel={x:view.x+view.w-buttonW,y:view.y,w:buttonW,h:42};
-    return {kind:'target',view,panel:{x:view.x,y:view.y,w:view.w-buttonW-8,h:66},map:null,rail:null,wide:true,confirm:null,cancel,hits:[hit('cancel',cancel,'back')],focusTargets:[hit('cancel',cancel,'back')]};
+    return {kind:'target',view,panel:{x:view.x,y:view.y,w:view.w,h:66},map:null,rail:null,wide:true,confirm:null,cancel:null,hits:[],focusTargets:[]};
   }
   const wide = view.w >= 480 && view.w / view.h > 1.45,
     gap = 16,
@@ -737,7 +735,7 @@ export function drawMatchTarget(c, options = {}) {
       rr(c,{x:p.x+4,y:p.y+47,w:Math.min(160,p.w-8),h:4},'rgba(0,0,0,.6)',null,2);
       rr(c,{x:p.x+4,y:p.y+47,w:Math.min(160,p.w-8)*clamp(d.remaining/(DEVOURER_DURATION_MS/1000),0,1),h:4},'#f1d098',null,2);
     }
-    button(c,l.cancel,options.controller?'B  EXIT':'EXIT');
+
     const action=options.controller?'RT':options.touch?'FIRE':'CLICK';
     label(c,d.pending?'BURROWING…':d.attack?'SURFACED  ·  '+action+' TO BURROW':'UNDERGROUND  ·  '+action+' TO SURFACE',view.x+view.w/2,view.y+view.h-12,{size:12,align:'center',fill:C.text,width:view.w*.65});
     c.restore();return l;

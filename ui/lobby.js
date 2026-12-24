@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.89';
+} from '../game-config.js?v=4.14.90';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.89';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.89';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.89';
+} from '../team-model.js?v=4.14.90';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.90';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.90';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -55,6 +55,42 @@ export function installLobbySystem({
   lifecycleSystem,
 }) {
   let lobbyHostControlsDocked;
+  let setupSeq=0, setupRevision=-1, setupPending=new Map();
+  function resetLobbySetupSync(revision=-1){setupRevision=Number(revision);setupPending.clear();lobbySystem.lobbyMatchDirty=false;lobbySystem.lobbyMapDirty=false;lobbySystem.lobbyMatchDraft=null;lobbySystem.lobbyMapDraft='';}
+  function publishLobbySetup(keys) {
+    if(!sessionSystem.isMatchAdmin||connectionSystem.socket?.readyState!==WebSocket.OPEN)return;
+    const setup=collectLobbyStartSetup();if(!setup)return;
+    const source={mode:setup.mode,mapId:setup.mapId,customMapDefinition:setup.customMapDefinition,
+      scoreLimit:setup.rules.scoreLimit,timeLimitMs:setup.rules.timeLimitMs,
+      blueBots:setup.bots.blueBots,redBots:setup.bots.redBots,difficulty:setup.bots.difficulty,
+      minimapRevealAll:setup.minimap.revealAll,minimapDirectional:setup.minimap.directional};
+    const patch=Object.fromEntries(keys.filter(k=>source[k]!==undefined).map(k=>[k,source[k]]));
+    const rev=++setupSeq;setupPending.set(rev,patch);
+    connectionSystem.send({t:'lobbySetup',rev,patch});
+    const start=controlsSystem.$('lobbyStartBtn');if(start)start.disabled=true;
+    setLobbyActionState();
+  }
+  function acceptLobbySetup(m){
+    if(!matchAllowsLobbyEdits(matchSystem.matchState)||!matchAllowsLobbyEdits(m.match))return false;
+    const revision=Number(m.revision)||0;
+    if(m.by===identitySystem.clientId)setupPending.delete(Number(m.rev));
+    if(revision<setupRevision)return false;
+    setupRevision=revision;return true;
+  }
+  function reconcileLobbySetup(){
+    lobbySystem.lobbyMatchDirty=false;lobbySystem.lobbyMapDirty=false;
+    lobbySystem.lobbyMatchDraft=committedLobbyMatchDraft();lobbySystem.lobbyMapDraft=mapsSystem.currentMapId;
+    for(const patch of setupPending.values()){
+      const d=lobbySystem.lobbyMatchDraft;
+      for(const k of ['mode','blueBots','redBots','difficulty','scoreLimit'])if(k in patch)d[k]=patch[k];
+      if('mode' in patch)d.mod=patch.mode==='moon'?'moon':'normal';
+      if('blueBots' in patch||'redBots' in patch)d.ffaBots=d.blueBots+d.redBots;
+      if('timeLimitMs' in patch)d.timeLimit=Math.max(2,Math.round(patch.timeLimitMs/60000));
+      if('minimapRevealAll' in patch)d.minimap=patch.minimapDirectional?'directional':patch.minimapRevealAll?'all':'standard';
+      if('mapId' in patch){lobbySystem.lobbyMapDraft=patch.mapId;lobbySystem.lobbyMapDirty=true;}
+      lobbySystem.lobbyMatchDirty=true;
+    }
+  }
   lobbySystem.lobbyParticipants = new Map();
   lobbySystem.lobbyMatchDraft = null;
   lobbySystem.lobbyMatchDirty = false;
@@ -164,7 +200,6 @@ export function installLobbySystem({
   function configuredLobbyBots(mode = rulesSystem.currentGameMode()) {
     if (
       !lifecycleSystem.shell.inLobby ||
-      !sessionSystem.isMatchAdmin ||
       !matchAllowsLobbyEdits(matchSystem.matchState)
     )
       return null;
@@ -267,6 +302,7 @@ export function installLobbySystem({
     renderLobbyRoster(draft.mode);
     renderLobbySetupControls();
     setLobbyActionState();
+    publishLobbySetup(spec.teamBased && draft.mode!=='infection'?[normalizeTeam(team)==='red'?'redBots':'blueBots']:['blueBots','redBots']);
   }
   function adjustLobbyBotDraft(team,delta) { if(delta) setLobbyBotDraft(team,delta,true); }
   function renderLobbyRoster(modeOverride = rulesSystem.currentGameMode()) {
@@ -509,6 +545,7 @@ export function installLobbySystem({
     // Session-state ownership stays independent from Create-a-Class rendering.
     const committedMatch = committedLobbyMatchDraft();
     if (!lobbySystem.lobbyMatchDraft || !sessionSystem.isMatchAdmin) {
+      if(!sessionSystem.isMatchAdmin)setupPending.clear();
       lobbySystem.beforeMoon = '';
       lobbySystem.lobbyMatchDirty = false;
       lobbySystem.lobbyMapDirty = false;
@@ -740,7 +777,7 @@ export function installLobbySystem({
     const status = controlsSystem.$('lobbyStatus');
     if (status)
       status.textContent =
-        lobbySystem.lobbyLoadoutDirty || lobbySystem.lobbyKillstreakSyncPending ? 'SYNCING' : '';
+        lobbySystem.lobbyLoadoutDirty || lobbySystem.lobbyKillstreakSyncPending || setupPending.size ? 'SYNCING' : '';
   }
   function collectLobbyStartSetup() {
     refreshLobbyDraftOwnership();
@@ -900,7 +937,7 @@ export function installLobbySystem({
     }
     const startBtn = controlsSystem.$('lobbyStartBtn');
     startBtn.classList.toggle('hide', !host);
-    startBtn.disabled = !matchAllowsLobbyEdits(matchSystem.matchState);
+    startBtn.disabled = !matchAllowsLobbyEdits(matchSystem.matchState) || setupPending.size > 0;
     const committedRule =
         committedMode === 'infection'
           ? `1 round · ${Math.round(matchSystem.matchState.timeLimitMs / 60000)} min · Infected respawn`
@@ -999,6 +1036,7 @@ export function installLobbySystem({
     renderLobbySetupControls();
     renderLobbyRoster(lobbyDisplayMode());
     setLobbyActionState();
+    publishLobbySetup(['blueBots','redBots','difficulty','scoreLimit','timeLimitMs','minimapRevealAll','minimapDirectional']);
   }
   function setLobbyRuleDraft(key,value) {
     if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
@@ -1013,6 +1051,7 @@ export function installLobbySystem({
     lobbySystem.lobbyMatchDraft={...draft,[key]:value};
     lobbySystem.lobbyMatchDirty=!sameLobbyMatchDraft(lobbySystem.lobbyMatchDraft,committedLobbyMatchDraft());
     syncLobby();
+    publishLobbySetup(key==='minimap'?['minimapRevealAll','minimapDirectional']:key==='timeLimit'?['timeLimitMs']:[key]);
   }
   function setLobbyModeDraft(mode, preset = null) {
     if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
@@ -1053,6 +1092,7 @@ export function installLobbySystem({
     );
     infectionSystem.infectionStartProblem = '';
     syncLobby();
+    publishLobbySetup(['mode','mapId','customMapDefinition','blueBots','redBots','scoreLimit','timeLimitMs','minimapRevealAll','minimapDirectional']);
   }
   function updateCustomMapLobbyUi() {
     const status = controlsSystem.$('lobbyCustomMapStatus');
@@ -1079,6 +1119,7 @@ export function installLobbySystem({
         mapsSystem.customMapFingerprintValue !== mapsSystem.activeCustomMapFingerprint);
     renderLobbySetupControls();
     setLobbyActionState();
+    publishLobbySetup(['mapId','customMapDefinition']);
   }
   function setLobbyLoadoutDraft(next = {}) {
     if (!lobbySystem.lobbyClassDrafts)
@@ -1274,6 +1315,7 @@ export function installLobbySystem({
     lobbyDisplayMode,
     setLobbyActionState,
     collectLobbyStartSetup,
+    resetLobbySetupSync,acceptLobbySetup,reconcileLobbySetup,publishLobbySetup,
     renderLobbySetupControls,
     syncLobby,
     showLobby,

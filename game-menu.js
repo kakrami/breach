@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.89';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.89';
-import { durations, targets } from './benchmark.js?v=4.14.89';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.90';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.90';
+import { durations, targets } from './benchmark.js?v=4.14.90';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -26,13 +26,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.89';
-import { INFECTION } from './infection-rules.js?v=4.14.89';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.89';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.89';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.89';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.89';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.89';
+} from './game-config.js?v=4.14.90';
+import { INFECTION } from './infection-rules.js?v=4.14.90';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.90';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.90';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.90';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.90';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.90';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -343,7 +343,6 @@ export function createGameMenu({ ui, adapter, preview }) {
   }
   function kitTabs() {
     return [
-      'classes',
       'primary',
       'secondary',
       'tactical',
@@ -398,7 +397,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (surface !== screen || !S) return null;
     if (screen.id === 'connectionOverlay') return S.loadingClassChoice
       ? {scope:'connection:starting-class',preferred:'loading-class-' + (state.classPreview || S.loadingActiveClass)} : null;
-    if (screen.id === 'loadoutPanel' && S.inMatch)
+    if (screen.id === 'loadoutPanel' && S.inMatch && state.edit === 'classes')
       return {scope:'match:choose-class',preferred:'class-' + (state.classPreview || S.playClass)};
     let page;
     if (state.pending)
@@ -563,7 +562,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       return;
     }
     if (screen.id === 'loadoutPanel' || (screen.id === 'lobbyScreen' && state.page === 'loadout')) {
-      if ((S.inMatch || state.fromClasses) && state.edit !== 'classes') {
+      if (state.edit !== 'classes') {
         editSection('classes');
         return;
       }
@@ -614,6 +613,7 @@ export function createGameMenu({ ui, adapter, preview }) {
   }
   function editClass(id) {
     adapter.class(id);
+    state.classPreview=id;
     state.fromClasses = true;
     state.railOffsets = {};
     state.railSelections = {};
@@ -1110,7 +1110,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     const b = (id, label, x, y, w, action, opts = {}, h = 48) =>
       button(id, label, x, y, w, h, action, { size: small ? 12 : 13, ...opts });
     const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
-    if (screen.id === 'connectionOverlay' || (screen.id === 'loadoutPanel' && S.inMatch)) {
+    if (screen.id === 'connectionOverlay' || (screen.id === 'loadoutPanel' && S.inMatch && state.edit === 'classes')) {
       const loading = screen.id === 'connectionOverlay',
         starting = loading || S.warmup,
         classes = loading ? S.loadingClasses : S.classes,
@@ -1176,7 +1176,11 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
       box(0,H-52,W,52,'#071019e8');line(0,H-52,W,H-52);
       const btnW=Math.min(194,rw), btnX=W-pad-btnW;
-      text(starting?'Select your starting class': 'Changes apply on your next spawn',pad,H-34,small?11:13,muted,btnX-pad-8);
+      if(!loading){
+        const editW=Math.min(144,Math.max(110,left));
+        command('edit-selected-class','Edit class','',pad,H-50,editW,()=>editClass(selected.id),{typeSize:small?12:14});
+        text(starting?'Equip now':'Next spawn',pad+editW+8,H-34,small?11:13,muted,Math.max(0,btnX-pad-editW-16));
+      }else text('Select your starting class',pad,H-34,small?11:13,muted,btnX-pad-8);
       command(loading?'loading-equip-class':'equip-class',starting?'Equip class':'Equip next spawn','arrow',
         btnX,H-50,btnW,()=>choose(selected.id),{primary:true,typeSize:small?14:17});
       ctx.restore();
@@ -2052,7 +2056,12 @@ export function createGameMenu({ ui, adapter, preview }) {
         text('LOADOUT',60,17,17,T.text,W-190,'display');
         if (sections.some(([id]) => id === 'streaks'))
           b('edit-streaks','Killstreaks',W-120,0,120,()=>editSection('streaks'),{quiet:true});
-      } else tabs(sections,slot,48,0,W-48,editSection,'edit-');
+      } else {
+        // Back is the parent; bumper navigation only traverses sibling sections.
+        const labelW=Math.min(116,W*.17);
+        text(slot==='streaks'?'LOADOUT':String(S.className||'CLASS'),53,18,small?12:14,T.text,labelW-7,'display',700);
+        tabs(sections,slot,48+labelW,0,W-48-labelW,editSection,'edit-');
+      }
       const end=H-6, space=end-top;
       if (classes) {
         const cols=Math.min(3,Math.max(1,S.classes.length)),

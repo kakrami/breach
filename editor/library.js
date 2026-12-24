@@ -1,5 +1,5 @@
-import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.14.89';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.89';
+import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.14.90';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.90';
 export function installLibrarySystem({
   widgetsSystem,
   mapsSystem,
@@ -155,6 +155,7 @@ export function installLibrarySystem({
         mapsSystem.customMapFingerprintValue !== mapsSystem.activeCustomMapFingerprint;
       lobbySystem.renderLobbySetupControls();
       lobbySystem.setLobbyActionState();
+      lobbySystem.publishLobbySetup(['mapId','customMapDefinition']);
       feedbackSystem.showToast(`MAP READY · ${libraryMapLabel(entry)}`);
     } catch (error) {
       feedbackSystem.showToast(`MAP LOAD FAILED · ${String(error?.message || 'unavailable').slice(0, 80)}`, {

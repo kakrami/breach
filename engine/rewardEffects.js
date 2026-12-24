@@ -1,9 +1,9 @@
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.89';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.89';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.89';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.89';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.89';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.89';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.90';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.90';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.90';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.90';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.90';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.90';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -1475,7 +1475,7 @@ export function installRewardEffectsSystem({
           scoresSystem.queueAnnouncer(
             `ENEMY ${KILLSTREAK_SPECS[kind]?.short || kind.toUpperCase()} INBOUND`,
             '',
-            1500,
+            kind==='ufo'||kind==='asteroids'?3000:1500,
             5,
           );
       }
@@ -1513,7 +1513,7 @@ export function installRewardEffectsSystem({
             type: 'ufoFlyby',
             root,
             start: Number(m.startedAt) || matchSystem.serverNow(),
-            end: (Number(m.startedAt) || matchSystem.serverNow()) + 1700 + i * 130,
+            end: (Number(m.startedAt) || matchSystem.serverNow()) + 3400 + i * 130,
             index: i,
           });
         }
@@ -1711,34 +1711,41 @@ export function installRewardEffectsSystem({
       return;
     }
   }
+  function asteroidPlasmaTexture(T){
+    const n=32,data=new Uint8Array(n*n*4);
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const r=Math.hypot((x+.5)/n*2-1,(y+.5)/n*2-1),i=(x+y*n)*4;
+      data[i]=255;data[i+1]=255;data[i+2]=255;data[i+3]=Math.round(255*Math.exp(-4.8*r*r)*Math.max(0,1-r*r));
+    }
+    const tex=new T.DataTexture(data,n,n);tex.needsUpdate=true;return tex;
+  }
+  function poseAsteroidFlight(f,p){
+    const q=.15*p+.85*p*p*p;
+    f.flight.position.set(f.x+32*(1-q),f.y+145*(1-q),f.z-24*(1-q));
+    f.flight.scale.setScalar(.25+1.25*Math.pow(p,1.2));
+  }
   function buildAsteroidReplayVisual(m) {
       const root = new graphicsSystem.THREE.Group(),
         flight = new graphicsSystem.THREE.Group(),
-        rock = new graphicsSystem.THREE.Mesh(
-          new graphicsSystem.THREE.IcosahedronGeometry(0.8, 1),
-          new graphicsSystem.THREE.MeshStandardMaterial({
-            color: 0x6c2614,
-            emissive: 0xff4e16,
-            emissiveIntensity: 1.8,
-            roughness: 0.72,
-          }),
-        ),
-        glow = new graphicsSystem.THREE.Mesh(
-          new graphicsSystem.THREE.SphereGeometry(1.4, 10, 8),
-          new graphicsSystem.THREE.MeshBasicMaterial({
-            color: 0xff8b35,
-            transparent: true,
-            opacity: 0.3,
-            depthWrite: false,
-            blending: graphicsSystem.THREE.AdditiveBlending,
-          }),
-        );
-      flight.add(rock, glow);
+        // Match the falling sun's visual language: white-hot core, soft plasma,
+        // and orange wake rather than a rotating textured rock.
+        T=graphicsSystem.THREE,
+        head=new T.Sprite(new T.SpriteMaterial({map:asteroidPlasmaTexture(T),color:0xffedcf,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false})),
+        glow=new T.Sprite(new T.SpriteMaterial({map:head.material.map,color:0xff6d1f,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.85,toneMapped:false})),
+        tail=new T.Group();
+      head.scale.set(5,5,1);glow.scale.set(9,9,1);
+      const wake=new T.ShaderMaterial({uniforms:{},vertexShader:`varying vec2 uvp;void main(){uvp=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader:`varying vec2 uvp;void main(){float t=uvp.y;float w=max(.05,1.-t);float a=exp(-5.*pow(abs(uvp.x*2.-1.)/w,2.))*pow(1.-t,1.4);gl_FragColor=vec4(mix(vec3(1.,.17,.01),vec3(1.,.97,.78),a),a*.82);}`,
+        transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false});
+      for(let i=0;i<3;i++){const plume=new T.Mesh(new T.PlaneGeometry(4.3,19),wake);plume.rotation.y=i*Math.PI/3;plume.position.y=9;tail.add(plume);}
+      tail.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(32,145,-24).normalize());
+      flight.add(head,glow,tail);
+
       const x = Number(m.x) || 0, y = Number(m.y) || 0, z = Number(m.z) || 0,
         ring = asteroidWarningRing(x, z, Number(m.radius) || KILLSTREAK_SPECS.asteroids.impactRadius, 0xff8b54, 0.86),
         start = Number(m.warnAt) || matchSystem.serverNow(),
-        impactAt = Number(m.impactAt) || start + 620;
-      flight.position.set(x + 7, y + 42, z - 6);
+        impactAt = Number(m.impactAt) || start + 3200;
+      flight.position.set(x + 32, y + 145, z - 24);
       root.add(flight, ring);
     return {type:'asteroid',root,flight,ring,id:String(m.id||''),index:m.impactIndex,x,y,z,start,impactAt,end:impactAt+180};
   }
@@ -1766,8 +1773,7 @@ export function installRewardEffectsSystem({
     else if(f.type==='asteroid'){
       const p=math.clamp((at-f.start)/Math.max(1,c.impact-f.start),0,1);
       f.root.visible=at>=f.start && at<c.impact;
-      f.flight.position.set(f.x+7*(1-p),f.y+42*(1-p*p),f.z-6*(1-p));
-      f.flight.rotation.set(p*8,0,p*6);f.flight.scale.setScalar(.72+.6*p);
+      poseAsteroidFlight(f,p);
       f.ring.material.opacity=.65;
     }else if(f.type==='lightning'){
       f.root.visible=at>=c.impact;
@@ -1883,12 +1889,8 @@ export function installRewardEffectsSystem({
         f.root.material.opacity = 0.55 + 0.35 * Math.sin(now * 0.008) ** 2;
         expired = srv > f.end;
       } else if (f.type === 'asteroid') {
-        const p = Math.max(0, Math.min(1, (srv - f.start) / Math.max(1, f.impactAt - f.start))),
-          height = 42 * (1 - p * p);
-        f.flight.position.set(f.x + 7 * (1 - p), f.y + height, f.z - 6 * (1 - p));
-        f.flight.rotation.x += dt * 9;
-        f.flight.rotation.z += dt * 6;
-        f.flight.scale.setScalar(0.72 + 0.6 * p);
+        const p = Math.max(0, Math.min(1, (srv - f.start) / Math.max(1, f.impactAt - f.start)));
+        poseAsteroidFlight(f,p);
         f.ring.material.opacity = 0.5 + 0.45 * Math.sin(now * (0.008 + p * 0.014)) ** 2;
         expired = srv > f.end;
       } else if (f.type === 'lightning') {

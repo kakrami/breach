@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.89';
+import { mergeRoomResult } from '../match-results.js?v=4.14.90';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -10,10 +10,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.89';
-import { teamLabel } from '../team-model.js?v=4.14.89';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.89';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.89';
+} from '../game-config.js?v=4.14.90';
+import { teamLabel } from '../team-model.js?v=4.14.90';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.90';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.90';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -96,6 +96,7 @@ export function createLobbyPackets({
       });
       mapsSystem.setMapDetailState?.(m.detailState);
       sessionSystem.currentRoom = m.code;
+      lobbySystem.resetLobbySetupSync(m.lobbySetupRevision||0);
       frameSystem.integratedMenuAdapter.hostClear();
       sessionSystem.isMatchAdmin = !!m.isAdmin;
       sessionSystem.matchOwnerId = String(m.ownerClientId || '');
@@ -319,9 +320,27 @@ export function createLobbyPackets({
       adminSystem.renderAdminPlayers();
       lobbySystem.syncLobby();
     },
+    lobbySetup(m) {
+      if(!lobbySystem.acceptLobbySetup(m))return;
+      if(m.customMapDefinition){
+        try{mapsSystem.installCustomMapDefinition(m.customMapDefinition,{persist:false,source:'room',quiet:true});}
+        catch(error){feedbackSystem.showToast('CUSTOM MAP SYNC FAILED');}
+      }
+      if(m.mapId&&(m.mapId!==mapsSystem.currentMapId || m.mapId==='custom-map'))mapsSystem.setActiveMap(m.mapId,{rebuild:false});
+      if(m.settings)rulesSystem.applyWorldSettings(m.settings);
+      if(m.botConfig)matchSystem.botConfig=matchSystem.normalizeBotConfig(m.botConfig);
+      matchSystem.applyClientMatchState(m.match);
+      overlaysSystem.setMatchCustomization(m.custom);
+      if(sessionSystem.isMatchAdmin)frameSystem.integratedMenuAdapter.hostBegin();
+      lobbySystem.reconcileLobbySetup();
+      lobbySystem.syncLobby();
+      if(m.accepted===false)feedbackSystem.showToast('LOBBY SETTINGS NOT SAVED');
+    },
     adminRole(m) {
       if (m.id === identitySystem.clientId) {
         sessionSystem.isMatchAdmin = !!m.enabled;
+        frameSystem.integratedMenuAdapter.hostClear();
+        frameSystem.integratedMenuAdapter.hostBegin();
         lobbySystem.syncPauseContext();
         if (!sessionSystem.isMatchAdmin && lifecycleSystem.shell.panel === SHELL_PANEL.ADMIN)
           adminSystem.closeAdminPanel();
@@ -385,6 +404,7 @@ export function createLobbyPackets({
       mapsSystem.setMapDetailState?.({});
       if (m.settings) rulesSystem.applyWorldSettings(m.settings);
       if (m.botConfig) matchSystem.botConfig = matchSystem.normalizeBotConfig(m.botConfig);
+      lobbySystem.resetLobbySetupSync();
       lobbySystem.lobbyMatchDraft = null;
       lobbySystem.lobbyMatchDirty = false;
       lobbySystem.lobbyMapDraft = '';
