@@ -1,21 +1,21 @@
-import { infectionPublicState } from '../infection-rules.js?v=4.14.72';
-import { createOperator } from '../operator.js?v=4.14.72';
-import { dressLight } from '../lighting.js?v=4.14.72';
-import { createBossPresentation } from '../mode-presentation.js?v=4.14.72';
-import { actorScale } from '../actor-rules.js?v=4.14.72';
+import { infectionPublicState } from '../infection-rules.js?v=4.14.73';
+import { createOperator } from '../operator.js?v=4.14.73';
+import { dressLight } from '../lighting.js?v=4.14.73';
+import { createBossPresentation } from '../mode-presentation.js?v=4.14.73';
+import { actorScale } from '../actor-rules.js?v=4.14.73';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
   SECONDARY_WEAPONS,
   normalizeWeaponAttachments,
-} from '../game-config.js?v=4.14.72';
+} from '../game-config.js?v=4.14.73';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.72';
+} from '../team-model.js?v=4.14.73';
 export function installActorsSystem({
   mapsSystem,
   soundSystem,

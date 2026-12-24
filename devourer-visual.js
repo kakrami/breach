@@ -1,4 +1,4 @@
-import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.72";
+import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.73";
 const clamp=n=>Math.max(0,Math.min(1,n));
 const SLICES=88,SIDES=32,TAU=Math.PI*2;
 const wave=(t,a)=>Math.sin(t*43.7+a*17.9)*Math.cos(t*71.7-a*10.3);
@@ -71,8 +71,10 @@ function shapeWorm(f,at,up,swallowProgress=0,preview=false){
   let x=0,z=t*length,localUp=up;
   if(pathSamples.length&&t>0){
    const seg=pathSamples.find(p=>p.end>=d)||pathSamples.at(-1);
-   const q=(d-seg.start)/(seg.end-seg.start),dx=seg.a.x+(seg.b.x-seg.a.x)*q-root.x,dz=seg.a.z+(seg.b.z-seg.a.z)*q-root.z;
-   const blend=clamp(t*7);
+   const q=clamp((d-seg.start)/(seg.end-seg.start)),extra=Math.max(0,d-seg.end);
+   const dx=seg.a.x+(seg.b.x-seg.a.x)*q-root.x+extra*Math.sin(h),
+     dz=seg.a.z+(seg.b.z-seg.a.z)*q-root.z+extra*Math.cos(h);
+   const blend=clamp((t-.12)*5);
    // The neck blends into the historical spine, preventing an abrupt sideways kink.
    x=blend*(co*dx-si*dz)/scale;z=z*(1-blend)+blend*(si*dx+co*dz)/scale;
    const pastUp=seg.a.up+(seg.b.up-seg.a.up)*clamp(q);

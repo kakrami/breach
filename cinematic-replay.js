@@ -1,6 +1,6 @@
-import {devourerCameraPose} from './devourer-visual.js?v=4.14.72';
-import {solarVisualApproach} from './solar-cinematic.js?v=4.14.72';
-import {SOLAR_PRESENTATION_MS} from './game-config.js?v=4.14.72';
+import {devourerCameraPose} from './devourer-visual.js?v=4.14.73';
+import {solarVisualApproach} from './solar-cinematic.js?v=4.14.73';
+import {SOLAR_PRESENTATION_MS} from './game-config.js?v=4.14.73';
 // Presentation-only cinematic tracks, using recorded game events and clip time.
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const unit=(v)=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l)};
@@ -61,7 +61,11 @@ export function effectCamera(c,at,victim,worldLimit=80){
   const center=at<c.impact?[origin[0]+7*(1-p),origin[1]+42*(1-p*p),origin[2]-6*(1-p)]:origin;
   return {position:[center[0]+9,Math.max(origin[1]+4,center[1]+4),center[2]+10],look:at<c.impact?mix(center,v,.28):mix(origin,v,.6)};
  }
- if(c.kind==='devourer'){return devourerCameraPose(...origin,Number(c.heading)||0);}
+ if(c.kind==='devourer'){
+   const h=Number(c.heading)||0,dx=-Math.sin(h),dz=-Math.cos(h);
+   // A side-front replay view makes the mouth and its victim visible at impact.
+   return {position:[origin[0]+dx*15+dz*18,origin[1]+12,origin[2]+dz*15-dx*18],look:[origin[0]+dx*2,origin[1]+3.5,origin[2]+dz*2]};
+ }
  if(c.kind==='ufo'){
   const center=[origin[0],origin[1]+5+7*p,origin[2]];
   return {position:[origin[0]+15,origin[1]+8,origin[2]+17],look:mix(center,v,.35)};
