@@ -1,6 +1,6 @@
-import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.78';
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.78';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.78';
+import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.79';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.79';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.79';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -438,7 +438,6 @@ export function installHudSystem({
     return fitButtons(layout, settingsSystem.playerSettings?.hudButtons || {}) || layout;
   }
   function drawConnectionReadout(c,L=hudSystem.hudLayout,now=performance.now(),{worm=false}={}){
-    if(diagnosticsSystem.diagnosticsRecordingEnabled())return;
     const d=metricsSystem.netDiag||{},safe=L?.safe||{};
     const closed=connectionSystem.socket?.readyState!==1,held=!!connectionSystem.movementWatch?.held;
     const fresh=d.pingSamples>0&&d.lastPongAt!=null&&now-d.lastPongAt<6500;
@@ -453,7 +452,7 @@ export function installHudSystem({
     c.restore();
   }
   function drawNetworkDiagnostics(c, w, h) {
-    if (!diagnosticsSystem.diagnosticsRecordingEnabled()) return;
+    if (!tuningSystem.NET_DIAG_URL_ENABLED) return;
     const lines = [
       `DIAG REC  ${Math.round((performance.now() - diagnosticsSystem.diagnosticsRecorder.startedAt) / 1000)}s  INCIDENTS ${diagnosticsSystem.diagnosticsRecorder.incidents.length}`,
       `NET ${connectionSystem.socket?.readyState === WebSocket.OPEN ? 'OPEN' : 'OFF'}  RTT ${Math.round(metricsSystem.netDiag.rttMs)}  JIT ${Math.round(metricsSystem.netDiag.rttJitterMs)}`,

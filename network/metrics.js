@@ -1,3 +1,6 @@
+import { createSafeStorage } from '../browser-storage.js?v=4.14.79';
+import { APP_VERSION } from '../game-config.js?v=4.14.79';
+
 export function installMetricsSystem({
   tuningSystem,
   connectionSystem,
@@ -6,6 +9,27 @@ export function installMetricsSystem({
   diagnosticsSystem,
 }) {
   let renderedFrames=0,frameWindowAt=null;
+  // A bounded incident journal survives a refresh without enabling the full
+  // recorder. No additional messages, requests, or per-frame storage writes.
+  const storage = createSafeStorage('sessionStorage');
+  const storageKey = 'breachNetworkIncidentsV1';
+  const retainedTypes = new Set(['frame','ping_spike','prediction_hold','prediction_resumed','heartbeat_timeout','rejoin_started','reconnect','close','socket_error']);
+  let retained = [], roundKey = storage.getItem(storageKey + ':round') || '';
+  try {
+    const saved=JSON.parse(storage.getItem(storageKey)||'[]');
+    if(Array.isArray(saved)) retained=saved.slice(-48);
+  } catch {}
+  const pingHistory=[];
+  function retainNetworkIncident(type, data) {
+    const net=metricsSystem.netDiag;
+    retained.push({
+      epochMs:Date.now(),version:APP_VERSION,type,room:sessionSystem.currentRoom||'',
+      rttMs:net.rttMs,frameMs:Math.round(net.lastFrameMs),bufferedBytes:connectionSystem.socket?.bufferedAmount??null,
+      recentPings:pingHistory.slice(-6),...data,
+    });
+    if(retained.length>48)retained.splice(0,retained.length-48);
+    storage.setItem(storageKey,JSON.stringify(retained));
+  }
   function recordRenderedFrame(now=performance.now()){
     if(frameWindowAt===null||now-frameWindowAt>2500){frameWindowAt=now;renderedFrames=0;metricsSystem.netDiag.fps=null;return;}
     renderedFrames++;
@@ -23,6 +47,7 @@ export function installMetricsSystem({
       ...data,
     });
     if (metricsSystem.netDiag.events.length > 24) metricsSystem.netDiag.events.shift();
+    if(retainedTypes.has(type)) retainNetworkIncident(type,data);
     diagnosticsSystem.diagnosticsRecordEvent(`net:${type}`, data);
   }
   function recordNetFrame(rawDt) {
@@ -46,7 +71,7 @@ export function installMetricsSystem({
     }
     metricsSystem.netDiag.lastStateSendAt = now;
   }
-  function recordNetPong(echoed, received, serverNet) {
+  function recordNetPong(echoed, received, serverNet, clientBufferBytes = null) {
     const rtt = Math.max(0, received - echoed);
     metricsSystem.netDiag.rttMs = rtt;
     metricsSystem.netDiag.lastPongAt=performance.now();
@@ -68,6 +93,15 @@ export function installMetricsSystem({
       );
       metricsSystem.netDiag.serverStateAgeMs = Math.max(0, Number(serverNet.stateAgeMs) || 0);
     }
+    const sample = {
+      epochMs: received, rttMs: rtt, clientBufferBytes,
+      serverHandlerMs: Number.isFinite(serverNet?.handlerMs) ? serverNet.handlerMs : null,
+      serverStateAgeMs: serverNet?.stateAgeMs ?? null,
+      serverMaxStateGapMs: serverNet?.maxStateGapMs ?? null,
+    };
+    pingHistory.push(sample);
+    if(pingHistory.length>60)pingHistory.shift();
+    if(rtt>=500)netDiagEvent('ping_spike',sample);
   }
   function recordNetCorrection(m, magnitude) {
     const reason = String(m?.reason || 'unspecified');
@@ -95,6 +129,7 @@ export function installMetricsSystem({
   function resetNetworkDiagnostics() {
     const keep = performance.now();
     renderedFrames=0;frameWindowAt=null;
+    retained=[];pingHistory.length=0;storage.removeItem(storageKey);
     Object.assign(metricsSystem.netDiag, {
       startedAt: keep,
       rttMs: 0,
@@ -129,10 +164,20 @@ export function installMetricsSystem({
     metricsSystem.netDiag.correctionReasons = Object.create(null);
     metricsSystem.netDiag.rejectReasons = Object.create(null);
   }
+  function beginNetworkRound(key) {
+    if (!key || key === roundKey) return false;
+    roundKey=key;
+    resetNetworkDiagnostics();
+    storage.setItem(storageKey+':round',roundKey);
+    return true;
+  }
   function networkDiagnosticsSnapshot() {
     return JSON.parse(
       JSON.stringify({
         ...metricsSystem.netDiag,
+        roundKey,
+        pingHistory,
+        retainedIncidents:retained,
         uptimeMs: performance.now() - metricsSystem.netDiag.startedAt,
         connected: connectionSystem.socket?.readyState === WebSocket.OPEN,
         room: sessionSystem.currentRoom || '',
@@ -185,6 +230,7 @@ export function installMetricsSystem({
     recordNetCorrection,
     recordNetReject,
     resetNetworkDiagnostics,
+    beginNetworkRound,
     networkDiagnosticsSnapshot,
     enableNetworkDiagnostics,
   });

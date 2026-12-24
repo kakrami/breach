@@ -55,7 +55,7 @@ export function createStatePackets({
           mid = echoed + (received - echoed) / 2,
           estimate = Number(m.at) - mid;
         connectionSystem.movementWatch.observeHeartbeat(received - echoed);
-        metricsSystem.recordNetPong(echoed, received, m.net);
+        metricsSystem.recordNetPong(echoed, received, m.net, m.net?.clientBufferBytes ?? null);
         connectionSystem.serverClockOffset = connectionSystem.serverClockOffset * 0.7 + estimate * 0.3;
       }
     },

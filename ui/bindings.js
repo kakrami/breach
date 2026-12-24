@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.78';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.78';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.78';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.79';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.79';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.79';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -204,16 +204,8 @@ export function installBindingsSystem({
         ),
       );
     controlsSystem
-      .$('playerDiagnosticsBtn')
-      ?.addEventListener('click', diagnosticsSystem.toggleDiagnosticsRecording);
-    controlsSystem
       .$('diagnosticsExportBtn')
       ?.addEventListener('click', diagnosticsSystem.exportDiagnosticsRecording);
-    controlsSystem.$('diagnosticsClearBtn')?.addEventListener('click', () => {
-      diagnosticsSystem.resetDiagnosticsRecording({
-        markStart: diagnosticsSystem.diagnosticsRecordingEnabled(),
-      });
-    });
     widgetsSystem.chatSendBtn.addEventListener('click', chatSystem.submitChat);
     for (const channel of ['team', 'all']) {
       const btn = widgetsSystem.uiNode('button', channel.toUpperCase());

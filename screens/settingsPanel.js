@@ -689,24 +689,10 @@ export default {
                   children: [
                     {
                       type: 'div',
-                      classes: ['setting', 'setting-action', 'diagnostics-toggle-card'],
-                      children: [
-                        { type: 'span', children: [{ type: '#text', text: 'Recording' }] },
-                        {
-                          type: 'button',
-                          id: 'playerDiagnosticsBtn',
-                          classes: ['secondary-btn', 'diagnostics-toggle-btn'],
-                          attrs: { 'aria-pressed': 'false', type: 'button' },
-                          children: [{ type: '#text', text: 'START RECORDING' }],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'div',
                       classes: ['setting', 'diagnostics-status-card'],
                       children: [
                         { type: 'span', children: [{ type: '#text', text: 'Status' }] },
-                        { type: 'output', id: 'diagnosticsStatus', children: [{ type: '#text', text: 'OFF' }] },
+                        { type: 'output', id: 'diagnosticsStatus', children: [{ type: '#text', text: 'AUTOMATIC RECORDING' }] },
                       ],
                     },
                     {
@@ -724,13 +710,6 @@ export default {
                               classes: ['secondary-btn'],
                               attrs: { type: 'button' },
                               children: [{ type: '#text', text: 'DOWNLOAD' }],
-                            },
-                            {
-                              type: 'button',
-                              id: 'diagnosticsClearBtn',
-                              classes: ['secondary-btn'],
-                              attrs: { type: 'button' },
-                              children: [{ type: '#text', text: 'CLEAR' }],
                             },
                           ],
                         },

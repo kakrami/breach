@@ -1,6 +1,6 @@
-import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.78';
-import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.78';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.78';
+import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.79';
+import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.79';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.79';
 export function installConnectionSystem({
   widgetsSystem,
   builderSystem,
@@ -293,7 +293,7 @@ export function installConnectionSystem({
       visibilityTarget: widgetsSystem.browserDocument,
       pageTarget: window,
       intervalMs: () =>
-        lifecycleSystem.shell.inMatch || diagnosticsSystem.diagnosticsRecordingEnabled() ? 2000 : 4000,
+        lifecycleSystem.shell.inMatch ? 2000 : 4000,
       heartbeat: (ownedSocket) => {
         connectionSystem.lastPingLocalAt = Date.now();
         if (connectionSystem.movementWatch.held) connectionSystem.holdPing = connectionSystem.lastPingLocalAt;
@@ -301,7 +301,8 @@ export function installConnectionSystem({
           JSON.stringify({
             t: 'ping',
             clientAt: connectionSystem.lastPingLocalAt,
-            diag: diagnosticsSystem.diagnosticsRecordingEnabled() ? 1 : 0,
+            diag: 1,
+            bufferedBytes: ownedSocket.bufferedAmount || 0,
           }),
         );
         return connectionSystem.lastPingLocalAt;

@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.78';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.78';
+import { weaponFamily } from '../game-config.js?v=4.14.79';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.79';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.78';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.78';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.78';
+} from '../game-config.js?v=4.14.79';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.79';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.79';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -273,9 +273,6 @@ export function installMenuSystem({
             ...Object.fromEntries(settingPreview),
             mute: settingsSystem.masterMuted,
           },
-          canClearDiagnostics: !controlsSystem.$('diagnosticsClearBtn')?.disabled,
-          recording: diagnosticsSystem.diagnosticsRecordingEnabled(),
-          diagnosticsStatus: controlsSystem.$('diagnosticsStatus')?.textContent,
           controllerStatus: devicesSystem.gamepadInput.status(),
           controllerInputPreferred: devicesSystem.controllerInputPreferred(),
           controllerInputLocked: devicesSystem.controllerInputLocked(),
@@ -497,12 +494,7 @@ export function installMenuSystem({
         if (!result && notice) feedbackSystem.showToast(notice);
       },
       diagnostics(action) {
-        if (action === 'record') diagnosticsSystem.toggleDiagnosticsRecording();
-        else if (action === 'export') diagnosticsSystem.exportDiagnosticsRecording();
-        else
-          diagnosticsSystem.resetDiagnosticsRecording({
-            markStart: diagnosticsSystem.diagnosticsRecordingEnabled(),
-          });
+        if (action === 'export') diagnosticsSystem.exportDiagnosticsRecording();
       },
       hostBegin,
       hostFields,

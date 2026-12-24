@@ -1,4 +1,4 @@
-import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.14.78';
+import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.14.79';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -6,8 +6,8 @@ import {
   factionColor,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.78';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.78';
+} from '../team-model.js?v=4.14.79';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.79';
 export function installDiagnosticsSystem({
   replaysSystem,
   widgetsSystem,
@@ -44,16 +44,14 @@ export function installDiagnosticsSystem({
     DIAGNOSTICS_INCIDENT_HISTORY,
     DIAGNOSTICS_VISUAL_HISTORY_MAX,
     diagnosticsVisualHistory;
-  DIAGNOSTICS_SAMPLE_INTERVAL_MS = 33;
+  DIAGNOSTICS_SAMPLE_INTERVAL_MS = 100;
   DIAGNOSTICS_MAX_SAMPLES = 9000;
   DIAGNOSTICS_MAX_EVENTS = 2400;
   DIAGNOSTICS_MAX_INCIDENTS = 12;
   DIAGNOSTICS_INCIDENT_HISTORY = 150;
   DIAGNOSTICS_VISUAL_HISTORY_MAX = 180;
   diagnosticsVisualHistory = [];
-  function diagnosticsRecordingEnabled(value = settingsSystem.playerSettings) {
-    return tuningSystem.NET_DIAG_URL_ENABLED || value?.diagnostics === 'on';
-  }
+  function diagnosticsRecordingEnabled() { return true; }
   function diagnosticsRound(value, digits = 4) {
     const n = Number(value);
     return Number.isFinite(n) ? Number(n.toFixed(digits)) : null;
@@ -269,16 +267,9 @@ export function installDiagnosticsSystem({
         Math.min(300, diagnosticsSystem.diagnosticsRecorder.events.length),
       );
   }
-  function diagnosticsDataCount() {
-    return (
-      diagnosticsSystem.diagnosticsRecorder.samples.length +
-      diagnosticsSystem.diagnosticsRecorder.events.length +
-      diagnosticsSystem.diagnosticsRecorder.incidents.length +
-      (devicesSystem.controllerRecording?.count || 0)
-    );
-  }
-  function resetDiagnosticsRecording({ markStart = true } = {}) {
+  function resetDiagnosticsRecording({ markStart = true, resetNetwork = true } = {}) {
     devicesSystem.controllerRecording?.clear();
+    diagnosticsVisualHistory.length=0;
     diagnosticsSystem.diagnosticsRecorder.startedAt = performance.now();
     diagnosticsSystem.diagnosticsRecorder.startedEpoch = Date.now();
     diagnosticsSystem.diagnosticsRecorder.lastSampleAt = 0;
@@ -292,7 +283,7 @@ export function installDiagnosticsSystem({
     diagnosticsSystem.diagnosticsRecorder.samples.length = 0;
     diagnosticsSystem.diagnosticsRecorder.events.length = 0;
     diagnosticsSystem.diagnosticsRecorder.incidents.length = 0;
-    metricsSystem.resetNetworkDiagnostics();
+    if (resetNetwork) metricsSystem.resetNetworkDiagnostics();
     if (markStart && diagnosticsRecordingEnabled())
       diagnosticsRecordEvent('recording_start', {
         version: APP_VERSION,
@@ -301,6 +292,11 @@ export function installDiagnosticsSystem({
       });
     syncDiagnosticsSettingsUI();
     hudSystem.invalidate();
+  }
+  function beginDiagnosticsRound(match, room = sessionSystem.currentRoom) {
+    if (!room || !match?.sessionId || !['warmup','active'].includes(match.status)) return;
+    const key=room+':'+match.sessionId+(match.mode==='infection'?':'+(match.infectionRound||0):'');
+    if(metricsSystem.beginNetworkRound(key))resetDiagnosticsRecording({resetNetwork:false});
   }
   function diagnosticsControllerSnapshot() {
     return {
@@ -425,7 +421,7 @@ export function installDiagnosticsSystem({
       return;
     }
     // Keep the per-render diagnostic path allocation-free. Full nested samples are
-    // built only at the recorder's 30 Hz sample cadence or when an incident is
+    // built only at the recorder's bounded sample cadence or when an incident is
     // actually detected, so diagnostics cannot manufacture the hitch it is meant
     // to measure on mobile.
     const effective = Number(predictionSystem.effectiveAimPitch()),
@@ -577,59 +573,9 @@ export function installDiagnosticsSystem({
     }
   }
   function syncDiagnosticsSettingsUI() {
-    const active = diagnosticsRecordingEnabled(),
-      el = controlsSystem.$('diagnosticsStatus'),
-      hasData = diagnosticsDataCount() > 0,
-      button = controlsSystem.$('playerDiagnosticsBtn');
-    if (button) {
-      button.textContent = active ? 'STOP RECORDING' : 'START RECORDING';
-      button.setAttribute('aria-pressed', active ? 'true' : 'false');
-      button.classList.toggle('active', active);
-    }
-    if (el) {
-      const seconds = Math.round(
-        Math.max(0, performance.now() - diagnosticsSystem.diagnosticsRecorder.startedAt) / 1000,
-      );
-      el.textContent = active
-        ? `RECORDING · ${seconds}s · ${diagnosticsSystem.diagnosticsRecorder.incidents.length} INCIDENT${diagnosticsSystem.diagnosticsRecorder.incidents.length === 1 ? '' : 'S'}`
-        : hasData
-          ? devicesSystem.controllerRecording?.count
-            ? 'RECORDING SAVED'
-            : `STOPPED · ${diagnosticsSystem.diagnosticsRecorder.incidents.length} INCIDENT${diagnosticsSystem.diagnosticsRecorder.incidents.length === 1 ? '' : 'S'}`
-          : 'OFF';
-    }
-    if (controlsSystem.$('diagnosticsExportBtn')) controlsSystem.$('diagnosticsExportBtn').disabled = false;
-    if (controlsSystem.$('diagnosticsClearBtn')) controlsSystem.$('diagnosticsClearBtn').disabled = !hasData;
-  }
-  function setDiagnosticsRecording(enabled) {
-    const next = !!enabled,
-      before = diagnosticsRecordingEnabled();
-    if (before === next) {
-      syncDiagnosticsSettingsUI();
-      return;
-    }
-    if (before && !next)
-      diagnosticsRecordEvent('recording_stop', {
-        samples: diagnosticsSystem.diagnosticsRecorder.samples.length,
-        events: diagnosticsSystem.diagnosticsRecorder.events.length,
-        incidents: diagnosticsSystem.diagnosticsRecorder.incidents.length,
-      });
-    settingsSystem.playerSettings = settingsSystem.normalizePlayerSettingsValue({
-      ...settingsSystem.playerSettings,
-      diagnostics: next ? 'on' : 'off',
-    });
-    settingsSystem.savePlayerSettings();
-    devicesSystem.controllerRecording?.setEnabled(diagnosticsRecordingEnabled());
-    if (next) resetDiagnosticsRecording();
-    else {
-      syncDiagnosticsSettingsUI();
-      hudSystem.invalidate();
-    }
-    settingsSystem.syncPlayerSettingsUI(settingsSystem.playerSettings);
-    settingsSystem.setSettingsStatus('');
-  }
-  function toggleDiagnosticsRecording() {
-    setDiagnosticsRecording(!diagnosticsRecordingEnabled());
+    const el = controlsSystem.$('diagnosticsStatus');
+    if (el) el.textContent='Automatic recording · Resets at the next round';
+    if (controlsSystem.$('diagnosticsExportBtn')) controlsSystem.$('diagnosticsExportBtn').disabled=false;
   }
   diagnosticsSystem.diagnosticsRecorder = {
     startedAt: performance.now(),
@@ -671,6 +617,6 @@ export function installDiagnosticsSystem({
     captureGameplayDiagnostics,
     exportDiagnosticsRecording,
     syncDiagnosticsSettingsUI,
-    toggleDiagnosticsRecording,
+    beginDiagnosticsRound,
   });
 }

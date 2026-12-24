@@ -4,8 +4,8 @@ import {
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.78';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.78';
+} from '../game-config.js?v=4.14.79';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.79';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,

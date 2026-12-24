@@ -1,7 +1,7 @@
-import { isPerformanceConsole } from '../engine/adaptive-quality.js?v=4.14.78';
-import { readButtons } from '../touch-layout.js?v=4.14.78';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.78';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.78';
+import { isPerformanceConsole } from '../engine/adaptive-quality.js?v=4.14.79';
+import { readButtons } from '../touch-layout.js?v=4.14.79';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.79';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.79';
 export function installSettingsSystem({
   preferencesSystem,
   graphicsSystem,
@@ -62,7 +62,7 @@ export function installSettingsSystem({
       graphics: ['auto', 'low', 'medium', 'high'].includes(saved.graphics)
         ? (identitySystem.performanceConsole && saved.graphics === 'high' && !saved.graphicsExplicit ? 'auto' : saved.graphics)
         : DEFAULT_PLAYER_SETTINGS.graphics,
-      diagnostics: saved.diagnostics === 'on' ? 'on' : 'off',
+      diagnostics: 'on',
     };
   }
   let graphicsExplicit = false;
@@ -115,7 +115,7 @@ export function installSettingsSystem({
       graphics: ['auto', 'low', 'medium', 'high'].includes(value.graphics)
         ? value.graphics
         : DEFAULT_PLAYER_SETTINGS.graphics,
-      diagnostics: value.diagnostics === 'on' ? 'on' : 'off',
+      diagnostics: 'on',
     };
   }
   function setSettingsStatus(text, tone = '') {

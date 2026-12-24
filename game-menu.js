@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.78';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.78';
-import { durations, targets } from './benchmark.js?v=4.14.78';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.79';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.79';
+import { durations, targets } from './benchmark.js?v=4.14.79';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -26,13 +26,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.78';
-import { INFECTION } from './infection-rules.js?v=4.14.78';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.78';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.78';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.78';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.78';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.78';
+} from './game-config.js?v=4.14.79';
+import { INFECTION } from './infection-rules.js?v=4.14.79';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.79';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.79';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.79';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.79';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.79';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -2986,48 +2986,11 @@ export function createGameMenu({ ui, adapter, preview }) {
           text(status.label,pad+8,y+2,15,status.state==='connected'?accent:T.text,full-16);
           text(status.detail,pad+8,y+22,12,muted,full-16);
         }
-        sectionTitle('SUPPORT', 'SESSION RECORDING', pad + 8, y+44, full - 16);
-        wrap(
-          S.diagnosticsStatus && S.diagnosticsStatus !== 'OFF'
-            ? S.diagnosticsStatus
-            : 'Record input and game events to investigate a problem. Download a JSON snapshot to share.',
-          pad + 8,
-          y + 81,
-          full - 16,
-          12,
-          muted,
-          2,
-        );
-        command(
-          'record',
-          S.recording ? 'Stop recording' : 'Record',
-          '',
-          pad,
-          y + 110,
-          168,
-          () => adapter.diagnostics('record'),
-          { primary: true, typeSize: 17 },
-        );
-        command('export', 'Export JSON', '', pad + 174, y + 110, 127, () => adapter.diagnostics('export'), {
-          glass: true,
-          typeSize: 16,
-        });
-        command(
-          'clear',
-          'Clear',
-          '',
-          pad + 308,
-          y + 110,
-          102,
-          () =>
-            (state.pending = {
-              title: 'Clear recording?',
-              detail: 'Discard the recorded session data.',
-              label: 'Clear',
-              run: () => adapter.diagnostics('clear'),
-            }),
-          { disabled: !S.canClearDiagnostics, danger: true, typeSize: 16 },
-        );
+        sectionTitle('SUPPORT', 'SESSION DIAGNOSTICS', pad + 8, y+44, full - 16);
+        wrap('Recording automatically. The previous round stays available until the next starts.',
+          pad + 8, y+81, full-16, 12, muted, 2);
+        command('export', 'Export JSON', '', pad, y+110, 148,
+          () => adapter.diagnostics('export'), {primary:true,typeSize:16});
         if (!S.controllerInputLocked && typeof S.controllerInputPreferred === 'boolean') {
           b('input-device', S.controllerInputPreferred?'Input: Controller':'Input: Mouse / touch',
             pad,fy,172,()=>adapter.useControllerInput(!S.controllerInputPreferred), {quiet:true,size:12});
