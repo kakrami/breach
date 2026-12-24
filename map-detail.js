@@ -1,4 +1,4 @@
-import {devourableProp,devourablePropId} from './object-catalog.js?v=4.14.79';
+import {devourableProp,devourablePropId} from './object-catalog.js?v=4.14.80';
 // World-space authored details derived from the same rectangular surfaces as the map.
 // Fragile props plus selected builder-authored timber cover.
 const cache = new WeakMap(), binsCache=new WeakMap();

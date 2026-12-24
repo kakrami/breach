@@ -1,13 +1,13 @@
-import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.79';
-import { dressProp } from '../prop-art.js?v=4.14.79';
-import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.79';
+import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.80';
+import { dressProp } from '../prop-art.js?v=4.14.80';
+import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.80';
 import {
   WEAPON_ORDER,
   weaponFamily,
   normalizeWeaponAttachments,
   attachmentOptionsForWeapon,
   weaponHasAttachment,
-} from '../game-config.js?v=4.14.79';
+} from '../game-config.js?v=4.14.80';
 export function installModelsSystem({
   replaysSystem,
   graphicsSystem,
