@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.76';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.77';
 export function createEventsPackets({
   mapsSystem,
   identitySystem,
@@ -74,7 +74,12 @@ export function createEventsPackets({
     },
     devourerNotice(m){if(m.reason==='cover'&&rewardsSystem.killstreakTargeting?.devourerId)feedbackSystem.showToast('MOVE INTO OPEN GROUND',{duration:900,key:'worm-cover'});},
     killstreakFx: (m) => rewardEffectsSystem.handleKillstreakFx(m),
-    reconPulse: (m) => minimapSystem.setReconPulse(m),
+    reconPulse(m) {
+      const accepted=minimapSystem.setReconPulse(m);
+      if(accepted && !replaysSystem?.replayPlayback)
+        soundSystem?.playSoundCue?.('semtexBeep',.65,{playbackRate:.72,priority:4});
+      return accepted;
+    },
     equipmentAction(m) {
       if (m.accepted === false) metricsSystem.recordNetReject('equipment', m.reason || m.action);
       if (
@@ -110,6 +115,9 @@ export function createEventsPackets({
     flashEffect: (m) => effectsSystem.applyFlashEffect(m),
     tacticalPulse(m) {
       replaysSystem.recordReplayDetonation(m.kind, m);
+      const rate={repair:.82,cleanse:1.15,supply:1,disrupt:.62}[m.kind];
+      if(rate&&!replaysSystem.replayPlayback)
+        soundSystem.playSpatialCue?.('flashDetonate',m.x,m.y,m.z,42,.36,{playbackRate:rate,priority:3});
       rewardEffectsSystem.spawnDetonationFx(m.kind, m);
       effectsSystem.removeThrowableVisual(m.id);
     },

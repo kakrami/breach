@@ -287,7 +287,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
   }
 
   function startDecoded(handle, cueId, cue, buffer, volume, options) {
-    if (handle.cancelled || !ctx || ctx.state !== 'running' || !buffer || !ensureGraph()) return false;
+    if (handle.cancelled || !ctx || ctx.state !== 'running' || !buffer || !ensureGraph()) { handle.cancelled = true; return false; }
     const voice = reserveVoice(handle, cueId, cue, options);
     if (!voice) {
       handle.cancelled = true;
@@ -326,7 +326,11 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
       pan.connect(bus);
     } else tail.connect(bus);
     handle.source = source;
+    handle.started = true;
     handle.gain = gain;
+    handle.panNode = pan;
+    handle.filterNode = filter;
+    if(handle.pendingMix)handle.updateMix(handle.pendingMix);
     try {
       source.start();
       if (!source.loop && Number.isFinite(Number(options.maxDuration))) {
@@ -336,6 +340,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
         } catch {}
       }
     } catch {
+      handle.cancelled=true;handle.source=null;
       finishVoice(voice);
       return false;
     }
@@ -362,6 +367,19 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
           this.source?.stop();
         } catch {}
         finishVoice(this.voice);
+      },
+      updateMix(mix) {
+        this.pendingMix=mix;
+        if(!ctx||!this.gain)return;
+        const volumes=getVolumes()||{};
+        const category=cue.group==='Music'?Number(volumes.music??1):Number(volumes.sfx??1);
+        const gain=clamp01(Number(volumes.master??1)*category*Number(cue.gain??1)*Number(mix.volume??1));
+        const now=ctx.currentTime;
+        this.gain.gain.setTargetAtTime(gain,now,.07);
+        if(this.panNode)this.panNode.pan.setTargetAtTime(Math.max(-1,Math.min(1,Number(mix.pan)||0)),now,.07);
+        if(this.filterNode)this.filterNode.frequency.setTargetAtTime(Math.max(800,Math.min(20000,Number(mix.lowpassHz)||20000)),now,.07);
+        if(this.source&&Number.isFinite(mix.playbackRate))
+          this.source.playbackRate.setTargetAtTime(Math.max(.5,Math.min(2,mix.playbackRate)),now,.1);
       },
       setVolume(next) {
         this.volumeOverride = clamp01(next);

@@ -1,9 +1,9 @@
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.76';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.76';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.76';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.76';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.76';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.76';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.77';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.77';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.77';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.77';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.77';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.77';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -951,7 +951,44 @@ export function installRewardEffectsSystem({
       effectsSystem.disposeObject3D(f.root);
     }
   }
+
+  function streakSound(f, cue, range, gain, options = {}) {
+    if (!f || replaysSystem.replayPlayback || widgetsSystem.tree?.hidden || settingsSystem.masterMuted) return;
+    const p = f.root.position;
+    if (f.type === 'devourer' && rewardsSystem.killstreakTargeting?.devourerId === f.id)
+      return soundSystem.playSoundCue?.(cue, gain, options);
+    return soundSystem.playSpatialCue?.(cue, p.x, p.y, p.z, range, gain, options);
+  }
+  function devourerSound(f, phase) {
+    if (phase === 'swallow') {
+      streakSound(f, 'infectionClaw', 70, 0.92, { playbackRate: .58, priority: 6 });
+      streakSound(f, 'packingBreak', 60, 0.75, { playbackRate: .65, priority: 5 });
+    } else if (phase === 'rise') {
+      streakSound(f, 'infectionScreech', 85, .88, { playbackRate: .55, priority: 7 });
+      streakSound(f, 'ksAsteroidImpact', 75, .42, { playbackRate: .72, maxDuration: 1.1, priority: 5 });
+    } else if (phase === 'dive') {
+      streakSound(f, 'ksAsteroidImpact', 60, .35, { playbackRate: .65, maxDuration: .9, priority: 4 });
+    }
+  }
+  function updateDevourerAudio(f, srv, active) {
+    if (!active || !f.moving || replaysSystem.replayPlayback || widgetsSystem.tree?.hidden || settingsSystem.masterMuted) {
+      if (f.motionSound) { f.motionSound.stop?.(); f.motionSound = null; }
+      f.nextMotionSound = 0;
+      return;
+    }
+    if (srv < (f.nextMotionSound || 0)) return;
+    f.nextMotionSound = srv + 150;
+    const above = !!f.attack, p=f.root.position;
+    const mine=rewardsSystem.killstreakTargeting?.devourerId===f.id;
+    const spatial=mine?{volume:1,pan:0,lowpassHz:19000}:soundSystem.spatialAudioParams?.(p.x,p.y,p.z,90);
+    if(!spatial||spatial.volume<=.004){f.motionSound?.stop?.();f.motionSound=null;return;}
+    const mix={volume:spatial.volume*(above?.48:.29),pan:spatial.pan,lowpassHz:Math.min(spatial.lowpassHz,above?4800:1500),playbackRate:above?1.35:.82};
+    if(f.motionSound?.cancelled || (f.motionSound?.source===null&&f.motionSound?.started))f.motionSound=null;
+    if(!f.motionSound)f.motionSound=soundSystem.playSoundCue?.('ksEarthquakeRumble',mix.volume,{...mix,loop:true,priority:4});
+    f.motionSound?.updateMix?.(mix);
+  }
   function stopKillstreakAudio(entry) {
+    if (entry?.motionSound) { entry.motionSound.stop?.(); entry.motionSound = null; }
     for (const handle of entry?.audioHandles || []) {
       try {
         handle?.stop?.();
@@ -1337,6 +1374,7 @@ export function installRewardEffectsSystem({
     for (let i = effectsSystem.killstreakFx.length - 1; i >= 0; i--) {
       const f = effectsSystem.killstreakFx[i];
       if (f.type !== 'resupply' || !predicate(f)) continue;
+      stopKillstreakAudio(f);
       effectsSystem.removeLiveTransient(f.root);
       effectsSystem.disposeObject3D(f.root);
       effectsSystem.killstreakFx.splice(i, 1);
@@ -1358,7 +1396,7 @@ export function installRewardEffectsSystem({
       let f=effectsSystem.killstreakFx.find(v=>v.type==='devourer'&&v.id===m.id);
       if(m.phase==='end'){
         if(rewardsSystem.killstreakTargeting?.devourerId===m.id)rewardsSystem.finishDevourerControl?.();
-        if(f)f.end=matchSystem.serverNow();
+        if(f){f.end=matchSystem.serverNow();stopKillstreakAudio(f);}
         return;
       }
       if(!f&&graphicsSystem.THREE&&graphicsSystem.scene){
@@ -1369,7 +1407,11 @@ export function installRewardEffectsSystem({
       if(f){
         f.end=Number(m.endsAt)||f.end;
         if(['start','move','swallow','emerge'].includes(m.phase)){f.target.set(Number(m.x)||0,Number(m.y)||0,Number(m.z)||0);f.heading=Number(m.heading)||0;}
-        if(m.phase==='swallow')f.swallow={at:m.at,victim:m.victim};
+        if(m.phase==='swallow' && f.swallow?.at !== m.at){
+          f.swallow={at:m.at,victim:m.victim};devourerSound(f,'swallow');
+        }
+        if(m.phase==='move')f.moving=!!m.moving;
+        if(m.phase==='emerge' && !!m.attack!==!!f.attack)devourerSound(f,m.attack?'rise':'dive');
         if(['emerge','move','swallow'].includes(m.phase)){
           // During a manual emergence the underground model may have a stale
           // interpolated heading. Start the visible head at the authoritative angle.
@@ -1387,6 +1429,9 @@ export function installRewardEffectsSystem({
     }
     if(kind==='resupply'&&m.phase==='landed'){
       const zone=effectsSystem.killstreakFx.find(f=>f.type==='resupply'&&f.id===String(m.id||''));
+      if(zone&&!zone.landingSoundPlayed){
+        zone.landingSoundPlayed=true;streakSound(zone,'ksAsteroidImpact',65,.45,{playbackRate:1.4,maxDuration:.7,priority:5});
+      }
       revealSupply(zone,m.reward);return;
     }
     if (kind === 'resupply' && m.phase === 'progress') {
@@ -1396,7 +1441,10 @@ export function installRewardEffectsSystem({
     }
     if (kind === 'resupply' && m.phase === 'claimed') {
       const zone=effectsSystem.killstreakFx.find(f=>f.type==='resupply'&&f.id===String(m.id||''));
-      if(zone){zone.claimedLocally=true;zone.end=Number(m.endsAt)||zone.end;}
+      if(zone&&!zone.claimedLocally){
+        streakSound(zone,'stickyImpact',28,.7,{priority:3});
+        zone.claimedLocally=true;zone.end=Number(m.endsAt)||zone.end;
+      }
       return;
     }
     if (kind === 'resupply' && m.phase === 'receipt') {
@@ -1436,12 +1484,14 @@ export function installRewardEffectsSystem({
         const zone=addKillstreakVisual({
           type: 'resupply', id: String(m.id || ''), ...buildResupplyVisual(m),
           claimedLocally: m.claimedLocally === true,
+          landingSoundPlayed: !!m.quiet && Number(m.landedAt)<=matchSystem.serverNow(),
           start: Number(m.startedAt) || matchSystem.serverNow(),
           beaconFrom:m.beaconFrom,beaconAt:Number(m.beaconAt)||Number(m.startedAt)||matchSystem.serverNow(),
           landedAt: Number(m.landedAt) || (Number(m.startedAt) || matchSystem.serverNow()) + SUPPLY_FLIGHT_MS,
           end: Number(m.endsAt) || matchSystem.serverNow() + 32000,
         });
         if(m.reward)revealSupply(zone,m.reward);
+        if(!m.quiet)streakSound(zone,'stickyThrow',35,.75,{priority:3});
       } else if (kind === 'ufo') {
         if (!replayMuted)
           soundSystem.playSoundCue('ksUfoInbound', 0.92, {
@@ -1496,6 +1546,7 @@ export function installRewardEffectsSystem({
             ? null
             : soundSystem.playSoundCue('ksSolarCharge', 0.94, {
                 priority: 8,
+                fitDuration: SOLAR_PRESENTATION_MS/1000,
                 maxDuration: SOLAR_PRESENTATION_MS/1000+.2,
               }),
           entry = addKillstreakVisual({
@@ -1750,6 +1801,7 @@ export function installRewardEffectsSystem({
         f.root.rotation.y+=delta*Math.min(1,dt*12);
         const active=srv<f.end;
         poseDevourer(f,srv,f.swallow,f.attack,(x,z)=>mapsSystem.terrainHeight(x,z),active);
+        updateDevourerAudio(f,srv,active);
         expired=!active&&f.trail.length===0;
         if(!active&&rewardsSystem.killstreakTargeting?.devourerId===f.id)rewardsSystem.finishDevourerControl?.();
       } else if (f.type === 'resupply') {
@@ -1767,6 +1819,9 @@ export function installRewardEffectsSystem({
         const approach=Math.max(0,Math.min(1,(srv-f.beaconAt)/Math.max(1,dropStart-f.beaconAt))), flight=playerSystem.smoothstep01(approach);
         const depart=playerSystem.smoothstep01(Math.max(0,Math.min(1,(srv-f.landedAt)/1350)));
         const dropping=Math.max(0,Math.min(1,(srv-dropStart)/1400));
+        if(srv>=dropStart-1700 && !landed && !f.inboundSoundPlayed){
+          f.inboundSoundPlayed=true;streakSound(f,'ksUfoInbound',85,.8,{priority:5,fitDuration:Math.max(.2,(f.landedAt-srv)/1000)});
+        }
         f.craft.visible=srv>=f.beaconAt&&depart<1;
         const since=Math.max(0,Math.min(1,(srv-f.start)/Math.max(1,f.beaconAt-f.start)));
         const from=f.beaconFrom;
@@ -1978,6 +2033,9 @@ export function installRewardEffectsSystem({
       rewardsSystem.earthquakeControlStrength = 0;
     }
   }
+  function pauseDevourerAudio() {
+    for(const f of effectsSystem.killstreakFx)if(f.type==='devourer'&&f.motionSound){f.motionSound.stop?.();f.motionSound=null;f.nextMotionSound=0;}
+  }
   function clearKillstreakFx() {
     const pending = effectsSystem.killstreakFx.splice(0);
     for (const f of pending) {
@@ -2097,6 +2155,7 @@ export function installRewardEffectsSystem({
     nearbySupply,
     updateSupplyHold,
     updateKillstreakFx,
+    pauseDevourerAudio,
     clearKillstreakFx,
     spawnDetonationFx,
     spawnSmokeCloud,

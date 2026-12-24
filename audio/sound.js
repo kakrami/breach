@@ -1,5 +1,5 @@
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.76';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.76';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.77';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.77';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -88,7 +88,7 @@ export function installSoundSystem({
   }
   function weaponSoundCueIds(weapon = playerSystem.currentWeapon) {
     weapon = weaponFamily(weapon);
-    if(weapon==='soccerBall')return ['infectionClaw'];
+    if(weapon==='soccerBall')return ['land'];
     return weapon === 'battleRifle'
       ? ['shotBattleRifle', 'shotSniperSuppressed', 'reloadBattleRifle', 'battleRifleBolt']
       : weapon === 'akimbo1887'
@@ -509,6 +509,7 @@ export function installSoundSystem({
     warmGameplayAudio,
     playSoundCue,
     playSpatialCue,
+    spatialAudioParams,
     weaponAudibleDistance,
     weaponShotVariation,
     attachmentShotTone,
