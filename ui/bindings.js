@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.62';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.62';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.62';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.63';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.63';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.63';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -402,7 +402,7 @@ export function installBindingsSystem({
     });
     widgetsSystem.tree.addEventListener('mousemove', (e) => {
       if(rewardsSystem.killstreakTargeting?.devourerId&&lifecycleSystem.playerMovementActive()&&lifecycleSystem.playerPointerLocked()){
-        rewardsSystem.lookDevourer(e.movementX*.0026,e.movementY*.002);return;
+        const sens=settingsSystem.playerSettings.lookSensitivity;rewardsSystem.lookDevourer(e.movementX*.0023*sens,e.movementY*.002*sens);return;
       }
       if (
         chatSystem.chatOpen ||

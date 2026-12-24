@@ -1,9 +1,9 @@
-import { weaponFamily } from '../game-config.js?v=4.14.62';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.62';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.62';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.62';
-import { createMeleeClick } from '../melee-presentation.js?v=4.14.62';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.62';
+import { weaponFamily } from '../game-config.js?v=4.14.63';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.63';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.63';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.63';
+import { createMeleeClick } from '../melee-presentation.js?v=4.14.63';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.63';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -75,11 +75,11 @@ export function installDevicesSystem({
         : !lifecycleSystem.shell.paused && !lifecycleSystem.shell.panel)
     );
   }
-  function clearControllerGameplayInput() {
+  function clearControllerGameplayInput({preserveLook=false}={}) {
     reloadButtonAction.reset();
     devicesSystem.gamepadFireDown = false;
     combatSystem.endRecoilBurst();
-    controllerSystem.resetControllerAimMotion();
+    if(!preserveLook)controllerSystem.resetControllerAimMotion();
     if (controllerOwnsAim) {
       controllerOwnsAim = false;
       equipmentSystem.setAim(false);
@@ -378,7 +378,7 @@ export function installDevicesSystem({
     controllerNavigationSystem.clearControllerUiFocus();
     if (rewardsSystem.killstreakTargeting) {
       meleeClick.reset();
-      clearControllerGameplayInput();
+      clearControllerGameplayInput({preserveLook:!!rewardsSystem.killstreakTargeting.devourerId});
       rewardsSystem.updateControllerKillstreakTarget(dt, pressed);
       return;
     }

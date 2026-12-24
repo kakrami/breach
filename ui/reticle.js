@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.62';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.62';
-import { markerShape } from '../game-feel.js?v=4.14.62';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.62';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.62';
+import { weaponFamily } from '../game-config.js?v=4.14.63';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.63';
+import { markerShape } from '../game-feel.js?v=4.14.63';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.63';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.63';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -23,6 +23,7 @@ export function installReticleSystem({
   soundSystem,
   actorsSystem,
   devicesSystem,
+  rewardsSystem,
   lifecycleSystem,
   controllerSystem,
   modelsSystem,
@@ -399,7 +400,7 @@ export function installReticleSystem({
       c.font = '900 10px system-ui';
       c.textAlign = 'center';
       c.fillText(movementSystem.sprinting ? 'SPRINT' : 'MOVE', j.x, j.y + j.r * 0.7);
-    } else if (!movementOnly && L.joy.r > 0) {
+    } else if ((!movementOnly||movementOnly==='devourer') && L.joy.r > 0) {
       const j = L.joy;
       c.translate(j.x, j.y);
       c.strokeStyle = 'rgba(255,255,255,.35)';
@@ -417,6 +418,13 @@ export function installReticleSystem({
       c.stroke();
     }
     c.restore();
+    if (movementOnly === 'devourer') {
+      const t=rewardsSystem.killstreakTargeting;
+      const locked=!t?.devourerId||!!t.attack||matchSystem.serverNow()<t.nextSwallow;
+      drawRoundControl(c,L.leftFire,now<devicesSystem.touchVisual.leftFireUntil,'fire',locked);
+      drawRoundControl(c,L.fire,now<devicesSystem.touchVisual.fireUntil,'fire',locked);
+      return;
+    }
     if (movementOnly === 'fly') return;
     if (movementOnly) {
       drawRoundControl(c, L.crouch, movementSystem.crouched, 'crouch');

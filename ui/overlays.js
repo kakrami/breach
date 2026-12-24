@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.62';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.63';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.62';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.62';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.62';
+} from '../match-menu-ui.js?v=4.14.63';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.63';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.63';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.62';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.62';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.62';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.62';
+} from '../game-config.js?v=4.14.63';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.63';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.63';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.63';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -451,8 +451,8 @@ export function installOverlaysSystem({
     if(wormState.devourerId||wormState.pendingWorm){
       const layout=drawMatchTarget(c,{...matchCanvasOptions(),devourer:{
         pending:wormState.pendingWorm,remaining:Math.max(0,Math.ceil((wormState.endsAt-matchSystem.serverNow())/1000))||0,
-        swallowed:wormState.swallowed||0,joyX:devicesSystem.joy.x,joyY:devicesSystem.joy.y,lookX:wormState.lookX,lookY:wormState.lookY,attack:wormState.attack,phaseRemaining:Math.max(0,Math.ceil(((wormState.attack?.endsAt||wormState.nextSwallow)-matchSystem.serverNow())/1000)),ready:!wormState.pendingWorm&&!wormState.attack&&matchSystem.serverNow()>=wormState.nextSwallow}});
-      rewardsSystem.devourerStickRect=layout.stick;rewardsSystem.devourerLookRect=layout.look;rewardsSystem.devourerFireRects=layout.fire;
+        swallowed:wormState.swallowed||0,attack:wormState.attack,phaseRemaining:Math.max(0,Math.ceil(((wormState.attack?.endsAt||wormState.nextSwallow)-matchSystem.serverNow())/1000)),ready:!wormState.pendingWorm&&!wormState.attack&&matchSystem.serverNow()>=wormState.nextSwallow}});
+      if(devicesSystem.touchGameplayControlsVisible()){c.save();c.globalAlpha*=settingsSystem.playerSettings.touchOpacity??1;reticleSystem.drawTouchControls(c,hudSystem.hudLayout||hudSystem.computeHudLayout(),performance.now(),'devourer');c.restore();}
       rewardsSystem.killstreakTargetRect=rewardsSystem.killstreakTargetConfirmRect=null;
       rewardsSystem.killstreakTargetCancelRect=layout.cancel;
       return;
@@ -655,13 +655,13 @@ export function installOverlaysSystem({
     const supply=rewardEffectsSystem?.nearbySupply?.();
     rewardsSystem.supplyClaimRect=null;
     if(supply && !chatSystem.chatOpen && !scoresSystem.scoreboardOpen && !rewardsSystem.killstreakTargeting){
-      const tw=154,th=42,tx=(w-tw)/2,ty=Math.min(h-th-70,h*.68);
+      const tw=184,th=42,tx=(w-tw)/2,ty=Math.min(h-th-70,h*.68);
       const p=Math.max(0,Math.min(1,supply.claimProgress||0));
       reticleSystem.roundRect(c,tx,ty,tw,th,7,'rgba(9,16,22,.88)','rgba(183,255,190,.8)');
       c.fillStyle='#baffbd';c.fillRect(tx+4,ty+th-5,(tw-8)*p,3);
       c.fillStyle='#fff';c.textAlign='center';c.font='800 12px system-ui';
       c.fillText(devicesSystem.controllerInputActive()?'HOLD X · CLAIM':devicesSystem.touchGameplayControlsVisible()?'HOLD TO CLAIM':'HOLD E · CLAIM',tx+tw/2,ty+16);
-      c.font='600 10px system-ui';c.fillText('MYSTERY STREAK',tx+tw/2,ty+29);
+      c.font='600 10px system-ui';c.fillText(KILLSTREAK_SPECS[supply.reward]?.name||'SUPPLY DROP',tx+tw/2,ty+29);
       rewardsSystem.supplyClaimRect={x:tx,y:ty,w:tw,h:th};
     }
     feedbackSystem.drawActionFeedback(c, L, now);

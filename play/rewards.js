@@ -4,9 +4,9 @@ import {
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.62';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.62';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.62';
+} from '../game-config.js?v=4.14.63';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.63';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.63';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -24,6 +24,7 @@ export function installRewardsSystem({
   lobbySystem,
   rewardsSystem,
   devicesSystem,
+  controllerSystem,
   minimapSystem,
   lifecycleSystem,
   touchSystem,
@@ -167,7 +168,7 @@ export function installRewardsSystem({
     if(!rewardsSystem.killstreakTargeting?.devourerId&&!rewardsSystem.killstreakTargeting?.pendingWorm)return;
     rewardsSystem.killstreakTargeting=null;
     rewardsSystem.killstreakTargetRect=rewardsSystem.killstreakTargetConfirmRect=rewardsSystem.killstreakTargetCancelRect=null;
-    rewardsSystem.devourerStickRect=rewardsSystem.devourerLookRect=null;rewardsSystem.devourerFireRects=[];
+    controllerSystem.resetControllerAimMotion();
     movementSystem.keys.clear();touchSystem?.resetTouchInput?.();
     hudSystem.invalidate();
     if(devicesSystem.mouseCaptureRequired?.()&&!lifecycleSystem.playerPointerLocked?.())feedbackSystem.showToast?.('CLICK GAME TO RESUME',{duration:1500,key:'worm-resume'});
@@ -179,8 +180,8 @@ export function installRewardsSystem({
     if(t?.devourerId!==m.id){
       if(m.phase!=='start')return;
       if(!t?.pendingWorm){connectionSystem.send({t:'devourerControl',id:m.id,action:'exit'});return;}
-      t=rewardsSystem.killstreakTargeting={kind:'devourer',devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:.46,lookX:0,lookY:0,endsAt:m.endsAt,swallowed:0,nextSwallow:Number(m.nextSwallow)||0};
-      lastWormSteer=-Infinity;
+      t=rewardsSystem.killstreakTargeting={kind:'devourer',devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:.46,endsAt:m.endsAt,swallowed:0,nextSwallow:Number(m.nextSwallow)||0};
+      lastWormSteer=-Infinity;controllerSystem.resetControllerAimMotion();
       movementSystem.keys.clear();touchSystem?.resetTouchInput?.();combatSystem.clearFireInput();
     }
     t.wx=Number(m.x)||0;t.wz=Number(m.z)||0;t.heading=Number(m.heading)||0;
@@ -204,16 +205,14 @@ export function installRewardsSystem({
   function updateDevourerInput(dt=0){
     const t=rewardsSystem.killstreakTargeting;
     if(!t?.devourerId)return;
-    const now=performance.now(),keys=movementSystem.keys,controller=devicesSystem.controllerInputActive?.(),pad=devicesSystem.gamepadFrame;
-    const k=(a,b)=>Number(keys.has(a)||keys.has(b));
-    const joystick=devicesSystem.joy;
-    let x=controller?(pad?.moveX||0):k('KeyD','ArrowRight')-k('KeyA','ArrowLeft');
-    let z=controller?(pad?.moveY||0):k('KeyS','ArrowDown')-k('KeyW','ArrowUp');
-    if(!controller&&joystick&&devicesSystem.touchRoleActive?.('joy')){x=joystick.x;z=joystick.y;}
-    if(controller)lookDevourer((pad?.lookX||0)*dt*2.5,(pad?.lookY||0)*dt*1.5);
-    else if(devicesSystem.touchRoleActive?.('worm-look'))lookDevourer(t.lookX*dt*2.5,t.lookY*dt*1.5);
+    const now=performance.now(),controller=devicesSystem.controllerInputActive();
+    if(controller){
+      const delta=controllerSystem.controllerAimDelta(dt);
+      lookDevourer(-delta.yaw,-delta.pitch);
+    }
+    const {mx:x,mz:z}=movementSystem.movementInput({remoteControl:true});
     const h=t.viewYaw,co=Math.cos(h),si=Math.sin(h);
-    if(now-lastWormSteer<100)return;
+    if(now-lastWormSteer<80)return;
     lastWormSteer=now;
     connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'steer',x:x*co+z*si,z:-x*si+z*co,heading:h});
   }

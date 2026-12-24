@@ -1,4 +1,4 @@
-import { cameraZoomLookScale } from './look-sensitivity.js?v=4.14.62';
+import { cameraZoomLookScale } from './look-sensitivity.js?v=4.14.63';
 import {
   weaponSpreadRadians,
   weaponFamily,
@@ -7,7 +7,7 @@ import {
   SMOKE_LOS_RADIUS_SCALE,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.62';
+} from '../game-config.js?v=4.14.63';
 export function installControllerSystem({
   graphicsSystem,
   tuningSystem,
@@ -345,6 +345,25 @@ export function installControllerSystem({
       pitch: appliedPitch,
     };
   }
+  function controllerAimDelta(dt,input=controllerLookAxes(),adsScale=1,slowdown=1){
+    const targetYaw =
+      input.x *
+      tuningSystem.CONTROLLER_LOOK_YAW_RATE *
+      settingsSystem.playerSettings.controllerLookSensitivity *
+      adsScale *
+      slowdown;
+    const targetPitch =
+      input.y *
+      tuningSystem.CONTROLLER_LOOK_PITCH_RATE *
+      settingsSystem.playerSettings.controllerLookSensitivity *
+      settingsSystem.playerSettings.controllerVerticalSensitivity *
+      adsScale *
+      slowdown;
+    const smoothing = 1 - Math.exp(-dt / 0.024);
+    controllerAimVelocityX += (targetYaw - controllerAimVelocityX) * smoothing;
+    controllerAimVelocityY += (targetPitch - controllerAimVelocityY) * smoothing;
+    return {yaw:-controllerAimVelocityX * dt,pitch:-controllerAimVelocityY * dt};
+  }
   function applyControllerAim(dt) {
     const beforeYaw = playerSystem.yaw,
       beforePitch = playerSystem.pitch,
@@ -365,23 +384,8 @@ export function installControllerSystem({
             : 0.53
         : graphicsSystem.THREE.MathUtils.lerp(0.7, 0.6, ads),
       slowdown = assist ? graphicsSystem.THREE.MathUtils.lerp(1, minSlow, assistStrength) : 1;
-    const targetYaw =
-      input.x *
-      tuningSystem.CONTROLLER_LOOK_YAW_RATE *
-      settingsSystem.playerSettings.controllerLookSensitivity *
-      adsScale *
-      slowdown;
-    const targetPitch =
-      input.y *
-      tuningSystem.CONTROLLER_LOOK_PITCH_RATE *
-      settingsSystem.playerSettings.controllerLookSensitivity *
-      settingsSystem.playerSettings.controllerVerticalSensitivity *
-      adsScale *
-      slowdown;
-    const smoothing = 1 - Math.exp(-dt / 0.024);
-    controllerAimVelocityX += (targetYaw - controllerAimVelocityX) * smoothing;
-    controllerAimVelocityY += (targetPitch - controllerAimVelocityY) * smoothing;
-    applyPlayerAimDelta(-controllerAimVelocityX * dt, -controllerAimVelocityY * dt);
+    const delta=controllerAimDelta(dt,input,adsScale,slowdown);
+    applyPlayerAimDelta(delta.yaw,delta.pitch);
     if (assist && assistStrength > 0.01) {
       const move = controllerMoveAxes(),
         strafe = graphicsSystem.THREE.MathUtils.clamp(move.length / 0.72, 0, 1),
@@ -465,6 +469,7 @@ export function installControllerSystem({
     aimSensitivityScale,
     deviceAdsSensitivityScale,
     controllerMoveAxes,
+    controllerAimDelta,
     resetControllerAimMotion,
     applyPlayerAimDelta,
     applyControllerAim,

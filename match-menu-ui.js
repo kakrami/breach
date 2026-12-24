@@ -1,7 +1,7 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.62';
-import { matchResultStat } from './match-results.js?v=4.14.62';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.63';
+import { matchResultStat } from './match-results.js?v=4.14.63';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -650,10 +650,7 @@ export function layoutMatchTarget(options = {}) {
   if(options.devourer){
     const buttonW=Math.min(120,view.w*.28),size=Math.min(110,view.h*.32,view.w*.26);
     const cancel={x:view.x+view.w-buttonW,y:view.y,w:buttonW,h:42};
-    const stick={x:view.x+6,y:view.y+view.h-size-6,w:size,h:size},
-      look={...stick,x:view.x+view.w-size-6},r=Math.min(30,size*.27),fy=stick.y-r*2-8,
-      fire=[{x:stick.x+size/2-r,y:fy,w:r*2,h:r*2},{x:look.x+size/2-r,y:fy,w:r*2,h:r*2}];
-    return {kind:'target',view,panel:{x:view.x,y:view.y,w:view.w-buttonW-8,h:66},map:null,rail:null,wide:true,confirm:null,cancel,stick,look,fire,hits:[hit('cancel',cancel,'back')],focusTargets:[hit('cancel',cancel,'back')]};
+    return {kind:'target',view,panel:{x:view.x,y:view.y,w:view.w-buttonW-8,h:66},map:null,rail:null,wide:true,confirm:null,cancel,hits:[hit('cancel',cancel,'back')],focusTargets:[hit('cancel',cancel,'back')]};
   }
   const wide = view.w >= 480 && view.w / view.h > 1.45,
     gap = 16,
@@ -704,22 +701,7 @@ export function drawMatchTarget(c, options = {}) {
       rr(c,{x:p.x+4,y:p.y+47,w:Math.min(160,p.w-8)*clamp(d.remaining/20,0,1),h:4},'#f1d098',null,2);
     }
     button(c,l.cancel,options.controller?'B  EXIT':'EXIT');
-    if(options.touch&&!options.controller){
-      for(const [j,jx,jy] of [[l.stick,d.joyX,d.joyY],[l.look,d.lookX,d.lookY]]){
-        const cx=j.x+j.w/2,cy=j.y+j.h/2,r=j.w*.46;
-        c.fillStyle='rgba(15,20,24,.42)';c.strokeStyle='rgba(255,255,255,.48)';c.lineWidth=1.5;
-        c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.fill();c.stroke();
-        c.fillStyle='rgba(255,235,197,.7)';c.beginPath();c.arc(cx+(jx||0)*r*.68,cy+(jy||0)*r*.68,r*.27,0,Math.PI*2);c.fill();
-      }
-      for(const f of l.fire){
-        const cx=f.x+f.w/2,cy=f.y+f.h/2,r=f.w/2;
-        c.fillStyle=d.ready?'rgba(146,79,31,.80)':'rgba(28,28,28,.5)';c.strokeStyle=d.ready?'#f1d098':'#a99880';c.lineWidth=2;
-        c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.fill();c.stroke();
-        label(c,'▲',cx,cy-4,{size:20,align:'center',fill:'#fff'});
-        label(c,'BITE',cx,cy+10,{size:10,align:'center',fill:'#fff'});
-      }
-    }
-    label(c,d.pending?'BURROWING…':d.attack?('ABOVE GROUND · '+d.phaseRemaining+'s'):d.ready?(options.controller?'RT · DEVOUR':options.touch?'TAP BITE TO EMERGE':'CLICK · DEVOUR'):('RECOVERING · '+d.phaseRemaining+'s'),view.x+view.w/2,view.y+view.h-12,{size:12,align:'center',fill:C.text,width:view.w*.45});
+    label(c,d.pending?'BURROWING…':d.attack?('ABOVE GROUND · '+d.phaseRemaining+'s'):d.ready?(options.controller?'RT · DEVOUR':options.touch?'TAP FIRE TO EMERGE':'CLICK · DEVOUR'):('RECOVERING · '+d.phaseRemaining+'s'),view.x+view.w/2,view.y+view.h-12,{size:12,align:'center',fill:C.text,width:view.w*.45});
     c.restore();return l;
   }
   c.save();

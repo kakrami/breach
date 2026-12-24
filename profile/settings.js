@@ -1,7 +1,7 @@
-import { isPerformanceConsole } from '../engine/adaptive-quality.js?v=4.14.62';
-import { readButtons } from '../touch-layout.js?v=4.14.62';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.62';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.62';
+import { isPerformanceConsole } from '../engine/adaptive-quality.js?v=4.14.63';
+import { readButtons } from '../touch-layout.js?v=4.14.63';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.63';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.63';
 export function installSettingsSystem({
   preferencesSystem,
   graphicsSystem,

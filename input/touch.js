@@ -1,10 +1,10 @@
-import { weaponFamily } from '../game-config.js?v=4.14.62';
-import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.62';
-import { dragAim } from '../touch-layout.js?v=4.14.62';
-import { dragStick } from './stick.js?v=4.14.62';
-import { touchStick } from '../game-feel.js?v=4.14.62';
-import { displayedKillstreaks } from '../game-config.js?v=4.14.62';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.62';
+import { weaponFamily } from '../game-config.js?v=4.14.63';
+import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.63';
+import { dragAim } from '../touch-layout.js?v=4.14.63';
+import { dragStick } from './stick.js?v=4.14.63';
+import { touchStick } from '../game-feel.js?v=4.14.63';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.63';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.63';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -202,17 +202,17 @@ export function installTouchSystem({
         return;
       }
       if(rewardsSystem.killstreakTargeting.devourerId||rewardsSystem.killstreakTargeting.pendingWorm){
-        const r=rewardsSystem.devourerStickRect,l=rewardsSystem.devourerLookRect,t=rewardsSystem.killstreakTargeting;
+        const L=hudSystem.hudLayout||hudSystem.computeHudLayout();
         if(directTouch){
-          if(rewardsSystem.devourerFireRects?.some(f=>pointInRect(p.x,p.y,f))){rewardsSystem.attackDevourer();return;}
-          if(r&&!devicesSystem.touchRoleActive('joy')&&pointInRect(p.x,p.y,r)){
-            devicesSystem.joy.centerX=r.x+r.w/2;devicesSystem.joy.centerY=r.y+r.h/2;
-            devicesSystem.touchRoles.set(e.pointerId,'joy');
-            updateJoy(p.x,p.y,{x:devicesSystem.joy.centerX,y:devicesSystem.joy.centerY,r:r.w});
-          }else if(l&&!devicesSystem.touchRoleActive('worm-look')&&pointInRect(p.x,p.y,l)){
-            devicesSystem.touchRoles.set(e.pointerId,'worm-look');
-            updateWormLook(p,l,t);
+          if(pointInCircle(p.x,p.y,L.leftFire)||pointInCircle(p.x,p.y,L.fire)){
+            const left=pointInCircle(p.x,p.y,L.leftFire);
+            devicesSystem.touchVisual[left?'leftFireUntil':'fireUntil']=performance.now()+150;
+            rewardsSystem.attackDevourer();hudSystem.invalidate();
+            devicesSystem.touchRoles.set(e.pointerId,'worm-fire');
+            if(!left&&settingsSystem.playerSettings.dragFire!==false)gesture.aim={...p};
+            return;
           }
+          beginMoveOrLook(e,p,L,true);
         }else if(e.button===0&&!lifecycleSystem.playerPointerLocked()){
           void lifecycleSystem.shell.capturePointerFromGesture();
         }
@@ -412,23 +412,7 @@ export function installTouchSystem({
         movementSystem.tryJump();
         return;
       }
-      const moveBoundary = hudSystem.viewW * tuningSystem.MOBILE_MOVE_ZONE_RATIO;
-      if (!devicesSystem.touchRoleActive('joy') && joystickSpawnAllowed(p, layout)) {
-        devicesSystem.joy.centerX = p.x;
-        devicesSystem.joy.centerY = p.y;
-        devicesSystem.touchRoles.set(e.pointerId, 'joy');
-        updateJoy(p.x, p.y, {
-          x: devicesSystem.joy.centerX,
-          y: devicesSystem.joy.centerY,
-          r: layout.joy.r,
-        });
-        return;
-      }
-      if (p.x > moveBoundary && !devicesSystem.touchRoleActive('look')) {
-        devicesSystem.touchRoles.set(e.pointerId, 'look');
-        devicesSystem.look.x = p.x;
-        devicesSystem.look.y = p.y;
-      }
+      beginMoveOrLook(e,p,layout);
       return;
     }
   }
@@ -468,15 +452,7 @@ export function installTouchSystem({
     if (replaysSystem.replayPresentation?.()) return;
     const gesture = devicesSystem.gameplayPointers.move(e);
     if (!lifecycleSystem.playerMovementActive()) return;
-    if (rewardsSystem.killstreakTargeting) {
-      if(rewardsSystem.killstreakTargeting.devourerId&&devicesSystem.touchRoles.get(e.pointerId)==='joy'){
-        const p=canvasPoint(e),r=rewardsSystem.devourerStickRect;
-        if(r)updateJoy(p.x,p.y,{x:devicesSystem.joy.centerX,y:devicesSystem.joy.centerY,r:r.w});
-        return;
-      }
-      if(rewardsSystem.killstreakTargeting.devourerId&&devicesSystem.touchRoles.get(e.pointerId)==='worm-look'){
-        const r=rewardsSystem.devourerLookRect;if(r)updateWormLook(canvasPoint(e),r,rewardsSystem.killstreakTargeting);return;
-      }
+    if (rewardsSystem.killstreakTargeting && !rewardsSystem.killstreakTargeting.devourerId) {
       if (rewardsSystem.killstreakTargeting.quickDeploy && e.pointerType === 'mouse' && !e.buttons) {
         const p = canvasPoint(e);
         rewardsSystem.killstreakTargetFromCanvas(p.x, p.y, { choose: false });
@@ -529,6 +505,7 @@ export function installTouchSystem({
       const beforePitch = playerSystem.pitch,
         sens = controllerSystem.deviceAdsSensitivityScale('touch') * settingsSystem.playerSettings.touchSensitivity,
         radiansPerPixel = touchLookRadiansPerPixel(Math.min(hudSystem.viewW, hudSystem.viewH));
+      if(rewardsSystem.killstreakTargeting?.devourerId){rewardsSystem.lookDevourer(dx*radiansPerPixel*sens,dy*radiansPerPixel*sens);return;}
       controllerSystem.applyPlayerAimDelta(-dx * radiansPerPixel * sens, -dy * radiansPerPixel * sens);
       if (
         diagnosticsSystem.diagnosticsRecordingEnabled() &&
@@ -558,7 +535,6 @@ export function installTouchSystem({
   function releaseCanvasRole(id, completed) {
     const role = devicesSystem.touchRoles.get(id);
     devicesSystem.touchRoles.delete(id);
-    if(role==='worm-look'&&rewardsSystem.killstreakTargeting){rewardsSystem.killstreakTargeting.lookX=rewardsSystem.killstreakTargeting.lookY=0;}
     if (role === 'fire') combatSystem.endRecoilBurstIfReleased();
     if (role === 'joy') {
       devicesSystem.joy.x = devicesSystem.joy.y = 0;
@@ -608,11 +584,6 @@ export function installTouchSystem({
     equipmentSystem.cancelEquipmentAction();
     equipmentSystem.setAim(false);
   }
-  function updateWormLook(p,r,t){
-    const radius=r.w*.46,base={x:r.x+r.w/2,y:r.y+r.h/2};
-    const {dx,dy}=dragStick(base,p.x,p.y,radius,{w:hudSystem.viewW,h:hudSystem.viewH});
-    const v=touchStick(dx,dy,radius);t.lookX=v.x;t.lookY=v.y;
-  }
   function updateJoy(x, y, center) {
     const radius = center.r * 0.46;
     const { dx, dy } = dragStick(center, x, y, radius, { w: hudSystem.viewW, h: hudSystem.viewH });
@@ -635,9 +606,19 @@ export function installTouchSystem({
   function pointNearCircle(x, y, c, padding = 0) {
     return Math.hypot(x - c.x, y - c.y) <= c.r + padding;
   }
-  function joystickSpawnAllowed(p, layout) {
+  function beginMoveOrLook(e,p,L,remoteControl=false){
+    if(!devicesSystem.touchRoleActive('joy')&&joystickSpawnAllowed(p,L,remoteControl)){
+      devicesSystem.joy.centerX=p.x;devicesSystem.joy.centerY=p.y;
+      devicesSystem.touchRoles.set(e.pointerId,'joy');
+      updateJoy(p.x,p.y,{x:p.x,y:p.y,r:L.joy.r});
+    }else if(p.x>hudSystem.viewW*tuningSystem.MOBILE_MOVE_ZONE_RATIO&&!devicesSystem.touchRoleActive('look')){
+      devicesSystem.touchRoles.set(e.pointerId,'look');devicesSystem.look.x=p.x;devicesSystem.look.y=p.y;
+    }
+  }
+  function joystickSpawnAllowed(p, layout, remoteControl=false) {
     // Editor HUD consumes its visible controls before this shared movement handler.
     if (builderSystem.builderSession) return p.x <= layout.moveBoundary;
+    if(remoteControl)return p.x<=layout.moveBoundary&&!pointNearCircle(p.x,p.y,layout.leftFire,tuningSystem.TOUCH_JOY_BUTTON_PADDING);
     const buttons = [layout.leftFire, layout.flash];
     if(layout.melee&&!infectionSystem.localInfected)buttons.push(layout.melee);
     if (rulesSystem.currentGameMode() !== 'infection') buttons.push(layout.sticky);

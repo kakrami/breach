@@ -8,10 +8,10 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.62';
-import { menuGlyph } from './menu-art.js?v=4.14.62';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.62';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.62';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.63';
+import { menuGlyph } from './menu-art.js?v=4.14.63';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.63';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.63';
 
 const C = Object.freeze({
   bg: THEME.bg,
