@@ -1,7 +1,7 @@
-import { unit as clamp01 } from '../game-feel.js?v=4.14.81';
-import { ATTACHMENTS, weaponFamily } from '../game-config.js?v=4.14.81';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.81';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.81';
+import { unit as clamp01 } from '../game-feel.js?v=4.14.82';
+import { ATTACHMENTS, weaponFamily } from '../game-config.js?v=4.14.82';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.82';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.82';
 export function installOpticsSystem({
   graphicsSystem,
   loadoutSystem,
@@ -154,6 +154,7 @@ export function installOpticsSystem({
       opticsSystem.thermalOpticFogState = graphicsSystem.scene.fog.color.clone();
   }
   function updateThermalOpticWorld() {
+    scenerySystem.updateDevourerBoundaries?.(devourerThermalActive());
     const mode = devourerThermalActive() ? 'white' : thermalOpticMode(),
       amount = thermalOpticWorldAmount(),
       now = performance.now();

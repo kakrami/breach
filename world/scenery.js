@@ -1,19 +1,21 @@
-import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.81';
-import { buildMapDetails } from './map-detail-view.js?v=4.14.81';
-import { addTreeLine } from './field-art.js?v=4.14.81';
-import { addMeadow } from './finish.js?v=4.14.81';
-import { createLabelPicker } from '../presentation.js?v=4.14.81';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.81';
-import { sunlight } from '../lighting.js?v=4.14.81';
-import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.81';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.81';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.81';
-import { createMoonSky } from '../mod-environment.js?v=4.14.81';
-import { gameModSpec } from '../game-config.js?v=4.14.81';
+import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.82';
+import {buildDevourerBoundaries} from './devourer-boundaries.js?v=4.14.82';
+import { mapDetails } from '../map-detail.js?v=4.14.82';
+import { buildMapDetails } from './map-detail-view.js?v=4.14.82';
+import { addTreeLine } from './field-art.js?v=4.14.82';
+import { addMeadow } from './finish.js?v=4.14.82';
+import { createLabelPicker } from '../presentation.js?v=4.14.82';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.82';
+import { sunlight } from '../lighting.js?v=4.14.82';
+import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.82';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.82';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.82';
+import { createMoonSky } from '../mod-environment.js?v=4.14.82';
+import { gameModSpec } from '../game-config.js?v=4.14.82';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.14.81';
+} from '../authored-world-geometry.js?v=4.14.82';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -37,6 +39,17 @@ export function installScenerySystem({
   terrainSystem,
   rewardEffectsSystem,
 }) {
+  let boundaryRoot, boundaryWorld;
+  function updateDevourerBoundaries(active){
+    if(!active){if(boundaryRoot)boundaryRoot.visible=false;return;}
+    const g=mapsSystem.detailBaseGeometry||mapsSystem.worldGeometry,root=graphicsSystem.worldRoot;
+    if(!g||!root||!mapsSystem.activeWorldCollision?.worldBlockerAt)return;
+    if(boundaryWorld!==g||boundaryRoot?.parent!==root){
+      if(boundaryRoot?.parent===root){root.remove(boundaryRoot);effectsSystem.disposeObject3D(boundaryRoot);}
+      boundaryRoot=buildDevourerBoundaries(graphicsSystem.THREE,g,mapsSystem.activeWorldCollision);root.add(boundaryRoot);boundaryWorld=g;
+    }
+    boundaryRoot.visible=true;
+  }
   let worldTextureLoader, groundLight, sunField, panorama, scree, shelterLight, meadow;
   function landscapeTexture(file, wrap) {
     worldTextureLoader ||= new graphicsSystem.THREE.TextureLoader();
@@ -362,11 +375,29 @@ export function installScenerySystem({
   function syncDevouredScenery(state={}){
     const T=graphicsSystem.THREE;if(!T)return;
     const hidden=new T.Matrix4().makeScale(0,0,0);
+    const vehicleIds=new Map(mapDetails(mapsSystem.detailBaseGeometry||mapsSystem.worldGeometry).vehicles.map(v=>[v.edibleId,v.id]));
+    const burntColor=new T.Color(0x3b3029),normalColor=new T.Color(0xffffff);
     graphicsSystem.worldRoot?.traverse(node=>{
-      if(node.userData.edibleId)node.visible=state[node.userData.edibleId]!==0;
+      if(node.userData.edibleId){
+        const id=node.userData.edibleId;
+        node.visible=state[id]!==0;
+        if(vehicleIds.has(id)&&node.material?.isMaterial){
+          if(!node.userData.intactMaterial){node.material=node.material.clone();node.userData.intactMaterial={color:node.material.color.clone(),map:node.material.map,roughness:node.material.roughness};}
+          const burnt=state[vehicleIds.get(id)]===0,original=node.userData.intactMaterial;
+          if(burnt!==node.userData.vehicleBurnt){
+            node.userData.vehicleBurnt=burnt;
+            node.material.color.copy(burnt?burntColor:original.color);node.material.roughness=burnt?.98:original.roughness;
+            controllerSystem.thermalOpticMaterialStates?.delete(node.material);
+          }
+        }
+      }
       for(const part of node.userData.edibleInstances||[]){
-        const h=state[part.id]===0;if(h===part.hidden)continue;
-        part.hidden=h;node.setMatrixAt(part.index,h?hidden:part.matrix);node.instanceMatrix.needsUpdate=true;
+        const h=state[part.id]===0;
+        if(h!==part.hidden){part.hidden=h;node.setMatrixAt(part.index,h?hidden:part.matrix);node.instanceMatrix.needsUpdate=true;}
+        if(vehicleIds.has(part.id)){
+          const burnt=state[vehicleIds.get(part.id)]===0;
+          if(burnt!==part.burnt){part.burnt=burnt;node.setColorAt(part.index,burnt?burntColor:normalColor);node.instanceColor.needsUpdate=true;}
+        }
       }
     });
   }
@@ -895,6 +926,7 @@ export function installScenerySystem({
     }
   }
   Object.assign(scenerySystem, {
+    updateDevourerBoundaries,
     getWorldThermalTexture,
     worldMat,
     buildingWallTexture,

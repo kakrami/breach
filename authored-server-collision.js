@@ -1,6 +1,6 @@
-import { BOSS_WEAKPOINT } from './moon-boss-rules.js?v=4.14.81';
-import { actorScale } from './actor-rules.js?v=4.14.81';
-import { CROUCH_HEIGHT } from './game-config.js?v=4.14.81';
+import { BOSS_WEAKPOINT } from './moon-boss-rules.js?v=4.14.82';
+import { actorScale } from './actor-rules.js?v=4.14.82';
+import { CROUCH_HEIGHT } from './game-config.js?v=4.14.82';
 import {
   naturalParts,
   coverPlanes,
@@ -9,7 +9,7 @@ import {
   segmentCylinderFirstT,
   segmentPyramidFirstT,
   segmentEllipsoidFirstT,
-} from './collision-primitives.js?v=4.14.81';
+} from './collision-primitives.js?v=4.14.82';
 
 export function createAuthoredServerCollision(world) {
   const {
@@ -348,6 +348,7 @@ export function createAuthoredServerCollision(world) {
             const obstacle = entry.obstacle;
             const arcadeKey=arcadeQuery ? arcadePanelKey(obstacle) : null;
             if(arcadeQuery?.ignoreBreakable && obstacle.breakableId)continue;
+            if(arcadeQuery?.skipEdibleId&&obstacle.edibleId===arcadeQuery.skipEdibleId)continue;
             if(arcadeKey && arcadeKey===arcadeQuery?.skipKey)continue;
             let t = null;
             if (obstacle.type === 'box')
@@ -471,6 +472,11 @@ export function createAuthoredServerCollision(world) {
     return segmentFirstWorldOcclusionT(sx, sy, sz, x2, y2, z2) == null;
   }
 
+  function vehicleEffectVisible(from,to,edibleId) {
+    const args=[from.x,from.y,from.z,to.x,to.y,to.z];
+    return segmentFirstObstacleT(...args,0,false,{skipEdibleId:edibleId})==null&&segmentTerrainFirstT(...args,.35)==null;
+  }
+
   function segmentHitsObstacle(x1, y1, z1, x2, y2, z2, radius = 0) {
     return segmentFirstObstacleT(x1, y1, z1, x2, y2, z2, radius) != null;
   }
@@ -496,6 +502,7 @@ export function createAuthoredServerCollision(world) {
     segmentFirstSolidSoccerT,
     segmentFirstWorldOcclusionT,
     blastHasLineOfSight,
+    vehicleEffectVisible,
     segmentHitsObstacle,
     actorHasLineOfSight,
   };

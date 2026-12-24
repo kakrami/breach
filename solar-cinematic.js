@@ -1,8 +1,8 @@
 // Stylized game-only falling-star presentation shared by live play and replay.
 export const solarVisualScale=limit=>Math.max(27,Math.min(46,limit*.40));
 export function solarVisualApproach(limit,p,ground=0){
- const radius=solarVisualScale(limit),t=Math.max(0,Math.min(1,p)),q=.28*t+.72*t*t;
- const a=[limit*1.12,Math.max(175,limit*1.95),limit*.72],b=[0,ground+radius,0];
+ const radius=solarVisualScale(limit),t=Math.max(0,Math.min(1,p)),q=.15*t+.85*t*t*t;
+ const a=[limit*1.32,Math.max(210,limit*2.35),limit*.85],b=[0,ground+radius,0];
  return {position:a.map((v,i)=>v+(b[i]-v)*q),radius:radius*(.055+.945*Math.pow(t,1.5)),direction:a.map((v,i)=>v-b[i])};
 }
 // Build a surface decal from small triangles rather than a plane at its center.

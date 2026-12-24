@@ -1,18 +1,18 @@
-import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.81';
+import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.82';
 import {
   infectionBuildSite,
   infectionClass,
   INFECTION_SHOP as INFECTION_CATALOG,
-} from '../infection-rules.js?v=4.14.81';
-import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS, MELEE_SPECS } from '../game-config.js?v=4.14.81';
+} from '../infection-rules.js?v=4.14.82';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS, MELEE_SPECS } from '../game-config.js?v=4.14.82';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.81';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.81';
+} from '../team-model.js?v=4.14.82';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.82';
 export function installScoresSystem({
   widgetsSystem,
   tuningSystem,
@@ -698,6 +698,7 @@ export function installScoresSystem({
     c.restore();
   }
   function weaponLabel(w) {
+    if (w === 'vehicle') return 'VEHICLE EXPLOSION';
     if (w === 'claw') return 'CLAWS';
     if (w === 'zombie') return 'ZOMBIE ATTACK';
     return MELEE_SPECS[w]?.name || WEAPON_SPECS[w]?.name || EQUIPMENT_SPECS[w]?.name || KILLSTREAK_SPECS[w]?.name || 'PISTOL';

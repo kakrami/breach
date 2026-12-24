@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.81';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.82';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.81';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.81';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.81';
+} from '../match-menu-ui.js?v=4.14.82';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.82';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.82';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.81';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.81';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.81';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.81';
+} from '../game-config.js?v=4.14.82';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.82';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.82';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.82';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -449,6 +449,15 @@ export function installOverlaysSystem({
     if (!rewardsSystem.killstreakTargeting) return;
     const wormState=rewardsSystem.killstreakTargeting;
     if(wormState.devourerId||wormState.pendingWorm){
+      if(wormState.devourerId){
+        const quiet=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        const pulse=quiet?.48:.5+.5*Math.sin(performance.now()*.0022);
+        const radius=Math.hypot(w,h)/2;
+        c.save();const haze=c.createRadialGradient(w/2,h/2,radius*(.37-.045*pulse),w/2,h/2,radius);
+        haze.addColorStop(0,'rgba(0,0,0,0)');haze.addColorStop(.63,`rgba(35,28,23,${.055+.045*pulse})`);
+        haze.addColorStop(.85,`rgba(12,10,10,${.25+.12*pulse})`);haze.addColorStop(1,`rgba(0,0,0,${.59+.15*pulse})`);
+        c.fillStyle=haze;c.fillRect(0,0,w,h);c.restore();
+      }
       const layout=drawMatchTarget(c,{...matchCanvasOptions(),devourer:{
         pending:wormState.pendingWorm,remaining:Math.max(0,Math.ceil((wormState.endsAt-matchSystem.serverNow())/1000))||0,
         swallowed:wormState.swallowed||0,attack:wormState.attack,sense:wormState.sense,viewYaw:wormState.senseYaw??wormState.viewYaw}});

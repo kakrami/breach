@@ -1,27 +1,27 @@
-import * as HighlandsGeometry from '../world-geometry.js?v=4.14.81';
-import * as DepotGeometry from '../world-geometry-depot.js?v=4.14.81';
-import * as YardGeometry from '../world-geometry-yard.js?v=4.14.81';
-import * as MoonGeometry from '../world-geometry-moon.js?v=4.14.81';
-import * as MoonWorldCollision from '../world-collision-moon.js?v=4.14.81';
-import * as RigGeometry from '../world-geometry-rig.js?v=4.14.81';
-import * as HighlandsWorldCollision from '../world-collision.js?v=4.14.81';
-import * as DepotWorldCollision from '../world-collision-depot.js?v=4.14.81';
-import * as YardWorldCollision from '../world-collision-yard.js?v=4.14.81';
-import * as RigWorldCollision from '../world-collision-rig.js?v=4.14.81';
-import { DEFAULT_MAP_ID, normalizeMapId, mapSpec } from '../game-config.js?v=4.14.81';
-import { createProjectileCollisionGrid } from '../collision-grid.js?v=4.14.81';
-import { CUSTOM_MAP_DEFINITION } from '../authored-map-custom.js?v=4.14.81';
-import { createAuthoredWorldGeometry } from '../authored-world-geometry.js?v=4.14.81';
-import { createAuthoredWorldCollision } from '../authored-world-collision.js?v=4.14.81';
+import * as HighlandsGeometry from '../world-geometry.js?v=4.14.82';
+import * as DepotGeometry from '../world-geometry-depot.js?v=4.14.82';
+import * as YardGeometry from '../world-geometry-yard.js?v=4.14.82';
+import * as MoonGeometry from '../world-geometry-moon.js?v=4.14.82';
+import * as MoonWorldCollision from '../world-collision-moon.js?v=4.14.82';
+import * as RigGeometry from '../world-geometry-rig.js?v=4.14.82';
+import * as HighlandsWorldCollision from '../world-collision.js?v=4.14.82';
+import * as DepotWorldCollision from '../world-collision-depot.js?v=4.14.82';
+import * as YardWorldCollision from '../world-collision-yard.js?v=4.14.82';
+import * as RigWorldCollision from '../world-collision-rig.js?v=4.14.82';
+import { DEFAULT_MAP_ID, normalizeMapId, mapSpec } from '../game-config.js?v=4.14.82';
+import { createProjectileCollisionGrid } from '../collision-grid.js?v=4.14.82';
+import { CUSTOM_MAP_DEFINITION } from '../authored-map-custom.js?v=4.14.82';
+import { createAuthoredWorldGeometry } from '../authored-world-geometry.js?v=4.14.82';
+import { createAuthoredWorldCollision } from '../authored-world-collision.js?v=4.14.82';
 import {
   sanitizeUploadedMapDefinition,
   customMapSummary,
   customMapFingerprint,
-} from '../uploaded-map.js?v=4.14.81';
-import { geometryWithBrokenCover, isSolidDetailId } from '../map-detail.js?v=4.14.81';
-import { compileInfectionWorld } from '../infection-world.js?v=4.14.81';
-import { SWITCHBACK_MAP } from '../authored-map-switchback.js?v=4.14.81';
-import { FOUNDRY_MAP } from '../authored-map-foundry.js?v=4.14.81';
+} from '../uploaded-map.js?v=4.14.82';
+import { geometryWithBrokenCover, isSolidDetailId } from '../map-detail.js?v=4.14.82';
+import { compileInfectionWorld } from '../infection-world.js?v=4.14.82';
+import { SWITCHBACK_MAP } from '../authored-map-switchback.js?v=4.14.82';
+import { FOUNDRY_MAP } from '../authored-map-foundry.js?v=4.14.82';
 export function installMapsSystem({
   builderSystem,
   preferencesSystem,
@@ -224,6 +224,7 @@ export function installMapsSystem({
     const coverChanged=[...Object.keys(mapsSystem.detailState||{}),...Object.keys(state||{})].some(id=>isSolidDetailId(id)&&((state?.[id]===0)!==(mapsSystem.detailState?.[id]===0)));
     mapsSystem.detailState = Object.assign(Object.create(null),state);
     if(coverChanged||Object.keys(mapsSystem.detailState).some(id=>isSolidDetailId(id)&&mapsSystem.detailState[id]===0))syncCoverCollision();
+    scenerySystem.syncDevouredScenery?.(mapsSystem.detailState);
     scenerySystem.mapDetailView?.sync(mapsSystem.detailState,false);
   }
   function applyMapDetail(m) {
@@ -232,6 +233,7 @@ export function installMapsSystem({
     const changed=isSolidDetailId(m.id)&&((mapsSystem.detailState[m.id]===0)!==(m.hp===0));
     mapsSystem.detailState[m.id]=m.hp;
     if(changed)syncCoverCollision();
+    else if(m.id.startsWith('vehicle-'))scenerySystem.syncDevouredScenery?.(mapsSystem.detailState);
     scenerySystem.mapDetailView?.sync(mapsSystem.detailState,true);
   }
   function loadWorld() {

@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.81';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.82';
 export function createEventsPackets({
   mapsSystem,
   identitySystem,
@@ -37,7 +37,7 @@ export function createEventsPackets({
       if(m.session!==matchSystem.matchState?.sessionId)return;
       const fresh=mapsSystem.detailState?.[m.id]!==0;
       mapsSystem.applyMapDetail?.(m);
-      if(fresh&&m.hp===0&&!replaysSystem.replayPlayback&&[m.x,m.y,m.z].every(Number.isFinite))
+      if(fresh&&m.hp===0&&m.kind!=='vehicle'&&!replaysSystem.replayPlayback&&[m.x,m.y,m.z].every(Number.isFinite))
         soundSystem.playSpatialCue(m.kind==='glass'?'glassBreak':'packingBreak',m.x,m.y,m.z,32,.83);
     },
     bulletImpact: (m) => effectsSystem.spawnBulletImpactFx(m),
