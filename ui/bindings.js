@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.59';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.59';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.59';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.60';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.60';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.60';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -536,6 +536,10 @@ export function installBindingsSystem({
           rewardsSystem.confirmKillstreakTarget({ recapture: true });
           return;
         }
+        if(rewardsSystem.killstreakTargeting.devourerId||rewardsSystem.killstreakTargeting.pendingWorm){
+          if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){movementSystem.keys.add(e.code);e.preventDefault();}
+          return;
+        }
         const step = e.shiftKey ? 5 : 2;
         if (
           !e.repeat ||
@@ -552,7 +556,6 @@ export function installBindingsSystem({
             rewardsSystem.killstreakTargeting.x = Math.min(limit, rewardsSystem.killstreakTargeting.x + step);
           else return;
           rewardsSystem.killstreakTargeting.chosen = true;
-          if(rewardsSystem.killstreakTargeting.devourerId)rewardsSystem.steerDevourer?.(!e.repeat);
           e.preventDefault();
           hudSystem.invalidate();
           return;

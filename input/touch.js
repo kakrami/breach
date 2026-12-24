@@ -1,10 +1,10 @@
-import { weaponFamily } from '../game-config.js?v=4.14.59';
-import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.59';
-import { dragAim } from '../touch-layout.js?v=4.14.59';
-import { dragStick } from './stick.js?v=4.14.59';
-import { touchStick } from '../game-feel.js?v=4.14.59';
-import { displayedKillstreaks } from '../game-config.js?v=4.14.59';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.59';
+import { weaponFamily } from '../game-config.js?v=4.14.60';
+import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.60';
+import { dragAim } from '../touch-layout.js?v=4.14.60';
+import { dragStick } from './stick.js?v=4.14.60';
+import { touchStick } from '../game-feel.js?v=4.14.60';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.60';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.60';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -199,6 +199,15 @@ export function installTouchSystem({
             recapture,
           }),
         );
+        return;
+      }
+      if(rewardsSystem.killstreakTargeting.devourerId||rewardsSystem.killstreakTargeting.pendingWorm){
+        const r=rewardsSystem.devourerStickRect;
+        if(directTouch&&r&&!devicesSystem.touchRoleActive('joy')&&pointInRect(p.x,p.y,r)){
+          devicesSystem.joy.centerX=r.x+r.w/2;devicesSystem.joy.centerY=r.y+r.h/2;
+          devicesSystem.touchRoles.set(e.pointerId,'joy');
+          updateJoy(p.x,p.y,{x:devicesSystem.joy.centerX,y:devicesSystem.joy.centerY,r:r.w});
+        }
         return;
       }
       armCanvasAction(e, rewardsSystem.killstreakTargetRect, (point) =>
@@ -449,6 +458,11 @@ export function installTouchSystem({
     const gesture = devicesSystem.gameplayPointers.move(e);
     if (!lifecycleSystem.playerMovementActive()) return;
     if (rewardsSystem.killstreakTargeting) {
+      if(rewardsSystem.killstreakTargeting.devourerId&&devicesSystem.touchRoles.get(e.pointerId)==='joy'){
+        const p=canvasPoint(e),r=rewardsSystem.devourerStickRect;
+        if(r)updateJoy(p.x,p.y,{x:devicesSystem.joy.centerX,y:devicesSystem.joy.centerY,r:r.w});
+        return;
+      }
       if (rewardsSystem.killstreakTargeting.quickDeploy && e.pointerType === 'mouse' && !e.buttons) {
         const p = canvasPoint(e);
         rewardsSystem.killstreakTargetFromCanvas(p.x, p.y, { choose: false });

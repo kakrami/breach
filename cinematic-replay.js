@@ -1,4 +1,5 @@
-import {solarVisualApproach} from './solar-cinematic.js?v=4.14.59';
+import {devourerCameraPose} from './devourer-visual.js?v=4.14.60';
+import {solarVisualApproach} from './solar-cinematic.js?v=4.14.60';
 // Presentation-only cinematic tracks, using recorded game events and clip time.
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const unit=(v)=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l)};
@@ -59,7 +60,7 @@ export function effectCamera(c,at,victim,worldLimit=80){
   const center=at<c.impact?[origin[0]+7*(1-p),origin[1]+42*(1-p*p),origin[2]-6*(1-p)]:origin;
   return {position:[center[0]+9,Math.max(origin[1]+4,center[1]+4),center[2]+10],look:at<c.impact?mix(center,v,.28):mix(origin,v,.6)};
  }
- if(c.kind==='devourer'){return {position:[origin[0]+14,origin[1]+9,origin[2]+14],look:[origin[0],origin[1]+4,origin[2]]};}
+ if(c.kind==='devourer'){return devourerCameraPose(...origin,Number(c.heading)||0);}
  if(c.kind==='ufo'){
   const center=[origin[0],origin[1]+5+7*p,origin[2]];
   return {position:[origin[0]+15,origin[1]+8,origin[2]+17],look:mix(center,v,.35)};

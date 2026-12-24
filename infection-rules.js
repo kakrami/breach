@@ -1,4 +1,4 @@
-import { WEAPON_SPECS } from './game-config.js?v=4.14.59';
+import { WEAPON_SPECS } from './game-config.js?v=4.14.60';
 export const INFECTION_ROUND_INTENTS = Object.freeze([
   'state',
   'fire',
