@@ -1,3 +1,4 @@
+import {DEVOURER_SCALE} from "./game-config.js?v=4.14.64";
 // Original stylized creature, shared by live play, preview, and replay.
 const clamp=n=>Math.max(0,Math.min(1,n));
 export function createDevourerModel(G){
@@ -26,7 +27,8 @@ export function createDevourerModel(G){
  return {root,body,segments,mouth};
 }
 export function createDevourerVisual(G){
- const model=createDevourerModel(G),{root}=model;
+ const model=createDevourerModel(G),{root,body}=model;
+ body.scale.setScalar(DEVOURER_SCALE);
  const dust=new G.InstancedMesh(new G.IcosahedronGeometry(1,0),new G.MeshStandardMaterial({color:0xa98964,transparent:true,opacity:.6,depthWrite:false,roughness:1}),24);
  dust.frustumCulled=false;root.add(dust);
  const victim=new G.Group(),material=new G.MeshStandardMaterial({color:0x667d65,roughness:.9});
@@ -36,12 +38,12 @@ export function createDevourerVisual(G){
  for(const side of [-1,1]){add(new G.CapsuleGeometry(.09,.52,3,6),side*.15,.42,0);const arm=add(new G.CapsuleGeometry(.075,.42,3,6),side*.34,1.05,0);arm.rotation.z=side*.22;}
  root.add(victim);victim.visible=false;
  const mound=new G.Mesh(new G.SphereGeometry(1,24,12),new G.MeshStandardMaterial({color:0x947858,roughness:1}));
- mound.scale.set(1.5,.56,2.35);mound.position.y=-.28;root.add(mound);
+ mound.scale.set(3.5,1.05,5.3);mound.position.y=-.55;root.add(mound);
  return {...model,dust,dummy:new G.Object3D(),victim,mound};
 }
-export function devourerCameraPose(x,y,z,heading,pitch=.46){
- const dx=-Math.sin(heading),dz=-Math.cos(heading),distance=12,back=Math.cos(pitch)*distance;
- return {position:[x-dx*back,y+1.6+Math.sin(pitch)*distance,z-dz*back],look:[x+dx*2.8,y+1.0,z+dz*2.8]};
+export function devourerCameraPose(x,y,z,heading,pitch=.46,emerged=1){
+ const dx=-Math.sin(heading),dz=-Math.cos(heading),distance=12+12*emerged,back=Math.cos(pitch)*distance;
+ return {position:[x-dx*back,y+1.6+Math.sin(pitch)*distance+3*emerged,z-dz*back],look:[x+dx*(2.8+2*emerged),y+1+3*emerged,z+dz*(2.8+2*emerged)]};
 }
 export function poseDevourer(f,at,swallow=null,attack=null){
  const up=attack&&at>=attack.startedAt&&at<attack.endsAt
@@ -51,7 +53,7 @@ export function poseDevourer(f,at,swallow=null,attack=null){
  const biting=!!swallow&&at>=swallow.at&&p<1&&up>0;
  const gape=up*(biting?1-p*.8:.85);
  f.body.visible=up>.035;
- if(f.mound){f.mound.visible=up<.8;f.mound.scale.y=.5+.07*Math.sin(at*.01);}
+ if(f.mound){f.mound.visible=up<.8;f.mound.scale.y=1.05+.14*Math.sin(at*.01);}
  for(let i=0;i<f.segments.length;i++){
   const bend=Math.sin(i*.49-at*.006),part=f.segments[i];
   part.position.set(bend*i*.10,up*(3.4-i*1.04)-1.7,i*.58*up);
@@ -62,16 +64,16 @@ export function poseDevourer(f,at,swallow=null,attack=null){
   f.victim.visible=biting&&p<.87;
   if(f.victim.visible){
    // Lightweight visual stand-in follows the swallowed avatar into the mouth.
-   const q=clamp(p/.87),v=swallow.victim;
+   const q=clamp(p/.87),v=swallow.victim,mouthY=f.segments[0].position.y*DEVOURER_SCALE;
    const dx=(v?.x??f.root.position.x)-f.root.position.x,dz=(v?.z??f.root.position.z)-f.root.position.z;
    const h=f.root.rotation.y,c=Math.cos(h),s=Math.sin(h),lx=c*dx-s*dz,lz=s*dx+c*dz;
-   f.victim.position.set(lx*(1-q),((v?.y??f.root.position.y)-f.root.position.y)*(1-q)+2.1*Math.sin(q*Math.PI*.72),lz*(1-q)-1.6*q);
+   f.victim.position.set(lx*(1-q),((v?.y??f.root.position.y)-f.root.position.y)*(1-q)+mouthY*q+1.4*Math.sin(q*Math.PI),lz*(1-q)-1.6*DEVOURER_SCALE*q);
    f.victim.scale.setScalar(1-.82*q);f.victim.rotation.x=-q*Math.PI*.46;
   }
  }
  for(let i=0;i<24;i++){
   const phase=(at*.001+i*.173)%1,a=i*2.399963;
-  f.dummy.position.set(Math.cos(a)*(0.6+phase*(up?2.5:1.2)),.10+Math.sin(phase*Math.PI)*(up?1.5:.32),Math.sin(a)*(up?2.8:1.2)+phase*(up?1:2.7));
+  f.dummy.position.set(Math.cos(a)*(0.6+phase*(up?5.5:2.7)),.10+Math.sin(phase*Math.PI)*(up?3.5:.65),Math.sin(a)*(up?6.2:2.7)+phase*(up?2.5:5.5));
   f.dummy.scale.setScalar((.16+phase*(up?.38:.17))*(1-phase*.65));f.dummy.rotation.set(phase*3,a,phase*4);
   f.dummy.updateMatrix();f.dust.setMatrixAt(i,f.dummy.matrix);
  }
