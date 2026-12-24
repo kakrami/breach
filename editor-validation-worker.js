@@ -1,4 +1,4 @@
-import { MapDocument, ModelRules, Resolver, Validator } from './builder-model.js?v=4.14.84';
+import { MapDocument, ModelRules, Resolver, Validator } from './builder-model.js?v=4.14.85';
 self.onmessage = ({ data }) => {
   try {
     const doc = ModelRules.normalizeDocument(new MapDocument(data));

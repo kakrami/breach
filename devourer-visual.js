@@ -1,4 +1,4 @@
-import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.84";
+import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.85";
 const clamp=n=>Math.max(0,Math.min(1,n));
 const SLICES=88,SIDES=32,TAU=Math.PI*2;
 const wave=(t,a)=>Math.sin(t*43.7+a*17.9)*Math.cos(t*71.7-a*10.3);
@@ -50,9 +50,10 @@ export function createDevourerModel(G){
  }
  return {root,body,mouth,skin,segments:[mouth]};
 }
-function shapeWorm(f,at,up,swallowProgress=0,preview=false){
+function shapeWorm(f,at,up,swallowProgress=0,preview=false,transition=null){
  const positions=f.skin.geometry.attributes.position,arr=positions.array;
  const bite=Math.sin(swallowProgress*Math.PI);
+ const headLift=transition?.lift||0,headPitch=transition?.pitch||0;
  // A horizontal mouth is the highest exposed point. The full-radius
  // torso descends smoothly into the earth, following the traversed path.
  const path=f.bodyPath||[],root=f.root.position,h=f.root.rotation.y,co=Math.cos(h),si=Math.sin(h);
@@ -84,13 +85,16 @@ function shapeWorm(f,at,up,swallowProgress=0,preview=false){
   const dx=(co*x+si*z)*scale,dz=(-si*x+co*z)*scale;
   const ground=preview?0:(f.terrain?.(root.x+dx,root.z+dz)??root.y)-root.y;
   const shallow=t*t*(3-2*t);
-  return [x,1.64-4.9*shallow-5.8*(1-localUp)+ground/scale,z-bite*.10*(1-t)];
+  const neckWeight=Math.pow(Math.max(0,1-t/.33),2);
+  return [x,1.64-4.9*shallow-5.8*(1-localUp)+ground/scale+headLift*neckWeight,z-bite*.10*(1-t)];
  };
  for(let i=0;i<=SLICES;i++){
   const t=i/SLICES,c=center(t),next=center(Math.min(1,t+.004)),prev=center(Math.max(0,t-.004));
-  const dx=next[0]-prev[0],dz=next[2]-prev[2],n=Math.hypot(dx,dz)||1;
+  const dx=next[0]-prev[0],dy=next[1]-prev[1],dz=next[2]-prev[2],n=Math.hypot(dx,dz)||1;
   // Vertical cross-sections keep the back below the mouth and avoid torsion.
   const ax=dz/n,az=-dx/n;
+  const pitch=Math.atan2(dy,n), bend=transition?Math.pow(Math.max(0,1-t/.33),2):0;
+  const sectionPitch=pitch*bend, verticalY=Math.cos(sectionPitch),verticalZ=-Math.sin(sectionPitch)*dz/n,verticalX=-Math.sin(sectionPitch)*dx/n;
   const radius=1.74*(1-.93*Math.pow(Math.max(0,(t-.57)/.43),1.2));
   for(let j=0;j<=SIDES;j++){
    const a=j/SIDES*TAU,k=(i*(SIDES+1)+j)*3;
@@ -98,13 +102,13 @@ function shapeWorm(f,at,up,swallowProgress=0,preview=false){
    const ripple=.96+.07*ridge+.034*Math.sin(a*7+t*31)+.022*wave(t,a);
    const head=1+.09*Math.cos(3*a+.35)*Math.pow(1-t,10);
    const r=radius*ripple*head;
-   arr[k]=c[0]+Math.cos(a)*r*ax;arr[k+1]=c[1]+Math.sin(a)*r;arr[k+2]=c[2]+Math.cos(a)*r*az;
+   arr[k]=c[0]+Math.cos(a)*r*ax+Math.sin(a)*r*verticalX;arr[k+1]=c[1]+Math.sin(a)*r*verticalY;arr[k+2]=c[2]+Math.cos(a)*r*az+Math.sin(a)*r*verticalZ;
   }
  }
  positions.needsUpdate=true;f.skin.geometry.computeVertexNormals();
  const c=center(0);f.mouth.position.set(c[0],c[1],c[2]);
  // Local +Z is the mouth opening. Turn it toward world-local -Z (forward).
- f.mouth.rotation.set(0,Math.PI,0);
+ f.mouth.rotation.set(headPitch,Math.PI,0,'YXZ');
  f.mouth.scale.set(1,1-.20*bite,1);
 }
 export function poseDevourerPreview(f){shapeWorm(f,0,1,0,true);}
@@ -199,16 +203,26 @@ export function poseDevourer(f,at,swallow=null,attack=null,terrain=null,active=t
    if(i>0)f.bodyPath.splice(0,i);
   }
  }
+ const burst=f.earthBurst;
+ const transitionAge=burst?Math.max(0,at-burst.at):Infinity;
+ let transition=null;
+ if(active&&burst?.rise&&transitionAge<620){
+   const q=clamp(transitionAge/620),lift=Math.sin(Math.PI*q)*1.65;
+   transition={lift,pitch:-(1-q)*Math.sin(Math.PI*Math.min(1,q*1.65))*.95};
+ }else if(active&&burst&&!burst.rise&&transitionAge<320){
+   const q=clamp(transitionAge/320);
+   transition={lift:-q*.95,pitch:Math.sin(Math.min(1,q*1.4)*Math.PI/2)*1.17};
+ }
  const target=active?devourerEmergence(at,attack):0;
  const elapsed=f.poseAt==null?0:Math.max(0,at-f.poseAt);f.poseAt=at;
  const last=f.visualUp??target;
- const up=active?last+Math.max(-elapsed/180,Math.min(elapsed/180,target-last)):0;
+ const up=active?(burst&&!burst.rise&&transitionAge<320?Math.max(0,(1-transitionAge/320)**1.7):last+Math.max(-elapsed/180,Math.min(elapsed/180,target-last))):0;
  f.visualUp=up;
  const p=swallow?clamp((at-swallow.at)/440):0;
  const biting=!!swallow&&at>=swallow.at&&p<1&&up>0;
  f.body.visible=active&&up>.035;
  if(f.mound){f.mound.visible=active&&up<.8;f.mound.scale.y=1.05+.14*Math.sin(at*.01);}
- if(f.body.visible)shapeWorm(f,at,up,biting?p:0);
+ if(f.body.visible)shapeWorm(f,at,up,biting?p:0,false,transition);
  if(f.victim){
   f.victim.visible=active&&biting&&p<.87;
   if(f.victim.visible){
