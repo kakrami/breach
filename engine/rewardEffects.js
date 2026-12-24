@@ -1,8 +1,8 @@
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.60';
-import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.60';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.60';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.60';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.60';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.61';
+import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.61';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.61';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.61';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.61';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -1354,8 +1354,10 @@ export function installRewardEffectsSystem({
       }
       if(f){
         f.end=Number(m.endsAt)||f.end;
-        if(['start','move','swallow'].includes(m.phase)){f.target.set(Number(m.x)||0,Number(m.y)||0,Number(m.z)||0);f.heading=Number(m.heading)||0;}
+        if(['start','move','swallow','emerge'].includes(m.phase)){f.target.set(Number(m.x)||0,Number(m.y)||0,Number(m.z)||0);f.heading=Number(m.heading)||0;}
         if(m.phase==='swallow')f.swallow={at:m.at,victim:m.victim};
+        if(['emerge','move','swallow'].includes(m.phase))f.attack=m.attack;
+        if(Number.isFinite(m.travelHeading))f.travelHeading=m.travelHeading;
       }
       if(identitySystem.samePlayerId(m.ownerId,identitySystem.clientId))rewardsSystem.receiveDevourer?.(m);
       return;
@@ -1671,7 +1673,7 @@ export function installRewardEffectsSystem({
   function updateReplayStreak(f,c,at) {
     if(!f)return;
     const math=graphicsSystem.THREE.MathUtils,post=Math.max(0,at-c.impact);
-    if(f.type==='devourer'){poseDevourer(f,at,{at:c.impact,victim:c.victim});}
+    if(f.type==='devourer'){poseDevourer(f,at,{at:c.impact,victim:c.victim},c.attack||{startedAt:c.warnAt,impactAt:c.impact,endsAt:c.impact+620});}
     else if(f.type==='asteroid'){
       const p=math.clamp((at-f.start)/Math.max(1,c.impact-f.start),0,1);
       f.root.visible=at>=f.start && at<c.impact;
@@ -1714,9 +1716,10 @@ export function installRewardEffectsSystem({
       let expired = false;
       if(f.type==='devourer'){
         f.root.position.lerp(f.target,Math.min(1,dt*12));
-        const delta=Math.atan2(Math.sin(f.heading-f.root.rotation.y),Math.cos(f.heading-f.root.rotation.y));
+        const desired=f.attack?f.heading:(f.travelHeading??f.heading);
+        const delta=Math.atan2(Math.sin(desired-f.root.rotation.y),Math.cos(desired-f.root.rotation.y));
         f.root.rotation.y+=delta*Math.min(1,dt*12);
-        poseDevourer(f,srv,f.swallow);
+        poseDevourer(f,srv,f.swallow,f.attack);
         expired=srv>=f.end;
         if(expired&&rewardsSystem.killstreakTargeting?.devourerId===f.id)rewardsSystem.finishDevourerControl?.();
       } else if (f.type === 'resupply') {

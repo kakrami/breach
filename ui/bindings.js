@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.60';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.60';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.60';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.61';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.61';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.61';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -401,6 +401,9 @@ export function installBindingsSystem({
       capture: true,
     });
     widgetsSystem.tree.addEventListener('mousemove', (e) => {
+      if(rewardsSystem.killstreakTargeting?.devourerId&&lifecycleSystem.playerMovementActive()&&lifecycleSystem.playerPointerLocked()){
+        rewardsSystem.lookDevourer(e.movementX*.0026,e.movementY*.002);return;
+      }
       if (
         chatSystem.chatOpen ||
         scoresSystem.scoreboardOpen ||
@@ -537,6 +540,7 @@ export function installBindingsSystem({
           return;
         }
         if(rewardsSystem.killstreakTargeting.devourerId||rewardsSystem.killstreakTargeting.pendingWorm){
+          if(e.code==='Space'&&!e.repeat){e.preventDefault();rewardsSystem.attackDevourer();return;}
           if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){movementSystem.keys.add(e.code);e.preventDefault();}
           return;
         }

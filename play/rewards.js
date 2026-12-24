@@ -4,9 +4,9 @@ import {
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.60';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.60';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.60';
+} from '../game-config.js?v=4.14.61';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.61';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.61';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -167,10 +167,10 @@ export function installRewardsSystem({
     if(!rewardsSystem.killstreakTargeting?.devourerId&&!rewardsSystem.killstreakTargeting?.pendingWorm)return;
     rewardsSystem.killstreakTargeting=null;
     rewardsSystem.killstreakTargetRect=rewardsSystem.killstreakTargetConfirmRect=rewardsSystem.killstreakTargetCancelRect=null;
-    rewardsSystem.devourerStickRect=null;
+    rewardsSystem.devourerStickRect=rewardsSystem.devourerLookRect=null;rewardsSystem.devourerFireRects=[];
     movementSystem.keys.clear();touchSystem?.resetTouchInput?.();
     hudSystem.invalidate();
-    if(devicesSystem.mouseCaptureRequired?.())feedbackSystem.showToast?.('CLICK GAME TO RESUME',{duration:1500,key:'worm-resume'});
+    if(devicesSystem.mouseCaptureRequired?.()&&!lifecycleSystem.playerPointerLocked?.())feedbackSystem.showToast?.('CLICK GAME TO RESUME',{duration:1500,key:'worm-resume'});
   }
   function receiveDevourer(m){
     if(m.phase==='end'){if(rewardsSystem.killstreakTargeting?.devourerId===m.id)finishDevourerControl();return;}
@@ -179,33 +179,48 @@ export function installRewardsSystem({
     if(t?.devourerId!==m.id){
       if(m.phase!=='start')return;
       if(!t?.pendingWorm){connectionSystem.send({t:'devourerControl',id:m.id,action:'exit'});return;}
-      t=rewardsSystem.killstreakTargeting={kind:'devourer',devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,endsAt:m.endsAt,swallowed:0};
+      t=rewardsSystem.killstreakTargeting={kind:'devourer',devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:.46,lookX:0,lookY:0,endsAt:m.endsAt,swallowed:0,nextSwallow:Number(m.nextSwallow)||0};
       lastWormSteer=-Infinity;
       movementSystem.keys.clear();touchSystem?.resetTouchInput?.();combatSystem.clearFireInput();
     }
     t.wx=Number(m.x)||0;t.wz=Number(m.z)||0;t.heading=Number(m.heading)||0;
+    if(Number.isFinite(m.nextSwallow)){if(m.nextSwallow!==t.nextSwallow)t.pendingAttackUntil=0;t.nextSwallow=m.nextSwallow;}
+    if(m.phase==='emerge'||m.phase==='move')t.attack=m.attack;
     if(Number.isFinite(m.swallowed))t.swallowed=m.swallowed;
     if(m.endsAt)t.endsAt=m.endsAt;
     hudSystem.invalidate();
   }
-  function updateDevourerInput(){
+  function lookDevourer(dx,dy){
+    const t=rewardsSystem.killstreakTargeting;if(!t?.devourerId)return;
+    t.viewYaw=Math.atan2(Math.sin(t.viewYaw-dx),Math.cos(t.viewYaw-dx));
+    t.viewPitch=Math.max(.18,Math.min(.95,t.viewPitch+dy));
+  }
+  function attackDevourer(){
+    const t=rewardsSystem.killstreakTargeting;
+    if(!t?.devourerId||t.attack||matchSystem.serverNow()<t.nextSwallow||performance.now()<(t.pendingAttackUntil||0))return false;
+    t.pendingAttackUntil=performance.now()+280;
+    connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'attack',heading:t.viewYaw});return true;
+  }
+  function updateDevourerInput(dt=0){
     const t=rewardsSystem.killstreakTargeting;
     if(!t?.devourerId)return;
     const now=performance.now(),keys=movementSystem.keys,controller=devicesSystem.controllerInputActive?.(),pad=devicesSystem.gamepadFrame;
     const k=(a,b)=>Number(keys.has(a)||keys.has(b));
     const joystick=devicesSystem.joy;
     let x=controller?(pad?.moveX||0):k('KeyD','ArrowRight')-k('KeyA','ArrowLeft');
-    let z=controller?-(pad?.moveY||0):k('KeyW','ArrowUp')-k('KeyS','ArrowDown');
-    if(!controller&&joystick&&devicesSystem.touchRoleActive?.('joy')){x=joystick.x;z=-joystick.y;}
+    let z=controller?(pad?.moveY||0):k('KeyS','ArrowDown')-k('KeyW','ArrowUp');
+    if(!controller&&joystick&&devicesSystem.touchRoleActive?.('joy')){x=joystick.x;z=joystick.y;}
+    if(controller)lookDevourer((pad?.lookX||0)*dt*2.5,(pad?.lookY||0)*dt*1.5);
+    else if(devicesSystem.touchRoleActive?.('worm-look'))lookDevourer(t.lookX*dt*2.5,t.lookY*dt*1.5);
+    const h=t.viewYaw,co=Math.cos(h),si=Math.sin(h);
     if(now-lastWormSteer<100)return;
-    lastWormSteer=now;connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'steer',x,z});
+    lastWormSteer=now;
+    connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'steer',x:x*co+z*si,z:-x*si+z*co,heading:h});
   }
   function beginDevourer(){
     movementSystem.keys.clear();touchSystem.resetTouchInput();combatSystem.clearFireInput();
     equipmentSystem.cancelEquipmentAction();movementSystem.cancelSprint();scoresSystem.scoreboardOpen=false;
     rewardsSystem.killstreakTargeting={kind:'devourer',pendingWorm:true,requestedAt:performance.now()};
-    if((widgetsSystem.tree.pointerLockElement||widgetsSystem.tree.webkitPointerLockElement)===widgetsSystem.canvas)
-      (widgetsSystem.tree.exitPointerLock||widgetsSystem.tree.webkitExitPointerLock)?.call(widgetsSystem.tree);
     connectionSystem.send({t:'killstreak',kind:'devourer'});hudSystem.invalidate();return true;
   }
   function closeKillstreakTargeting({ recapture = false } = {}) {
@@ -330,6 +345,7 @@ export function installRewardsSystem({
     const t=rewardsSystem.killstreakTargeting;
     if(t.devourerId||t.pendingWorm){
       if(pressed[GAMEPAD_BUTTON.B])closeKillstreakTargeting();
+      else if(pressed[GAMEPAD_BUTTON.RT])attackDevourer();
       return true;
     }
     const limit = minimapSystem.minimapWorldLimit(),
@@ -377,7 +393,7 @@ export function installRewardsSystem({
     earned: [],
   };
   Object.assign(rewardsSystem, {
-    receiveDevourer,finishDevourerControl,updateDevourerInput,
+    receiveDevourer,finishDevourerControl,updateDevourerInput,lookDevourer,attackDevourer,
     applyKillstreakState,
     resetKillstreakClientState,
     cycleKillstreak,

@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.60';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.61';
 export function createEventsPackets({
   mapsSystem,
   identitySystem,
@@ -72,6 +72,7 @@ export function createEventsPackets({
         playerSystem.knockZ = Math.max(-7.5, Math.min(7.5, playerSystem.knockZ + (Number(m.pushZ) || 0)));
       }
     },
+    devourerNotice(m){if(m.reason==='cover'&&rewardsSystem.killstreakTargeting?.devourerId)feedbackSystem.showToast('MOVE INTO OPEN GROUND',{duration:900,key:'worm-cover'});},
     killstreakFx: (m) => rewardEffectsSystem.handleKillstreakFx(m),
     reconPulse: (m) => minimapSystem.setReconPulse(m),
     equipmentAction(m) {

@@ -35,23 +35,29 @@ export function createDevourerVisual(G){
  add(new G.SphereGeometry(.17,8,6),0,1.57,0);
  for(const side of [-1,1]){add(new G.CapsuleGeometry(.09,.52,3,6),side*.15,.42,0);const arm=add(new G.CapsuleGeometry(.075,.42,3,6),side*.34,1.05,0);arm.rotation.z=side*.22;}
  root.add(victim);victim.visible=false;
- return {...model,dust,dummy:new G.Object3D(),victim};
+ const mound=new G.Mesh(new G.SphereGeometry(1,24,12),new G.MeshStandardMaterial({color:0x947858,roughness:1}));
+ mound.scale.set(1.5,.56,2.35);mound.position.y=-.28;root.add(mound);
+ return {...model,dust,dummy:new G.Object3D(),victim,mound};
 }
-export function devourerCameraPose(x,y,z,heading){
- const dx=-Math.sin(heading),dz=-Math.cos(heading);
- return {position:[x-dx*13.6-dz*2.5,y+8.2,z-dz*13.6+dx*2.5],look:[x+dx*5,y+1.25,z+dz*5]};
+export function devourerCameraPose(x,y,z,heading,pitch=.46){
+ const dx=-Math.sin(heading),dz=-Math.cos(heading),distance=12,back=Math.cos(pitch)*distance;
+ return {position:[x-dx*back,y+1.6+Math.sin(pitch)*distance,z-dz*back],look:[x+dx*2.8,y+1.0,z+dz*2.8]};
 }
-export function poseDevourer(f,at,swallow=null){
- const p=swallow?clamp((at-swallow.at+160)/680):0;
- const biting=!!swallow&&at>=swallow.at-160&&p<1;
- const gape=biting?Math.sin(p*Math.PI):.12+.06*Math.sin(at*.006);
- f.body.visible=true;
+export function poseDevourer(f,at,swallow=null,attack=null){
+ const up=attack&&at>=attack.startedAt&&at<attack.endsAt
+   ? Math.min(clamp((at-attack.startedAt)/Math.max(1,attack.impactAt-attack.startedAt)),clamp((attack.endsAt-at)/260))
+   : 0;
+ const p=swallow?clamp((at-swallow.at)/440):0;
+ const biting=!!swallow&&at>=swallow.at&&p<1&&up>0;
+ const gape=up*(biting?1-p*.8:.85);
+ f.body.visible=up>.035;
+ if(f.mound){f.mound.visible=up<.8;f.mound.scale.y=.5+.07*Math.sin(at*.01);}
  for(let i=0;i<f.segments.length;i++){
   const bend=Math.sin(i*.49-at*.006),part=f.segments[i];
-  part.position.set(bend*i*.16,Math.max(-.65,1.75-i*.27)+Math.sin(i*.55-at*.007)*.17,i*1.22);
-  part.rotation.y=-bend*.18;part.rotation.x=i===0?-.11*gape:-.13;
+  part.position.set(bend*i*.10,up*(3.4-i*1.04)-1.7,i*.58*up);
+  part.rotation.y=-bend*.10;part.rotation.x=i===0?-.34*up:-.60*up;
  }
- f.mouth.scale.set(1,0.83+gape*.23,1);
+ f.mouth.scale.set(1,.78+gape*.26,1);
  if(f.victim){
   f.victim.visible=biting&&p<.87;
   if(f.victim.visible){
@@ -59,14 +65,14 @@ export function poseDevourer(f,at,swallow=null){
    const q=clamp(p/.87),v=swallow.victim;
    const dx=(v?.x??f.root.position.x)-f.root.position.x,dz=(v?.z??f.root.position.z)-f.root.position.z;
    const h=f.root.rotation.y,c=Math.cos(h),s=Math.sin(h),lx=c*dx-s*dz,lz=s*dx+c*dz;
-   f.victim.position.set(lx*(1-q),((v?.y??f.root.position.y)-f.root.position.y)*(1-q)+1.15*Math.sin(q*Math.PI*.72),lz*(1-q)-1.9*q);
+   f.victim.position.set(lx*(1-q),((v?.y??f.root.position.y)-f.root.position.y)*(1-q)+2.1*Math.sin(q*Math.PI*.72),lz*(1-q)-1.6*q);
    f.victim.scale.setScalar(1-.82*q);f.victim.rotation.x=-q*Math.PI*.46;
   }
  }
  for(let i=0;i<24;i++){
   const phase=(at*.001+i*.173)%1,a=i*2.399963;
-  f.dummy.position.set(Math.cos(a)*(1+phase*2.2),.2+Math.sin(phase*Math.PI)*.85,1+phase*10);
-  f.dummy.scale.setScalar((.35+phase*.44)*(1-phase*.65));f.dummy.rotation.set(phase*3,a,phase*4);
+  f.dummy.position.set(Math.cos(a)*(0.6+phase*(up?2.5:1.2)),.10+Math.sin(phase*Math.PI)*(up?1.5:.32),Math.sin(a)*(up?2.8:1.2)+phase*(up?1:2.7));
+  f.dummy.scale.setScalar((.16+phase*(up?.38:.17))*(1-phase*.65));f.dummy.rotation.set(phase*3,a,phase*4);
   f.dummy.updateMatrix();f.dust.setMatrixAt(i,f.dummy.matrix);
  }
  f.dust.instanceMatrix.needsUpdate=true;

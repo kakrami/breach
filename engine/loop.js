@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.60';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.60';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.60';
-import { movementClock } from '../character-motion.js?v=4.14.60';
-import { advanceDrive } from '../locomotion.js?v=4.14.60';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.60';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.60';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.60';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.61';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.61';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.61';
+import { movementClock } from '../character-motion.js?v=4.14.61';
+import { advanceDrive } from '../locomotion.js?v=4.14.61';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.61';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.61';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.61';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -57,8 +57,8 @@ export function installLoopSystem({
       const g=graphicsSystem,base=g.camera,cam=wormCamera||=(new g.THREE.PerspectiveCamera(58,base.aspect,.25,360));
       const f=effectsSystem.killstreakFx.find(v=>v.type==='devourer'&&v.id===t.devourerId);
       const x=f?.root.position.x??t.wx,z=f?.root.position.z??t.wz,y=f?.root.position.y??mapsSystem.terrainHeight(x,z);
-      const pose=devourerCameraPose(x,y,z,f?.root.rotation.y??t.heading);
-      const from=[x,y+2.2,z],hit=trajectorySystem.trajectoryCollision?.firstHitT(...from,...pose.position,.12);
+      const pose=devourerCameraPose(x,y,z,t.viewYaw,t.viewPitch);
+      const from=[x,y+1.4,z],hit=trajectorySystem.trajectoryCollision?.firstHitT(...from,...pose.position,.12);
       if(hit!=null)pose.position=from.map((v,i)=>v+(pose.position[i]-v)*Math.max(.12,hit-.07));
       pose.position[1]=Math.max(pose.position[1],mapsSystem.terrainHeight(pose.position[0],pose.position[2])+1.4);
       cam.aspect=base.aspect;cam.updateProjectionMatrix();
@@ -129,7 +129,7 @@ export function installLoopSystem({
     const frameDt = Math.min(rawFrameDt, tuningSystem.CLIENT_MAX_FRAME_SEC);
     metricsSystem.recordNetFrame(rawFrameDt);
     devicesSystem.updateGamepadInput(frameDt);
-    if(lifecycleSystem.shell.canPlay&&rewardsSystem.killstreakTargeting?.devourerId)rewardsSystem.updateDevourerInput?.();
+    if(lifecycleSystem.shell.canPlay&&rewardsSystem.killstreakTargeting?.devourerId)rewardsSystem.updateDevourerInput?.(frameDt);
     if(rewardsSystem.killstreakTargeting?.pendingWorm&&performance.now()-rewardsSystem.killstreakTargeting.requestedAt>4500)rewardsSystem.finishDevourerControl?.();
     const supplyHeld = lifecycleSystem.shell.canPlay && !widgetsSystem.tree.hidden && !chatSystem.chatOpen &&
       !scoresSystem.scoreboardOpen && !replaysSystem.replayPlayback && !rewardsSystem.killstreakTargeting &&
