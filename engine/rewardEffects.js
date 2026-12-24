@@ -1,9 +1,9 @@
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.75';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.75';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.75';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.75';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.75';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.75';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.76';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.76';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.76';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.76';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.76';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.76';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -368,70 +368,48 @@ export function installRewardEffectsSystem({
         vView = -pos.xyz;
         gl_Position = projectionMatrix * pos;
       }`;
-    const core = new T.Mesh(
-      new T.SphereGeometry(1, 40, 28),
-      new T.ShaderMaterial({
-        vertexShader,
-        uniforms: { time: { value: 0 }, charge: { value: 0 } },
-        fragmentShader: `
-          uniform float time;
-          uniform float charge;
-          varying vec3 vLocal;
-          varying vec3 vNormal;
-          varying vec3 vView;
-          void main() {
-            vec3 p = normalize(vLocal);
-            // Layer flowing intersecting plasma filaments over a broad hot body.
-            float field = sin(p.x*15.+sin(p.z*9.+time*.65)*3.0)
-                        * sin(p.y*18.+sin(p.x*12.-time*.43)*2.8)
-                        + .46*sin((p.x+p.y+p.z)*32.+time*.56);
-            float cell = .5+.5*sin(field*2.6+time*.31);
-            float filaments = pow(1.-abs(sin(field*3.6)), 4.);
-            float limb = pow(max(0.,dot(normalize(vNormal),normalize(vView))), .48);
-            // Dark volcanic islands separated by incandescent molten seams.
-            float coarse = sin(p.x*7.+p.z*4.+sin(p.y*5.)*2.)
-                         +sin(p.y*9.+p.z*5.+sin(p.x*7.)*1.8)
-                         +.55*sin(p.z*19.+p.x*15.+time*.42);
-            float cracks=1.-smoothstep(.025,.19,abs(coarse));
-            float broken=smoothstep(-.45,.2,coarse);
-            vec3 crust=mix(vec3(.94,.29,.027),vec3(1.,.76,.24),cell);
-            vec3 molten=mix(vec3(1.,.83,.36),vec3(1.,1.,.94),filaments);
-            vec3 color=mix(crust,molten,max(cracks,broken*.72));
-            color=mix(color,vec3(1.,.96,.62),cracks*(.62+.25*charge));
-            color=mix(color,vec3(1.,.98,.83),.40+.28*limb);
-            gl_FragColor = vec4(color,1.);
-          }`,
-        toneMapped: false,
-        depthWrite: true,
-      }),
-    );
-    const halo = new T.Mesh(
-      new T.SphereGeometry(1.75, 34, 24),
-      new T.ShaderMaterial({
-        vertexShader,
-        uniforms: { time: { value: 0 }, strength: { value: .5 } },
-        fragmentShader: `
-          uniform float time;
-          uniform float strength;
-          varying vec3 vLocal;
-          varying vec3 vNormal;
-          varying vec3 vView;
-          void main() {
-            float facing = abs(dot(normalize(vNormal), normalize(vView)));
-            float glow = pow(1.-facing,1.2)*smoothstep(.015,.25,facing);
-            float arcs = .60+.40*sin(vLocal.x*17.+vLocal.y*24.
-                                  +sin(vLocal.z*14.+time)*2.3);
-            gl_FragColor = vec4(1.,.57+.36*facing,.15,
-                                  glow*arcs*strength);
-          }`,
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        side: T.FrontSide,
-        toneMapped: false,
-      }),
-    );
-    sunRoot.add(halo, core);
+    // A camera-facing luminous plasma head hides hard mesh silhouettes.
+    // The soft edge is generated in shader space, so it remains smooth at any distance.
+    const glowVertex=`
+      varying vec2 vUv;
+      void main(){
+        vUv=uv;
+        vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
+        float sx=length(modelViewMatrix[0].xyz),sy=length(modelViewMatrix[1].xyz);
+        center.xy+=position.xy*vec2(sx,sy);
+        gl_Position=projectionMatrix*center;
+      }`;
+    const core=new T.Mesh(new T.PlaneGeometry(3.2,3.2),new T.ShaderMaterial({
+      vertexShader:glowVertex,
+      uniforms:{time:{value:0},charge:{value:0}},
+      fragmentShader:`
+        varying vec2 vUv;uniform float time;uniform float charge;
+        void main(){
+          vec2 p=vUv*2.-1.;float r=length(p);
+          float a=atan(p.y,p.x);
+          float jitter=.012*sin(a*5.+time*3.)+.014*sin(a*9.-time*4.);
+          float plume=exp(-5.8*pow(max(0.,r+jitter),2.));
+          float hot=exp(-24.*r*r);
+          float alpha=(plume*.91+hot*.40)*(1.-smoothstep(.75,1.,r));
+          vec3 rgb=mix(vec3(1.,.35,.055),vec3(1.,.99,.93),smoothstep(.12,.74,plume));
+          gl_FragColor=vec4(rgb,clamp(alpha,0.,1.));
+        }`,
+      toneMapped:false,transparent:true,depthWrite:false,blending:T.AdditiveBlending
+    }));
+    const halo=new T.Mesh(new T.PlaneGeometry(5.4,5.4),new T.ShaderMaterial({
+      vertexShader:glowVertex,
+      uniforms:{time:{value:0},strength:{value:.5}},
+      fragmentShader:`
+        varying vec2 vUv;uniform float strength;
+        void main(){
+          vec2 p=vUv*2.-1.;float r=length(p);
+          float haze=exp(-7.*r*r)*(1.-smoothstep(.72,1.,r));
+          gl_FragColor=vec4(1.,.57,.17,haze*strength*.8);
+        }`,
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false
+    }));
+    core.frustumCulled=halo.frustumCulled=false;
+    sunRoot.add(halo,core);
     const impactX = 0, impactZ = 0,
       impactY = mapsSystem.worldSupportHeight(impactX, impactZ, 1000, false),
       impactRadius = solarVisualScale(limit),
@@ -440,14 +418,33 @@ export function installRewardEffectsSystem({
     const initial=solarVisualApproach(limit,0,impactPos.y);
     sunRoot.position.set(...initial.position);
     sunRoot.scale.setScalar(initial.radius);
-    // Tapered, blazing tail behind the approaching sun. Attach it to the
-    // flight direction so it reads as a meteor rather than a floating sphere.
-    const tail=new T.Group(), flight=new T.Vector3(...initial.direction).normalize();
+    // Crossed soft ribbons form a continuous tapered wake, with no cone edges
+    // or hard rings. The physical flight direction remains in world space.
+    const tail=new T.Group(),flight=new T.Vector3(...initial.direction).normalize();
     tail.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),flight);
+    const tailMaterial=new T.ShaderMaterial({
+      uniforms:{time:{value:0}},
+      vertexShader:`varying vec2 vUv;void main(){
+        vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+      fragmentShader:`varying vec2 vUv;uniform float time;
+        void main(){
+          float t=vUv.y,edge=abs(vUv.x*2.-1.);
+          float taper=pow(1.-t,.85);
+          float w=max(.035,taper);
+          float wav=.038*sin(t*18.-time*4.)+.026*sin(t*29.+time*2.);
+          float across=abs(vUv.x*2.-1.+wav*t);
+          float a=exp(-5.5*pow(across/w,2.))*pow(1.-t,1.5);
+          a*=.78+.22*sin(t*32.-time*7.+across*4.);
+          a*=1.-smoothstep(.92,1.,edge);
+          vec3 color=mix(vec3(1.,.29,.025),vec3(1.,.96,.82),exp(-11.*pow(across/w,2.))*pow(1.-t,.4));
+          gl_FragColor=vec4(color,a*.68);
+        }`,
+      transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false
+    });
     for(let i=0;i<3;i++){
-      const mat=new T.MeshBasicMaterial({color:[0xff3a05,0xff8528,0xffd67c][i],transparent:true,opacity:[.12,.16,.20][i],depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
-      const plume=new T.Mesh(new T.ConeGeometry(.85-i*.16,6.8+i*.40,24,1,true),mat);
-      plume.position.y=3.70+i*.30;tail.add(plume);
+      const plume=new T.Mesh(new T.PlaneGeometry(2.3,9.0,1,1),tailMaterial);
+      plume.rotation.y=i*Math.PI/3;plume.position.y=4.1;plume.frustumCulled=false;tail.add(plume);
     }
     sunRoot.add(tail);
     const shell = new T.Mesh(
@@ -1725,7 +1722,7 @@ export function installRewardEffectsSystem({
       f.sunRoot.visible=at<c.impact+160;
       if(at<c.impact){
         const v=solarVisualApproach(f.limit,pre,f.impactPos.y);f.sunRoot.position.set(...v.position);f.sunRoot.scale.setScalar(v.radius);f.tail.visible=true;
-        f.core.material.uniforms.time.value=at*.001;f.core.material.uniforms.charge.value=pre;
+        f.core.material.uniforms.time.value=at*.001;f.core.material.uniforms.charge.value=pre;f.tail.children[0].material.uniforms.time.value=at*.001;
         f.halo.material.uniforms.time.value=at*.001;f.halo.material.uniforms.strength.value=.45+.5*pre;
       }else{
         const wave=math.clamp(post/2100,0,1),bloom=math.clamp(post/1900,0,1);
@@ -1924,7 +1921,7 @@ export function installRewardEffectsSystem({
           const v=solarVisualApproach(f.limit,pre,f.impactPos.y);
           f.sunRoot.position.set(...v.position);
           f.sunRoot.scale.setScalar(v.radius);f.tail.visible=true;
-          f.sunRoot.rotation.y += dt*.14;
+          f.tail.children[0].material.uniforms.time.value=srv*.001;
           f.core.material.uniforms.time.value = srv*.001;
           f.core.material.uniforms.charge.value = lightRamp;
           f.halo.material.uniforms.time.value = srv*.001;

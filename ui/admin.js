@@ -4,10 +4,10 @@ import {
   WEAPON_ORDER,
   WEAPON_SPECS,
   normalizeWorldSettings,
-} from '../game-config.js?v=4.14.75';
-import { normalizeTeam, teamLabel, teamKey } from '../team-model.js?v=4.14.75';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.75';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.75';
+} from '../game-config.js?v=4.14.76';
+import { normalizeTeam, teamLabel, teamKey } from '../team-model.js?v=4.14.76';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.76';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.76';
 export function installAdminSystem({
   widgetsSystem,
   rulesSystem,
