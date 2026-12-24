@@ -1,8 +1,8 @@
-import { buildMeleeModel } from './melee-model.js?v=4.14.80';
-import { infectionModel } from './infection-models.js?v=4.14.80';
+import { buildMeleeModel } from './melee-model.js?v=4.14.81';
+import { infectionModel } from './infection-models.js?v=4.14.81';
 // One renderer; cached thumbnails have their own pose and camera framing.
 // Weapon meshes borrow neutral armory templates, independent of live action.
-import { equipmentModel, streakModel } from './menu-equipment.js?v=4.14.80';
+import { equipmentModel, streakModel } from './menu-equipment.js?v=4.14.81';
 export function createMenuScene({ ready, weaponModel, partModel }) {
   let G,
     renderer,

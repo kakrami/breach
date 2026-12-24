@@ -1,4 +1,4 @@
-import {buildMeleeModel} from './melee-model.js?v=4.14.80';
+import {buildMeleeModel} from './melee-model.js?v=4.14.81';
 export function soccerBallModel(T){const ball=buildMeleeModel(T,'soccerBall');ball.scale.setScalar(.31);return ball;}
 const digitSegments={'1':[1,2],'0':[0,1,2,3,4,5],'7':[0,1,2]};
 export function soccerLegModel(T,left=true,plain=false){

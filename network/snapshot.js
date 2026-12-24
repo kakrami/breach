@@ -1,4 +1,4 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.80';
+import { roleMovement } from '../actor-rules.js?v=4.14.81';
 export function installSnapshotSystem({
   replaysSystem,
   graphicsSystem,
