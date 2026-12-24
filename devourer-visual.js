@@ -1,4 +1,4 @@
-import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.87";
+import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.88";
 const clamp=n=>Math.max(0,Math.min(1,n));
 const SLICES=88,SIDES=32,TAU=Math.PI*2;
 const wave=(t,a)=>Math.sin(t*43.7+a*17.9)*Math.cos(t*71.7-a*10.3);

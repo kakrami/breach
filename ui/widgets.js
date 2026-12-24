@@ -1,8 +1,8 @@
-import { createNativeUi, nativeStyle, isWidget } from '../native-ui.js?v=4.14.87';
-import { createNativeScreenTree } from '../native-screen-tree.js?v=4.14.87';
-import { createCanvasInputOwner } from '../canvas-input.js?v=4.14.87';
-import { APP_VERSION, gameModSpec, GAME_MOD_ORDER } from '../game-config.js?v=4.14.87';
-import { createUiGestures } from '../ui-gestures.js?v=4.14.87';
+import { createNativeUi, nativeStyle, isWidget } from '../native-ui.js?v=4.14.88';
+import { createNativeScreenTree } from '../native-screen-tree.js?v=4.14.88';
+import { createCanvasInputOwner } from '../canvas-input.js?v=4.14.88';
+import { APP_VERSION, gameModSpec, GAME_MOD_ORDER } from '../game-config.js?v=4.14.88';
+import { createUiGestures } from '../ui-gestures.js?v=4.14.88';
 export function installWidgetsSystem({
   widgetsSystem,
   controlsSystem,

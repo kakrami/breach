@@ -1,9 +1,9 @@
-import { weaponFamily } from '../game-config.js?v=4.14.87';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.87';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.87';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.87';
-import { createMeleeClick } from '../melee-presentation.js?v=4.14.87';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.87';
+import { weaponFamily } from '../game-config.js?v=4.14.88';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.88';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.88';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.88';
+import { createMeleeClick } from '../melee-presentation.js?v=4.14.88';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.88';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -181,14 +181,24 @@ export function installDevicesSystem({
     // An actual fresh physical button/axis activation can recover a visible
     // console page when Edge fails to emit its focus event. Rebaseline before
     // routing; this gesture must never leak into gameplay or confirm a menu.
-    if(!enabled && !widgetsSystem.tree.hidden && consoleControllerOwned() &&
-       devicesSystem.gamepadFrame.meaningful) {
+    const wakeFromPad=devicesSystem.gamepadFrame.meaningful;
+    if(!enabled && !widgetsSystem.tree.hidden && (consoleControllerOwned() || identitySystem.isTouch) &&
+       wakeFromPad) {
       lifecycleSystem.shell.recoverControllerFocus?.();
       enabled = lifecycleSystem.shell.snapshot().focused;
       if(enabled) {
         devicesSystem.gamepadInput.reset();
         devicesSystem.gamepadFrame=devicesSystem.gamepadInput.poll({context:controllerNavigationSystem.controllerInputContext(),enabled:true});
       }
+    }
+    // On mobile the touch screen and paired controller can coexist. A saved
+    // touch preference is not a permanent controller opt-out: deliberate pad
+    // input always takes over, while a touch can change back to touch controls.
+    if (identitySystem.isTouch && devicesSystem.gamepadFrame.connected &&
+        (devicesSystem.gamepadFrame.meaningful || wakeFromPad) && mousePreferred) {
+      mousePreferred=false;
+      controllerPreferred=true;
+      preferencesSystem?.preferences?.setItem('breachControllerPreferred','1');
     }
     if (devicesSystem.gamepadFrame.connected) consoleMissingAt=null;
     if (devicesSystem.gamepadFrame.console) settingsSystem?.activateConsoleGraphics?.();
@@ -252,7 +262,7 @@ export function installDevicesSystem({
     }
     if (
       !mousePreferred && devicesSystem.gamepadFrame.connected &&
-      (devicesSystem.gamepadFrame.meaningful || (controllerPreferred && (devicesSystem.activeInputMode !== devicesSystem.INPUT_MODE.TOUCH || !previousConnected))) &&
+      (devicesSystem.gamepadFrame.meaningful || wakeFromPad || (controllerPreferred && (devicesSystem.activeInputMode !== devicesSystem.INPUT_MODE.TOUCH || !previousConnected))) &&
       devicesSystem.activeInputMode !== devicesSystem.INPUT_MODE.CONTROLLER
     )
       setActiveInputMode(devicesSystem.INPUT_MODE.CONTROLLER, {
