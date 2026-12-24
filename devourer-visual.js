@@ -1,4 +1,4 @@
-import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.66";
+import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.67";
 const clamp=n=>Math.max(0,Math.min(1,n));
 const SLICES=88,SIDES=32,TAU=Math.PI*2;
 const wave=(t,a)=>Math.sin(t*43.7+a*17.9)*Math.cos(t*71.7-a*10.3);
@@ -58,7 +58,7 @@ function shapeWorm(f,at,up,swallowProgress=0,preview=false){
  const center=t=>{
   const bend=preview?0:(Math.sin(t*7-at*.004)-Math.sin(-at*.004))*t*.82;
   const h=1.62+.95*Math.sin(Math.PI*t)*1.2-4.2*t*t*t;
-  return [bend*up,h*up-2.35*(1-up),(-1.45-bite*.42*(1-t)+t*12.5)*up];
+  return [bend,h-5.8*(1-up),-1.45-bite*.42*(1-t)+t*12.5];
  };
  for(let i=0;i<=SLICES;i++){
   const t=i/SLICES,c=center(t),next=center(Math.min(1,t+.004)),prev=center(Math.max(0,t-.004));
@@ -101,9 +101,9 @@ export function devourerEmergence(at,attack){
  return Math.min(clamp(1-(riseEnd-at)/DEVOURER_RISE_MS),clamp((attack.endsAt-at)/260));
 }
 export function devourerCameraPose(x,y,z,heading,pitch=.46,emerged=1){
- const dx=-Math.sin(heading),dz=-Math.cos(heading),distance=12+25*emerged,back=Math.cos(pitch)*distance;
- const side=9*emerged;
- return {position:[x-dx*back-dz*side,y+1.6+Math.sin(pitch)*distance+4*emerged,z-dz*back+dx*side],look:[x+dx*(2.8+2*emerged),y+1+2.5*emerged,z+dz*(2.8+2*emerged)]};
+ const dx=-Math.sin(heading),dz=-Math.cos(heading),distance=34,back=Math.cos(pitch)*distance;
+ const side=8;
+ return {position:[x-dx*back-dz*side,y+5.6+Math.sin(pitch)*distance,z-dz*back+dx*side],look:[x+dx*4.8,y+3.5,z+dz*4.8]};
 }
 function updateTrail(f,at,up,terrain,active){
  if(!f.trail)return;
@@ -140,7 +140,12 @@ function updateTrail(f,at,up,terrain,active){
  f.dust.count=idx;f.dust.instanceMatrix.needsUpdate=true;
 }
 export function poseDevourer(f,at,swallow=null,attack=null,terrain=null,active=true){
- const up=devourerEmergence(at,attack),p=swallow?clamp((at-swallow.at)/440):0;
+ const target=active?devourerEmergence(at,attack):0;
+ const elapsed=f.poseAt==null?0:Math.max(0,at-f.poseAt);f.poseAt=at;
+ const last=f.visualUp??target;
+ const up=active?last+Math.max(-elapsed/180,Math.min(elapsed/180,target-last)):0;
+ f.visualUp=up;
+ const p=swallow?clamp((at-swallow.at)/440):0;
  const biting=!!swallow&&at>=swallow.at&&p<1&&up>0;
  f.body.visible=active&&up>.035;
  if(f.mound){f.mound.visible=active&&up<.8;f.mound.scale.y=1.05+.14*Math.sin(at*.01);}

@@ -1,11 +1,11 @@
-import {devourerCameraPose,devourerEmergence} from '../devourer-visual.js?v=4.14.66';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.66';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.66';
-import { movementClock } from '../character-motion.js?v=4.14.66';
-import { advanceDrive } from '../locomotion.js?v=4.14.66';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.66';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.66';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.66';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.67';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.67';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.67';
+import { movementClock } from '../character-motion.js?v=4.14.67';
+import { advanceDrive } from '../locomotion.js?v=4.14.67';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.67';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.67';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.67';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -50,17 +50,21 @@ export function installLoopSystem({
   viewSystem,
   reticleSystem,
 }) {
-  let dedicatedHudThisFrame = false, adaptiveEligibleThisFrame = false, wormCamera;
+  let dedicatedHudThisFrame = false, adaptiveEligibleThisFrame = false, wormCamera, wormCameraLift=0, wormCameraAt=0, wormCameraId;
   function renderMatchWorld(){
     const t=rewardsSystem.killstreakTargeting;
     if(t?.devourerId){
       const g=graphicsSystem,base=g.camera,cam=wormCamera||=(new g.THREE.PerspectiveCamera(58,base.aspect,.25,360));
       const f=effectsSystem.killstreakFx.find(v=>v.type==='devourer'&&v.id===t.devourerId);
       const x=f?.root.position.x??t.wx,z=f?.root.position.z??t.wz,y=f?.root.position.y??mapsSystem.terrainHeight(x,z);
-      const emerged=devourerEmergence(matchSystem.serverNow(),t.attack);
-      const pose=devourerCameraPose(x,y,z,t.viewYaw,t.viewPitch,emerged);
-      const from=[x,y+1.4+3*emerged,z],hit=trajectorySystem.trajectoryCollision?.firstHitT(...from,...pose.position,.12);
-      if(hit!=null)pose.position=from.map((v,i)=>v+(pose.position[i]-v)*Math.max(.12,hit-.07));
+      const pose=devourerCameraPose(x,y,z,t.viewYaw,Math.max(.48,t.viewPitch));
+      // Overhead chase camera: clear the obstacle vertically instead of snapping inward.
+      const from=[x,y+12,z],hit=trajectorySystem.trajectoryCollision?.firstHitT(...from,...pose.position,.12);
+      const now=performance.now();
+      if(wormCameraId!==t.devourerId){wormCameraId=t.devourerId;wormCameraLift=0;wormCameraAt=now;}
+      const elapsed=Math.min(.1,Math.max(0,(now-wormCameraAt)/1000));wormCameraAt=now;
+      wormCameraLift+=((hit!=null?8:0)-wormCameraLift)*(1-Math.exp(-elapsed*5));
+      pose.position[1]+=wormCameraLift;
       pose.position[1]=Math.max(pose.position[1],mapsSystem.terrainHeight(pose.position[0],pose.position[2])+1.4);
       cam.aspect=base.aspect;cam.updateProjectionMatrix();
       cam.position.set(...pose.position);cam.lookAt(...pose.look);

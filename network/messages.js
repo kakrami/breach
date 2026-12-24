@@ -1,8 +1,8 @@
-import { createStatePackets } from './statePackets.js?v=4.14.66';
-import { createEventsPackets } from './eventsPackets.js?v=4.14.66';
-import { createLobbyPackets } from './lobbyPackets.js?v=4.14.66';
-import { createInfectionPackets } from './infectionPackets.js?v=4.14.66';
-import { mergeRoomResult } from '../match-results.js?v=4.14.66';
+import { createStatePackets } from './statePackets.js?v=4.14.67';
+import { createEventsPackets } from './eventsPackets.js?v=4.14.67';
+import { createLobbyPackets } from './lobbyPackets.js?v=4.14.67';
+import { createInfectionPackets } from './infectionPackets.js?v=4.14.67';
+import { mergeRoomResult } from '../match-results.js?v=4.14.67';
 
 export function createMessageHandler(game) {
   const { scoresSystem, snapshotSystem, lifecycleSystem, infectionSystem, identitySystem } = game;

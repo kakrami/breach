@@ -1,10 +1,10 @@
-import { smoothPropMesh } from './smooth-prop.js?v=4.14.66';
-import { finishCover, dressPlants } from './field-art.js?v=4.14.66';
-import { finishWalls } from './finish.js?v=4.14.66';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.66';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.66';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.66';
-import { ladderFrame } from '../movement-model.js?v=4.14.66';
+import { smoothPropMesh } from './smooth-prop.js?v=4.14.67';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.67';
+import { finishWalls } from './finish.js?v=4.14.67';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.67';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.67';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.67';
+import { ladderFrame } from '../movement-model.js?v=4.14.67';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -143,7 +143,7 @@ export function installTerrainSystem({
     };
   }
   function addCanonicalAuthoredStaticProps() {
-    const parts = mapsSystem.worldGeometry?.STATIC_PARTS;
+    const parts = (mapsSystem.detailBaseGeometry||mapsSystem.worldGeometry)?.STATIC_PARTS;
     if (!Array.isArray(parts) || !parts.length) return false;
     const unitBox = new graphicsSystem.THREE.BoxGeometry(1, 1, 1),
       architecturalBox = unitBox.clone(),
@@ -178,7 +178,7 @@ export function installTerrainSystem({
       }
       if(part.smoothVisual){
         const mesh=smoothPropMesh(graphicsSystem.THREE,part.smoothVisual,materials[roleKey(part.role)] || materials.default);
-        graphicsSystem.worldRoot.add(mesh);
+        mesh.userData.edibleId=part.edibleId;graphicsSystem.worldRoot.add(mesh);
       }
       // Editor uses its own placement and selection overlays for invisible volumes.
       if(part.hideRender||part.breakableId)continue;
@@ -191,12 +191,12 @@ export function installTerrainSystem({
         const axial=part.wheelAxis==='z'?part.d:part.w,
           across=part.wheelAxis==='z'?part.w:part.d, yaw=authoredYaw(part.rot);
         wheelTransforms.push({x:part.x,y:(bottom+top)/2,z:part.z,
-          sx:across,sy:axial,sz:h,ry:yaw+(part.wheelAxis==='x'?Math.PI/2:0),rx:Math.PI/2});
+          edibleId:part.edibleId,sx:across,sy:axial,sz:h,ry:yaw+(part.wheelAxis==='x'?Math.PI/2:0),rx:Math.PI/2});
         continue;
       }
       if (part.type === 'round')
         push(roundGroups, key, {
-          x: part.x,
+          edibleId:part.edibleId,x: part.x,
           y: (bottom + top) / 2,
           z: part.z,
           sx: part.r,
@@ -205,7 +205,7 @@ export function installTerrainSystem({
         });
       else
         push(boxGroups, key, {
-          x: part.x,
+          edibleId:part.edibleId,x: part.x,
           y: (bottom + top) / 2,
           z: part.z,
           sx: part.w,
@@ -221,9 +221,9 @@ export function installTerrainSystem({
       const wheel=new T.Mesh(new T.CylinderGeometry(.5,.5,1,18),materials.intactWheel);
       wheel.position.set(transform.x,transform.y,transform.z);
       wheel.rotation.set(0,transform.ry,0);wheel.rotateX(transform.rx);
-      wheel.scale.set(transform.sx,transform.sy,transform.sz);graphicsSystem.worldRoot.add(wheel);
+      wheel.scale.set(transform.sx,transform.sy,transform.sz);wheel.userData.edibleId=transform.edibleId;graphicsSystem.worldRoot.add(wheel);
       const hub=new T.Mesh(new T.CylinderGeometry(.31,.31,1.015,12),materials.carDarkTrim);
-      hub.position.copy(wheel.position);hub.quaternion.copy(wheel.quaternion);hub.scale.copy(wheel.scale);graphicsSystem.worldRoot.add(hub);
+      hub.position.copy(wheel.position);hub.quaternion.copy(wheel.quaternion);hub.scale.copy(wheel.scale);hub.userData.edibleId=transform.edibleId;graphicsSystem.worldRoot.add(hub);
     }
     for (const [key, transforms] of boxGroups) {
       const batch = scenerySystem.addStaticInstancedMesh(
@@ -305,7 +305,7 @@ export function installTerrainSystem({
       rock: [],
     };
     for (const o of objects)
-      for (const part of naturalParts(o, baseHeight(o))) batches[part.shape].push(part);
+      for (const part of naturalParts(o, baseHeight(o))) batches[part.shape].push({...part,edibleId:o.edibleId});
     return [batches.trunk, batches.crown, batches.bush, batches.rock];
   }
   function naturalVisualGeometries() {
@@ -318,7 +318,7 @@ export function installTerrainSystem({
     ];
   }
   function addNaturalObstaclesBatch(trunkMat, leafMat, bushMat, rockMat) {
-    const batches = naturalVisualBatches(mapsSystem.NATURAL_OBSTACLES, (o) =>
+    const batches = naturalVisualBatches((mapsSystem.detailBaseGeometry||mapsSystem.worldGeometry).NATURAL_OBSTACLES, (o) =>
         mapsSystem.naturalGroundBase(o.type, o.x, o.z, o.r),
       ),
       geometries = naturalVisualGeometries(),

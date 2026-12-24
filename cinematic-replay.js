@@ -1,5 +1,5 @@
-import {devourerCameraPose} from './devourer-visual.js?v=4.14.66';
-import {solarVisualApproach} from './solar-cinematic.js?v=4.14.66';
+import {devourerCameraPose} from './devourer-visual.js?v=4.14.67';
+import {solarVisualApproach} from './solar-cinematic.js?v=4.14.67';
 // Presentation-only cinematic tracks, using recorded game events and clip time.
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const unit=(v)=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l)};

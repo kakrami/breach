@@ -1,19 +1,19 @@
-import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.66';
-import { buildMapDetails } from './map-detail-view.js?v=4.14.66';
-import { addTreeLine } from './field-art.js?v=4.14.66';
-import { addMeadow } from './finish.js?v=4.14.66';
-import { createLabelPicker } from '../presentation.js?v=4.14.66';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.66';
-import { sunlight } from '../lighting.js?v=4.14.66';
-import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.66';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.66';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.66';
-import { createMoonSky } from '../mod-environment.js?v=4.14.66';
-import { gameModSpec } from '../game-config.js?v=4.14.66';
+import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.67';
+import { buildMapDetails } from './map-detail-view.js?v=4.14.67';
+import { addTreeLine } from './field-art.js?v=4.14.67';
+import { addMeadow } from './finish.js?v=4.14.67';
+import { createLabelPicker } from '../presentation.js?v=4.14.67';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.67';
+import { sunlight } from '../lighting.js?v=4.14.67';
+import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.67';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.67';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.67';
+import { createMoonSky } from '../mod-environment.js?v=4.14.67';
+import { gameModSpec } from '../game-config.js?v=4.14.67';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.14.66';
+} from '../authored-world-geometry.js?v=4.14.67';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -343,7 +343,7 @@ export function installScenerySystem({
     terrainSystem.addNaturalObstaclesBatch(trunkMat, leafMat, bushMat, rockMat);
     terrainSystem.addBuildingsBatch();
     terrainSystem.addLaddersBatch();
-    scenerySystem.mapDetailView = buildMapDetails(graphicsSystem.THREE,graphicsSystem.worldRoot,mapsSystem.worldGeometry,mapsSystem.detailState || {});
+    scenerySystem.mapDetailView = buildMapDetails(graphicsSystem.THREE,graphicsSystem.worldRoot,mapsSystem.detailBaseGeometry||mapsSystem.worldGeometry,mapsSystem.detailState || {});
     const markerMat = worldMat(depot ? 0x303a40 : 0x49606f, 'paintedMetal', 0.78, 0.15);
     if (!yard && !rig) terrainSystem.addMarkersBatch(markerMat);
     shelterLight?.map.dispose();
@@ -357,6 +357,18 @@ export function installScenerySystem({
       effectsSystem.sceneLight.attach(mat);
     });
     minimapSystem.minimapStaticCache = null;
+    syncDevouredScenery(mapsSystem.detailState);
+  }
+  function syncDevouredScenery(state={}){
+    const T=graphicsSystem.THREE;if(!T)return;
+    const hidden=new T.Matrix4().makeScale(0,0,0);
+    graphicsSystem.worldRoot?.traverse(node=>{
+      if(node.userData.edibleId)node.visible=state[node.userData.edibleId]!==0;
+      for(const part of node.userData.edibleInstances||[]){
+        const h=state[part.id]===0;if(h===part.hidden)continue;
+        part.hidden=h;node.setMatrixAt(part.index,h?hidden:part.matrix);node.instanceMatrix.needsUpdate=true;
+      }
+    });
   }
   function rebuildWorldVisuals() {
     if (graphicsSystem.worldRoot) {
@@ -691,7 +703,13 @@ export function installScenerySystem({
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }
-    mesh.instanceMatrix.setUsage(graphicsSystem.THREE.StaticDrawUsage);
+    const edibleInstances=[];
+    for(let i=0;i<transforms.length;i++)if(transforms[i].edibleId){
+      const matrix=new graphicsSystem.THREE.Matrix4();mesh.getMatrixAt(i,matrix);
+      edibleInstances.push({index:i,id:transforms[i].edibleId,matrix,hidden:false});
+    }
+    if(edibleInstances.length)mesh.userData.edibleInstances=edibleInstances;
+    mesh.instanceMatrix.setUsage(edibleInstances.length?graphicsSystem.THREE.DynamicDrawUsage:graphicsSystem.THREE.StaticDrawUsage);
     mesh.instanceMatrix.needsUpdate = true;
     mesh.castShadow = castShadow && !identitySystem.isTouch;
     mesh.receiveShadow = receiveShadow && !identitySystem.isTouch;
@@ -886,6 +904,7 @@ export function installScenerySystem({
     applyWorldEnvironment,
     buildWorldVisuals,
     rebuildWorldVisuals,
+    syncDevouredScenery,
     addStaticInstancedMesh,
   });
 }

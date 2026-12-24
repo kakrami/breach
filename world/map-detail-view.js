@@ -1,4 +1,4 @@
-import { mapDetails } from '../map-detail.js?v=4.14.66';
+import { mapDetails } from '../map-detail.js?v=4.14.67';
 
 const words={
  highlands:['GENERAL STORE','POST OFFICE','NORTH ROAD','LOCAL MARKET','REPAIR SHOP','KEEP CLEAR'],
@@ -116,7 +116,7 @@ export function buildMapDetails(T,root,world,state={}) {
         const tape=new T.Mesh(box,tapeMat);tape.position.x=x;tape.scale.set(d.w*.12,d.h*1.015,d.d*1.015);obj.add(tape);
       }
     }
-    group.add(obj);batchBoxes(T,obj,[...obj.children],box);obj.visible=state[d.id]!==0;pieces.set(d.id,{obj,def:d});
+    group.add(obj);batchBoxes(T,obj,[...obj.children],box);obj.visible=state[d.id]!==0&&state[d.parentEdibleId]!==0;pieces.set(d.id,{obj,def:d});
   }
   const fixturesStart=group.children.length;
   const overheadMat=new T.MeshStandardMaterial({color:0xffedca,emissive:theme==='moon'?0xb0dbed:0xd1a878,emissiveIntensity:1.4,roughness:.45});
@@ -139,7 +139,7 @@ export function buildMapDetails(T,root,world,state={}) {
   batchBoxes(T,group,group.children.slice(fixturesStart),box);
   function sync(next={},animate=false){
     for(const [id,{obj,def:d}] of pieces){
-      const visible=next[id]!==0;
+      const visible=next[id]!==0&&next[d.parentEdibleId]!==0;
       if(animate&&obj.visible&&!visible){
         const count=d.kind==='cover'?16:d.kind==='glass'?10:7;
         for(let i=0;i<count;i++){
