@@ -1,8 +1,8 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.68';
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.68';
-import { matchResultStat } from './match-results.js?v=4.14.68';
+import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.69';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.69';
+import { matchResultStat } from './match-results.js?v=4.14.69';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -687,6 +687,41 @@ export function layoutMatchTarget(options = {}) {
     focusTargets: [hit('cancel', cancel, 'back'), hit('confirm', confirm, 'confirm')],
   };
 }
+// A radar-style bearing ring: solid chevrons, dark borders and three strength
+// levels provide readable direction at a glance, including over bright terrain.
+export function devourerSenseMarkers(levels,yaw=0){
+ const bins=(levels||[]).map(v=>clamp(v,0,1)),out=[];
+ for(let i=0;i<bins.length;i++){
+  const v=bins[i],prev=bins[(i+bins.length-1)%bins.length],next=bins[(i+1)%bins.length];
+  if(v<.065||v<prev||v<=next)continue;
+  const offset=clamp((next-prev)/Math.max(v,.001)*.45,-.5,.5);
+  out.push({angle:(i+offset)/bins.length*Math.PI*2-yaw,strength:v,bars:v>.52?3:v>.25?2:1});
+ }
+ return out;
+}
+export function drawDevourerSense(c,view,levels,yaw){
+ const markers=devourerSenseMarkers(levels,yaw);
+ if(!markers.length)return;
+ const cx=view.x+view.w/2,cy=view.y+view.h*.47,r=Math.max(41,Math.min(100,view.h*.205,view.w*.20));
+ c.save();
+ c.strokeStyle='rgba(10,12,14,.72)';c.lineWidth=4;c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.stroke();
+ c.strokeStyle='rgba(220,225,230,.34)';c.lineWidth=1;c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.stroke();
+ for(const m of markers){
+  const theta=-m.angle,cx1=cx+Math.sin(theta)*r,cy1=cy-Math.cos(theta)*r;
+  c.save();c.translate(cx1,cy1);c.rotate(theta);
+  // Arrow points outward toward the detected direction. Stacked chevrons
+  // represent combined proximity and enemy concentration.
+  const width=10+m.strength*4;
+  for(let i=0;i<m.bars;i++){
+   const y=6-i*8;
+   c.beginPath();c.moveTo(-width,y+3);c.lineTo(0,y-5);c.lineTo(width,y+3);
+   c.lineWidth=6;c.lineJoin='round';c.strokeStyle='#151015';c.stroke();
+   c.lineWidth=3.5;c.strokeStyle=i===0?'#ff5454':'#ff9b83';c.stroke();
+  }
+  c.restore();
+ }
+ c.restore();
+}
 /** Draw chrome before the client paints the tactical map and gameplay-colored markers. */
 export function drawMatchTarget(c, options = {}) {
   const l = layoutMatchTarget(options),
@@ -695,18 +730,7 @@ export function drawMatchTarget(c, options = {}) {
   if(options.devourer){
     const view=l.view,d=options.devourer, p=l.panel;
     c.save();
-    // Bearing is relative to the free-look camera (positive world yaw is screen left).
-    // Soft elliptical edge glows leave the center of the action unobscured.
-    const bins=d.sense||[],cx=view.x+view.w/2,cy=view.y+view.h/2;
-    for(let i=0;i<bins.length;i++){
-      const strength=clamp(bins[i],0,1);if(strength<.025)continue;
-      const theta=i/bins.length*Math.PI*2-(d.viewYaw||0),sx=-Math.sin(theta),sy=-Math.cos(theta);
-      const reach=1/Math.max(Math.abs(sx),Math.abs(sy),.001);
-      const x=cx+sx*reach*view.w*.495,y=cy+sy*reach*view.h*.495;
-      const r=Math.min(view.w,view.h)*(.17+.13*strength),grad=c.createRadialGradient(x,y,0,x,y,r);
-      grad.addColorStop(0,'rgba(255,37,42,'+(.58*strength)+')');grad.addColorStop(1,'rgba(255,20,24,0)');
-      c.fillStyle=grad;c.fillRect(x-r,y-r,r*2,r*2);
-    }
+    drawDevourerSense(c,view,d.sense,d.viewYaw);
     label(c,'THE DEVOURER',p.x+4,p.y+17,{size:18,weight:800,fill:'#f1d098',width:p.w-8});
     label(c,d.pending?'BURROWING…':d.remaining+'s  ·  '+d.swallowed+' DEVOURED',p.x+4,p.y+38,{size:14,fill:C.text,width:p.w-8});
     if(!d.pending){

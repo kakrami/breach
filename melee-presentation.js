@@ -1,6 +1,6 @@
 // Presentation and input for the fictional arcade melee slot.
-import { MELEE_SPECS, normalizeMelee } from './game-config.js?v=4.14.68';
-import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.68';
+import { MELEE_SPECS, normalizeMelee } from './game-config.js?v=4.14.69';
+import { GAMEPAD_BUTTON } from './gamepad-input.js?v=4.14.69';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function meleePose(kind,elapsed) {
   const spec=MELEE_SPECS[normalizeMelee(kind)];
