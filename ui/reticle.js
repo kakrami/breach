@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.82';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.82';
-import { markerShape } from '../game-feel.js?v=4.14.82';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.82';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.82';
+import { weaponFamily } from '../game-config.js?v=4.14.83';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.83';
+import { markerShape } from '../game-feel.js?v=4.14.83';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.83';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.83';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -752,6 +752,7 @@ export function installReticleSystem({
     }
   }
   function startIntroMusic() {
+    if(soundSystem.introMusicHandle?.cancelled)soundSystem.introMusicHandle=null;
     if (settingsSystem.masterMuted || lifecycleSystem.shell.inMatch || soundSystem.introMusicHandle) return;
     soundSystem.introMusicHandle = soundSystem.playSoundCue('introMusic', 1, {
       loop: true,
@@ -768,7 +769,7 @@ export function installReticleSystem({
   }
   function weaponShotSoundId(weapon = 'pistol', suppressed = false) {
     weapon = weaponFamily(weapon);
-    if(weapon==='soccerBall')return 'land';
+    if(weapon==='soccerBall')return 'soccerKick';
     if (suppressed) {
       if (weapon === 'pistol') return 'shotPistolSuppressed';
       if (weapon === 'akimbo1887') return 'shot1887Suppressed';

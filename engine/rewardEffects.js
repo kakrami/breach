@@ -1,9 +1,9 @@
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.82';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.82';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.82';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.82';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.82';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.82';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.83';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.83';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.83';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.83';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.83';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.83';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -961,10 +961,10 @@ export function installRewardEffectsSystem({
   }
   function devourerSound(f, phase) {
     if (phase === 'swallow') {
-      streakSound(f, 'infectionClaw', 70, 0.92, { playbackRate: .58, priority: 6 });
-      streakSound(f, 'packingBreak', 60, 0.75, { playbackRate: .65, priority: 5 });
+      streakSound(f, 'infectionClaw', 70, 0.7, { playbackRate: .58, priority: 6 });
+      streakSound(f, 'packingBreak', 60, 0.42, { playbackRate: .65, priority: 5 });
     } else if (phase === 'rise') {
-      streakSound(f, 'infectionScreech', 85, .88, { playbackRate: .55, priority: 7 });
+      streakSound(f, 'infectionScreech', 85, .68, { playbackRate: .55, priority: 7 });
       streakSound(f, 'ksAsteroidImpact', 75, .42, { playbackRate: .72, maxDuration: 1.1, priority: 5 });
     } else if (phase === 'dive') {
       streakSound(f, 'ksAsteroidImpact', 60, .35, { playbackRate: .65, maxDuration: .9, priority: 4 });
@@ -982,7 +982,7 @@ export function installRewardEffectsSystem({
     const mine=rewardsSystem.killstreakTargeting?.devourerId===f.id;
     const spatial=mine?{volume:1,pan:0,lowpassHz:19000}:soundSystem.spatialAudioParams?.(p.x,p.y,p.z,90);
     if(!spatial||spatial.volume<=.004){f.motionSound?.stop?.();f.motionSound=null;return;}
-    const mix={volume:spatial.volume*(above?.48:.29),pan:spatial.pan,lowpassHz:Math.min(spatial.lowpassHz,above?4800:1500),playbackRate:above?1.35:.82};
+    const mix={volume:spatial.volume*(above?.45:.32),pan:spatial.pan,lowpassHz:Math.min(spatial.lowpassHz,above?4800:1500),playbackRate:above?1.35:.82};
     if(f.motionSound?.cancelled || (f.motionSound?.source===null&&f.motionSound?.started))f.motionSound=null;
     if(!f.motionSound)f.motionSound=soundSystem.playSoundCue?.('ksEarthquakeRumble',mix.volume,{...mix,loop:true,priority:4});
     f.motionSound?.updateMix?.(mix);
@@ -1494,7 +1494,7 @@ export function installRewardEffectsSystem({
         if(!m.quiet)streakSound(zone,'stickyThrow',35,.75,{priority:3});
       } else if (kind === 'ufo') {
         if (!replayMuted)
-          soundSystem.playSoundCue('ksUfoInbound', 0.92, {
+          soundSystem.playSoundCue('ksUfoInbound', 0.72, {
             priority: 7,
           });
         for (let i = 0; i < 3; i++) {
@@ -1526,7 +1526,7 @@ export function installRewardEffectsSystem({
         const fx = buildEarthquakeVisual(m),
           rumble = replayMuted
             ? null
-            : soundSystem.playSoundCue('ksEarthquakeRumble', 0.92, {
+            : soundSystem.playSoundCue('ksEarthquakeRumble', 0.74, {
                 loop: true,
                 priority: 7,
               });
@@ -1544,7 +1544,7 @@ export function installRewardEffectsSystem({
         const fx = buildSolarNukeVisual(m),
           charge = replayMuted
             ? null
-            : soundSystem.playSoundCue('ksSolarCharge', 0.94, {
+            : soundSystem.playSoundCue('ksSolarCharge', 0.82, {
                 priority: 8,
                 fitDuration: SOLAR_PRESENTATION_MS/1000,
                 maxDuration: SOLAR_PRESENTATION_MS/1000+.2,

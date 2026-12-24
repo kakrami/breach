@@ -1,6 +1,6 @@
-import { confirmEvent } from '../game-feel.js?v=4.14.82';
-import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=4.14.82';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.82';
+import { confirmEvent } from '../game-feel.js?v=4.14.83';
+import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=4.14.83';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.83';
 export function installFeedbackSystem({
   replaysSystem,
   widgetsSystem,
@@ -35,10 +35,10 @@ export function installFeedbackSystem({
     if (targetRemote && m.damage > 0) actorsSystem.flashRemote(targetRemote);
     if (shieldBroken) {
       showToast('BITE SHIELD BROKEN · NEXT BITE CONVERTS');
-      if (blocked) soundSystem.playSoundCue('impactWall', 0.6);
+      if (blocked) soundSystem.playSoundCue('shield', 0.7);
     }
     if (m.attacker === identitySystem.clientId && blocked && showHitmarker('blocked'))
-      soundSystem.playSoundCue('impactWall', 0.45);
+      soundSystem.playSoundCue('shield', 0.45);
     if (
       m.attacker === identitySystem.clientId &&
       m.target !== identitySystem.clientId &&

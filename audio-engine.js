@@ -4,6 +4,8 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
   let sfxBus = null;
   let sfxCompressor = null;
   let musicBus = null;
+  const lastCueAt = new Map();
+  let lastVolumes = null;
   const encoded = new Map();
   const fetching = new Map();
   const buffers = new Map();
@@ -12,25 +14,29 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
   const activeVoices = new Set();
 
   const GROUP_VOICE_LIMITS = Object.freeze({
-    Gunfire: 24,
-    Explosions: 8,
-    Feedback: 10,
-    Impacts: 10,
-    'Weapon Handling': 8,
-    Movement: 12,
-    Tactical: 10,
-    Killstreaks: 10,
+    Gunfire: 14,
+    Explosions: 4,
+    Feedback: 3,
+    Impacts: 5,
+    'Weapon Handling': 5,
+    Movement: 8,
+    Tactical: 5,
+    Killstreaks: 5,
+    Ambience: 1,
+    UI: 1,
     Music: 2,
   });
   const GROUP_CUE_LIMITS = Object.freeze({
-    Gunfire: 10,
-    Explosions: 4,
-    Feedback: 5,
-    Impacts: 6,
-    'Weapon Handling': 4,
-    Movement: 6,
-    Tactical: 6,
-    Killstreaks: 4,
+    Gunfire: 6,
+    Explosions: 2,
+    Feedback: 1,
+    Impacts: 3,
+    'Weapon Handling': 2,
+    Movement: 4,
+    Tactical: 2,
+    Killstreaks: 2,
+    Ambience: 1,
+    UI: 1,
     Music: 1,
   });
 
@@ -45,6 +51,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
     sfxCompressor = null;
     musicBus = null;
     activeVoices.clear();
+    lastCueAt.clear();lastVolumes=null;
   }
 
   function ensureGraph() {
@@ -55,18 +62,31 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
       musicBus = ctx.createGain();
       if (ctx.createDynamicsCompressor) {
         sfxCompressor = ctx.createDynamicsCompressor();
-        sfxCompressor.threshold.value = -10;
+        sfxCompressor.threshold.value = -12;
         sfxCompressor.knee.value = 12;
-        sfxCompressor.ratio.value = 4;
+        sfxCompressor.ratio.value = 5;
         sfxCompressor.attack.value = 0.003;
         sfxCompressor.release.value = 0.16;
         sfxBus.connect(sfxCompressor).connect(ctx.destination);
       } else sfxBus.connect(ctx.destination);
       musicBus.connect(ctx.destination);
+      syncVolumes(true);
       return true;
     } catch {
       resetGraph();
       return false;
+    }
+  }
+
+  // Apply settings to the shared buses. This also mutes already-playing sounds.
+  function syncVolumes(immediate=false){
+    if(!ctx||!sfxBus||!musicBus)return;
+    const v=getVolumes()||{}, master=clamp01(v.master??1);
+    const levels=[master*clamp01(v.sfx??1)*.86,master*clamp01(v.music??1)*.8];
+    if(lastVolumes&&levels.every((n,i)=>Math.abs(n-lastVolumes[i])<.0001))return;
+    lastVolumes=levels;
+    for(const [i,bus] of [sfxBus,musicBus].entries()){
+      if(immediate)bus.gain.value=levels[i];else bus.gain.setTargetAtTime(levels[i],ctx.currentTime,.035);
     }
   }
 
@@ -244,6 +264,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
 
   function stopVoice(voice) {
     if (!voice) return;
+    voice.handle.cancelled=true;
     try {
       voice.handle?.source?.stop();
     } catch {}
@@ -255,32 +276,39 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
       (best, voice) =>
         !best ||
         voice.priority < best.priority ||
-        (voice.priority === best.priority && voice.startedAt < best.startedAt)
+        (voice.priority === best.priority && (voice.loudness < best.loudness || (voice.loudness===best.loudness && voice.startedAt < best.startedAt)))
           ? voice
           : best,
       null,
     );
   }
 
-  function reserveVoice(handle, cueId, cue, options) {
+  function reserveVoice(handle, cueId, cue, options, volume) {
     const group = cue.group || 'SFX',
       priority = Math.max(0, Math.min(10, Number(options.priority ?? 2) || 0)),
       now = performance.now();
     const cueLimit = Math.max(1, Math.floor(Number(cue.maxVoices) || GROUP_CUE_LIMITS[group] || 6));
     const groupLimit = Math.max(cueLimit, Math.floor(Number(GROUP_VOICE_LIMITS[group]) || 16));
+    const loudness=clamp01(volume*Number(cue.gain??1));
+    const accept=(victim)=>!victim||priority>victim.priority||(priority===victim.priority&&loudness>=victim.loudness*.65);
     const sameCue = [...activeVoices].filter((voice) => voice.cueId === cueId);
     if (sameCue.length >= cueLimit) {
       const victim = lowestPriorityVoice(sameCue);
-      if (victim && priority < victim.priority) return null;
+      if (!accept(victim)) return null;
       stopVoice(victim);
     }
     const sameGroup = [...activeVoices].filter((voice) => voice.group === group);
     if (sameGroup.length >= groupLimit) {
       const victim = lowestPriorityVoice(sameGroup);
-      if (victim && priority < victim.priority) return null;
+      if (!accept(victim)) return null;
       stopVoice(victim);
     }
-    const voice = { handle, cueId, group, priority, startedAt: now };
+    if(activeVoices.size>=32){
+      const victim=lowestPriorityVoice([...activeVoices]);
+      if(!accept(victim))return null;
+      stopVoice(victim);
+    }
+    const voice = { handle, cueId, group, priority, loudness, startedAt: now };
     activeVoices.add(voice);
     handle.voice = voice;
     return voice;
@@ -288,7 +316,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
 
   function startDecoded(handle, cueId, cue, buffer, volume, options) {
     if (handle.cancelled || !ctx || ctx.state !== 'running' || !buffer || !ensureGraph()) { handle.cancelled = true; return false; }
-    const voice = reserveVoice(handle, cueId, cue, options);
+    const voice = reserveVoice(handle, cueId, cue, options, volume);
     if (!voice) {
       handle.cancelled = true;
       return false;
@@ -298,9 +326,8 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
     const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     const lowpassHz = Math.max(800, Math.min(22000, Number(options.lowpassHz ?? 22000) || 22000));
     const filter = lowpassHz < 20500 && ctx.createBiquadFilter ? ctx.createBiquadFilter() : null;
-    const volumes = getVolumes() || {};
-    const category = cue.group === 'Music' ? Number(volumes.music ?? 1) : Number(volumes.sfx ?? 1);
-    const base = clamp01(Number(volumes.master ?? 1) * category * Number(cue.gain ?? 1) * Number(volume ?? 1));
+    syncVolumes();
+    const base = clamp01(Number(cue.gain ?? 1) * Number(volume ?? 1));
     source.buffer = buffer;
     source.loop = !!(options.loop ?? cue.loop);
     source.playbackRate.value =
@@ -345,6 +372,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
       return false;
     }
     source.onended = () => {
+      for(const node of [source,gain,filter,pan]){try{node?.disconnect();}catch{}}
       handle.source = null;
       finishVoice(voice);
       if (!handle.cancelled) options.onended?.();
@@ -355,6 +383,12 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
   function play(id, volume = 1, options = {}) {
     const cue = cues[id];
     if (!cue) return null;
+    const now=performance.now(), loops=!!(options.loop??cue.loop);
+    const v=getVolumes()||{};
+    if(!loops&&(!unlocked||ctx?.state!=='running'||clamp01(v.master??1)*clamp01(cue.group==='Music'?v.music??1:v.sfx??1)===0))return null;
+    const cooldown=Number(cue.minIntervalMs)||0;
+    if(cooldown&&now-(lastCueAt.get(id)??-Infinity)<cooldown)return null;
+    lastCueAt.set(id,now);
     const handle = {
       source: null,
       gain: null,
@@ -371,9 +405,9 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
       updateMix(mix) {
         this.pendingMix=mix;
         if(!ctx||!this.gain)return;
-        const volumes=getVolumes()||{};
-        const category=cue.group==='Music'?Number(volumes.music??1):Number(volumes.sfx??1);
-        const gain=clamp01(Number(volumes.master??1)*category*Number(cue.gain??1)*Number(mix.volume??1));
+        syncVolumes();
+        const gain=clamp01(Number(cue.gain??1)*Number(mix.volume??1));
+        if(this.voice)this.voice.loudness=gain;
         const now=ctx.currentTime;
         this.gain.gain.setTargetAtTime(gain,now,.07);
         if(this.panNode)this.panNode.pan.setTargetAtTime(Math.max(-1,Math.min(1,Number(mix.pan)||0)),now,.07);
@@ -396,6 +430,8 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
     void (async () => {
       if (!unlocked || ctx?.state !== 'running') await waitForUnlock();
       const buffer = await decode(id);
+      if(handle.cancelled)return;
+      if(!loops&&performance.now()-now>Math.max(60,Number(options.maxAgeMs??cue.maxAgeMs??280))){handle.cancelled=true;return;}
       if (ctx?.state !== 'running') await resumeExisting();
       startDecoded(handle, id, cue, buffer, volume, options);
     })();
@@ -423,5 +459,6 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
     prepareAll,
     play,
     status,
+    syncVolumes,
   };
 }

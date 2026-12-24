@@ -1,5 +1,5 @@
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.82';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.82';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.83';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.83';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -37,6 +37,8 @@ export function installSoundSystem({
   movementSystem,
   soundSystem,
   lifecycleSystem,
+  replaysSystem,
+  rewardsSystem,
   reticleSystem,
   SOUND_CUES,
 }) {
@@ -75,6 +77,7 @@ export function installSoundSystem({
       return;
     }
     settingsSystem.masterMuted = muted;
+    soundSystem.gameAudio?.syncVolumes?.();
     preferencesSystem.preferences.setItem('breachMuted', settingsSystem.masterMuted ? '1' : '0');
     syncMusicUI();
     if (settingsSystem.masterMuted) reticleSystem.stopIntroMusic();
@@ -88,7 +91,7 @@ export function installSoundSystem({
   }
   function weaponSoundCueIds(weapon = playerSystem.currentWeapon) {
     weapon = weaponFamily(weapon);
-    if(weapon==='soccerBall')return ['land'];
+    if(weapon==='soccerBall')return ['soccerKick'];
     return weapon === 'battleRifle'
       ? ['shotBattleRifle', 'shotSniperSuppressed', 'reloadBattleRifle', 'battleRifleBolt']
       : weapon === 'akimbo1887'
@@ -134,7 +137,7 @@ export function installSoundSystem({
     return soundSystem.gameAudio.play(cueId, volume, override);
   }
   function spatialAudioParams(x, y, z, maxDistance = 60) {
-    const camera = graphicsSystem.camera;
+    const camera = graphicsSystem.audioListenerCamera || graphicsSystem.camera;
     if (!camera?.position) return { volume: 0, pan: 0, lowpassHz: 3200 };
     const origin = camera.position;
     const dx = x - origin.x,
@@ -290,14 +293,19 @@ export function installSoundSystem({
       }),
     };
   }
+  function meleeSound(kind, position=null) {
+    const cue=kind==='glove'?'impactPlayer':kind==='sword'?'slide':'flashThrow';
+    const options={playbackRate:kind==='sword'?1.22:kind==='glove'?.83:1.12,priority:3,maxDuration:.24};
+    if(position)return playSpatialCue(cue,position.x,position.y+1,position.z,13,.45,options);
+    return playSoundCue(cue,.62,options);
+  }
   function soundHitmarker() {
     playSoundCue('hitmarker', 1, {
       priority: 5,
     });
   }
   function soundHeadshot() {
-    playSoundCue('hitmarker', 1.1, {
-      playbackRate: 0.88,
+    playSoundCue('headshot', .9, {
       priority: 6,
     });
   }
@@ -327,10 +335,13 @@ export function installSoundSystem({
   let air = null,
     nextAir = 0;
   function updateAmbience(now) {
+    soundSystem.gameAudio?.syncVolumes?.();
     const shell = lifecycleSystem.shell,
       prefs = settingsSystem.playerSettings;
     const audible =
       shell.inMatch &&
+      !replaysSystem?.replayPlayback &&
+      !rewardsSystem?.killstreakTargeting?.devourerId &&
       !widgetsSystem.tree.hidden &&
       !settingsSystem.masterMuted &&
       mapsSystem.currentMapId !== 'moon' &&
@@ -345,17 +356,18 @@ export function installSoundSystem({
     }
     if (now < nextAir) return;
     nextAir = now + 180;
-    const p = graphicsSystem.camera.position;
+    const p = (graphicsSystem.audioListenerCamera || graphicsSystem.camera).position;
     const covered =
       trajectorySystem.trajectoryCollision?.firstHitT(p.x, p.y, p.z, p.x, p.y + 9, p.z, 0, true) != null;
     const gain =
-      (covered ? 0.041 : 0.11) * (shell.canPlay ? 1 : 0.38) * (1 + 0.62 * movementSystem.sprintViewBlend);
+      (covered ? 0.025 : 0.065) * (shell.canPlay ? 1 : 0.38) * (1 + 0.62 * movementSystem.sprintViewBlend);
+    if (air?.cancelled || (air?.started && !air.source)) air=null;
     if (!air)
       air = playSoundCue('ridgeAir', gain, {
         priority: 0,
         playbackRate: mapsSystem.currentMapId === 'rig' ? 0.76 : 1,
       });
-    else air.setVolume(gain * prefs.masterVolume * prefs.sfxVolume);
+    else air.updateMix({volume:gain});
   }
   function soundFootstep(side = 0, volume = 1) {
     const p = movementSystem.position,
@@ -413,7 +425,7 @@ export function installSoundSystem({
   function soundTacticalDetonation(kind, m, { playbackRate = 1 } = {}) {
     if (!m) return;
     const cue =
-        kind === 'flash' || kind === 'smoke'
+        kind === 'vehicle' ? 'vehicleExplosion' : kind === 'flash' || kind === 'smoke'
           ? 'flashDetonate'
           : kind === 'grenadeLauncher'
             ? 'glExplosion'
@@ -421,7 +433,7 @@ export function installSoundSystem({
               ? 'rpgExplosion'
               : 'grenadeExplosion',
       distance =
-        kind === 'rpg'
+        kind === 'vehicle' ? 75 : kind === 'rpg'
           ? 104
           : kind === 'grenadeLauncher'
             ? 88
@@ -430,8 +442,8 @@ export function installSoundSystem({
               : 62,
       rate = Math.max(0.6, Number(playbackRate) || 1);
     playSpatialCue(cue, Number(m.x) || 0, Number(m.y) || 0, Number(m.z) || 0, distance, 1, {
-      playbackRate: (0.985 + Math.random() * 0.03) * rate,
-      priority: 3,
+      playbackRate: (kind==='vehicle'?.77:0.985 + Math.random() * 0.03) * rate,
+      priority: 4,
     });
   }
   soundSystem.moveBobPhase = Math.PI * 0.64;
@@ -457,6 +469,11 @@ export function installSoundSystem({
       'packingBreak',
       'hurt',
       'hitmarker',
+      'headshot',
+      'shield',
+      'impactPlayer',
+      'vehicleExplosion',
+      'soccerKick',
       'kill',
       'announcer',
       'flashDetonate',
@@ -486,6 +503,8 @@ export function installSoundSystem({
     ]);
   }
   function bindAudioGestures() {
+    void soundSystem.gameAudio.load('menuConfirm');
+
     unlockAudioFromGesture = (e) => {
       if (!e.isTrusted || (e.type === 'keydown' && e.repeat)) return;
       void ensureAudio();
@@ -495,6 +514,12 @@ export function installSoundSystem({
       widgetsSystem.tree.addEventListener(type, unlockAudioFromGesture, {
         capture: true,
       });
+    widgetsSystem.tree.addEventListener('click', e=>{
+      if(lifecycleSystem.shell.canPlay||settingsSystem.masterMuted)return;
+      const el=e.target?.closest?.('button,[role="button"],[role="tab"]');
+      if(!el||el.disabled||el.getAttribute('aria-disabled')==='true'||el.id==='musicBtn'||el.id==='playerMasterMute')return;
+      playSoundCue('menuConfirm',.7,{priority:1,maxAgeMs:140});
+    },{capture:true});
     widgetsSystem.tree.addEventListener('visibilitychange', () => {
       if (!widgetsSystem.tree.hidden) void soundSystem.gameAudio.resume();
     });
@@ -516,6 +541,7 @@ export function installSoundSystem({
     soundShot,
     reloadSoundId,
     soundReload,
+    meleeSound,
     soundHitmarker,
     soundHeadshot,
     soundKill,

@@ -1,4 +1,4 @@
-import { infectionClass, infectionAbilityActive } from './infection-rules.js?v=4.14.82';
+import { infectionClass, infectionAbilityActive } from './infection-rules.js?v=4.14.83';
 // Shared actor shape contract. Ordinary actors retain the 2.5 dimensions.
 export function actorScale(actor) {
   if (!actor?.boss) return 1;

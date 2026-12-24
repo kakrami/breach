@@ -1,5 +1,5 @@
-import { ignite } from '../muzzle.js?v=4.14.82';
-import { INFECTION } from '../infection-rules.js?v=4.14.82';
+import { ignite } from '../muzzle.js?v=4.14.83';
+import { INFECTION } from '../infection-rules.js?v=4.14.83';
 import {
   WEAPON_ORDER,
   MELEE_SPECS, normalizeMelee,
@@ -10,9 +10,9 @@ import {
   weaponHasAttachment,
   weaponHeatAfterDelay,
   weaponHeatAfterShot,
-} from '../game-config.js?v=4.14.82';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.82';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.82';
+} from '../game-config.js?v=4.14.83';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.83';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.83';
 export function installCombatSystem({
   graphicsSystem,
   gearSystem,
@@ -758,7 +758,7 @@ export function installCombatSystem({
     if(!connectionSystem.send({t:'melee',round:matchSystem.matchState.infectionRound}))return false;
     combatSystem.meleeReadyAt=now+spec.cooldownMs;
     combatSystem.meleePresentation={kind,startedAt:now,session:matchSystem.matchState.sessionId};
-    soundSystem.playSoundCue('infectionClaw',.4);
+    soundSystem.meleeSound?.(kind);
     return true;
   }
   function applyMeleeAck(m) {

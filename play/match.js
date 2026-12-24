@@ -1,5 +1,5 @@
-import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.82';
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.82';
+import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.83';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.83';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -10,16 +10,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.82';
-import { teamLabel } from '../team-model.js?v=4.14.82';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.82';
+} from '../game-config.js?v=4.14.83';
+import { teamLabel } from '../team-model.js?v=4.14.83';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.83';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.82';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.82';
+} from '../gameplay-phase.js?v=4.14.83';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.83';
 // The timed selector must never leave a mouse user stranded on the pause menu.
 export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
   if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
@@ -517,7 +517,9 @@ export function installMatchSystem({
       // may have moved by the time the score notification arrives.
     }
     const mine = m.attacker.id === identitySystem.clientId && m.victim.id !== identitySystem.clientId;
-    if (mine && feedbackSystem.showHitmarker('elimination')) soundSystem.soundKill();
+    if (mine && feedbackSystem.showHitmarker('elimination')) {
+      if(m.headshot) soundSystem.soundHeadshot();else soundSystem.soundKill();
+    }
     feedbackSystem.addKillFeed(m);
     const localDeath =
       identitySystem.samePlayerId(m.victim.id, identitySystem.clientId) &&

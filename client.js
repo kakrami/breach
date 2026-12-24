@@ -1,8 +1,14 @@
-import { createRuntime } from './runtime.js?v=4.14.82';
+import { createRuntime } from './runtime.js?v=4.14.83';
 const AUDIO_ASSET_REV = 'audio-20261008-arsenal';
 const ATTACHMENT_AUDIO_REV = 'audio-20260829-1';
 const KILLSTREAK_AUDIO_REV = 'audio-20260906-killstreaks-1';
 const SOUND_CUES = {
+  headshot: {url:'audio/headshot.wav',group:'Feedback',gain:.48,maxVoices:1,minIntervalMs:90},
+  shield: {url:'audio/shield.wav',group:'Feedback',gain:.42,maxVoices:1,minIntervalMs:120},
+  impactPlayer: {url:'audio/impact-player.wav',group:'Impacts',gain:.45,maxVoices:2,minIntervalMs:65},
+  menuConfirm: {url:'audio/flash-impact.wav',group:'UI',gain:.16,maxVoices:1,minIntervalMs:100},
+  soccerKick: {url:'audio/land.wav',group:'Movement',gain:.68,maxVoices:2,minIntervalMs:80},
+  vehicleExplosion: {url:'audio/grenade-explosion.wav',group:'Explosions',gain:.86,maxVoices:2,minIntervalMs:0},
   ridgeAir: { url: 'audio/ridge-air.mp3', group: 'Ambience', gain: 1, loop: true, maxVoices: 1 },
   introMusic: {
     url: `audio/intro.wav?rev=${AUDIO_ASSET_REV}`,
@@ -173,22 +179,22 @@ const SOUND_CUES = {
   hitmarker: {
     url: `audio/hitmarker.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Feedback',
-    gain: 0.58,
+    gain: 0.36, minIntervalMs: 65,
   },
   kill: {
     url: `audio/kill.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Feedback',
-    gain: 0.58,
+    gain: 0.48, minIntervalMs: 100,
   },
   announcer: {
     url: `audio/announcer.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Feedback',
-    gain: 0.54,
+    gain: 0.36, minIntervalMs: 250,
   },
   hurt: {
     url: `audio/hurt.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Feedback',
-    gain: 0.6,
+    gain: 0.43, minIntervalMs: 240,
   },
   jump: {
     url: `audio/jump.wav?rev=${AUDIO_ASSET_REV}`,
@@ -215,12 +221,12 @@ const SOUND_CUES = {
     group: 'Movement',
     gain: 0.58,
   },
-  glassBreak: {url:'audio/glass-break.wav',group:'Impacts',gain:.65,maxVoices:4},
-  packingBreak: {url:'audio/packing-break.wav',group:'Impacts',gain:.7,maxVoices:4},
+  glassBreak: {url:'audio/glass-break.wav',group:'Impacts',gain: 0.6, minIntervalMs: 75, minIntervalMs: 75,maxVoices:4},
+  packingBreak: {url:'audio/packing-break.wav',group:'Impacts',gain: 0.55, minIntervalMs: 60, minIntervalMs: 60,maxVoices:4},
   impactWall: {
     url: `audio/impact-wall.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Impacts',
-    gain: 0.62,
+    gain: 0.48, minIntervalMs: 35,
   },
   infectionTension: {
     url: 'audio/infection-tension.wav',
@@ -231,12 +237,12 @@ const SOUND_CUES = {
   infectionClaw: {
     url: 'audio/infection-claw.wav',
     group: 'Tactical',
-    gain: 0.7,
+    gain: 0.55, minIntervalMs: 75, minIntervalMs: 75,
   },
   infectionScreech: {
     url: 'audio/infection-screech.wav',
     group: 'Tactical',
-    gain: 0.7,
+    gain: 0.43, minIntervalMs: 110, minIntervalMs: 110,
   },
   infectionFrost: {
     url: 'audio/infection-bomb.wav',
@@ -266,74 +272,74 @@ const SOUND_CUES = {
   semtexBeep: {
     url: `audio/semtex-beep.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Tactical',
-    gain: 0.6,
+    gain: 0.42, minIntervalMs: 80,
   },
   flashDetonate: {
     url: `audio/flash-detonate.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Explosions',
-    gain: 0.88,
+    gain: 0.74, minIntervalMs: 70,
   },
   grenadeExplosion: {
     url: `audio/grenade-explosion.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Explosions',
-    gain: 1,
+    gain: 0.82, minIntervalMs: 65,
   },
   glExplosion: {
     url: `audio/gl-explosion.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Explosions',
-    gain: 1,
+    gain: 0.82, minIntervalMs: 65,
   },
   rpgExplosion: {
     url: `audio/rpg-explosion.wav?rev=${AUDIO_ASSET_REV}`,
     group: 'Explosions',
-    gain: 1,
+    gain: 0.82, minIntervalMs: 65,
   },
   ksUfoInbound: {
     url: `audio/ks-ufo-inbound.wav?rev=${KILLSTREAK_AUDIO_REV}`,
     group: 'Killstreaks',
-    gain: 0.74,
+    gain: 0.36, minIntervalMs: 500,
     maxVoices: 2,
   },
   ksUfoBeam: {
     url: `audio/ks-ufo-beam.wav?rev=${KILLSTREAK_AUDIO_REV}`,
     group: 'Killstreaks',
-    gain: 0.68,
+    gain: 0.32, minIntervalMs: 300,
     maxVoices: 3,
   },
   ksLightning: {
     url: `audio/ks-lightning.wav?rev=${KILLSTREAK_AUDIO_REV}`,
     group: 'Killstreaks',
-    gain: 0.92,
+    gain: 0.64, minIntervalMs: 140,
     maxVoices: 4,
   },
   ksAsteroidIncoming: {
     url: `audio/ks-asteroid-incoming.wav?rev=${KILLSTREAK_AUDIO_REV}`,
     group: 'Killstreaks',
-    gain: 0.68,
+    gain: 0.43, minIntervalMs: 240,
     maxVoices: 4,
   },
   ksAsteroidImpact: {
     url: `audio/ks-asteroid-impact.wav?rev=${KILLSTREAK_AUDIO_REV}`,
     group: 'Killstreaks',
-    gain: 0.96,
+    gain: 0.65, minIntervalMs: 120,
     maxVoices: 4,
   },
   ksEarthquakeRumble: {
     url: `audio/ks-earthquake-rumble.wav?rev=${KILLSTREAK_AUDIO_REV}`,
     group: 'Killstreaks',
-    gain: 0.76,
+    gain: 0.37,
     maxVoices: 2,
   },
   ksSolarCharge: {
     url: `audio/ks-solar-charge.wav?rev=${KILLSTREAK_AUDIO_REV}`,
     group: 'Killstreaks',
-    gain: 0.72,
+    gain: 0.43,
     maxVoices: 1,
   },
   ksSolarBlast: {
     url: `audio/ks-solar-blast.wav?rev=${KILLSTREAK_AUDIO_REV}`,
     group: 'Killstreaks',
-    gain: 1,
+    gain: 0.77,
     maxVoices: 1,
   },
 };

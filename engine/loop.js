@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.82';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.82';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.82';
-import { movementClock } from '../character-motion.js?v=4.14.82';
-import { advanceDrive } from '../locomotion.js?v=4.14.82';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.82';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.82';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.82';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.83';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.83';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.83';
+import { movementClock } from '../character-motion.js?v=4.14.83';
+import { advanceDrive } from '../locomotion.js?v=4.14.83';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.83';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.83';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.83';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -69,9 +69,10 @@ export function installLoopSystem({
       pose.position[1]=Math.max(pose.position[1],mapsSystem.terrainHeight(pose.position[0],pose.position[2])+1.4);
       cam.aspect=base.aspect;cam.updateProjectionMatrix();
       cam.position.set(...pose.position);cam.lookAt(...pose.look);
+      g.audioListenerCamera=cam;
       const visible=base.visible;base.visible=false;
       try{g.renderer.render(g.scene,cam);}finally{base.visible=visible;}
-    }else graphicsSystem.renderer.render(graphicsSystem.scene,graphicsSystem.camera);
+    }else {graphicsSystem.audioListenerCamera=null;graphicsSystem.renderer.render(graphicsSystem.scene,graphicsSystem.camera);}
   }
   function compositeHud() {
     dedicatedHudThisFrame = graphicsSystem.isAutoGraphics();
@@ -121,6 +122,7 @@ export function installLoopSystem({
     previous = null;
   }
   function runGameFrame(rawFrameDt) {
+    if(!rewardsSystem.killstreakTargeting?.devourerId||replaysSystem.replayPlayback)graphicsSystem.audioListenerCamera=null;
     soundSystem.updateAmbience(performance.now());
     if (!lifecycleSystem.shell.inMatch || widgetsSystem.tree.hidden || connectionSystem.rejoin ||
         connectionSystem.movementWatch.held || replaysSystem.replayPlayback)

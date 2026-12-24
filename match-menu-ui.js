@@ -1,8 +1,8 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.82';
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.82';
-import { matchResultStat } from './match-results.js?v=4.14.82';
+import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.83';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.83';
+import { matchResultStat } from './match-results.js?v=4.14.83';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));

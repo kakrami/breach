@@ -1,5 +1,5 @@
-import {soccerBallModel} from '../soccer-model.js?v=4.14.82';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.82';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.83';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.83';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
@@ -12,8 +12,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.82';
-import { dressLight } from '../lighting.js?v=4.14.82';
+} from '../game-config.js?v=4.14.83';
+import { dressLight } from '../lighting.js?v=4.14.83';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -753,8 +753,7 @@ export function installEffectsSystem({
     }
   }
   function playBulletImpactSound(kind, x, y, z) {
-    if (kind !== 'world') return;
-    soundSystem.playSpatialCue('impactWall', Number(x) || 0, Number(y) || 0, Number(z) || 0, 42, 0.92, {
+    soundSystem.playSpatialCue(kind==='player'?'impactPlayer':'impactWall', Number(x) || 0, Number(y) || 0, Number(z) || 0, kind==='player'?18:30, kind==='player'?.38:.58, {
       playbackRate: 0.94 + Math.random() * 0.1,
     });
   }

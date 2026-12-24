@@ -1,7 +1,7 @@
-import { isPerformanceConsole } from '../engine/adaptive-quality.js?v=4.14.82';
-import { readButtons } from '../touch-layout.js?v=4.14.82';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.82';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.82';
+import { isPerformanceConsole } from '../engine/adaptive-quality.js?v=4.14.83';
+import { readButtons } from '../touch-layout.js?v=4.14.83';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.83';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.83';
 export function installSettingsSystem({
   preferencesSystem,
   graphicsSystem,
@@ -171,6 +171,7 @@ export function installSettingsSystem({
   function applyPlayerSettings(next, { status = '' } = {}) {
     const previous = settingsSystem.playerSettings;
     settingsSystem.playerSettings = normalizePlayerSettingsValue(next);
+    soundSystem.gameAudio?.syncVolumes?.();
     savePlayerSettings();
     graphicsSystem.applyGraphicsQuality();
     hudSystem.hudLayout = null;
@@ -193,6 +194,7 @@ export function installSettingsSystem({
     if (playerSettingsEqual(next, settingsSystem.playerSettings)) { if(key === 'graphics') savePlayerSettings(); return; }
     const graphics = next.graphics !== settingsSystem.playerSettings.graphics;
     settingsSystem.playerSettings = next;
+    soundSystem.gameAudio?.syncVolumes?.();
     savePlayerSettings();
     if (graphics) graphicsSystem.applyGraphicsQuality();
     hudSystem.hudLayout = null;

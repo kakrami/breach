@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.82';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.83';
 export function createEventsPackets({
   mapsSystem,
   identitySystem,
@@ -29,7 +29,7 @@ export function createEventsPackets({
         const r=actorsSystem.remotes.get(m.id);
         if(!r)return;
         r.meleePresentation={kind:m.kind,startedAt:Number(m.at)||matchSystem.serverNow()};
-        if(!replaysSystem.replayPlayback) soundSystem.playSpatialCue('infectionClaw',r.group.position.x,r.group.position.y+1,r.group.position.z,14,.42);
+        if(!replaysSystem.replayPlayback) soundSystem.meleeSound?.(m.kind,r.group.position);
       }
     },
     projectileState: (m) => effectsSystem.updateLauncherProjectileState(m),
@@ -77,7 +77,7 @@ export function createEventsPackets({
     reconPulse(m) {
       const accepted=minimapSystem.setReconPulse(m);
       if(accepted && !replaysSystem?.replayPlayback)
-        soundSystem?.playSoundCue?.('semtexBeep',.65,{playbackRate:.72,priority:4});
+        soundSystem?.playSoundCue?.('semtexBeep',.32,{playbackRate:.72,priority:4});
       return accepted;
     },
     equipmentAction(m) {
@@ -171,7 +171,7 @@ export function createEventsPackets({
               effectsSystem.remoteAttachmentsForWeapon(r, r.reloadWeapon),
             ).reloadMs
           : 0;
-        if (r.reloadWeapon !== 'shotgun' && r.reloadUntil)
+        if (r.reloadWeapon !== 'shotgun' && r.reloadUntil && !replaysSystem.replayPlayback)
           soundSystem.playSpatialCue(
             soundSystem.reloadSoundId(r.reloadWeapon),
             r.group.position.x,
@@ -194,7 +194,7 @@ export function createEventsPackets({
         const weapon = m.weapon || 'shotgun';
         r.reloadWeapon = r.reloadUntil ? weapon : '';
         if (Number.isFinite(r.ammo[weapon])) r.ammo[weapon]++;
-        soundSystem.playSpatialCue(
+        if(!replaysSystem.replayPlayback) soundSystem.playSpatialCue(
           'reloadShotgun',
           r.group.position.x,
           r.group.position.y + 1,
