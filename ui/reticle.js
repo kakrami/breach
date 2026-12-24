@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.88';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.88';
-import { markerShape } from '../game-feel.js?v=4.14.88';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.88';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.88';
+import { weaponFamily } from '../game-config.js?v=4.14.89';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.89';
+import { markerShape } from '../game-feel.js?v=4.14.89';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.89';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.89';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,

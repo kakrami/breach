@@ -1,4 +1,4 @@
-import { cameraZoomLookScale } from './look-sensitivity.js?v=4.14.88';
+import { cameraZoomLookScale } from './look-sensitivity.js?v=4.14.89';
 import {
   weaponSpreadRadians,
   weaponFamily,
@@ -7,7 +7,7 @@ import {
   SMOKE_LOS_RADIUS_SCALE,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.88';
+} from '../game-config.js?v=4.14.89';
 export function installControllerSystem({
   graphicsSystem,
   tuningSystem,
@@ -362,7 +362,7 @@ export function installControllerSystem({
     const smoothing = 1 - Math.exp(-dt / 0.024);
     controllerAimVelocityX += (targetYaw - controllerAimVelocityX) * smoothing;
     controllerAimVelocityY += (targetPitch - controllerAimVelocityY) * smoothing;
-    return {yaw:-controllerAimVelocityX * dt,pitch:-controllerAimVelocityY * dt};
+    return {yaw:-controllerAimVelocityX * dt,pitch:-controllerAimVelocityY * dt,targetYaw,targetPitch};
   }
   function applyControllerAim(dt) {
     const beforeYaw = playerSystem.yaw,
@@ -418,8 +418,8 @@ export function installControllerSystem({
     diagnosticsSystem.controllerDiagnostics.assistTarget = String(
       assist?.remote?.id || controllerAssistTargetId || '',
     );
-    diagnosticsSystem.controllerDiagnostics.targetYaw = targetYaw;
-    diagnosticsSystem.controllerDiagnostics.targetPitch = targetPitch;
+    diagnosticsSystem.controllerDiagnostics.targetYaw = delta.targetYaw;
+    diagnosticsSystem.controllerDiagnostics.targetPitch = delta.targetPitch;
     diagnosticsSystem.controllerDiagnostics.velocityYaw = controllerAimVelocityX;
     diagnosticsSystem.controllerDiagnostics.velocityPitch = controllerAimVelocityY;
     diagnosticsSystem.controllerDiagnostics.deltaYaw = playerSystem.yaw - beforeYaw;
