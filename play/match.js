@@ -1,5 +1,5 @@
-import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.90';
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.90';
+import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.91';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.91';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -10,16 +10,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.90';
-import { teamLabel } from '../team-model.js?v=4.14.90';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.90';
+} from '../game-config.js?v=4.14.91';
+import { teamLabel } from '../team-model.js?v=4.14.91';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.91';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.90';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.90';
+} from '../gameplay-phase.js?v=4.14.91';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.91';
 // The timed selector must never leave a mouse user stranded on the pause menu.
 export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
   if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
@@ -581,7 +581,15 @@ export function installMatchSystem({
           reason: 'respawn',
           sendSkip: false,
         });
-      if (Number(player.hp) > 0) devicesSystem.suspendGameplayInput();
+      if (Number(player.hp) > 0) {
+        // A new life is authoritative. Discard old movement probes as well as
+        // prediction history, and resume continuous stick input without
+        // carrying discrete presses across the killcam.
+        devicesSystem.suspendGameplayInput({resumeAxes:!lifecycleSystem.shell.paused && !lifecycleSystem.shell.panel});
+        const wasHeld=connectionSystem.movementWatch.held;
+        connectionSystem.movementWatch.reset();
+        if(wasHeld&&!connectionSystem.rejoin)lifecycleSystem.shell.endConnection();
+      }
       feedbackSystem.damageIndicators.length = 0;
       infectionSystem.infectionPurchasePending = false;
       if (rulesSystem.currentGameMode() === 'infection' && Number(player.hp) > 0) {

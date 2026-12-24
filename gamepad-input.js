@@ -296,6 +296,7 @@ export function createGamepadInput({
     blocked = off(),
     axisBlocked = [false, false],
     needsBaseline = true,
+    resumeAxesOnBaseline = false,
     destroyed = false;
   // Some Tesla browser bridges expose the virtual controller only during
   // active input. Retain its identity between neutral samples; never retain
@@ -350,8 +351,9 @@ export function createGamepadInput({
     selected = -1;
     return undefined;
   }
-  function reset() {
+  function reset({resumeAxes=false}={}) {
     needsBaseline = true;
+    resumeAxesOnBaseline=resumeAxes;
     previous = off();
     blocked = off();
     axisBlocked = [false, false];
@@ -376,7 +378,9 @@ export function createGamepadInput({
     if (changed) {
       blocked = rawButtons.map((v) => v > 0.12);
       previous = off();
-      axisBlocked = [Math.hypot(axes[0], axes[1]) > stickDeadzone, Math.hypot(axes[2], axes[3]) > lookDeadzone];
+      const allowContinuous=resumeAxesOnBaseline && !newDevice && enabled;
+      axisBlocked = allowContinuous?[false,false]:[Math.hypot(axes[0], axes[1]) > stickDeadzone, Math.hypot(axes[2], axes[3]) > lookDeadzone];
+      resumeAxesOnBaseline=false;
       key = nextKey;
       scope = context;
       needsBaseline = false;

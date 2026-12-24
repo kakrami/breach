@@ -1,9 +1,9 @@
-import { weaponFamily } from '../game-config.js?v=4.14.90';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.90';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.90';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.90';
-import { createMeleeClick } from '../melee-presentation.js?v=4.14.90';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.90';
+import { weaponFamily } from '../game-config.js?v=4.14.91';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.91';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.91';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.91';
+import { createMeleeClick } from '../melee-presentation.js?v=4.14.91';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.91';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -139,10 +139,10 @@ export function installDevicesSystem({
     }
     return true;
   }
-  function suspendGameplayInput() {
+  function suspendGameplayInput({resumeAxes=false}={}) {
     movementSystem.keys.clear();
     if (rewardsSystem.killstreakTargeting) rewardsSystem.closeKillstreakTargeting();
-    devicesSystem.gamepadInput.reset();
+    devicesSystem.gamepadInput.reset({resumeAxes});
     meleeClick.reset();
     widgetsSystem.uiGestures.cancel();
     for (const key of [...loadoutSystem.loadoutPreviewAdsKeys])
