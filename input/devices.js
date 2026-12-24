@@ -1,9 +1,9 @@
-import { weaponFamily } from '../game-config.js?v=4.14.70';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.70';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.70';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.70';
-import { createMeleeClick } from '../melee-presentation.js?v=4.14.70';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.70';
+import { weaponFamily } from '../game-config.js?v=4.14.71';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.71';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.71';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.71';
+import { createMeleeClick } from '../melee-presentation.js?v=4.14.71';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.71';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,

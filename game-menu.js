@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.70';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.70';
-import { durations, targets } from './benchmark.js?v=4.14.70';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.71';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.71';
+import { durations, targets } from './benchmark.js?v=4.14.71';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -26,13 +26,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.70';
-import { INFECTION } from './infection-rules.js?v=4.14.70';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.70';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.70';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.70';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.70';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.70';
+} from './game-config.js?v=4.14.71';
+import { INFECTION } from './infection-rules.js?v=4.14.71';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.71';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.71';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.71';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.71';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.71';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -2076,77 +2076,52 @@ export function createGameMenu({ ui, adapter, preview }) {
           glyph('pen',penX+9,y+19,13,muted);
         });
       } else if (slot === 'streaks') {
-        const equipped = S.streaks,
-          selected = KILLSTREAK_SPECS[equipped[state.streakSlot]],
-          choices = KILLSTREAK_ORDER.filter((id) => !equipped.includes(id)),
-          left = Math.floor(full * 0.35),
-          right = pad + left + gap,
-          width = full - left - gap,
-          pitch = Math.min(68, (space - 24) / equipped.length),
-          choiceCols = (space-24)/Math.max(1,choices.length)<52?2:1,
-          choiceRows = Math.ceil(choices.length/choiceCols),
-          choicePitch = Math.max(52, Math.min(95, (space - 24) / Math.max(1,choiceRows))),
-          y = top + Math.max(0, (space - Math.max(pitch * equipped.length, choicePitch * choiceRows) - 24) / 2);
-        text('EQUIPPED', pad + 6, y + 3, 11, muted, left - 8);
-        text('REPLACE ' + selected.short + ' WITH', right + 6, y + 3, 11, muted, width - 8);
-        equipped.forEach((id, i) => {
-          const spec = KILLSTREAK_SPECS[id],
-            py = y + 22 + i * pitch,
-            active = state.streakSlot === i;
-          b(
-            'streak-slot-' + i,
-            '',
-            pad,
-            py,
-            left,
-            () => {
-              state.streakSlot = i;
-            },
-            { active, quiet: true, ariaLabel: 'Select ' + spec.name + ' to replace' },
-            pitch - 2,
-          );
-          if (active) box(pad, py + 6, 3, pitch - 14, blue);
-          text(
-            spec.short,
-            pad + 12,
-            py + pitch / 2 - 9,
-            small ? 15 : 18,
-            active ? accent : T.text,
-            left - 74,
-            'display',
-          );
-          text(spec.kills + ' kills', pad + left - 57, py + pitch / 2 - 6, 12, muted, 55);
+        const equipped=S.streaks,selected=KILLSTREAK_SPECS[equipped[state.streakSlot]]||KILLSTREAK_SPECS[equipped[0]];
+        const focusId=S.inputMode==='controller'?String(ui.activeElement?.dataset?.integratedControl||''):'';
+        const focused=focusId.startsWith('streak-')&&!focusId.startsWith('streak-slot-')?focusId.slice(7):S.inputMode==='keyboard-mouse'?KILLSTREAK_ORDER.find(id=>controls.get(screen.id+':streak-'+id)?.dataset.hover==='true'):null;
+        const detail=KILLSTREAK_SPECS[focused]||selected;
+        const compact=space<285,slotH=48,header=16,slotY=top+header;
+        const catalogY=slotY+slotH+(compact?7:20),detailH=compact?39:62,detailY=end-detailH-2;
+        const cols=4,cardGap=5,cardW=(full-(cols-1)*cardGap)/cols;
+        const cardH=Math.min(132,(detailY-catalogY-cardGap-4)/2);
+        const slotW=(full-2*cardGap)/3;
+        text(S.streakLocked?'KILLSTREAKS LOCKED':'EQUIPPED  ·  3 / 3',pad+4,top+3,11,muted,full*.55);
+        text('SELECT SLOT TO REPLACE',pad+full*.60,top+3,11,muted,full*.4);
+        equipped.forEach((id,i)=>{
+          const spec=KILLSTREAK_SPECS[id],active=state.streakSlot===i,x=pad+i*(slotW+cardGap);
+          box(x,slotY,slotW,slotH,active?'#294552da':'#101e27bc',active?blue:'#32434c');
+          if(active)box(x,slotY,3,slotH,blue);
+          b('streak-slot-'+i,'',x,slotY,slotW,()=>{state.streakSlot=i;},{active,quiet:true,ariaLabel:'Replace equipped '+spec.name},slotH);
+          thumb('streak',id,{},x+4,slotY+4,40,40);
+          text(spec.short,x+48,slotY+8,small?13:15,active?accent:T.text,slotW-54,'display',700);
+          text(spec.kills+' KILLS',x+48,slotY+27,10,muted,slotW-54);
         });
-        choices.forEach((id, i) => {
-          const spec = KILLSTREAK_SPECS[id],
-            h = choicePitch, cw=(width-(choiceCols-1)*6)/choiceCols,
-            px=right+(i%choiceCols)*(cw+6),py=y+22+Math.floor(i/choiceCols)*h;
-          b(
-            'streak-' + id,
-            '',
-            px,
-            py,
-            cw,
-            () => {
-              if (adapter.streakReplace(state.streakSlot, id)) {
-                state.streakSlot = Math.max(0, adapter.snapshot().streaks.indexOf(id));
-              }
-            },
-            { disabled: S.streakLocked, ariaLabel: 'Replace ' + selected.short + ' with ' + spec.name },
-            h - 4,
-          );
-          text(choiceCols===2?spec.short:spec.name, px + 9, py + 7, small ? 13 : 16, T.text, cw - 64, 'display');
-          text(spec.kills + ' kills', px + cw - 53, py + 10, 11, blue, 47);
-          wrap(
-            spec.description,
-            px + 9,
-            py + 27,
-            cw - 18,
-            small ? 10 : 12,
-            muted,
-            Math.max(1, Math.floor((h - 31) / (small ? 13 : 15))),
-          );
+        if(!compact)text('AVAILABLE STREAKS',pad+4,catalogY-16,10,muted,full);
+        KILLSTREAK_ORDER.forEach((id,i)=>{
+          const spec=KILLSTREAK_SPECS[id],owned=equipped.includes(id),active=focused===id,x=pad+(i%cols)*(cardW+cardGap),y=catalogY+Math.floor(i/cols)*(cardH+cardGap);
+          box(x,y,cardW,cardH,owned?'#193522d0':'#101e27bc',active?blue:owned?'#92bd5577':'#32434c');
+          b('streak-'+id,'',x,y,cardW,()=>{
+            if(owned){state.streakSlot=equipped.indexOf(id);return;}
+            if(adapter.streakReplace(state.streakSlot,id))state.streakSlot=Math.max(0,adapter.snapshot().streaks.indexOf(id));
+          },{quiet:true,active:owned,disabled:S.streakLocked&&!owned,ariaLabel:spec.name+', '+spec.kills+' kills'+(owned?', equipped':', replace '+selected.short)},cardH);
+          if(cardH>=76){
+            thumb('streak',id,{},x+6,y+4,cardW-12,cardH-37);
+            text(spec.short,x+7,y+cardH-31,small?13:15,owned?accent:T.text,cardW-14,'display',700);
+            text(spec.kills+' KILLS',x+7,y+cardH-16,10,muted,cardW-14);
+            if(owned)glyph('check',x+cardW-12,y+12,15,accent);
+          }else{
+            thumb('streak',id,{},x+3,y+5,Math.min(45,cardW*.36),cardH-10);
+            const tx=x+Math.min(48,cardW*.39);
+            text(spec.short,tx,y+8,12,owned?accent:T.text,x+cardW-tx-5,'display',700);
+            text(spec.kills+' KILLS',tx,y+25,10,muted,x+cardW-tx-5);
+            if(owned)box(x,y,3,cardH,accent);
+          }
         });
+        box(pad,detailY,full,detailH,'#0b151ddc','#32434c');
+        const infoW=compact?Math.min(145,full*.30):Math.min(220,full*.29);
+        text(detail.name,pad+10,detailY+7,small?13:15,T.text,infoW-12,'display',700);
+        text(detail.kills+' KILLS'+(equipped.includes(detail.id)?'  ·  EQUIPPED':''),pad+10,detailY+23,10,equipped.includes(detail.id)?accent:blue,infoW-12);
+        wrap(detail.description,pad+infoW+8,detailY+7,full-infoW-18,compact?10:12,muted,compact?2:3);
       } else {
         const kind = slot==='melee'?'melee':gear?'equipment':'weapon',
           id = slot==='melee'?normalizeMelee(S.loadout.melee):S.loadout[gear ? slot : slot + 'Weapon'],
