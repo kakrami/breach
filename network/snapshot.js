@@ -1,4 +1,4 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.85';
+import { roleMovement } from '../actor-rules.js?v=4.14.86';
 export function installSnapshotSystem({
   replaysSystem,
   graphicsSystem,
@@ -115,6 +115,7 @@ export function installSnapshotSystem({
       const id = m.target ?? m.id;
       const patch = { id, hp: m.hp, bot: pending.bots.some((b) => b.id === id) };
       if (m.respawnAt != null) patch.wastedUntil = m.respawnAt;
+      if(m.replayDeathAt!=null)patch.replayDeathAt=m.replayDeathAt;
       if (m.wasted) patch.ufoDeath = m.weapon === 'ufo';
       if (m.hp > 0) patch.ufoDeath = false;
       if (m.armor != null) patch.armor = m.armor;

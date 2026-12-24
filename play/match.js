@@ -1,5 +1,5 @@
-import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.85';
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.85';
+import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.86';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.86';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -10,16 +10,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.85';
-import { teamLabel } from '../team-model.js?v=4.14.85';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.85';
+} from '../game-config.js?v=4.14.86';
+import { teamLabel } from '../team-model.js?v=4.14.86';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.86';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.85';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.85';
+} from '../gameplay-phase.js?v=4.14.86';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.86';
 // The timed selector must never leave a mouse user stranded on the pause menu.
 export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
   if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
@@ -313,6 +313,7 @@ export function installMatchSystem({
     playerSystem.lastShotVisualAt = 0;
     combatSystem.battleRifleCycleStartedAt = 0;
     playerSystem.wastedUntil = 0;
+    playerSystem.replayDeathAt = 0;
     playerSystem.soccerLaunch = null;
     rewardsSystem.ufoLocalDeath = false;
     opticsSystem.lastWastedBy = '';
@@ -526,8 +527,10 @@ export function installMatchSystem({
       !identitySystem.samePlayerId(m.attacker.id, identitySystem.clientId);
     if (localDeath) benchmarkSystem.benchmark.death(m);
     if (m.finalKill) replaysSystem.scheduleReplayFromKill(m, 'final');
-    else if (localDeath && rulesSystem.currentGameMode() !== 'infection')
-      replaysSystem.scheduleReplayFromKill(m, 'killcam');
+    else if (localDeath && rulesSystem.currentGameMode() !== 'infection') {
+      if(!replaysSystem.scheduleReplayFromKill(m, 'killcam') && playerSystem.replayDeathAt)
+        replaysSystem.releaseMissingReplay?.(playerSystem.replayDeathAt);
+    }
   }
   function deathLookYawFromHit(m) {
     const attacker =
@@ -547,6 +550,8 @@ export function installMatchSystem({
     traversalSystem.resetTraversal();
     playerSystem.jumpBufferedUntil = 0;
     playerSystem.wastedUntil = m.respawnAt || serverNow() + rulesSystem.worldSettings.combat.respawnMs;
+    playerSystem.replayDeathAt = Number(m.replayDeathAt)||0;
+    playerSystem.replayDeathReceivedAt=performance.now();
     soundSystem.deathAnimStartedAt = now;
     combatSystem.clearFireInput();
     equipmentSystem.cancelEquipmentAction();
@@ -605,6 +610,9 @@ export function installMatchSystem({
     if (player.id === identitySystem.clientId && Math.max(0, Number(player.hp) || 0) <= 0) {
       predictionSystem.resetLocalPredictionHistory();
       playerSystem.hp = 0;
+      playerSystem.replayDeathAt = Number(player.replayDeathAt)||0;
+      playerSystem.replayDeathReceivedAt=performance.now();
+      if(playerSystem.replayDeathAt)replaysSystem.releaseMissingReplay?.(playerSystem.replayDeathAt);
       scoresSystem.myStats = {
         kills: Number(player.kills ?? scoresSystem.myStats.kills) || 0,
         deaths: Number(player.deaths ?? scoresSystem.myStats.deaths) || 0,
@@ -646,6 +654,7 @@ export function installMatchSystem({
         deaths: Number(player.deaths ?? scoresSystem.myStats.deaths) || 0,
       };
       playerSystem.wastedUntil = 0;
+      playerSystem.replayDeathAt = 0;
       opticsSystem.lastWastedBy = '';
       opticsSystem.lastWastedWeapon = '';
       opticsSystem.lastWastedHeadshot = false;

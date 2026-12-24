@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.85';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.85';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.85';
-import { movementClock } from '../character-motion.js?v=4.14.85';
-import { advanceDrive } from '../locomotion.js?v=4.14.85';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.85';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.85';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.85';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.86';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.86';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.86';
+import { movementClock } from '../character-motion.js?v=4.14.86';
+import { advanceDrive } from '../locomotion.js?v=4.14.86';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.86';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.86';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.86';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -140,6 +140,7 @@ export function installLoopSystem({
     const frameDt = Math.min(rawFrameDt, tuningSystem.CLIENT_MAX_FRAME_SEC);
     metricsSystem.recordNetFrame(rawFrameDt);
     devicesSystem.updateGamepadInput(frameDt);
+    replaysSystem.retryReplayRelease?.();
     if(lifecycleSystem.shell.canPlay&&rewardsSystem.killstreakTargeting?.devourerId)rewardsSystem.updateDevourerInput?.(frameDt);
     if(rewardsSystem.killstreakTargeting?.pendingWorm&&performance.now()-rewardsSystem.killstreakTargeting.requestedAt>4500)rewardsSystem.finishDevourerControl?.();
     const supplyHeld = lifecycleSystem.shell.canPlay && !widgetsSystem.tree.hidden && !chatSystem.chatOpen &&

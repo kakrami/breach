@@ -42,11 +42,10 @@ export function createStatePackets({
     },
     kill: (m) => matchSystem.handleKill(m),
     replaySkip(m) {
-      if (m.accepted && Number.isFinite(Number(m.respawnAt)))
-        playerSystem.wastedUntil = Math.min(
-          playerSystem.wastedUntil || Number(m.respawnAt),
-          Number(m.respawnAt),
-        );
+      if(replaysSystem.acknowledgeReplayRelease?.(m) && Number.isFinite(Number(m.respawnAt))){
+        playerSystem.replayDeathAt=0;
+        playerSystem.wastedUntil=Number(m.respawnAt);
+      }
     },
     pong(m) {
       const echoed = Number(m.clientAt) || connectionSystem.lastPingLocalAt;

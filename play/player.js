@@ -1,6 +1,6 @@
-import { unit as clamp01 } from '../game-feel.js?v=4.14.85';
-import { createMotion } from '../view-motion.js?v=4.14.85';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.85';
+import { unit as clamp01 } from '../game-feel.js?v=4.14.86';
+import { createMotion } from '../view-motion.js?v=4.14.86';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.86';
 export function installPlayerSystem({
   rulesSystem,
   preferencesSystem,
@@ -19,6 +19,7 @@ export function installPlayerSystem({
 }) {
   playerSystem.hp = 100;
   playerSystem.wastedUntil = 0;
+  playerSystem.replayDeathAt = 0;
   // These four values always transition together, on prediction, ack and cancellation.
   function clearReload() {
     playerSystem.reloadRequestPending = false;

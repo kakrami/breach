@@ -1,8 +1,8 @@
-import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.85';
-import {soccerBallModel} from '../soccer-model.js?v=4.14.85';
-import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.85';
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.85';
-import { recoil } from '../carry.js?v=4.14.85';
+import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.86';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.86';
+import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.86';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.86';
+import { recoil } from '../carry.js?v=4.14.86';
 import {
   resolveWeaponRules,
   weaponFamily,
@@ -16,16 +16,16 @@ import {
   MELEE_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.85';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.85';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.85';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.85';
-import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.85';
-import { actorScale } from '../actor-rules.js?v=4.14.85';
-import { normalizeTeam } from '../team-model.js?v=4.14.85';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.85';
+} from '../game-config.js?v=4.14.86';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.86';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.86';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.86';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.86';
+import { actorScale } from '../actor-rules.js?v=4.14.86';
+import { normalizeTeam } from '../team-model.js?v=4.14.86';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.86';
 // A kill can arrive well after a bot changed targets. Keep the original view
-// and play the actual shot through impact slowly, without extending respawn.
+// and play the actual shot through impact slowly, with respawn held until playback exits.
 export function replayTiming(kind, killAt, shotAt) {
   const clipStartAt = killAt - REPLAY_PRE_MS,
     final = kind === 'final';
@@ -619,14 +619,32 @@ export function installReplaysSystem({
   }
   function beginReplayRespawn(replay) {
     if (replay?.kind !== 'killcam') return;
-    replaysSystem.replayExit = { kind: replay.kind, killAt: replay.killAt, attacker: replay.attacker, victim: replay.victim };
-    if (connectionSystem.socket?.readyState === WebSocket.OPEN) connectionSystem.send({ t: 'replaySkip' });
+    replaysSystem.replayExit = {kind:replay.kind,killAt:replay.killAt,deathAt:replay.deathAt||playerSystem?.replayDeathAt||replay.killAt,session:matchSystem.matchState.sessionId,attacker:replay.attacker,victim:replay.victim};
+    retryReplayRelease();
     hudSystem.invalidate();
+  }
+  function releaseMissingReplay(deathAt){
+    if(!deathAt||replaysSystem.replayPending||replaysSystem.replayPlayback||matchSystem.matchState.status!==MATCH_STATUS.ACTIVE)return;
+    beginReplayRespawn({kind:'killcam',killAt:deathAt,deathAt,attacker:{name:''},victim:{name:''}});
+  }
+  function retryReplayRelease(now=performance.now()){
+    if(!replaysSystem.replayExit&&!replaysSystem.replayPending&&!replaysSystem.replayPlayback&&playerSystem?.hp<=0&&playerSystem.replayDeathAt&&now-(playerSystem.replayDeathReceivedAt??now)>5000){
+      releaseMissingReplay(playerSystem.replayDeathAt);return;
+    }
+    const r=replaysSystem.replayExit;
+    if(!r||r.acknowledged||r.session!==matchSystem.matchState.sessionId||matchSystem.matchState.status!==MATCH_STATUS.ACTIVE||now<(r.nextSendAt||0))return;
+    if(connectionSystem.send({t:'replaySkip',deathAt:r.deathAt,session:r.session})!==false)r.nextSendAt=now+700;
+  }
+  function acknowledgeReplayRelease(m){
+    const r=replaysSystem.replayExit;
+    if(!r||m.deathAt!==r.deathAt||m.session!==r.session)return false;
+    if(m.accepted||!m.replayDeathAt){r.acknowledged=true;return true;}
+    return false;
   }
   function scheduleReplayFromKill(m, kind) {
     if (!m?.attacker?.id || !m?.victim?.id || rulesSystem.currentModeSpec().cooperative) return false;
     const final = kind === 'final';
-    if (!final && identitySystem.samePlayerId(m.attacker.id, m.victim.id)) return false;
+    if (!final && (identitySystem.samePlayerId(m.attacker.id,m.victim.id)||replaysSystem.replayExit||!playerSystem.replayDeathAt||Math.abs(Number(m.at)-playerSystem.replayDeathAt)>1)) return false;
     if (final && replaysSystem.replayPlayback?.kind === 'final') return false;
     if (final && replaysSystem.replayPlayback?.kind === 'killcam')
       stopReplayPlayback({
@@ -650,6 +668,7 @@ export function installReplaysSystem({
       timing,cinematic,
       kind: final ? 'final' : 'killcam',
       killAt,
+      deathAt: final?0:(playerSystem.replayDeathAt||killAt),
       readyAt: performance.now() + postCaptureMs,
       attacker: {
         ...m.attacker,
@@ -1141,7 +1160,6 @@ export function installReplaysSystem({
     feedbackSystem.damageIndicators.length = 0;
     if(replay.cinematicBall){graphicsSystem.scene?.remove(replay.cinematicBall);effectsSystem.disposeObject3D(replay.cinematicBall);}
     rewardEffectsSystem.clearReplayStreak?.(replay.cinematicFx);
-    if (sendSkip) beginReplayRespawn(replay);
     for (const r of actorsSystem.remotes.values()) restoreRemoteAfterReplay(r);
     if (replaysSystem.replayLocalActor) {
       try {
@@ -1172,6 +1190,7 @@ export function installReplaysSystem({
     if(Number.isFinite(replay.saved.cameraFar))graphicsSystem.camera.far=replay.saved.cameraFar;
     graphicsSystem.camera.updateProjectionMatrix();
     replaysSystem.replayPlayback = null;
+    if (sendSkip) beginReplayRespawn(replay);
     playerSystem.weaponKickZ = replay.saved.weaponKickZ;
     playerSystem.weaponKickVelocity = replay.saved.weaponKickVelocity;
     opticsSystem.updateThermalOpticWorld();
@@ -1286,6 +1305,9 @@ export function installReplaysSystem({
     recordReplayEvent,
     recordReplayShot,
     recordReplayDetonation,
+    releaseMissingReplay,
+    retryReplayRelease,
+    acknowledgeReplayRelease,
     scheduleReplayFromKill,
     maybeStartPendingReplay,
     replayWeaponPose,

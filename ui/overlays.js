@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.85';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.86';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.85';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.85';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.85';
+} from '../match-menu-ui.js?v=4.14.86';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.86';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.86';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.85';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.85';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.85';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.85';
+} from '../game-config.js?v=4.14.86';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.86';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.86';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.86';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -764,7 +764,7 @@ export function installOverlaysSystem({
           ? infectionClass(infectionSystem.localInfection.infectionNextClass).label
           : String(classInfo?.name || 'CLASS').toUpperCase(),
         progress: coop ? 0 : progress,
-        status: infection
+        status: playerSystem.replayDeathAt ? 'PREPARING REPLAY' : infection
           ? remain > 120
             ? `RESPAWN ${Math.max(1, Math.ceil(remain / 1000))}`
             : 'FINDING A SAFE SPAWN'
@@ -773,7 +773,7 @@ export function installOverlaysSystem({
             : remain > 120
               ? `RESPAWN ${Math.max(1, Math.ceil(remain / 1000))}`
               : 'RESPAWNING',
-        allowLoadout: !infection || infectionSystem.localInfected,
+        allowLoadout: !playerSystem.replayDeathAt && (!infection || infectionSystem.localInfected),
         loadoutLabel: infection ? 'CHOOSE NEXT SPAWN CLASS' : '',
         backdrop: false,
       }),
