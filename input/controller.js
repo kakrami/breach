@@ -1,4 +1,4 @@
-import { cameraZoomLookScale } from './look-sensitivity.js?v=4.14.83';
+import { cameraZoomLookScale } from './look-sensitivity.js?v=4.14.84';
 import {
   weaponSpreadRadians,
   weaponFamily,
@@ -7,7 +7,7 @@ import {
   SMOKE_LOS_RADIUS_SCALE,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.83';
+} from '../game-config.js?v=4.14.84';
 export function installControllerSystem({
   graphicsSystem,
   tuningSystem,

@@ -1,4 +1,4 @@
-import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.83";
+import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.84";
 const clamp=n=>Math.max(0,Math.min(1,n));
 const SLICES=88,SIDES=32,TAU=Math.PI*2;
 const wave=(t,a)=>Math.sin(t*43.7+a*17.9)*Math.cos(t*71.7-a*10.3);
@@ -112,16 +112,18 @@ const TRAIL_COUNT=144;
 export function createDevourerVisual(G){
  const model=createDevourerModel(G),{root,body}=model;body.scale.setScalar(DEVOURER_SCALE);
  const dust=new G.InstancedMesh(new G.IcosahedronGeometry(1,1),new G.MeshStandardMaterial({color:0xbd9a6a,transparent:true,opacity:.25,depthWrite:false,roughness:1}),64);
+ const eruption=new G.InstancedMesh(new G.IcosahedronGeometry(1,1),new G.MeshStandardMaterial({color:0xbca081,transparent:true,opacity:.33,depthWrite:false,roughness:1}),24);
  const rubble=new G.InstancedMesh(new G.IcosahedronGeometry(1,0),new G.MeshStandardMaterial({color:0x917550,roughness:1,flatShading:true}),TRAIL_COUNT);
  const wake=new G.InstancedMesh(new G.SphereGeometry(1,12,6),new G.MeshStandardMaterial({color:0x90734b,roughness:1}),TRAIL_COUNT);
- for(const mesh of [dust,rubble,wake]){mesh.frustumCulled=false;root.add(mesh);}
+ for(const mesh of [dust,rubble,wake,eruption]){mesh.frustumCulled=false;root.add(mesh);}
  const victim=new G.Group(),material=new G.MeshStandardMaterial({color:0x667d65,roughness:.9});
  const add=(g,x,y,z)=>{const m=new G.Mesh(g,material);m.position.set(x,y,z);victim.add(m);return m;};
  add(new G.CapsuleGeometry(.22,.52,4,8),0,1,0);add(new G.SphereGeometry(.17,8,6),0,1.57,0);
  for(const side of [-1,1]){add(new G.CapsuleGeometry(.09,.52,3,6),side*.15,.42,0);const arm=add(new G.CapsuleGeometry(.075,.42,3,6),side*.34,1.05,0);arm.rotation.z=side*.22;}
  root.add(victim);victim.visible=false;
  const mound=new G.Mesh(new G.SphereGeometry(1,24,12),new G.MeshStandardMaterial({color:0x947858,roughness:1}));mound.scale.set(3.5,1.05,5.3);mound.position.y=-.55;root.add(mound);
- return {...model,dust,rubble,wake,bodyPath:[],trail:[],trailLast:null,trailSerial:0,dummy:new G.Object3D(),victim,mound};
+ eruption.count=0;
+ return {...model,dust,rubble,wake,eruption,bodyPath:[],trail:[],trailLast:null,trailSerial:0,dummy:new G.Object3D(),victim,mound};
 }
 export function devourerEmergence(at,attack){
  if(!attack||at<attack.startedAt||at>=attack.endsAt)return 0;
@@ -165,6 +167,22 @@ function updateTrail(f,at,up,terrain,active){
   place(f.dust,idx++,p.x+Math.cos(a)*off,p.y+.25+age*(p.up?5.2:3.1),p.z+Math.sin(a)*off,r,r*.75,r,a,age*2,0);
  }
  f.dust.count=idx;f.dust.instanceMatrix.needsUpdate=true;
+ if(f.eruption){
+   const burst=f.earthBurst,life=burst?.rise?900:620,age=burst?(at-burst.at)/life:2;
+   f.eruption.count=age>=0&&age<1?24:0;
+   if(f.eruption.count){
+     const q=clamp(age),fade=1-q;
+     f.eruption.material.opacity=.36*fade;
+     for(let i=0;i<24;i++){
+       const a=i*2.399963,spread=burst.rise?1+q*7:3.6-q*2.6;
+       const x=burst.x+Math.cos(a)*spread,z=burst.z+Math.sin(a)*spread;
+       const y=(terrain?.(x,z)??burst.y)+.2+(burst.rise?Math.sin(q*Math.PI)*3.6:Math.sin(q*Math.PI)*1.35);
+       const r=(.42+q*1.3)*fade*(.8+(i%4)*.15);
+       place(f.eruption,i,x,y,z,r,r*.75,r,a,q*2,0);
+     }
+     f.eruption.instanceMatrix.needsUpdate=true;
+   }
+ }
 }
 export function poseDevourer(f,at,swallow=null,attack=null,terrain=null,active=true){
  f.terrain=terrain;

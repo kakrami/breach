@@ -1,4 +1,4 @@
-import { weaponFamily } from './game-config.js?v=4.14.83';
+import { weaponFamily } from './game-config.js?v=4.14.84';
 // The clocks come from the visible frame (live or replay). No animation state
 // accumulates here, so seeking to the same instant yields the same pose.
 function ease(t) {

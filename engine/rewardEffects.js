@@ -1,9 +1,9 @@
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.83';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.83';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.83';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.83';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.83';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.83';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.84';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.84';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.84';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.84';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.84';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.84';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -965,9 +965,10 @@ export function installRewardEffectsSystem({
       streakSound(f, 'packingBreak', 60, 0.42, { playbackRate: .65, priority: 5 });
     } else if (phase === 'rise') {
       streakSound(f, 'infectionScreech', 85, .68, { playbackRate: .55, priority: 7 });
-      streakSound(f, 'ksAsteroidImpact', 75, .42, { playbackRate: .72, maxDuration: 1.1, priority: 5 });
+      streakSound(f, 'ksAsteroidImpact', 75, .66, { playbackRate: .8, maxDuration: 1.3, priority: 5 });
     } else if (phase === 'dive') {
-      streakSound(f, 'ksAsteroidImpact', 60, .35, { playbackRate: .65, maxDuration: .9, priority: 4 });
+      streakSound(f, 'ksEarthquakeRumble', 62, .55, { playbackRate: 1.14, lowpassHz: 1800, maxDuration: .75, priority: 4 });
+      streakSound(f, 'packingBreak', 38, .35, { playbackRate: .7, maxDuration: .35, priority: 3 });
     }
   }
   function updateDevourerAudio(f, srv, active) {
@@ -1407,11 +1408,19 @@ export function installRewardEffectsSystem({
       if(f){
         f.end=Number(m.endsAt)||f.end;
         if(['start','move','swallow','emerge'].includes(m.phase)){f.target.set(Number(m.x)||0,Number(m.y)||0,Number(m.z)||0);f.heading=Number(m.heading)||0;}
+        if(m.phase==='start'&&!f.activationPresented){
+          f.activationPresented=true;
+          if(identitySystem.samePlayerId(m.ownerId,identitySystem.clientId)&&!replaysSystem.replayPlayback)
+            feedbackSystem.showToast?.('DINNER IS SERVED',{duration:1800,priority:5,key:'devourer-'+m.id});
+        }
         if(m.phase==='swallow' && f.swallow?.at !== m.at){
           f.swallow={at:m.at,victim:m.victim};devourerSound(f,'swallow');
         }
         if(m.phase==='move')f.moving=!!m.moving;
-        if(m.phase==='emerge' && !!m.attack!==!!f.attack)devourerSound(f,m.attack?'rise':'dive');
+        if(m.phase==='emerge' && !!m.attack!==!!f.attack){
+          devourerSound(f,m.attack?'rise':'dive');
+          f.earthBurst={at:matchSystem.serverNow(),x:f.target.x,y:f.target.y,z:f.target.z,rise:!!m.attack};
+        }
         if(['emerge','move','swallow'].includes(m.phase)){
           // During a manual emergence the underground model may have a stale
           // interpolated heading. Start the visible head at the authoritative angle.
