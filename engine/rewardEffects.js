@@ -1,9 +1,9 @@
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.91';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.91';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch} from '../solar-cinematic.js?v=4.14.91';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.91';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.91';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.91';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.92';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.92';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.92';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.92';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.92';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.92';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -636,7 +636,7 @@ export function installRewardEffectsSystem({
         depthWrite: false,
         side: graphicsSystem.THREE.DoubleSide,
         polygonOffset: true,
-        polygonOffsetFactor: -3,
+        polygonOffsetFactor: -1,
         toneMapped: false,
       }),
       smokeTex = effectsSystem.getSharedSmokeTexture(),
@@ -652,7 +652,7 @@ export function installRewardEffectsSystem({
        vec3 col=mix(vec3(.29,.018,.001),vec3(1.,.47,.006),vein);
        col=mix(col,vec3(1.,.92,.31),hot*.75);gl_FragColor=vec4(col,fade*strength);}`,
       transparent:true,depthWrite:false,side:graphicsSystem.THREE.DoubleSide,toneMapped:false,
-      polygonOffset:true,polygonOffsetFactor:-4,
+      polygonOffset:true,polygonOffsetFactor:-1,
     });
     const addCandidate = (x, z, w, d, y, kind, index) => {
       if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(y)) return;
@@ -660,8 +660,18 @@ export function installRewardEffectsSystem({
         depth = Math.max(4,Math.min(24,(Number(d)||4.2)*1.55)),
         yaw=((seed+index*313)%6283)/1000,
         support=(px,pz)=>mapsSystem.worldSupportHeight(px,pz,1000,false,.001),
-        geo=solarSurfacePatch(graphicsSystem.THREE,support,x,z,width,depth,yaw),
+        clear=(px,pz,py)=>!mapsSystem.worldBlockedAt?.(px,pz,py+.05,.18,.12),
+        geo=solarSurfacePatch(graphicsSystem.THREE,support,x,z,width,depth,yaw,clear),
         mark=new graphicsSystem.THREE.Mesh(geo,markMat);
+      if(!geo.attributes.position.count){geo.dispose();return;}
+      // If the original patch center is a wall or elevated ledge, locate a
+      // valid nearby triangle center for its smoke and airborne effects.
+      if(!clear(x,z,y-.04)){
+        const a=geo.attributes.position,mid=Math.floor(a.count/6)*3;
+        x=(a.getX(mid)+a.getX(mid+1)+a.getX(mid+2))/3;
+        z=(a.getZ(mid)+a.getZ(mid+1)+a.getZ(mid+2))/3;
+        y=support(x,z)+.04;
+      }
       mark.visible=false;root.add(mark);
       const pool=new graphicsSystem.THREE.Mesh(geo,magmaMat);
       pool.position.y=.012;pool.visible=false;root.add(pool);
@@ -679,9 +689,9 @@ export function installRewardEffectsSystem({
           size = 5.2 + Math.min(width, depth) * 0.52 + s * 1.1;
         sprite.scale.set(size, size, 1);
         sprite.position.set(
-          x + (s ? width * 0.16 : -width * 0.08),
-          y + 0.22,
-          z + (s ? -depth * 0.12 : depth * 0.07),
+          x,
+          y + 0.35,
+          z,
         );
         sprite.visible = false;
         root.add(sprite);
@@ -797,7 +807,7 @@ export function installRewardEffectsSystem({
     for (let i=0;i<count;i++) {
       const central = i < count*.35,
         candidate = candidates[(i * 17) % candidates.length],
-        origin = central ? solar.impactPos : candidate,
+        origin = central ? solar.impactPos : (candidate||solar.impactPos),
         a=random(i*7+1)*Math.PI*2,
         speed=central ? 22+random(i*7+2)*52 : 3+random(i*7+2)*14;
       droplets.push({
@@ -891,7 +901,8 @@ export function installRewardEffectsSystem({
             const d=field.droplets[j], t=seconds-d.delay;
             // Stylized arcs of molten sun plasma, not a simulation of real physics.
             const y=d.y+d.vy*t-17*t*t;
-            const active=t>=0 && t<d.life && y>=d.y-.6;
+            const blocked=(x,y,z)=>y<mapsSystem.terrainHeight(x,z)+.12||!!mapsSystem.worldBlockedAt?.(x,z,y-.06,.16,.12);
+            const active=solarParticleVisible(d,t,blocked);
             position.setXYZ(j,d.x+d.vx*t,y,d.z+d.vz*t);
             size.setX(j,active ? d.size*(1-.35*t/d.life) : 0);
             heat.setX(j,active ? Math.max(.1,1-t/d.life) : 0);

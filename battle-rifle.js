@@ -1,4 +1,4 @@
-import { createMuzzle } from './muzzle.js?v=4.14.91';
+import { createMuzzle } from './muzzle.js?v=4.14.92';
 // One model for the armory, the local weapon and other players. Forward is -Z.
 export function createBattleRifle(T) {
   const group = new T.Group();

@@ -7,7 +7,7 @@ export function solarVisualApproach(limit,p,ground=0){
 }
 // Build a surface decal from small triangles rather than a plane at its center.
 // Height discontinuities (roof edges, walls and ledges) are clipped, not bridged.
-export function solarSurfacePatch(T,support,x,z,width,depth,yaw=0){
+export function solarSurfacePatch(T,support,x,z,width,depth,yaw=0,clear=()=>true){
  const nx=Math.max(4,Math.ceil(width/.85)),nz=Math.max(4,Math.ceil(depth/.85)),pos=[],uv=[];
  const c=Math.cos(yaw),s=Math.sin(yaw),grid=[];
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
@@ -18,8 +18,12 @@ export function solarSurfacePatch(T,support,x,z,width,depth,yaw=0){
   if(![a,b,c].every(v=>Number.isFinite(v.y)))return;
   const low=Math.min(a.y,b.y,c.y),high=Math.max(a.y,b.y,c.y);
   if(high-low>Math.max(.34,Math.max(width/nx,depth/nz)*.75))return;
-  const cx=(a.x+b.x+c.x)/3,cz=(a.z+b.z+c.z)/3,h=support(cx,cz);
-  if(!Number.isFinite(h)||Math.abs(h-(a.y+b.y+c.y)/3)>.16)return;
+  // Check vertices, edge midpoints and center against the topmost physical
+  // support and its clearance. Reject triangles crossing thin walls or steps.
+  for(const [u,v,w] of [[1,0,0],[0,1,0],[0,0,1],[.5,.5,0],[.5,0,.5],[0,.5,.5],[1/3,1/3,1/3]]){
+   const px=a.x*u+b.x*v+c.x*w,pz=a.z*u+b.z*v+c.z*w,py=a.y*u+b.y*v+c.y*w,h=support(px,pz);
+   if(!Number.isFinite(h)||Math.abs(h-py)>.12||!clear(px,pz,py))return;
+  }
   for(const v of [a,b,c]){pos.push(v.x,v.y+.045,v.z);uv.push(v.u,v.v);}
  }
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
@@ -30,4 +34,21 @@ export function solarSurfacePatch(T,support,x,z,width,depth,yaw=0){
  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  return geometry;
+}
+
+// Advance visual embers/molten particles in short increments. Once a particle
+// touches the world it is retired permanently, never reappearing through a wall.
+export function solarParticleVisible(d,t,blocked){
+ if(t<0||t>=d.life||d.stopped)return false;
+ const prior=d.checkedAt??0;
+ if(t<prior)return false;
+ const span=t-prior;
+ const speed=Math.hypot(d.vx,d.vz,Math.max(Math.abs(d.vy-34*prior),Math.abs(d.vy-34*t)));
+ const steps=Math.max(1,Math.ceil(span*speed/.35));
+ for(let i=0;i<=steps;i++){
+  const q=prior+span*i/steps,x=d.x+d.vx*q,z=d.z+d.vz*q,y=d.y+d.vy*q-17*q*q;
+  if(blocked(x,y,z)){d.stopped=true;return false;}
+ }
+ d.checkedAt=t;
+ return true;
 }
