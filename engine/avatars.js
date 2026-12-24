@@ -1,23 +1,23 @@
-import { soccerStyle,soccerTarget,soccerLockRadius } from '../soccer-rules.js?v=4.14.65';
-import { createAuthoredServerCollision } from '../authored-server-collision.js?v=4.14.65';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.65';
-import { meleePose } from '../melee-presentation.js?v=4.14.65';
-import { buildMeleeModel } from '../melee-model.js?v=4.14.65';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.65';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.65';
-import { syncFlash } from '../muzzle.js?v=4.14.65';
-import { recoil } from '../carry.js?v=4.14.65';
-import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.65';
-import { advanceDrive } from '../locomotion.js?v=4.14.65';
-import { poseOperator } from '../operator.js?v=4.14.65';
-import { gaitStep } from '../game-feel.js?v=4.14.65';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.65';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.65';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.65';
-import { actorScale } from '../actor-rules.js?v=4.14.65';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.65';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.65';
-import { traversalPose } from '../movement-model.js?v=4.14.65';
+import { soccerStyle,soccerTarget,soccerLockRadius } from '../soccer-rules.js?v=4.14.66';
+import { createAuthoredServerCollision } from '../authored-server-collision.js?v=4.14.66';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.66';
+import { meleePose } from '../melee-presentation.js?v=4.14.66';
+import { buildMeleeModel } from '../melee-model.js?v=4.14.66';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.66';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.66';
+import { syncFlash } from '../muzzle.js?v=4.14.66';
+import { recoil } from '../carry.js?v=4.14.66';
+import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.66';
+import { advanceDrive } from '../locomotion.js?v=4.14.66';
+import { poseOperator } from '../operator.js?v=4.14.66';
+import { gaitStep } from '../game-feel.js?v=4.14.66';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.66';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.66';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.66';
+import { actorScale } from '../actor-rules.js?v=4.14.66';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.66';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.66';
+import { traversalPose } from '../movement-model.js?v=4.14.66';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,

@@ -1,8 +1,8 @@
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.65';
-import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.65';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.65';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.65';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.65';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.66';
+import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.66';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.66';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.66';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.66';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -1742,9 +1742,10 @@ export function installRewardEffectsSystem({
         const desired=f.attack?f.heading:(f.travelHeading??f.heading);
         const delta=Math.atan2(Math.sin(desired-f.root.rotation.y),Math.cos(desired-f.root.rotation.y));
         f.root.rotation.y+=delta*Math.min(1,dt*12);
-        poseDevourer(f,srv,f.swallow,f.attack);
-        expired=srv>=f.end;
-        if(expired&&rewardsSystem.killstreakTargeting?.devourerId===f.id)rewardsSystem.finishDevourerControl?.();
+        const active=srv<f.end;
+        poseDevourer(f,srv,f.swallow,f.attack,(x,z)=>mapsSystem.terrainHeight(x,z),active);
+        expired=!active&&f.trail.length===0;
+        if(!active&&rewardsSystem.killstreakTargeting?.devourerId===f.id)rewardsSystem.finishDevourerControl?.();
       } else if (f.type === 'resupply') {
         const age = Math.max(0, srv - f.start), fade = Math.min(1, Math.max(0, (f.end - srv) / 750));
         f.rings.children.forEach((ring, i) => {

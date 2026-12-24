@@ -1,12 +1,11 @@
-import { DEVOURER_RISE_MS } from '../game-config.js?v=4.14.65';
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.65';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.65';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.65';
-import { movementClock } from '../character-motion.js?v=4.14.65';
-import { advanceDrive } from '../locomotion.js?v=4.14.65';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.65';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.65';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.65';
+import {devourerCameraPose,devourerEmergence} from '../devourer-visual.js?v=4.14.66';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.66';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.66';
+import { movementClock } from '../character-motion.js?v=4.14.66';
+import { advanceDrive } from '../locomotion.js?v=4.14.66';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.66';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.66';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.66';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -58,7 +57,7 @@ export function installLoopSystem({
       const g=graphicsSystem,base=g.camera,cam=wormCamera||=(new g.THREE.PerspectiveCamera(58,base.aspect,.25,360));
       const f=effectsSystem.killstreakFx.find(v=>v.type==='devourer'&&v.id===t.devourerId);
       const x=f?.root.position.x??t.wx,z=f?.root.position.z??t.wz,y=f?.root.position.y??mapsSystem.terrainHeight(x,z);
-      const emerged=t.attack?Math.max(0,Math.min(1,(matchSystem.serverNow()-t.attack.startedAt)/DEVOURER_RISE_MS,(t.attack.endsAt-matchSystem.serverNow())/260)):0;
+      const emerged=devourerEmergence(matchSystem.serverNow(),t.attack);
       const pose=devourerCameraPose(x,y,z,t.viewYaw,t.viewPitch,emerged);
       const from=[x,y+1.4+3*emerged,z],hit=trajectorySystem.trajectoryCollision?.firstHitT(...from,...pose.position,.12);
       if(hit!=null)pose.position=from.map((v,i)=>v+(pose.position[i]-v)*Math.max(.12,hit-.07));
