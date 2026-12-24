@@ -1,5 +1,5 @@
-import { MOVEMENT_FEEL, GROUND_FOLLOW_DROP, CROUCH_HEIGHT } from './game-config.js?v=4.14.73';
-import { advanceKnockback, advanceVerticalMotion, sweepHorizontalMovement } from './movement-model.js?v=4.14.73';
+import { MOVEMENT_FEEL, GROUND_FOLLOW_DROP, CROUCH_HEIGHT } from './game-config.js?v=4.14.74';
+import { advanceKnockback, advanceVerticalMotion, sweepHorizontalMovement } from './movement-model.js?v=4.14.74';
 
 export const STEP = 1 / 60;
 export const MAX_BATCH = 10;
@@ -73,6 +73,7 @@ export function motionSpace(geometry, collision, actorBlocks) {
         maxStepHeight: geometry.MAX_STEP_HEIGHT,
         supportHeight: (x, z, y) => collision.worldFootingHeight(x, z, y, y, crouched),
         stepUpHeight: (x, z, y, step) => geometry.worldStepUpHeight(x, z, y, step, radius),
+        slideAlongContact:typeof collision.slideAlongContact==='function'?(x,z,y,dx,dz)=>collision.slideAlongContact(x,z,y,dx,dz,height,radius):null,
         blockedAt: (x, z, y, fromX, fromZ, fromY) =>
           collision.worldMoveBlockedAt(x, z, y, fromX, fromZ, height, radius, fromY) ||
           actorBlocks(x, z, y, fromX, fromZ, height),

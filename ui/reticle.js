@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.73';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.73';
-import { markerShape } from '../game-feel.js?v=4.14.73';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.73';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.73';
+import { weaponFamily } from '../game-config.js?v=4.14.74';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.74';
+import { markerShape } from '../game-feel.js?v=4.14.74';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.74';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.74';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -241,7 +241,7 @@ export function installReticleSystem({
       });
       r.rig.thermal.userData.thermalOpticSignature = true;
     }
-    r.rig.thermal.color.set(mode === 'red' ? 0xff2828 : mode === 'white' ? 0xf4f7ff : 0xff8e24);
+    r.rig.thermal.color.set(mode === 'blue' ? 0x348bff : mode === 'red' ? 0xff2828 : mode === 'white' ? 0xf4f7ff : 0xff8e24);
     r.rig.mesh.material = r.rig.thermal;
     r.thermalActive = true;
   }
@@ -261,7 +261,7 @@ export function installReticleSystem({
       active = creature || (!!mode && opticsSystem.thermalOpticScopeAmount() > 0.9 && playerSystem.hp > 0);
     for (const r of actorsSystem.remotes.values()) {
       const visibleHeat = active && r.hp > 0 && (creature || !rulesSystem.modeFriendly(r.team));
-      if (visibleHeat) setRemoteThermalSignature(r, mode);
+      if (visibleHeat) setRemoteThermalSignature(r, creature&&rulesSystem.modeFriendly(r.team)?'blue':mode);
       else if (r.thermalActive) restoreRemoteThermalSignature(r);
     }
   }

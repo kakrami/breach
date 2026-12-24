@@ -4,9 +4,9 @@ import {
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.73';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.73';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.73';
+} from '../game-config.js?v=4.14.74';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.74';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.74';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -209,7 +209,7 @@ export function installRewardsSystem({
     const now=performance.now(),controller=devicesSystem.controllerInputActive();
     if(controller){
       const delta=controllerSystem.controllerAimDelta(dt);
-      lookDevourer(-delta.yaw*1.85,-delta.pitch*1.3);
+      lookDevourer(-delta.yaw*3.7,-delta.pitch*2.6);
     }
     const {mx:x,mz:z}=movementSystem.movementInput({remoteControl:true});
     const h=t.viewYaw,co=Math.cos(h),si=Math.sin(h);
