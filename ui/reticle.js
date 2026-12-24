@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.67';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.67';
-import { markerShape } from '../game-feel.js?v=4.14.67';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.67';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.67';
+import { weaponFamily } from '../game-config.js?v=4.14.68';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.68';
+import { markerShape } from '../game-feel.js?v=4.14.68';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.68';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.68';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -420,7 +420,7 @@ export function installReticleSystem({
     c.restore();
     if (movementOnly === 'devourer') {
       const t=rewardsSystem.killstreakTargeting;
-      const locked=!t?.devourerId||!!t.attack||matchSystem.serverNow()<t.nextSwallow;
+      const locked=!t?.devourerId;
       drawRoundControl(c,L.leftFire,now<devicesSystem.touchVisual.leftFireUntil,'fire',locked);
       drawRoundControl(c,L.fire,now<devicesSystem.touchVisual.fireUntil,'fire',locked);
       return;

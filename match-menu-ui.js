@@ -1,8 +1,8 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.67';
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.67';
-import { matchResultStat } from './match-results.js?v=4.14.67';
+import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.68';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.68';
+import { matchResultStat } from './match-results.js?v=4.14.68';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -695,6 +695,18 @@ export function drawMatchTarget(c, options = {}) {
   if(options.devourer){
     const view=l.view,d=options.devourer, p=l.panel;
     c.save();
+    // Bearing is relative to the free-look camera (positive world yaw is screen left).
+    // Soft elliptical edge glows leave the center of the action unobscured.
+    const bins=d.sense||[],cx=view.x+view.w/2,cy=view.y+view.h/2;
+    for(let i=0;i<bins.length;i++){
+      const strength=clamp(bins[i],0,1);if(strength<.025)continue;
+      const theta=i/bins.length*Math.PI*2-(d.viewYaw||0),sx=-Math.sin(theta),sy=-Math.cos(theta);
+      const reach=1/Math.max(Math.abs(sx),Math.abs(sy),.001);
+      const x=cx+sx*reach*view.w*.495,y=cy+sy*reach*view.h*.495;
+      const r=Math.min(view.w,view.h)*(.17+.13*strength),grad=c.createRadialGradient(x,y,0,x,y,r);
+      grad.addColorStop(0,'rgba(255,37,42,'+(.58*strength)+')');grad.addColorStop(1,'rgba(255,20,24,0)');
+      c.fillStyle=grad;c.fillRect(x-r,y-r,r*2,r*2);
+    }
     label(c,'THE DEVOURER',p.x+4,p.y+17,{size:18,weight:800,fill:'#f1d098',width:p.w-8});
     label(c,d.pending?'BURROWING…':d.remaining+'s  ·  '+d.swallowed+' DEVOURED',p.x+4,p.y+38,{size:14,fill:C.text,width:p.w-8});
     if(!d.pending){
@@ -702,7 +714,8 @@ export function drawMatchTarget(c, options = {}) {
       rr(c,{x:p.x+4,y:p.y+47,w:Math.min(160,p.w-8)*clamp(d.remaining/(DEVOURER_DURATION_MS/1000),0,1),h:4},'#f1d098',null,2);
     }
     button(c,l.cancel,options.controller?'B  EXIT':'EXIT');
-    label(c,d.pending?'BURROWING…':d.attack?('ABOVE GROUND · '+d.phaseRemaining+'s'):d.ready?(options.controller?'RT · DEVOUR':options.touch?'TAP FIRE TO EMERGE':'CLICK · DEVOUR'):('RECOVERING · '+d.phaseRemaining+'s'),view.x+view.w/2,view.y+view.h-12,{size:12,align:'center',fill:C.text,width:view.w*.45});
+    const action=options.controller?'RT':options.touch?'FIRE':'CLICK';
+    label(c,d.pending?'BURROWING…':d.attack?'SURFACED  ·  '+action+' TO BURROW':'UNDERGROUND  ·  '+action+' TO SURFACE',view.x+view.w/2,view.y+view.h-12,{size:12,align:'center',fill:C.text,width:view.w*.65});
     c.restore();return l;
   }
   c.save();

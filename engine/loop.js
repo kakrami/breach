@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.67';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.67';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.67';
-import { movementClock } from '../character-motion.js?v=4.14.67';
-import { advanceDrive } from '../locomotion.js?v=4.14.67';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.67';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.67';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.67';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.68';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.68';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.68';
+import { movementClock } from '../character-motion.js?v=4.14.68';
+import { advanceDrive } from '../locomotion.js?v=4.14.68';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.68';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.68';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.68';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -58,6 +58,7 @@ export function installLoopSystem({
       const f=effectsSystem.killstreakFx.find(v=>v.type==='devourer'&&v.id===t.devourerId);
       const x=f?.root.position.x??t.wx,z=f?.root.position.z??t.wz,y=f?.root.position.y??mapsSystem.terrainHeight(x,z);
       const pose=devourerCameraPose(x,y,z,t.viewYaw,Math.max(.48,t.viewPitch));
+      t.senseYaw=Math.atan2(pose.position[0]-pose.look[0],pose.position[2]-pose.look[2]);
       // Overhead chase camera: clear the obstacle vertically instead of snapping inward.
       const from=[x,y+12,z],hit=trajectorySystem.trajectoryCollision?.firstHitT(...from,...pose.position,.12);
       const now=performance.now();

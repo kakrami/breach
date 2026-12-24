@@ -1,8 +1,8 @@
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.67';
-import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.67';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.67';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.67';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.67';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.68';
+import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.68';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.68';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.68';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.68';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -1358,6 +1358,7 @@ export function installRewardEffectsSystem({
     const kind = normalizeKillstreak(m.kind);
     if (!kind) return;
     if(kind==='devourer'){
+      if(m.phase==='sense'){rewardsSystem.receiveDevourer?.(m);return;}
       let f=effectsSystem.killstreakFx.find(v=>v.type==='devourer'&&v.id===m.id);
       if(m.phase==='end'){
         if(rewardsSystem.killstreakTargeting?.devourerId===m.id)rewardsSystem.finishDevourerControl?.();
@@ -1739,7 +1740,7 @@ export function installRewardEffectsSystem({
       let expired = false;
       if(f.type==='devourer'){
         f.root.position.lerp(f.target,Math.min(1,dt*12));
-        const desired=f.attack?f.heading:(f.travelHeading??f.heading);
+        const desired=f.heading;
         const delta=Math.atan2(Math.sin(desired-f.root.rotation.y),Math.cos(desired-f.root.rotation.y));
         f.root.rotation.y+=delta*Math.min(1,dt*12);
         const active=srv<f.end;

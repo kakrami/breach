@@ -1,4 +1,4 @@
-import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.67";
+import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.68";
 const clamp=n=>Math.max(0,Math.min(1,n));
 const SLICES=88,SIDES=32,TAU=Math.PI*2;
 const wave=(t,a)=>Math.sin(t*43.7+a*17.9)*Math.cos(t*71.7-a*10.3);
@@ -53,30 +53,56 @@ export function createDevourerModel(G){
 function shapeWorm(f,at,up,swallowProgress=0,preview=false){
  const positions=f.skin.geometry.attributes.position,arr=positions.array;
  const bite=Math.sin(swallowProgress*Math.PI);
- // Head travels horizontally and slightly downward, in front of the curved torso.
- // A long exposed back arches and tapers naturally into the ground.
+ // A horizontal mouth is the highest exposed point. The full-radius
+ // torso descends smoothly into the earth, following the traversed path.
+ const path=f.bodyPath||[],root=f.root.position,h=f.root.rotation.y,co=Math.cos(h),si=Math.sin(h);
+ const length=12.5,scale=DEVOURER_SCALE;
+ const pathSamples=[];
+ if(!preview&&path.length){
+  let prev={x:root.x,z:root.z,up},distance=0;
+  for(let i=path.length-1;i>=0;i--){
+   const next=path[i],len=Math.hypot(next.x-prev.x,next.z-prev.z);
+   if(len>.02){pathSamples.push({a:prev,b:next,start:distance,end:distance+len});distance+=len;prev=next;}
+   if(distance>length*scale+4)break;
+  }
+ }
  const center=t=>{
-  const bend=preview?0:(Math.sin(t*7-at*.004)-Math.sin(-at*.004))*t*.82;
-  const h=1.62+.95*Math.sin(Math.PI*t)*1.2-4.2*t*t*t;
-  return [bend,h-5.8*(1-up),-1.45-bite*.42*(1-t)+t*12.5];
+  const d=t*length*scale;
+  let x=0,z=t*length,localUp=up;
+  if(pathSamples.length&&t>0){
+   const seg=pathSamples.find(p=>p.end>=d)||pathSamples.at(-1);
+   const q=(d-seg.start)/(seg.end-seg.start),dx=seg.a.x+(seg.b.x-seg.a.x)*q-root.x,dz=seg.a.z+(seg.b.z-seg.a.z)*q-root.z;
+   const blend=clamp(t*7);
+   // The neck blends into the historical spine, preventing an abrupt sideways kink.
+   x=blend*(co*dx-si*dz)/scale;z=z*(1-blend)+blend*(si*dx+co*dz)/scale;
+   const pastUp=seg.a.up+(seg.b.up-seg.a.up)*clamp(q);
+   // On resurfacing the tail still follows its underground route.
+   localUp=up*(1-blend)+Math.min(up,pastUp)*blend;
+  }
+  const dx=(co*x+si*z)*scale,dz=(-si*x+co*z)*scale;
+  const ground=preview?0:(f.terrain?.(root.x+dx,root.z+dz)??root.y)-root.y;
+  const shallow=t*t*(3-2*t);
+  return [x,1.64-4.9*shallow-5.8*(1-localUp)+ground/scale,z-bite*.10*(1-t)];
  };
  for(let i=0;i<=SLICES;i++){
   const t=i/SLICES,c=center(t),next=center(Math.min(1,t+.004)),prev=center(Math.max(0,t-.004));
-  const dy=next[1]-prev[1],dz=next[2]-prev[2],n=Math.hypot(dy,dz)||1,by=dz/n,bz=-dy/n;
-  const radius=1.74*(1-.93*Math.pow(t,1.35));
+  const dx=next[0]-prev[0],dz=next[2]-prev[2],n=Math.hypot(dx,dz)||1;
+  // Vertical cross-sections keep the back below the mouth and avoid torsion.
+  const ax=dz/n,az=-dx/n;
+  const radius=1.74*(1-.93*Math.pow(Math.max(0,(t-.57)/.43),1.2));
   for(let j=0;j<=SIDES;j++){
    const a=j/SIDES*TAU,k=(i*(SIDES+1)+j)*3;
    const ridge=.5+.5*Math.cos(t*TAU*19+Math.sin(a*3)*.24);
    const ripple=.96+.07*ridge+.034*Math.sin(a*7+t*31)+.022*wave(t,a);
    const head=1+.09*Math.cos(3*a+.35)*Math.pow(1-t,10);
    const r=radius*ripple*head;
-   arr[k]=c[0]+Math.cos(a)*r;arr[k+1]=c[1]+Math.sin(a)*r*by;arr[k+2]=c[2]+Math.sin(a)*r*bz;
+   arr[k]=c[0]+Math.cos(a)*r*ax;arr[k+1]=c[1]+Math.sin(a)*r;arr[k+2]=c[2]+Math.cos(a)*r*az;
   }
  }
  positions.needsUpdate=true;f.skin.geometry.computeVertexNormals();
  const c=center(0);f.mouth.position.set(c[0],c[1],c[2]);
  // Local +Z is the mouth opening. Turn it toward world-local -Z (forward).
- f.mouth.rotation.set(-.12-bite*.14,Math.PI,0);
+ f.mouth.rotation.set(0,Math.PI,0);
  f.mouth.scale.set(1,1-.20*bite,1);
 }
 export function poseDevourerPreview(f){shapeWorm(f,0,1,0,true);}
@@ -93,12 +119,11 @@ export function createDevourerVisual(G){
  for(const side of [-1,1]){add(new G.CapsuleGeometry(.09,.52,3,6),side*.15,.42,0);const arm=add(new G.CapsuleGeometry(.075,.42,3,6),side*.34,1.05,0);arm.rotation.z=side*.22;}
  root.add(victim);victim.visible=false;
  const mound=new G.Mesh(new G.SphereGeometry(1,24,12),new G.MeshStandardMaterial({color:0x947858,roughness:1}));mound.scale.set(3.5,1.05,5.3);mound.position.y=-.55;root.add(mound);
- return {...model,dust,rubble,wake,trail:[],trailLast:null,trailSerial:0,dummy:new G.Object3D(),victim,mound};
+ return {...model,dust,rubble,wake,bodyPath:[],trail:[],trailLast:null,trailSerial:0,dummy:new G.Object3D(),victim,mound};
 }
 export function devourerEmergence(at,attack){
- if(!attack||attack.buried||at<attack.startedAt||at>=attack.endsAt)return 0;
- const riseEnd=attack.resurfaceAt||attack.impactAt;
- return Math.min(clamp(1-(riseEnd-at)/DEVOURER_RISE_MS),clamp((attack.endsAt-at)/260));
+ if(!attack||at<attack.startedAt||at>=attack.endsAt)return 0;
+ return clamp(1-(attack.impactAt-at)/DEVOURER_RISE_MS);
 }
 export function devourerCameraPose(x,y,z,heading,pitch=.46,emerged=1){
  const dx=-Math.sin(heading),dz=-Math.cos(heading),distance=34,back=Math.cos(pitch)*distance;
@@ -140,6 +165,20 @@ function updateTrail(f,at,up,terrain,active){
  f.dust.count=idx;f.dust.instanceMatrix.needsUpdate=true;
 }
 export function poseDevourer(f,at,swallow=null,attack=null,terrain=null,active=true){
+ f.terrain=terrain;
+ if(active&&f.bodyPath){
+  const root=f.root.position,last=f.bodyPath.at(-1);
+  if(!last||Math.hypot(root.x-last.x,root.z-last.z)>.85){
+   f.bodyPath.push({x:root.x,z:root.z,up:f.visualUp??devourerEmergence(at,attack)});
+   // Keep sufficient history for a full tail, regardless of the movement speed.
+   let distance=0,i=f.bodyPath.length-1;
+   for(;i>0;i--){
+    const a=f.bodyPath[i],b=f.bodyPath[i-1];distance+=Math.hypot(a.x-b.x,a.z-b.z);
+    if(distance>45)break;
+   }
+   if(i>0)f.bodyPath.splice(0,i);
+  }
+ }
  const target=active?devourerEmergence(at,attack):0;
  const elapsed=f.poseAt==null?0:Math.max(0,at-f.poseAt);f.poseAt=at;
  const last=f.visualUp??target;
