@@ -1,8 +1,8 @@
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.61';
-import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.61';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.61';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.61';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.61';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.62';
+import {solarVisualScale,solarVisualApproach} from '../solar-cinematic.js?v=4.14.62';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.62';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.62';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.62';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,

@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.61';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.62';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.61';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.61';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.61';
+} from '../match-menu-ui.js?v=4.14.62';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.62';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.62';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.61';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.61';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.61';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.61';
+} from '../game-config.js?v=4.14.62';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.62';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.62';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.62';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -451,7 +451,7 @@ export function installOverlaysSystem({
     if(wormState.devourerId||wormState.pendingWorm){
       const layout=drawMatchTarget(c,{...matchCanvasOptions(),devourer:{
         pending:wormState.pendingWorm,remaining:Math.max(0,Math.ceil((wormState.endsAt-matchSystem.serverNow())/1000))||0,
-        swallowed:wormState.swallowed||0,joyX:devicesSystem.joy.x,joyY:devicesSystem.joy.y,lookX:wormState.lookX,lookY:wormState.lookY,attack:wormState.attack,ready:!wormState.pendingWorm&&!wormState.attack&&matchSystem.serverNow()>=wormState.nextSwallow}});
+        swallowed:wormState.swallowed||0,joyX:devicesSystem.joy.x,joyY:devicesSystem.joy.y,lookX:wormState.lookX,lookY:wormState.lookY,attack:wormState.attack,phaseRemaining:Math.max(0,Math.ceil(((wormState.attack?.endsAt||wormState.nextSwallow)-matchSystem.serverNow())/1000)),ready:!wormState.pendingWorm&&!wormState.attack&&matchSystem.serverNow()>=wormState.nextSwallow}});
       rewardsSystem.devourerStickRect=layout.stick;rewardsSystem.devourerLookRect=layout.look;rewardsSystem.devourerFireRects=layout.fire;
       rewardsSystem.killstreakTargetRect=rewardsSystem.killstreakTargetConfirmRect=null;
       rewardsSystem.killstreakTargetCancelRect=layout.cancel;

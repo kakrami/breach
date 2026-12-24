@@ -1,7 +1,7 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.61';
-import { matchResultStat } from './match-results.js?v=4.14.61';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.62';
+import { matchResultStat } from './match-results.js?v=4.14.62';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -719,7 +719,7 @@ export function drawMatchTarget(c, options = {}) {
         label(c,'BITE',cx,cy+10,{size:10,align:'center',fill:'#fff'});
       }
     }
-    label(c,d.pending?'BURROWING…':d.attack?'EMERGING':d.ready?(options.controller?'RT · DEVOUR':options.touch?'TAP BITE TO EMERGE':'CLICK · DEVOUR'):'DIVING / RECOVERING',view.x+view.w/2,view.y+view.h-12,{size:12,align:'center',fill:C.text,width:view.w*.45});
+    label(c,d.pending?'BURROWING…':d.attack?('ABOVE GROUND · '+d.phaseRemaining+'s'):d.ready?(options.controller?'RT · DEVOUR':options.touch?'TAP BITE TO EMERGE':'CLICK · DEVOUR'):('RECOVERING · '+d.phaseRemaining+'s'),view.x+view.w/2,view.y+view.h-12,{size:12,align:'center',fill:C.text,width:view.w*.45});
     c.restore();return l;
   }
   c.save();
