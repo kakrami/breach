@@ -127,7 +127,7 @@ export function createMovementWatch() {
   function observeHeartbeat(ms) {
     if (held || !Number.isFinite(ms) || ms < 0) return;
     heartbeats.push(ms);
-    if (heartbeats.length > 4) heartbeats.shift();
+    if (heartbeats.length > 8) heartbeats.shift();
   }
   const pending = new Map();
   function reset(supported = enabled) {
@@ -157,7 +157,7 @@ export function createMovementWatch() {
     // Use recent movement round trips. Loading screens and old lobby pings
     // must not stretch the prediction window in the next match.
     delays.push(at - sent);
-    if (delays.length > 5) delays.shift();
+    if (delays.length > 8) delays.shift();
     travel = 1;
     held = false;
     return true;
@@ -182,7 +182,11 @@ export function createMovementWatch() {
     // immediately returns movement to full speed without a catch-up burst.
     const coast = Math.max(160, baseline + 85);
     travel = Math.max(0, Math.min(1, (coast + 140 - age) / 140));
-    const grace = Math.min(3000, Math.max(600, baseline + 300, frameMs + 300));
+    // A short RTT spike or a single stalled browser frame should not
+    // replace the gameplay screen. Retain the travel brake while waiting.
+    const recent=delays.length>=3?delays:heartbeats;
+    const typical=recent.length?[...recent].sort((a,b)=>a-b)[Math.floor((recent.length-1)*.75)]:baseline;
+    const grace=Math.min(4000,Math.max(1200,typical+650,frameMs+450));
     if (age < grace || pending.size < 3) return 0;
     held = true;
     barrier = serial;

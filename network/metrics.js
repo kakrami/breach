@@ -5,6 +5,13 @@ export function installMetricsSystem({
   metricsSystem,
   diagnosticsSystem,
 }) {
+  let renderedFrames=0,frameWindowAt=null;
+  function recordRenderedFrame(now=performance.now()){
+    if(frameWindowAt===null||now-frameWindowAt>2500){frameWindowAt=now;renderedFrames=0;metricsSystem.netDiag.fps=null;return;}
+    renderedFrames++;
+    const elapsed=now-frameWindowAt;
+    if(elapsed>=750){metricsSystem.netDiag.fps=Math.round(renderedFrames*1000/elapsed);renderedFrames=0;frameWindowAt=now;}
+  }
   function netDiagCount(map, key) {
     const name = String(key || 'unknown');
     map[name] = (map[name] || 0) + 1;
@@ -42,6 +49,7 @@ export function installMetricsSystem({
   function recordNetPong(echoed, received, serverNet) {
     const rtt = Math.max(0, received - echoed);
     metricsSystem.netDiag.rttMs = rtt;
+    metricsSystem.netDiag.lastPongAt=performance.now();
     if (metricsSystem.netDiag.pingSamples === 0) {
       metricsSystem.netDiag.rttMeanMs = rtt;
       metricsSystem.netDiag.rttJitterMs = 0;
@@ -86,12 +94,16 @@ export function installMetricsSystem({
   }
   function resetNetworkDiagnostics() {
     const keep = performance.now();
+    renderedFrames=0;frameWindowAt=null;
     Object.assign(metricsSystem.netDiag, {
       startedAt: keep,
       rttMs: 0,
       rttMeanMs: 0,
       rttJitterMs: 0,
       pingSamples: 0,
+      lastPongAt: null,
+      fps: null,
+      lastConnectionReason: '',
       lastStateSendAt: 0,
       lastStateGapMs: 0,
       maxStateGapMs: 0,
@@ -134,6 +146,9 @@ export function installMetricsSystem({
       rttMeanMs: 0,
       rttJitterMs: 0,
       pingSamples: 0,
+      lastPongAt: null,
+      fps: null,
+      lastConnectionReason: '',
       lastStateSendAt: 0,
       lastStateGapMs: 0,
       maxStateGapMs: 0,
@@ -164,6 +179,7 @@ export function installMetricsSystem({
   Object.assign(metricsSystem, {
     netDiagEvent,
     recordNetFrame,
+    recordRenderedFrame,
     recordNetStateSend,
     recordNetPong,
     recordNetCorrection,

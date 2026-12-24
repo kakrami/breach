@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.74';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.75';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.74';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.74';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.74';
+} from '../match-menu-ui.js?v=4.14.75';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.75';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.75';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.74';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.74';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.74';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.74';
+} from '../game-config.js?v=4.14.75';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.75';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.75';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.75';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -616,7 +616,7 @@ export function installOverlaysSystem({
       hudSystem.hudTexture.needsUpdate = true;
       return;
     }
-    if(rewardsSystem.killstreakTargeting?.devourerId||rewardsSystem.killstreakTargeting?.pendingWorm){drawKillstreakTargeting(c,w,h);hudSystem.hudTexture.needsUpdate=true;return;}
+    if(rewardsSystem.killstreakTargeting?.devourerId||rewardsSystem.killstreakTargeting?.pendingWorm){drawKillstreakTargeting(c,w,h);hudSystem.drawConnectionReadout(c,L,now,{worm:true});hudSystem.hudTexture.needsUpdate=true;return;}
     if (hudSystem.combatOverviewVisible(scopeAmount)) {
       minimapSystem.drawKillFeed(
         c,
@@ -715,6 +715,7 @@ export function installOverlaysSystem({
     }
     if (hitActive) reticleSystem.drawHitConfirm(c, w / 2, h / 2, now);
     if (rewardsSystem.killstreakTargeting) drawKillstreakTargeting(c, w, h);
+    hudSystem.drawConnectionReadout(c,L,now);
     hudSystem.drawNetworkDiagnostics(c, w, h);
     if (benchmarkSystem.benchmark.active && !chatSystem.chatOpen && !rewardsSystem.killstreakTargeting)
       drawBenchmarkHud(

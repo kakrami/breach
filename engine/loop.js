@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.74';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.74';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.74';
-import { movementClock } from '../character-motion.js?v=4.14.74';
-import { advanceDrive } from '../locomotion.js?v=4.14.74';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.74';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.74';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.74';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.75';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.75';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.75';
+import { movementClock } from '../character-motion.js?v=4.14.75';
+import { advanceDrive } from '../locomotion.js?v=4.14.75';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.75';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.75';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.75';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -168,7 +168,8 @@ export function installLoopSystem({
           type: 'prediction_hold',
           ...info,
         });
-        lifecycleSystem.shell.beginConnection('Checking connection…');
+        metricsSystem.netDiag.lastConnectionReason='movement receipt delayed';
+        lifecycleSystem.shell.beginConnection('Connection delayed…');
         connectionSystem.maintainNetwork();
         return;
       }
@@ -262,6 +263,7 @@ export function installLoopSystem({
     try {
       graphicsSystem.renderer.autoClear = true;
       renderMatchWorld();
+      metricsSystem.recordRenderedFrame();
       if (showMatchCanvas) compositeHud();
     } finally {
       endTimer?.();

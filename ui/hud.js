@@ -1,6 +1,6 @@
-import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.74';
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.74';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.74';
+import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.75';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.75';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.75';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -203,7 +203,7 @@ export function installHudSystem({
     const topKillSpace = teamX - contentLeft - 8,
       killBelow = topKillSpace < 118;
     const killX = contentLeft,
-      killY = (killBelow ? teamY + teamH + 7 : mapY) + (matchSystem.matchCustom ? 18 : 0),
+      killY = (killBelow ? teamY + teamH + 7 : mapY) + (matchSystem.matchCustom ? 18 : 0) + 15,
       killW = Math.max(96, Math.min(baseKillW, killBelow ? mapX - contentLeft - 8 : topKillSpace));
     const controlsY = mapY + mapSize + 4,
       menuX = Math.min(mapX, contentRight - chatW - menuW),
@@ -437,6 +437,21 @@ export function installHudSystem({
     if (preview || !identitySystem.isTouch) return layout;
     return fitButtons(layout, settingsSystem.playerSettings?.hudButtons || {}) || layout;
   }
+  function drawConnectionReadout(c,L=hudSystem.hudLayout,now=performance.now(),{worm=false}={}){
+    if(diagnosticsSystem.diagnosticsRecordingEnabled())return;
+    const d=metricsSystem.netDiag||{},safe=L?.safe||{};
+    const closed=connectionSystem.socket?.readyState!==1,held=!!connectionSystem.movementWatch?.held;
+    const fresh=d.pingSamples>0&&d.lastPongAt!=null&&now-d.lastPongAt<6500;
+    const ping=closed?'OFF':held?'WAIT':fresh?Math.round(d.rttMs)+' ms':'-- ms';
+    const fps=Number.isFinite(d.fps)?d.fps+' FPS':'-- FPS';
+    c.save();c.font='600 10px system-ui';c.textAlign='left';c.textBaseline='top';
+    const x=(safe.left||0)+(L?.compact?8:12),y=worm?(safe.top||0)+72:(L?.kill?.y??((safe.top||0)+27))-15-(matchSystem.matchCustom?18:0);
+    // The two values are deliberately tiny, legible and independently colored.
+    c.fillStyle='rgba(0,0,0,.62)';c.fillRect(x-3,y-2,c.measureText(ping+'   '+fps).width+7,14);
+    c.fillStyle=closed||held?'#ff9979':fresh&&d.rttMs>150?'#ffd27b':'#c4d2db';c.fillText(ping,x,y);
+    c.fillStyle=Number.isFinite(d.fps)&&d.fps<30?'#ffd27b':'#c4d2db';c.fillText(fps,x+c.measureText(ping+'   ').width,y);
+    c.restore();
+  }
   function drawNetworkDiagnostics(c, w, h) {
     if (!diagnosticsSystem.diagnosticsRecordingEnabled()) return;
     const lines = [
@@ -505,6 +520,7 @@ export function installHudSystem({
     safeInsets,
     computeHudLayout,
     drawNetworkDiagnostics,
+    drawConnectionReadout,
     combatOverviewVisible,
     matchCanvasCurrentKey,
   });
