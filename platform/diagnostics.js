@@ -1,4 +1,4 @@
-import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.14.77';
+import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.14.78';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -6,8 +6,8 @@ import {
   factionColor,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.77';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.77';
+} from '../team-model.js?v=4.14.78';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.78';
 export function installDiagnosticsSystem({
   replaysSystem,
   widgetsSystem,
@@ -79,8 +79,8 @@ export function installDiagnosticsSystem({
     const now = performance.now(),
       remotePlayers = [];
     for (const r of actorsSystem.remotes.values()) {
-      const baseMaterial = r.rig.material,
-        renderMaterial = r.rig.mesh.material,
+      const baseMaterial = r.rig?.material,
+        renderMaterial = r.rig?.mesh?.material,
         role = rulesSystem.gameplayRelation(r.team, r.bot),
         expectedFactionBodyColor = rulesSystem.remoteFactionColor(r.team, r.zombie),
         expectedRelationshipColor = relationshipColor(role),
@@ -171,11 +171,11 @@ export function installDiagnosticsSystem({
       factions: {
         alpha: {
           team: 'blue',
-          color: teamTone('blue'),
+          color: factionColor('blue'),
         },
         bravo: {
           team: 'red',
-          color: teamTone('red'),
+          color: factionColor('red'),
         },
       },
       visualMismatchCount: remotePlayers.filter((r) => r.visualMismatch).length,
@@ -503,6 +503,9 @@ export function installDiagnosticsSystem({
     delete settings.masterVolume;
     delete settings.sfxVolume;
     delete settings.musicVolume;
+    let runtime = null, runtimeError = null;
+    try { runtime = diagnosticsVisualSnapshot(); }
+    catch (error) { runtimeError = String(error?.message || error); }
     return {
       format: 'breach-diagnostics-v4',
       recoilModel: 'authoritative-aim-debt-v1',
@@ -528,7 +531,8 @@ export function installDiagnosticsSystem({
         map: mapsSystem.currentMapId || '',
         matchMode: matchSystem.matchState?.mode || '',
       },
-      runtime: diagnosticsVisualSnapshot(),
+      runtime,
+      ...(runtimeError ? { runtimeError } : {}),
       playerSettings: settings,
       controllerInput: devicesSystem.controllerRecording?.exportData() ?? null,
       network: metricsSystem.networkDiagnosticsSnapshot(),
@@ -556,10 +560,13 @@ export function installDiagnosticsSystem({
       a.href = url;
       a.download = `breach-diagnostics-${APP_VERSION}-${stamp}.json`;
       a.style.display = 'none';
-      widgetsSystem.browserDocument.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      try {
+        widgetsSystem.browserDocument.body.appendChild(a);
+        a.click();
+      } finally {
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
       feedbackSystem.showToast('DIAGNOSTICS DOWNLOADED', {
         duration: 900,
         key: 'diagnostics-download',
