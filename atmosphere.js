@@ -1,4 +1,4 @@
-import { naturalParts } from './collision-primitives.js?v=4.14.93';
+import { naturalParts } from './collision-primitives.js?v=4.14.94';
 // Shared, seamless cloud field. Generate once at startup, never in the frame loop.
 let clouds;
 function noiseTexture(T) {

@@ -1,5 +1,6 @@
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.93';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.93';
+import { createRadio } from './radio.js?v=4.14.94';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.94';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.94';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -23,6 +24,7 @@ const steps = {
   metal: { hz: 18500, rate: 1.16 },
 };
 export function installSoundSystem({
+  connectionSystem,
   widgetsSystem,
   mapsSystem,
   trajectorySystem,
@@ -133,23 +135,12 @@ export function installSoundSystem({
     for (const id of ALL_WEAPON_AUDIO_IDS) if (!ids.includes(id)) void soundSystem.gameAudio.load(id);
     return results.every(Boolean);
   }
-  let radioHandle, radioRank=0, lastKill=-Infinity, chain=0;
   const loops=new Map();
-  function radio(line,rank=4){
-    if(!line || replaysSystem?.replayPlayback || widgetsSystem.tree.hidden || settingsSystem.masterMuted) return;
-    if(radioHandle && !radioHandle.cancelled && (!radioHandle.started||radioHandle.source)){
-      if(rank<=radioRank)return;
-      radioHandle.stop();
-    }
-    radioRank=rank;
-    radioHandle=playSoundCue('radio_'+line,.85,{priority:rank,maxAgeMs:650});
-  }
-  function elimination(head){
-    const now=performance.now();
-    chain=now-lastKill<3300?chain+1:1;
-    lastKill=now;
-    radio(chain===3?'triple_kill':chain===2?'double_kill':head?'headshot':'tango_down',Math.min(6,2+chain));
-  }
+  const comms=createRadio({
+    play:playSoundCue,
+    blocked:()=>!!(replaysSystem?.replayPlayback || connectionSystem?.rejoin || widgetsSystem.tree.hidden ||
+      settingsSystem.masterMuted || settingsSystem.playerSettings?.sfxVolume===0 || settingsSystem.playerSettings?.masterVolume===0),
+  });
   function timedLoop(id,ms,gain,point=null){
     if(!(ms>0)||widgetsSystem.tree.hidden||replaysSystem?.replayPlayback||settingsSystem.masterMuted)return;
     const key=id; // Keep a single moving/attenuated bed per effect kind.
@@ -169,7 +160,7 @@ export function installSoundSystem({
   }
   function resetScene(){
     for(const e of loops.values())e.handle?.stop();
-    loops.clear(); radioHandle?.stop();radioHandle=null;lastKill=-Infinity;
+    loops.clear(); comms.stop();
     air?.stop();air=null;nextAir=0;
     soundSystem.gameAudio?.stopScene?.();
   }
@@ -362,12 +353,7 @@ export function installSoundSystem({
       priority: 6,
     });
   }
-  function soundAnnouncer(priority = 1) {
-    playSoundCue('announcer', 1, {
-      playbackRate: priority >= 5 ? 1.08 : 1,
-      priority: Math.max(3, Math.min(6, priority)),
-    });
-  }
+  function soundAnnouncer(){comms.say('announcer',1);}
   function soundHurt() {
     playSoundCue('hurt', 1, {
       priority: 5,
@@ -596,7 +582,7 @@ export function installSoundSystem({
     });
   }
   Object.assign(soundSystem, {
-    radio, elimination, resetScene, timedLoop,
+    radio:comms.say, elimination:comms.kill, resetScene, timedLoop,
     updateAmbience,
     syncMusicUI,
     setMasterMuted,

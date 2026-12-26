@@ -1,9 +1,9 @@
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.93';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.93';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.93';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.93';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.93';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.93';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.94';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.94';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.94';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.94';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.94';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.94';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -1414,8 +1414,8 @@ export function installRewardEffectsSystem({
         if(['start','move','swallow','emerge'].includes(m.phase)){f.target.set(Number(m.x)||0,Number(m.y)||0,Number(m.z)||0);f.heading=Number(m.heading)||0;}
         if(m.phase==='start'&&!f.activationPresented){
           f.activationPresented=true;
-          if(identitySystem.samePlayerId(m.ownerId,identitySystem.clientId))soundSystem.radio?.('dinner_is_served',6);
-          else if(!rulesSystem.currentModeSpec().teamBased||!rulesSystem.modeFriendly(m.ownerTeam))soundSystem.radio?.('devourer_inbound',6);
+          if(identitySystem.samePlayerId(m.ownerId,identitySystem.clientId))soundSystem.radio?.('dinner_is_served',6,m.id);
+          else if(!rulesSystem.currentModeSpec().teamBased||!rulesSystem.modeFriendly(m.ownerTeam))soundSystem.radio?.('devourer_inbound',7,m.id);
           if(identitySystem.samePlayerId(m.ownerId,identitySystem.clientId)&&!replaysSystem.replayPlayback)
             feedbackSystem.showToast?.('DINNER IS SERVED',{duration:1800,priority:5,key:'devourer-'+m.id});
         }
@@ -1478,7 +1478,7 @@ export function installRewardEffectsSystem({
     if (m.phase === 'start') {
       if (!replayMuted) {
         if(enemy&&!m.quiet)soundSystem.radio?.(({ufo:'enemy_ufo_inbound',asteroids:'incoming_asteroids',
-          earthquake:'earthquake_detected',lightning:'incoming_lightning',solarnuke:'solar_strike_inbound'})[kind],7);
+          earthquake:'earthquake_detected',lightning:'incoming_lightning',solarnuke:'solar_strike_inbound'})[kind],7,m.id);
         if (enemy && kind !== 'resupply')
           scoresSystem.queueAnnouncer(
             `ENEMY ${KILLSTREAK_SPECS[kind]?.short || kind.toUpperCase()} INBOUND`,
@@ -1508,7 +1508,7 @@ export function installRewardEffectsSystem({
           end: Number(m.endsAt) || matchSystem.serverNow() + 32000,
         });
         if(m.reward)revealSupply(zone,m.reward);
-        if(!m.quiet&&mine)soundSystem.radio?.('supply_drop_inbound',5);
+        if(!m.quiet&&mine)soundSystem.radio?.('supply_drop_inbound',5,m.id);
       } else if (kind === 'ufo') {
         if (!replayMuted)
           soundSystem.playSoundCue('ksUfoInbound', 0.72, {
