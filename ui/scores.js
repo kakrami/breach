@@ -1,18 +1,18 @@
-import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.97';
+import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.98';
 import {
   infectionBuildSite,
   infectionClass,
   INFECTION_SHOP as INFECTION_CATALOG,
-} from '../infection-rules.js?v=4.14.97';
-import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS, MELEE_SPECS } from '../game-config.js?v=4.14.97';
+} from '../infection-rules.js?v=4.14.98';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS, MELEE_SPECS } from '../game-config.js?v=4.14.98';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.97';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.97';
+} from '../team-model.js?v=4.14.98';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.98';
 export function installScoresSystem({
   widgetsSystem,
   tuningSystem,
@@ -671,13 +671,27 @@ export function installScoresSystem({
         until: now + next.duration,
       };
       if(next.priority===7 && next.title.endsWith(' READY')){
-        if(!soundSystem.radio?.('streak_ready'))soundSystem.playSoundCue?.('ui_earned',.71);
+        soundSystem.playSoundCue?.('ui_earned',.71);
       }else if(!/^(ENEMY |SUPPLY UFO|SUPPLY DROP)/.test(next.title))soundSystem.soundAnnouncer(next.priority);
     }
     return feedbackSystem.announcerCurrent;
   }
   function drawAnnouncer(c, L, now) {
     const a = activeAnnouncer(now);
+    const medal=soundSystem.medal?.();
+    if(medal&&(!a||a.priority===7)){
+      const t=(now-medal.at)/1000;
+      if(t>=0&&t<2.4){
+        c.save();c.translate(L.announcer.x,L.announcer.y);
+        const k=Math.min(1,hudSystem.viewW/390)*(1+.15*Math.exp(-14*t));
+        c.scale(k,k);c.globalAlpha=Math.min(1,(2.4-t)*3);
+        c.fillStyle='#0b1323e6'; c.beginPath();c.roundRect(-134,-18,268,36,9);c.fill();
+        c.fillStyle=medal.tint;c.beginPath();c.moveTo(-119,0);c.lineTo(-102,-17);c.lineTo(-85,0);c.lineTo(-102,17);c.closePath();c.fill();
+        c.textAlign='center';c.textBaseline='middle';c.font='900 16px system-ui';
+        c.fillStyle='#091020';c.fillText(medal.n,-102,1);
+        c.fillStyle=medal.tint;c.fillText(medal.name,17,1,198);c.restore();return;
+      }
+    }
     if (!a) return;
     const life = (now - a.start) / a.duration,
       fade = Math.min(1, life * 6, (1 - life) * 5),

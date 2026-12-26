@@ -1,4 +1,4 @@
-import { naturalParts } from './collision-primitives.js?v=4.14.97';
+import { naturalParts } from './collision-primitives.js?v=4.14.98';
 // Shared, seamless cloud field. Generate once at startup, never in the frame loop.
 let clouds;
 function noiseTexture(T) {
@@ -43,7 +43,7 @@ export function createSky(T, color, sun, amount = 0.45, dark = false, panorama =
     depthWrite: false,
     toneMapped: false,
     uniforms: {
-      ridges: { value: panorama },
+      solarAsh:{value:0},ridges: { value: panorama },
       haze: { value: new T.Color(color) },
       keyDir: { value: sun.clone().normalize() },
       cloudOffset: { value: 0 },
@@ -59,7 +59,7 @@ export function createSky(T, color, sun, amount = 0.45, dark = false, panorama =
       }`,
     fragmentShader: `varying vec3 ray;
       uniform vec3 haze,keyDir;
-      uniform float coverage,daylight,cloudOffset;
+      uniform float solarAsh,coverage,daylight,cloudOffset;
       uniform sampler2D cloudField, ridges;
       void main(){
         vec3 d=normalize(ray);
@@ -95,6 +95,7 @@ export function createSky(T, color, sun, amount = 0.45, dark = false, panorama =
           relief+=vec3(.29,.102,.032)*pow(facing,22.)*daylight;
           rgb=mix(rgb,relief,rangeColor.a);
         #endif
+        rgb=mix(rgb,mix(vec3(.76,.29,.052),vec3(.28,.072,.018),smoothstep(.02,.88,d.y)),solarAsh*.88);
         gl_FragColor=vec4(rgb,1.);
         #include <colorspace_fragment>
       }`,

@@ -1,7 +1,7 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.97';
-import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.97';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.98';
+import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.98';
 export function installMinimapSystem({
-  widgetsSystem,
+  soundSystem, widgetsSystem,
   mapsSystem,
   tuningSystem,
   rulesSystem,
@@ -39,12 +39,14 @@ export function installMinimapSystem({
     if (replace) reconPulse = null;
     if (!reconEligible(pulse)) return false;
     if (reconEligible(reconPulse) && reconPulse.endsAt >= pulse.endsAt) return false;
-    reconPulse = { ...pulse };
+    reconPulse = { ...pulse,received:matchSystem.serverNow() };
     hudSystem.invalidate();
     return true;
   }
   function reconRemainingMs() {
     if (!reconEligible(reconPulse)) {
+      if(reconPulse&&matchSystem.serverNow()>=reconPulse.endsAt&&!replaysSystem.replayPlayback&&matchSystem.matchState?.status==='active')
+        soundSystem.playSoundCue('ui_countdown',.28,{playbackRate:.73});
       reconPulse = null;
       return 0;
     }
@@ -531,6 +533,11 @@ export function installMinimapSystem({
     c.roundRect(ix + 0.5, iy + 0.5, iw - 1, ih - 1, 7);
     c.stroke();
     if (reconActive) {
+      const scan=(matchSystem.serverNow()-reconPulse.received)/1200;
+      if(scan>=0&&scan<1){
+        c.save();c.strokeStyle='#6ffff0';c.globalAlpha=1-scan;c.beginPath();
+        c.arc(cx,iy+ih/2,Math.min(iw,ih)*.48*scan,0,2*Math.PI);c.stroke();c.restore();
+      }
       const tag = `RECON ${Math.ceil(reconRemaining / 1000)}s`;
       c.font = '900 10px system-ui';
       const labelW = Math.min(iw - 8, c.measureText(tag).width + 12);

@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.97';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.98';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.97';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.97';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.97';
+} from '../match-menu-ui.js?v=4.14.98';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.98';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.98';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.97';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.97';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.97';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.97';
+} from '../game-config.js?v=4.14.98';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.98';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.98';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.98';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -625,7 +625,7 @@ export function installOverlaysSystem({
       hudSystem.hudTexture.needsUpdate = true;
       return;
     }
-    if(rewardsSystem.killstreakTargeting?.devourerId||rewardsSystem.killstreakTargeting?.pendingWorm){drawKillstreakTargeting(c,w,h);hudSystem.drawConnectionReadout(c,L,now,{worm:true});hudSystem.hudTexture.needsUpdate=true;return;}
+    if(rewardsSystem.killstreakTargeting?.devourerId||rewardsSystem.killstreakTargeting?.pendingWorm){drawKillstreakTargeting(c,w,h);scoresSystem.drawAnnouncer(c,L,now);hudSystem.drawConnectionReadout(c,L,now,{worm:true});hudSystem.hudTexture.needsUpdate=true;return;}
     if (hudSystem.combatOverviewVisible(scopeAmount)) {
       minimapSystem.drawKillFeed(
         c,

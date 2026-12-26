@@ -1,6 +1,6 @@
-import {devourerCameraPose} from './devourer-visual.js?v=4.14.97';
-import {solarVisualApproach} from './solar-cinematic.js?v=4.14.97';
-import {SOLAR_PRESENTATION_MS} from './game-config.js?v=4.14.97';
+import {devourerCameraPose} from './devourer-visual.js?v=4.14.98';
+import {solarVisualApproach} from './solar-cinematic.js?v=4.14.98';
+import {SOLAR_PRESENTATION_MS} from './game-config.js?v=4.14.98';
 // Presentation-only cinematic tracks, using recorded game events and clip time.
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const unit=(v)=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l)};
@@ -31,7 +31,7 @@ export function cinematicTiming(kind,killAt,cinematic){
  const flight=cinematic.kind==='soccerBall';
  const start=flight?cinematic.start:cinematic.kind==='ufo'?(cinematic.startAt||killAt-3200):cinematic.kind==='asteroids'?(cinematic.warnAt||killAt-620):cinematic.kind==='solarnuke'?(cinematic.startedAt||killAt-SOLAR_PRESENTATION_MS):killAt-950;
  const clipStartAt=Math.max(killAt-3800,start-(flight?700:250));
- const slowStartAt=flight?cinematic.start:Math.max(clipStartAt,killAt-850);
+ const slowStartAt=cinematic.kind==='solarnuke'?killAt:flight?cinematic.start:Math.max(clipStartAt,killAt-850);
  const slowEndAt=killAt+(flight?500:850),clipEndAt=killAt+(flight?2000:2100);
  const slowTimelineMs=slowEndAt-slowStartAt,slowWallMs=Math.min(5700,slowTimelineMs/(flight?.34:.46));
  const normalBeforeMs=slowStartAt-clipStartAt,normalAfterMs=clipEndAt-slowEndAt;
@@ -54,7 +54,8 @@ export function effectCamera(c,at,victim,worldLimit=80){
  if(c.kind==='solarnuke'){
   const limit=Math.max(72,worldLimit),start=c.startedAt||c.impact-SOLAR_PRESENTATION_MS,pre=clamp((at-start)/Math.max(1,c.impact-start),0,1);
   const sun=solarVisualApproach(limit,pre,origin[1]).position;
-  const center=at<c.impact?mix(sun,v,.38):mix(origin,v,.50);
+  const contact=solarVisualApproach(limit,1,origin[1]).position;
+  const center=at<c.impact?mix(sun,v,.38):mix(mix(contact,v,.38),mix(origin,v,.50),clamp((at-c.impact)/650,0,1));
   return {position:[center[0]+limit*.72,Math.max(center[1]+limit*.62,38),center[2]+limit*.89],look:center};
  }
  if(c.kind==='asteroids'){

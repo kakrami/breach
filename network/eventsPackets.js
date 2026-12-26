@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.97';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.98';
 export function createEventsPackets({
   mapsSystem,
   identitySystem,

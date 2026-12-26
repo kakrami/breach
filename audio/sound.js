@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.97';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.97';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.97';
+import { createRadio } from './radio.js?v=4.14.98';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.98';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.98';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -141,6 +141,7 @@ export function installSoundSystem({
   const comms=createRadio({
     play:(...args)=>soundSystem.gameAudio.play(...args),
     phase:()=>matchSystem?.matchState?.status,
+    hidden:()=>!!(lifecycleSystem.shell.paused||replaysSystem?.replayPlayback||connectionSystem?.rejoin||widgetsSystem.tree.hidden),
     blocked:menu=>!!((!menu && lifecycleSystem.shell.paused) || replaysSystem?.replayPlayback || connectionSystem?.rejoin || widgetsSystem.tree.hidden ||
       settingsSystem.masterMuted || settingsSystem.playerSettings?.sfxVolume===0 || settingsSystem.playerSettings?.masterVolume===0),
   });
@@ -620,7 +621,7 @@ export function installSoundSystem({
     });
   }
   Object.assign(soundSystem, {
-    radio:comms.say, elimination:comms.kill, resetScene, timedLoop,
+    medal:comms.medal, radio:comms.say, elimination:comms.kill, resetScene, timedLoop,
     updateAmbience,
     syncMusicUI,
     setMasterMuted,

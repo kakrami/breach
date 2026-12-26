@@ -1,9 +1,11 @@
-import { createRuntime } from './runtime.js?v=4.14.97';
+import { createRuntime } from './runtime.js?v=4.14.98';
 // Browser assets derived from the approved Breach Sound masters.
 const SOUND_CUES = {
   Devourer_pulse: {"url": "audio/v493/Devourer_pulse.wav", "group": "Tactical", "gain": 0.56, "minIntervalMs": 400, "maxVoices": 1},
   curve: {"url": "audio/v493/curve.wav", "group": "Tactical", "gain": 0.44, "minIntervalMs": 260, "maxVoices": 1},
   cheer: {"url": "audio/v493/cheer.wav", "group": "Tactical", "gain": 0.41, "minIntervalMs": 45000, "maxVoices": 1},
+  chuckle: {"url":"audio/v498/chuckle.wav","group":"Killstreaks","gain":0.51,"minIntervalMs":7500,"maxVoices":1},
+  alien: {"url":"audio/v498/alien.wav","group":"Killstreaks","gain":0.73,"minIntervalMs":3000,"maxVoices":1},
   radio_next: {"url": "audio/v493/radio_next.wav", "group": "Radio", "gain": 0.66, "minIntervalMs": 60000, "maxVoices": 1},
   radio_exit: {"url": "audio/v493/radio_exit.wav", "group": "Radio", "gain": 0.66, "minIntervalMs": 60000, "maxVoices": 1},
 
@@ -95,7 +97,7 @@ const SOUND_CUES = {
   step_wood_3: {"group":"Movement","gain":0.62,"maxVoices":2,"minIntervalMs":55,"url":"audio/v493/step_wood_3.mp3","fallback":"audio/v493/step_wood_3.ogg"},
   radio_defeat: {"group":"Radio","gain":0.72,"maxVoices":1,"minIntervalMs":1500,"maxAgeMs":650,"url":"audio/v493/radio_defeat.mp3","fallback":"audio/v493/radio_defeat.ogg"},
   radio_devourer_inbound: {"group":"Radio","gain":0.72,"maxVoices":1,"minIntervalMs":1500,"maxAgeMs":650,"url":"audio/v493/radio_devourer_inbound.mp3","fallback":"audio/v493/radio_devourer_inbound.ogg"},
-  radio_dinner_is_served: {"group":"Radio","gain":0.72,"maxVoices":1,"minIntervalMs":1500,"maxAgeMs":650,"url":"audio/v493/radio_dinner_is_served.mp3","fallback":"audio/v493/radio_dinner_is_served.ogg"},
+  radio_dinner_is_served: {"group":"Radio","gain":0.72,"maxVoices":1,"minIntervalMs":1500,"maxAgeMs":650,"url":"audio/v498/dinner_is_served.wav","fallback":"audio/v493/radio_dinner_is_served.ogg"},
   radio_double_kill: {"group":"Radio","gain":0.72,"maxVoices":1,"minIntervalMs":1500,"maxAgeMs":650,"url":"audio/v493/radio_double_kill.mp3","fallback":"audio/v493/radio_double_kill.ogg"},
   radio_earthquake_detected: {"group":"Radio","gain":0.72,"maxVoices":1,"minIntervalMs":1500,"maxAgeMs":650,"url":"audio/v493/radio_earthquake_detected.mp3","fallback":"audio/v493/radio_earthquake_detected.ogg"},
   radio_enemy_infected: {"group":"Radio","gain":0.72,"maxVoices":1,"minIntervalMs":1500,"maxAgeMs":650,"url":"audio/v493/radio_enemy_infected.mp3","fallback":"audio/v493/radio_enemy_infected.ogg"},
