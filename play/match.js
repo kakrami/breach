@@ -1,5 +1,5 @@
-import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.94';
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.94';
+import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.95';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.95';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -10,16 +10,16 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.94';
-import { teamLabel } from '../team-model.js?v=4.14.94';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.94';
+} from '../game-config.js?v=4.14.95';
+import { teamLabel } from '../team-model.js?v=4.14.95';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.95';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.94';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.94';
+} from '../gameplay-phase.js?v=4.14.95';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.95';
 // The timed selector must never leave a mouse user stranded on the pause menu.
 export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
   if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
@@ -93,13 +93,13 @@ export function installMatchSystem({
     if (!matchPhaseChanged(previous, next)) return;
     if(next.sessionId!==previous.sessionId || next.status==='waiting'||next.status==='ended')soundSystem.resetScene?.();
     if(previous.status!==next.status){
-      if(next.status==='warmup')soundSystem.radio?.('match_starting',6,next.sessionId);
+      if(next.status==='warmup')soundSystem.radio?.('match_starting',next.sessionId);
       if(next.status==='active')soundSystem.playSoundCue?.('ui_match',.69);
       if(next.status==='ended'){
         const team=next.mode==='infection'?(infectionSystem.localInfected?'red':'blue'):sessionSystem.myTeam;
         const won=next.winnerId?next.winnerId===identitySystem.clientId:next.winner===team;
-        soundSystem.playSoundCue?.('ui_round',.66);
-        if(next.winnerId||['blue','red'].includes(next.winner))soundSystem.radio?.(won?'victory':'defeat',9,next.sessionId);
+        const decided=next.winnerId||['blue','red'].includes(next.winner);
+        if(!decided||!soundSystem.radio?.(won?'victory':'defeat',next.sessionId))soundSystem.playSoundCue?.('ui_round',.66);
       }
     }
     if (previous.sessionId !== next.sessionId || !matchAllowsMovement(next)) {
@@ -210,7 +210,7 @@ export function installMatchSystem({
       feedbackSystem.announcerQueue.length = 0;
       scenerySystem.applyWorldEnvironment();
       if(next.infectionPhase==='roundEnd' && next.status==='active' && ['red','blue'].includes(next.infectionWinner))
-        soundSystem.radio?.(next.infectionWinner===(infectionSystem.localInfected?'red':'blue')?'round_won':'round_lost',7,next.sessionId+':'+next.infectionRound);
+        soundSystem.radio?.(next.infectionWinner===(infectionSystem.localInfected?'red':'blue')?'round_won':'round_lost',next.sessionId+':'+next.infectionRound);
       if (next.infectionPhase === 'active')
         scoresSystem.queueAnnouncer(
           infectionSystem.localInfected ? 'HUNT THE HUMANS' : 'SURVIVE THE OUTBREAK',

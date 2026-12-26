@@ -1,18 +1,18 @@
-import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.94';
+import { drawMatchScoreboard, drawMatchShop, drawMatchNotice } from '../match-menu-ui.js?v=4.14.95';
 import {
   infectionBuildSite,
   infectionClass,
   INFECTION_SHOP as INFECTION_CATALOG,
-} from '../infection-rules.js?v=4.14.94';
-import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS, MELEE_SPECS } from '../game-config.js?v=4.14.94';
+} from '../infection-rules.js?v=4.14.95';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, KILLSTREAK_SPECS, MELEE_SPECS } from '../game-config.js?v=4.14.95';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.94';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.94';
+} from '../team-model.js?v=4.14.95';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.95';
 export function installScoresSystem({
   widgetsSystem,
   tuningSystem,
@@ -671,8 +671,7 @@ export function installScoresSystem({
         until: now + next.duration,
       };
       if(next.priority===7 && next.title.endsWith(' READY')){
-        soundSystem.playSoundCue?.('ui_earned',.71);
-        soundSystem.radio?.('streak_ready',4);
+        if(!soundSystem.radio?.('streak_ready'))soundSystem.playSoundCue?.('ui_earned',.71);
       }else if(!/^(ENEMY |SUPPLY UFO|SUPPLY DROP)/.test(next.title))soundSystem.soundAnnouncer(next.priority);
     }
     return feedbackSystem.announcerCurrent;

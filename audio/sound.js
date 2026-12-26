@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.94';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.94';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.94';
+import { createRadio } from './radio.js?v=4.14.95';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.95';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.95';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -24,6 +24,7 @@ const steps = {
   metal: { hz: 18500, rate: 1.16 },
 };
 export function installSoundSystem({
+  matchSystem,
   connectionSystem,
   widgetsSystem,
   mapsSystem,
@@ -79,6 +80,7 @@ export function installSoundSystem({
       return;
     }
     settingsSystem.masterMuted = muted;
+    comms.sync();
     soundSystem.gameAudio?.syncVolumes?.();
     preferencesSystem.preferences.setItem('breachMuted', settingsSystem.masterMuted ? '1' : '0');
     syncMusicUI();
@@ -137,8 +139,9 @@ export function installSoundSystem({
   }
   const loops=new Map();
   const comms=createRadio({
-    play:playSoundCue,
-    blocked:()=>!!(replaysSystem?.replayPlayback || connectionSystem?.rejoin || widgetsSystem.tree.hidden ||
+    play:(...args)=>soundSystem.gameAudio.play(...args),
+    phase:()=>matchSystem?.matchState?.status,
+    blocked:menu=>!!((!menu && lifecycleSystem.shell.paused) || replaysSystem?.replayPlayback || connectionSystem?.rejoin || widgetsSystem.tree.hidden ||
       settingsSystem.masterMuted || settingsSystem.playerSettings?.sfxVolume===0 || settingsSystem.playerSettings?.masterVolume===0),
   });
   function timedLoop(id,ms,gain,point=null){
@@ -172,7 +175,7 @@ export function installSoundSystem({
     return 'step_'+material+'_'+(++stride%3+1);
   }
   function playSoundCue(cueId, volume = 1, override = {}) {
-    return soundSystem.gameAudio.play(cueId, volume, override);
+    return comms.cue(cueId,volume,override);
   }
   function spatialAudioParams(x, y, z, maxDistance = 60) {
     const camera = graphicsSystem.audioListenerCamera || graphicsSystem.camera;
@@ -353,7 +356,7 @@ export function installSoundSystem({
       priority: 6,
     });
   }
-  function soundAnnouncer(){comms.say('announcer',1);}
+  function soundAnnouncer(){playSoundCue('announcer',.7,{priority:1,maxAgeMs:180});}
   function soundHurt() {
     playSoundCue('hurt', 1, {
       priority: 5,
@@ -370,6 +373,7 @@ export function installSoundSystem({
   let air = null,
     nextAir = 0;
   function updateAmbience(now) {
+    comms.sync();
     soundSystem.gameAudio?.syncVolumes?.();
     const shell = lifecycleSystem.shell,
       prefs = settingsSystem.playerSettings;
