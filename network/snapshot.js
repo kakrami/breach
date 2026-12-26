@@ -1,6 +1,6 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.98';
+import { roleMovement } from '../actor-rules.js?v=4.14.99';
 export function installSnapshotSystem({
-  replaysSystem,
+  mapsSystem, replaysSystem,
   graphicsSystem,
   tuningSystem,
   rulesSystem,
@@ -29,6 +29,8 @@ export function installSnapshotSystem({
             }
           : p;
     return {
+      session:matchSystem?.matchState?.sessionId,
+      mapId:mapsSystem?.currentMapId, geometry:mapsSystem?.detailBaseGeometry,
       botRosterAt: Number.isFinite(stamp) ? stamp : -Infinity,
       self: mark(self) || null,
       players: Array.isArray(players) ? players.map(mark) : [],
@@ -134,8 +136,14 @@ export function installSnapshotSystem({
   }
   function applyGameSnapshot(snapshot, { resetRound = false } = {}) {
     if (!graphicsSystem.engineReady || !movementSystem.position || !snapshot) return false;
+    if (snapshot.session!==matchSystem?.matchState?.sessionId ||
+        snapshot.mapId!==mapsSystem?.currentMapId || snapshot.geometry!==mapsSystem?.detailBaseGeometry ||
+        (snapshotSystem.pendingGameSnapshot && snapshot!==snapshotSystem.pendingGameSnapshot)) return false;
+    if (mapsSystem && !mapsSystem.ensureWorldReady()) return false;
     if (snapshot === snapshotSystem.pendingGameSnapshot) snapshotSystem.pendingGameSnapshot = null;
     if (resetRound) {
+      snapshotSystem.localDrive=null;
+      resetRemoteNetworkTiming();
       replaysSystem.clearReplayState();
       feedbackSystem.killFeed.length = 0;
       effectsSystem.clearBullets();

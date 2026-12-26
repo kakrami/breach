@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.98';
+} from '../game-config.js?v=4.14.99';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.98';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.98';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.98';
+} from '../team-model.js?v=4.14.99';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.99';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.99';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -1315,6 +1315,7 @@ export function installLobbySystem({
     lobbyDisplayMode,
     setLobbyActionState,
     collectLobbyStartSetup,
+    startSetupKey:()=>setupPending.size ? null : [setupSeq,setupRevision,mapsSystem.currentMapId,mapsSystem.activeCustomMapFingerprint].join(':'),
     resetLobbySetupSync,acceptLobbySetup,reconcileLobbySetup,publishLobbySetup,
     renderLobbySetupControls,
     syncLobby,

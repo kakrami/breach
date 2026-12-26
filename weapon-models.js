@@ -1,11 +1,11 @@
-import {soccerWeaponView} from './soccer-model.js?v=4.14.98';
-import { createMuzzle } from './muzzle.js?v=4.14.98';
-import { styleVariantModel } from './weapon-variant-models.js?v=4.14.98';
+import {soccerWeaponView} from './soccer-model.js?v=4.14.99';
+import { createMuzzle } from './muzzle.js?v=4.14.99';
+import { styleVariantModel } from './weapon-variant-models.js?v=4.14.99';
 // Shared physical models. Coordinates, component replacements and action poses
 // are identical in the armory, first person, remote players and replay.
-import { installWeaponIronSights } from './iron-sights.js?v=4.14.98';
-import { WEAPON_SPECS, WEAPON_VARIANTS, weaponFamily } from './game-config.js?v=4.14.98';
-import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.14.98';
+import { installWeaponIronSights } from './iron-sights.js?v=4.14.99';
+import { WEAPON_SPECS, WEAPON_VARIANTS, weaponFamily } from './game-config.js?v=4.14.99';
+import { createBattleRifle, battleRifleCycle, poseBattleRifle } from './battle-rifle.js?v=4.14.99';
 
 const smooth = (p, a, b) => {
   const t = Math.max(0, Math.min(1, (p - a) / (b - a)));

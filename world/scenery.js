@@ -1,21 +1,21 @@
-import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.98';
-import {buildDevourerBoundaries} from './devourer-boundaries.js?v=4.14.98';
-import { mapDetails } from '../map-detail.js?v=4.14.98';
-import { buildMapDetails } from './map-detail-view.js?v=4.14.98';
-import { addTreeLine } from './field-art.js?v=4.14.98';
-import { addMeadow } from './finish.js?v=4.14.98';
-import { createLabelPicker } from '../presentation.js?v=4.14.98';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.98';
-import { sunlight } from '../lighting.js?v=4.14.98';
-import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.98';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.98';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.98';
-import { createMoonSky } from '../mod-environment.js?v=4.14.98';
-import { gameModSpec } from '../game-config.js?v=4.14.98';
+import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.99';
+import {buildDevourerBoundaries} from './devourer-boundaries.js?v=4.14.99';
+import { mapDetails } from '../map-detail.js?v=4.14.99';
+import { buildMapDetails } from './map-detail-view.js?v=4.14.99';
+import { addTreeLine } from './field-art.js?v=4.14.99';
+import { addMeadow } from './finish.js?v=4.14.99';
+import { createLabelPicker } from '../presentation.js?v=4.14.99';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.99';
+import { sunlight } from '../lighting.js?v=4.14.99';
+import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.99';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.99';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.99';
+import { createMoonSky } from '../mod-environment.js?v=4.14.99';
+import { gameModSpec } from '../game-config.js?v=4.14.99';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.14.98';
+} from '../authored-world-geometry.js?v=4.14.99';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -371,6 +371,11 @@ export function installScenerySystem({
     });
     minimapSystem.minimapStaticCache = null;
     syncDevouredScenery(mapsSystem.detailState);
+    // Publish only a complete scene. Lobby selections may already have changed physics.
+    scenerySystem.renderedWorld = {
+      root:graphicsSystem.worldRoot, geometry:mapsSystem.detailBaseGeometry || mapsSystem.worldGeometry,
+      id:mapsSystem.currentMapId, fingerprint:mapsSystem.activeCustomMapFingerprint,
+    };
   }
   function syncDevouredScenery(state={}){
     const T=graphicsSystem.THREE;if(!T)return;
@@ -402,6 +407,8 @@ export function installScenerySystem({
     });
   }
   function rebuildWorldVisuals() {
+    scenerySystem.renderedWorld=null;
+    scenerySystem.mapDetailView=null;
     if (graphicsSystem.worldRoot) {
       try {
         graphicsSystem.scene.remove(graphicsSystem.worldRoot);

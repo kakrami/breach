@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.98';
+import { mergeRoomResult } from '../match-results.js?v=4.14.99';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -10,10 +10,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.98';
-import { teamLabel } from '../team-model.js?v=4.14.98';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.98';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.98';
+} from '../game-config.js?v=4.14.99';
+import { teamLabel } from '../team-model.js?v=4.14.99';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.99';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.99';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -206,7 +206,7 @@ export function createLobbyPackets({
         effectsSystem.clearBullets();
         effectsSystem.clearThrowables();
         effectsSystem.clearRocketTrailPuffs();
-        snapshotSystem.applyGameSnapshot(snapshotSystem.pendingGameSnapshot);
+        if(!snapshotSystem.applyGameSnapshot(snapshotSystem.pendingGameSnapshot))return navigationSystem.leaveMatch();
         if (matchSystem.matchState.status === MATCH_STATUS.ENDED)
           matchSystem.applyMatchPhaseTransition(previousMatch, matchSystem.matchState);
         lifecycleSystem.shell.endConnection();
@@ -461,14 +461,12 @@ export function createLobbyPackets({
       );
       lobbySystem.replaceLobbyParticipants(players, bots);
       sessionSystem.syncRelationshipPresentation();
-      if (lifecycleSystem.shell.inLobby || !graphicsSystem.engineReady) {
+      if (lifecycleSystem.shell.inLobby || lifecycleSystem.shell.connecting || !graphicsSystem.engineReady) {
         void navigationSystem.enterGame(snapshotSystem.pendingGameSnapshot, {
           resetRound: true,
         });
       } else
-        snapshotSystem.applyGameSnapshot(snapshotSystem.pendingGameSnapshot, {
-          resetRound: true,
-        });
+        if(!snapshotSystem.applyGameSnapshot(snapshotSystem.pendingGameSnapshot,{resetRound:true}))navigationSystem.leaveMatch();
     },
     settings(m) {
       if (!frameSystem.integratedMenuAdapter.hostAccept(m)) return;

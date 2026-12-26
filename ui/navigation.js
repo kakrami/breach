@@ -4,8 +4,8 @@ import {
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.98';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.98';
+} from '../game-config.js?v=4.14.99';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.99';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,
@@ -35,7 +35,7 @@ export function installNavigationSystem({
   actorsSystem,
   lobbySystem,
   snapshotSystem,
-  effectsSystem,
+  effectsSystem, rewardEffectsSystem, rewardsSystem,
   devicesSystem,
   controllerNavigationSystem,
   chatSystem,
@@ -59,8 +59,9 @@ export function installNavigationSystem({
       && matchSystem.serverNow() < matchSystem.matchState.warmupEndsAt
       ? { snapshot, picked: false } : null;
     loadoutSystem.loadingClassChoice = initialChoice;
-    const socket = connectionSystem.socket;
+    const socket = connectionSystem.socket, session=matchSystem.matchState.sessionId;
     const current = () =>
+      session===matchSystem.matchState.sessionId &&
       socket === connectionSystem.socket &&
       snapshot === snapshotSystem.pendingGameSnapshot &&
       lifecycleSystem.shell.connecting;
@@ -81,7 +82,7 @@ export function installNavigationSystem({
       if (rulesSystem.currentGameMode() === 'moon')
         moonSystem.syncMoonSupply(moonSystem.moonSupplyData, true);
       await lifecycleSystem.shell.enterMatch();
-      if (socket !== connectionSystem.socket || !lifecycleSystem.shell.inMatch) return;
+      if (session!==matchSystem.matchState.sessionId || socket !== connectionSystem.socket || !lifecycleSystem.shell.inMatch) return;
       lobbySystem.syncPauseContext();
       roomsSystem.disableMenu(false);
       roomsSystem.setStatus('');
@@ -95,7 +96,7 @@ export function installNavigationSystem({
         void loadoutSystem.openMatchLoadout();
       }
     } catch (error) {
-      if (socket !== connectionSystem.socket || (!applying && !current())) return;
+      if (session!==matchSystem.matchState.sessionId || socket !== connectionSystem.socket || (!applying && !current())) return;
       console.error('Match startup failed.', error);
       leaveMatch();
       roomsSystem.setStatus('Could not start the match. Please try again.', 'error');
@@ -252,6 +253,10 @@ export function installNavigationSystem({
     effectsSystem.clearThrowables();
     effectsSystem.clearSceneEffects();
     effectsSystem.clearSmokeClouds();
+    rewardEffectsSystem.clearKillstreakFx();
+    rewardsSystem.resetKillstreakClientState();
+    soundSystem.resetScene();
+    snapshotSystem.localDrive=null;
     movementSystem.keys.clear();
     moonSystem.clearMoonSupply();
     playerSystem.hp = 100;

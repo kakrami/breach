@@ -1,6 +1,6 @@
-import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.98';
-import { otherTeam } from '../team-model.js?v=4.14.98';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.98';
+import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.99';
+import { otherTeam } from '../team-model.js?v=4.14.99';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.99';
 export function installActionsSystem({
   widgetsSystem,
   builderSystem,
@@ -72,16 +72,32 @@ export function installActionsSystem({
       controlsSystem.$('lobbyStatus').textContent = `Maximum ${MAX_MATCH_BOTS} bots per match.`;
       return;
     }
+    const socket=connectionSystem.socket, session=matchSystem.matchState.sessionId;
+    const key=lobbySystem.startSetupKey();
+    if(key===null)return;
+    const stillCurrent=()=>{
+      if(socket!==connectionSystem.socket||socket.readyState!==WebSocket.OPEN||
+         session!==matchSystem.matchState.sessionId||!lifecycleSystem.shell.inLobby||
+         !matchAllowsLobbyEdits(matchSystem.matchState)||!sessionSystem.isMatchAdmin)return false;
+      if(key===lobbySystem.startSetupKey())return true;
+      lobbySystem.syncLobby();
+      controlsSystem.$('lobbyStatus').textContent='Lobby changed. Start again when ready.';
+      return false;
+    };
     const button = controlsSystem.$('lobbyStartBtn');
     button.disabled = true;
     controlsSystem.$('lobbyStatus').textContent = 'Preparing match…';
     // Validate first. Fullscreen/input capture happens only for a setup that can actually start.
-    if (!(await lifecycleSystem.shell.prepareInputFromGesture())) {
+    const input=await lifecycleSystem.shell.prepareInputFromGesture();
+    if(!stillCurrent())return;
+    if (!input) {
       button.disabled = false;
       controlsSystem.$('lobbyStatus').textContent = 'Game input was interrupted. Try Start again.';
       return;
     }
-    if (!(await graphicsSystem.prepareGameRuntime())) {
+    const ready=await graphicsSystem.prepareGameRuntime();
+    if(!stillCurrent())return;
+    if (!ready) {
       lifecycleSystem.shell.releaseInput?.('runtime-failure');
       (
         widgetsSystem.browserDocument.exitPointerLock || widgetsSystem.browserDocument.webkitExitPointerLock
