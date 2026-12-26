@@ -1,5 +1,5 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.100';
-import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.100';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.101';
+import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.101';
 export function installMinimapSystem({
   soundSystem, widgetsSystem,
   mapsSystem,

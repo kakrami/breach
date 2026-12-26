@@ -1,4 +1,4 @@
-import { APP_VERSION, BUILD_ID, PROTOCOL_VERSION } from '../game-config.js?v=4.14.100';
+import { APP_VERSION, BUILD_ID, PROTOCOL_VERSION } from '../game-config.js?v=4.14.101';
 export function installUpdatesSystem({
   widgetsSystem,
   configSystem,

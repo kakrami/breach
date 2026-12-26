@@ -1,4 +1,4 @@
-import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.14.100';
+import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.14.101';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -6,8 +6,8 @@ import {
   factionColor,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.100';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.100';
+} from '../team-model.js?v=4.14.101';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.101';
 export function installDiagnosticsSystem({
   replaysSystem,
   widgetsSystem,
@@ -326,7 +326,7 @@ export function installDiagnosticsSystem({
       effectiveYaw = movementSystem.effectiveAimYaw(),
       cameraY = Number(graphicsSystem.camera?.position?.y),
       fire = devicesSystem.fireInputHeld();
-    const renderInfo = graphicsSystem.renderer?.info?.render || {},
+    const renderInfo = graphicsSystem.worldStats || graphicsSystem.renderer?.info?.render || {},
       memoryInfo = graphicsSystem.renderer?.info?.memory || {},
       visibleSmokeClouds = [...effectsSystem.smokeClouds.values()].reduce(
         (n, c) => n + (c.root?.visible !== false ? 1 : 0),
@@ -369,6 +369,7 @@ export function installDiagnosticsSystem({
       rttMs: diagnosticsRound(metricsSystem.netDiag.rttMs, 1),
       lastCorrectionM: diagnosticsRound(metricsSystem.netDiag.lastCorrectionM, 3),
       touchLook: devicesSystem.touchRoleActive('look'),
+      worldWidth:renderInfo.width,worldHeight:renderInfo.height,
       renderCalls: Number(renderInfo.calls) || 0,
       renderTriangles: Number(renderInfo.triangles) || 0,
       gpuGeometries: Number(memoryInfo.geometries) || 0,

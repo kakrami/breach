@@ -1,4 +1,4 @@
-import { createAdaptiveQuality, baseGameplayQuality, renderRatio } from './adaptive-quality.js?v=4.14.100';
+import { createAdaptiveQuality, baseGameplayQuality, renderRatio } from './adaptive-quality.js?v=4.14.101';
 export function installGraphicsSystem({
   graphicsSystem,
   identitySystem,
@@ -73,7 +73,7 @@ export function installGraphicsSystem({
   graphicsSystem.fpEquipmentProp = undefined;
   graphicsSystem.fpRigScratch = undefined;
   graphicsSystem.graphicsContextAvailable = true;
-  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=4.14.100';
+  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=4.14.101';
   graphicsSystem.engineReady = false;
   engineLoadPromise = null;
   graphicsSystem.engineInitialized = false;
@@ -153,15 +153,19 @@ export function installGraphicsSystem({
         decoration: p.decoration,
       };
     }
+    // Manual presets remain detail ceilings. Only reduce world resolution under sustained pressure.
     const high = quality === 'high';
+    const controller=autoQuality(), tier=controller.tier;
+    const limited=tier<(identitySystem.performanceConsole||identitySystem.isTouch?2:3);
+    const budget=controller.profile;
     const cap = quality === 'low' ? 1 : quality === 'medium'
       ? (identitySystem.isTouch ? 1.25 : 1.5) : (identitySystem.isTouch ? 1.5 : 2);
     return {
       name: high ? 'Detail' : quality === 'low' ? 'Performance' : 'Balanced',
-      ratio: renderRatio(Math.min(devicePixelRatio || 1, cap), hudSystem.viewW || globalThis.innerWidth || 1,
+      ratio: renderRatio(Math.min(devicePixelRatio || 1, cap, limited?(identitySystem.isTouch?budget.touch:budget.desktop):Infinity), hudSystem.viewW || globalThis.innerWidth || 1,
         hudSystem.viewH || globalThis.innerHeight || 1,
-        identitySystem.performanceConsole ? (high ? 2560 * 1440 : quality === 'medium' ? 1920 * 1080 : 1280 * 720) : Infinity),
-      shadows: high && !identitySystem.isTouch,
+        limited ? (budget.pixels??(tier===0?640*360:tier===1?960*540:1600*900)) : identitySystem.performanceConsole ? (high ? 2560 * 1440 : quality === 'medium' ? 1920 * 1080 : 1280 * 720) : Infinity),
+      shadows: high && !identitySystem.isTouch && !limited,
       decoration: quality !== 'low',
     };
   }
@@ -189,7 +193,7 @@ export function installGraphicsSystem({
     if (hudSystem.hudCanvas) hudSystem.resizeHudOverlay();
   }
   function sampleAdaptiveFrame(dt, eligible) {
-    if (settingsSystem.playerSettings.graphics !== 'auto') return;
+
     if (autoQuality().sample(dt, eligible && !benchmarkSystem.benchmark.active))
       applyGraphicsQuality();
   }

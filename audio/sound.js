@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.100';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.100';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.100';
+import { createRadio } from './radio.js?v=4.14.101';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.101';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.101';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -139,8 +139,9 @@ export function installSoundSystem({
   }
   const loops=new Map();
   // The initial class picker is part of the countdown, unlike a manual pause.
-  const paused=()=>lifecycleSystem.shell.paused && !(loadoutSystem.startingClassPrompt &&
-    lifecycleSystem.shell.panel==='loadout' && matchSystem.matchState.status==='warmup');
+  const paused=()=>lifecycleSystem.shell.paused && !(matchSystem.matchState.status==='warmup' &&
+    ((loadoutSystem.startingClassPrompt && lifecycleSystem.shell.panel==='loadout') ||
+     (!lifecycleSystem.shell.panel && lifecycleSystem.shell.snapshot?.().pauseReason==='panel')));
   const comms=createRadio({
     play:(...args)=>soundSystem.gameAudio.play(...args),
     phase:()=>matchSystem?.matchState?.status,

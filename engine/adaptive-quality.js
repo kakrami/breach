@@ -21,7 +21,8 @@ export const CONSOLE_TIERS = Object.freeze([
 ].map(Object.freeze));
 export function createAdaptiveQuality(touch, consoleBrowser = false) {
   const initial = consoleBrowser || touch ? 2 : 3, max = consoleBrowser ? 3 : initial;
-  const profiles = consoleBrowser ? CONSOLE_TIERS : AUTO_TIERS;
+  const profiles = consoleBrowser ? CONSOLE_TIERS : AUTO_TIERS.map((p,i)=>({...p,
+    pixels:(touch?[230400,405000,921600,1440000]:[518400,921600,1440000,2560000])[i]}));
   let tier = initial, elapsed = 0, frames = 0, slow = 0, fast = 0, cooldown = 0, primed = false;
   function clearWindow() { elapsed = frames = 0; }
   function pause() { clearWindow(); slow = fast = 0; primed = false; }
@@ -41,9 +42,9 @@ export function createAdaptiveQuality(touch, consoleBrowser = false) {
     clearWindow();
     slow = fps < (consoleBrowser ? 52 : 48) ? slow + 1 : 0;
     fast = fps > 55 ? fast + 1 : 0;
-    const next = slow >= (consoleBrowser ? 1 : 2) ? Math.max(0, tier - 1) : fast >= 6 ? Math.min(max, tier + 1) : tier;
+    const next = fps < 19 ? Math.max(0,tier-1) : slow >= (consoleBrowser ? 1 : 2) ? Math.max(0, tier - 1) : fast >= 6 ? Math.min(max, tier + 1) : tier;
     if (next === tier) return false;
-    cooldown = consoleBrowser && next < tier ? 2 : 4;
+    cooldown = (fps < 19 || consoleBrowser) && next < tier ? 2 : 4;
     tier = next;
     slow = fast = 0;
     primed = false;
