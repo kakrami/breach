@@ -1,9 +1,9 @@
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.99';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.99';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.99';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.99';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.99';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.99';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.100';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.100';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.100';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.100';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.100';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.100';
 export function installRewardEffectsSystem({
   scenerySystem,replaysSystem,
   widgetsSystem,

@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.99';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.99';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.99';
+import { createRadio } from './radio.js?v=4.14.100';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.100';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.100';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -138,11 +138,14 @@ export function installSoundSystem({
     return results.every(Boolean);
   }
   const loops=new Map();
+  // The initial class picker is part of the countdown, unlike a manual pause.
+  const paused=()=>lifecycleSystem.shell.paused && !(loadoutSystem.startingClassPrompt &&
+    lifecycleSystem.shell.panel==='loadout' && matchSystem.matchState.status==='warmup');
   const comms=createRadio({
     play:(...args)=>soundSystem.gameAudio.play(...args),
     phase:()=>matchSystem?.matchState?.status,
-    hidden:()=>!!(lifecycleSystem.shell.paused||replaysSystem?.replayPlayback||connectionSystem?.rejoin||widgetsSystem.tree.hidden),
-    blocked:menu=>!!((!menu && lifecycleSystem.shell.paused) || replaysSystem?.replayPlayback || connectionSystem?.rejoin || widgetsSystem.tree.hidden ||
+    hidden:()=>!!(paused()||replaysSystem?.replayPlayback||connectionSystem?.rejoin||widgetsSystem.tree.hidden),
+    blocked:menu=>!!((!menu && paused()) || replaysSystem?.replayPlayback || connectionSystem?.rejoin || widgetsSystem.tree.hidden ||
       settingsSystem.masterMuted || settingsSystem.playerSettings?.sfxVolume===0 || settingsSystem.playerSettings?.masterVolume===0),
   });
   function timedLoop(id,ms,gain,point=null){
@@ -162,7 +165,40 @@ export function installSoundSystem({
       else e.handle.updateMix(m);
     }
   }
-  function resetScene(){
+  let queued=null;
+  const announced=new Set();
+  function transition(m,line,round){
+    const key=[m.sessionId,m.status,round].join(':');
+    if(announced.has(key))return;
+    announced.add(key);
+    if(announced.size>256)announced.delete(announced.values().next().value);
+    comms.begin(m.sessionId);
+    queued=null;
+    if(connectionSystem?.rejoin||widgetsSystem.tree.hidden||settingsSystem.masterMuted)return;
+    queued={key,line,session:m.sessionId,status:m.status,round,at:performance.now()};
+  }
+  function flushTransition(now,shell,prefs){
+    const q=queued;
+    if(!q)return;
+    const valid=()=>{
+      const m=matchSystem.matchState;
+      return m.sessionId===q.session && m.status===q.status &&
+        (q.round==null||(m.infectionRound===q.round&&m.infectionPhase==='roundEnd')) &&
+        (q.status!=='warmup'||m.warmupEndsAt-matchSystem.serverNow()>3000) &&
+        !connectionSystem?.rejoin&&!widgetsSystem.tree.hidden&&!settingsSystem.masterMuted&&
+        !!prefs.sfxVolume&&!!prefs.masterVolume;
+    };
+    if(!valid()||now-q.at>(q.status==='ended'?20000:3000)){queued=null;return;}
+    if(!shell.inMatch||shell.connecting||replaysSystem?.replayPlayback||
+       replaysSystem?.replayPending?.kind==='final'||paused()||
+       soundSystem.gameAudio?.status?.().contextState!=='running')return;
+    queued=null;
+    if(q.line.startsWith('ui_'))comms.cue(q.line,.67,{valid});
+    else if(!comms.say(q.line,q.key,false,valid)&&q.status==='ended')comms.cue('ui_round',.66,{valid});
+  }
+  function resetScene(keepTransition=false){
+    if(!keepTransition)queued=null;
+    soundSystem.lastCountdown=null;
     for(const e of loops.values())e.handle?.stop();
     loops.clear(); comms.stop();lastPerspective='';soundSystem.gameAudio?.perspective?.(false,false);
     air?.stop();air=null;nextAir=0;
@@ -412,7 +448,8 @@ export function installSoundSystem({
     soundSystem.gameAudio?.syncVolumes?.();
     const shell = lifecycleSystem.shell,
       prefs = settingsSystem.playerSettings;
-    if(wasInMatch&&(!shell.inMatch||replaysSystem?.replayPlayback))resetScene();
+    if(wasInMatch&&(!shell.inMatch||replaysSystem?.replayPlayback))resetScene(!!shell.inMatch);
+    flushTransition(now,shell,prefs);
     wasInMatch=!!shell.inMatch&&!replaysSystem?.replayPlayback;
     if(!shell.inMatch||widgetsSystem.tree.hidden||settingsSystem.masterMuted||replaysSystem?.replayPlayback||!prefs.sfxVolume||!prefs.masterVolume){
       for(const e of loops.values())e.handle?.stop();
@@ -553,6 +590,7 @@ export function installSoundSystem({
   }
   function indexCues() {
     CORE_GAMEPLAY_AUDIO_IDS = Object.freeze([
+      'radio_match_starting','radio_victory','radio_defeat','ui_match','ui_round','ui_countdown',
       ...Object.keys(SOUND_CUES).filter(id=>id.startsWith('step_')),
       'jump',
       'land',
@@ -597,6 +635,8 @@ export function installSoundSystem({
   }
   function bindAudioGestures() {
     void soundSystem.gameAudio.load('menuConfirm');
+    // Fetch before the first map competes for bandwidth. Decode awaits gesture unlock.
+    void soundSystem.gameAudio.load('radio_match_starting');
 
     unlockAudioFromGesture = (e) => {
       if (!e.isTrusted || (e.type === 'keydown' && e.repeat)) return;
@@ -621,7 +661,7 @@ export function installSoundSystem({
     });
   }
   Object.assign(soundSystem, {
-    medal:comms.medal, radio:comms.say, elimination:comms.kill, resetScene, timedLoop,
+    medal:comms.medal, radio:comms.say, elimination:comms.kill, resetScene, transition, timedLoop,
     updateAmbience,
     syncMusicUI,
     setMasterMuted,

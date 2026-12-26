@@ -1,6 +1,6 @@
-import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.99';
-import { otherTeam } from '../team-model.js?v=4.14.99';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.99';
+import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.100';
+import { otherTeam } from '../team-model.js?v=4.14.100';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.100';
 export function installActionsSystem({
   widgetsSystem,
   builderSystem,

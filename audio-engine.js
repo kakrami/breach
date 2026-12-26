@@ -20,6 +20,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
   const activeVoices = new Set();
   const pendingLoops = new Set();
   function stopScene(){
+    for(const id of lastCueAt.keys())if(cues[id]?.group==='Radio'||['ui_match','ui_round','ui_countdown'].includes(id))lastCueAt.delete(id);
     for (const h of pendingLoops) h.stop();
     for (const v of activeVoices)
       if (v.group==='Radio' || (v.handle.source?.loop && v.group!=='Music')) stopVoice(v);
@@ -460,14 +461,15 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
       return handle;
     }
 
-    if((loops||cue.group==='Radio') && cue.group!=='Music') pendingLoops.add(handle);
+    if((loops||cue.group==='Radio'||options.valid) && cue.group!=='Music') pendingLoops.add(handle);
     void (async () => {
       if (!unlocked || ctx?.state !== 'running') await waitForUnlock();
       const buffer = await decode(id);
+      if(!handle.cancelled && ctx?.state!=='running')await resumeExisting();
       pendingLoops.delete(handle);
+      if(options.valid&&!options.valid()){handle.cancelled=true;return;}
       if(handle.cancelled)return;
       if(!loops&&performance.now()-now>Math.max(60,Number(options.maxAgeMs??cue.maxAgeMs??280))){handle.cancelled=true;return;}
-      if (ctx?.state !== 'running') await resumeExisting();
       startDecoded(handle, id, cue, buffer, volume, options);
     })();
     return handle;

@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.99';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.99';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.99';
-import { movementClock } from '../character-motion.js?v=4.14.99';
-import { advanceDrive } from '../locomotion.js?v=4.14.99';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.99';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.99';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.99';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.100';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.100';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.100';
+import { movementClock } from '../character-motion.js?v=4.14.100';
+import { advanceDrive } from '../locomotion.js?v=4.14.100';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.100';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.100';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.100';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -126,8 +126,12 @@ export function installLoopSystem({
     soundSystem.updateAmbience(performance.now());
     if(matchSystem.matchState.status==='warmup' && lifecycleSystem.shell.inMatch){
       const sec=Math.ceil((matchSystem.matchState.warmupEndsAt-matchSystem.serverNow())/1000);
-      if(sec>0&&sec<=3&&sec!==soundSystem.lastCountdown&&!widgetsSystem.tree.hidden)
-        soundSystem.playSoundCue?.('ui_countdown',.67);
+      if(sec>0&&sec<=3&&sec!==soundSystem.lastCountdown&&!widgetsSystem.tree.hidden){
+        const session=matchSystem.matchState.sessionId;
+        soundSystem.playSoundCue?.('ui_countdown',.67,{valid:()=>lifecycleSystem.shell.inMatch&&
+          matchSystem.matchState.sessionId===session&&matchSystem.matchState.status==='warmup'&&
+          Math.ceil((matchSystem.matchState.warmupEndsAt-matchSystem.serverNow())/1000)===sec});
+      }
       soundSystem.lastCountdown=sec;
     }else soundSystem.lastCountdown=null;
     if (!lifecycleSystem.shell.inMatch || widgetsSystem.tree.hidden || connectionSystem.rejoin ||

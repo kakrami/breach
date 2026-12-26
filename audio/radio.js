@@ -44,7 +44,7 @@ export function createRadio({play,blocked,hidden=blocked,phase=()=> 'active',now
   let pending, badge, chain, signature;
   const specials={ufo:['CLOSE ENCOUNTER','#90f7c7'],lightning:['CHAIN REACTION','#a4ceff'],devourer:['FEEDING FRENZY','#ffd085'],asteroids:['EXTINCTION EVENT','#ff9b6a'],solarnuke:['SUPERNOVA','#fff6a7']};
   const totals=new Map();
-  function say(line,id,upgrade=false){
+  function say(line,id,upgrade=false,valid){
     const family=families[line];
     if(!Object.hasOwn(groups,family)||!fresh(id&&line+':'+id)||blocked())return false;
     const [rank,gap,repeat,chance,state]=groups[family];
@@ -62,7 +62,7 @@ export function createRadio({play,blocked,hidden=blocked,phase=()=> 'active',now
     if(chance<1&&random()>=chance)return false;
     if(playing(current))current.stop();
     toneHandle?.stop();
-    current=play('radio_'+line,.85,{priority:rank,maxAgeMs:500});
+    current=play('radio_'+line,.85,{priority:rank,maxAgeMs:valid?1800:500,valid});
     if(!current||current.cancelled)return false;
     priority=rank;
     last.set(line,t);last.set(family,t);
@@ -133,6 +133,14 @@ export function createRadio({play,blocked,hidden=blocked,phase=()=> 'active',now
       }
     }else if(say(p.n===3?'triple_kill':'double_kill',null,p.chain.spoken===2&&p.n===3))p.chain.spoken=p.n;
   }
-  return {say,kill,cue,stop,sync,medal:()=>badge};
+  let session;
+  function begin(id){
+    if(session===id)return;
+    session=id;
+    stop();
+    last.clear();recent.length=0;quietUntil=0;totals.clear();
+    // Keep seen event IDs across reconnects.
+  }
+  return {say,kill,cue,stop,sync,begin,medal:()=>badge};
 }
 
