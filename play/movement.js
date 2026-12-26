@@ -1,12 +1,12 @@
-import { weaponFamily } from '../game-config.js?v=4.14.92';
-import { motionSpace, stepCharacter, SLIDE, CROUCH, BRAKE } from '../character-motion.js?v=4.14.92';
-import { touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=4.14.92';
-import { actorDimensions } from '../actor-rules.js?v=4.14.92';
-import { infectionAbilityActive } from '../infection-rules.js?v=4.14.92';
-import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER } from '../game-config.js?v=4.14.92';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.92';
-import { createTraversalPlan, traversalPose } from '../movement-model.js?v=4.14.92';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.92';
+import { weaponFamily } from '../game-config.js?v=4.14.93';
+import { motionSpace, stepCharacter, SLIDE, CROUCH, BRAKE } from '../character-motion.js?v=4.14.93';
+import { touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=4.14.93';
+import { actorDimensions } from '../actor-rules.js?v=4.14.93';
+import { infectionAbilityActive } from '../infection-rules.js?v=4.14.93';
+import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER } from '../game-config.js?v=4.14.93';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.93';
+import { createTraversalPlan, traversalPose } from '../movement-model.js?v=4.14.93';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.93';
 export function installMovementSystem({
   builderSystem,
   mapsSystem,
@@ -361,7 +361,7 @@ export function installMovementSystem({
         dirZ: round3(direction.z),
       });
     predictionSystem.discardMotion();
-    if (playJump) soundSystem.soundJump();
+    if (playJump) soundSystem.playSoundCue?.('mantle',.82);
     return true;
   }
   function tryTraversal({ vaultOnly = false } = {}) {

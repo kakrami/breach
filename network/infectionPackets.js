@@ -1,4 +1,4 @@
-import { INFECTION_SHOP as INFECTION_CATALOG } from '../infection-rules.js?v=4.14.92';
+import { INFECTION_SHOP as INFECTION_CATALOG } from '../infection-rules.js?v=4.14.93';
 export function createInfectionPackets({
   infectionSystem,
   identitySystem,
@@ -30,7 +30,9 @@ export function createInfectionPackets({
     infectionClawResult(m) {
       if (m.accepted && m.hit && feedbackSystem.showHitmarker()) soundSystem.soundHitmarker();
     },
-    infectionConverted(m) {},
+    infectionConverted(m) {
+      if(m.attacker===identitySystem.clientId)soundSystem.radio?.('enemy_infected',4);
+    },
     infectionWorld: (m) => infectionSystem.syncInfectionField(m),
     infectionAbility: (m) => soundSystem.playSpatialCue('infectionScreech', m.x, m.y, m.z, 22, 0.4),
     infectionBreak: (m) => soundSystem.playSpatialCue('impactWall', m.x, m.y, m.z, 22, m.destroyed ? 0.8 : 0.4),

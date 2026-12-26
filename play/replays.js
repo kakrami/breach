@@ -1,8 +1,8 @@
-import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.92';
-import {soccerBallModel} from '../soccer-model.js?v=4.14.92';
-import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.92';
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.92';
-import { recoil } from '../carry.js?v=4.14.92';
+import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.93';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.93';
+import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.93';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.93';
+import { recoil } from '../carry.js?v=4.14.93';
 import {
   resolveWeaponRules,
   weaponFamily,
@@ -16,14 +16,14 @@ import {
   MELEE_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.92';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.92';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.92';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.92';
-import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.92';
-import { actorScale } from '../actor-rules.js?v=4.14.92';
-import { normalizeTeam } from '../team-model.js?v=4.14.92';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.92';
+} from '../game-config.js?v=4.14.93';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.93';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.93';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.93';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.93';
+import { actorScale } from '../actor-rules.js?v=4.14.93';
+import { normalizeTeam } from '../team-model.js?v=4.14.93';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.93';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, with respawn held until playback exits.
 export function replayTiming(kind, killAt, shotAt) {
@@ -1105,7 +1105,7 @@ export function installReplaysSystem({
       const ball=replay.cinematicBall;
       ball.visible=at<=cinema.impact+100;
       if(at>=cinema.impact&&!replay.cinematicImpactPlayed){
-        replay.cinematicImpactPlayed=true;soundSystem.playSoundCue('land',.95,{playbackRate:.66,priority:8});
+        replay.cinematicImpactPlayed=true;soundSystem.playSoundCue('soccer_impact',.95,{priority:8});
       }
       ball.position.set(...shot.center);
       ball.rotation.set((at-cinema.start)*.018,(at-cinema.start)*.008,0);
@@ -1128,7 +1128,7 @@ export function installReplaysSystem({
         rewardEffectsSystem.updateReplayStreak(replay.cinematicFx,cinema,at);
         if(cinema.kind==='devourer'&&!replay.cinematicRisePlayed&&at>=cinema.impact-950){
           replay.cinematicRisePlayed=true;
-          soundSystem.playSoundCue('infectionScreech',.8,{playbackRate:.55,priority:7});
+          soundSystem.playSoundCue('Devourer_Emergence',.8,{priority:7});
         }
       }
       if(at>=replay.killAt&&!replay.cinematicImpactPlayed){
@@ -1140,8 +1140,7 @@ export function installReplaysSystem({
         else if(cinema.kind==='solarnuke')soundSystem.playSoundCue('ksSolarBlast',.9,{priority:9});
         else if(cinema.kind==='ufo')soundSystem.playSoundCue('ksUfoBeam',.7,{priority:7,maxDuration:.9});
         else if(cinema.kind==='devourer'){
-          soundSystem.playSoundCue('infectionClaw',.94,{playbackRate:.58,priority:8});
-          soundSystem.playSoundCue('packingBreak',.8,{playbackRate:.65,priority:7});
+          soundSystem.playSoundCue('Devourer_Swallow',.94,{priority:8});
         }
       }
     }

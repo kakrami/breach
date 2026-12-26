@@ -1,7 +1,7 @@
-import { compileInfectionWorld } from '../infection-world.js?v=4.14.92';
-import { createInfectionFieldPresentation } from '../infection-presentation.js?v=4.14.92';
-import { createInfectionVisuals } from '../infection-models.js?v=4.14.92';
-import { roleMovement } from '../actor-rules.js?v=4.14.92';
+import { compileInfectionWorld } from '../infection-world.js?v=4.14.93';
+import { createInfectionFieldPresentation } from '../infection-presentation.js?v=4.14.93';
+import { createInfectionVisuals } from '../infection-models.js?v=4.14.93';
+import { roleMovement } from '../actor-rules.js?v=4.14.93';
 import {
   isInfectionPrimaryWeapon,
   infectionClass,
@@ -9,14 +9,14 @@ import {
   infectionPurchaseAvailability,
   infectionShopItems,
   infectionPublicState,
-} from '../infection-rules.js?v=4.14.92';
+} from '../infection-rules.js?v=4.14.93';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
   normalizeTactical,
   normalizeLethal,
-} from '../game-config.js?v=4.14.92';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.92';
+} from '../game-config.js?v=4.14.93';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.93';
 export function installInfectionSystem({
   replaysSystem,
   widgetsSystem,
@@ -529,6 +529,7 @@ export function installInfectionSystem({
         matchSystem.matchState.infectionPhase === 'active',
       remaining = matchSystem.matchState.infectionPhaseEndsAt - matchSystem.serverNow(),
       stage = active && remaining <= 60000 ? (remaining <= 20000 ? 2 : 1) : 0;
+    if(infectionMusicHandle?.cancelled)infectionMusicStage=0;
     if (stage !== infectionMusicStage) {
       infectionMusicHandle?.stop?.();
       infectionMusicHandle = null;

@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.92';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.92';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.92';
-import { movementClock } from '../character-motion.js?v=4.14.92';
-import { advanceDrive } from '../locomotion.js?v=4.14.92';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.92';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.92';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.92';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.93';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.93';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.93';
+import { movementClock } from '../character-motion.js?v=4.14.93';
+import { advanceDrive } from '../locomotion.js?v=4.14.93';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.93';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.93';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.93';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -124,6 +124,12 @@ export function installLoopSystem({
   function runGameFrame(rawFrameDt) {
     if(!rewardsSystem.killstreakTargeting?.devourerId||replaysSystem.replayPlayback)graphicsSystem.audioListenerCamera=null;
     soundSystem.updateAmbience(performance.now());
+    if(matchSystem.matchState.status==='warmup' && lifecycleSystem.shell.inMatch){
+      const sec=Math.ceil((matchSystem.matchState.warmupEndsAt-matchSystem.serverNow())/1000);
+      if(sec>0&&sec<=3&&sec!==soundSystem.lastCountdown&&!widgetsSystem.tree.hidden)
+        soundSystem.playSoundCue?.('ui_countdown',.67);
+      soundSystem.lastCountdown=sec;
+    }else soundSystem.lastCountdown=null;
     if (!lifecycleSystem.shell.inMatch || widgetsSystem.tree.hidden || connectionSystem.rejoin ||
         connectionSystem.movementWatch.held || replaysSystem.replayPlayback)
       rewardEffectsSystem.pauseDevourerAudio?.();

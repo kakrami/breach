@@ -8,9 +8,9 @@ import {
   EQUIPMENT_WEAPON_RECOVER_MS,
   TACTICAL_THROW_SPEED,
   TACTICAL_THROW_LOFT,
-} from '../game-config.js?v=4.14.92';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.92';
-import { tacticalThrowVelocity } from '../movement-model.js?v=4.14.92';
+} from '../game-config.js?v=4.14.93';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.93';
+import { tacticalThrowVelocity } from '../movement-model.js?v=4.14.93';
 export function installEquipmentSystem({
   preferencesSystem,
   graphicsSystem,
@@ -110,6 +110,7 @@ export function installEquipmentSystem({
     playerSystem.pendingWeapon = weapon;
     playerSystem.clearReload();
     soundSystem.weaponSwapStartedAt = performance.now();
+    soundSystem.playSoundCue?.('equip',.55);
     combatSystem.delayFire(WEAPON_SWITCH_MS, weapon);
     soundSystem.warmWeaponAudio(weapon);
     modelsSystem.syncLocalWeaponModel();

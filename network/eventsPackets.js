@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.92';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.93';
 export function createEventsPackets({
   mapsSystem,
   identitySystem,
@@ -23,6 +23,12 @@ export function createEventsPackets({
     shot: (m) => effectsSystem.handleShot(m),
     meleeAck: (m) => combatSystem.applyMeleeAck(m),
     meleeAttack(m) {
+      if(m.hit && !replaysSystem.replayPlayback){
+        const cue=(m.kind==='glove'?'fist':m.kind==='sword'?'sword':'commando')+'_hit';
+        const target=actorsSystem.remotes.get(m.target)?.group?.position;
+        if(target)soundSystem.playSpatialCue?.(cue,target.x,target.y+1,target.z,18,.88);
+        else if(identitySystem.samePlayerId(m.target,identitySystem.clientId))soundSystem.playSoundCue?.(cue,.86);
+      }
       replaysSystem.recordReplayEvent({type:'melee',actorId:m.id,kind:m.kind,at:m.at});
       if(identitySystem.samePlayerId(m.id,identitySystem.clientId)) combatSystem.acceptLocalMelee(m);
       else {
@@ -36,6 +42,8 @@ export function createEventsPackets({
     mapDetail(m) {
       if(m.session!==matchSystem.matchState?.sessionId)return;
       const fresh=mapsSystem.detailState?.[m.id]!==0;
+      if(m.kind==='vehicle'&&m.hp>0&&fresh&&!replaysSystem.replayPlayback&&mapsSystem.detailState?.[m.id]!==m.hp)
+        soundSystem.playSpatialCue?.('metal_hit',m.x,m.y,m.z,29,.65);
       mapsSystem.applyMapDetail?.(m);
       if(fresh&&m.hp===0&&m.kind!=='vehicle'&&!replaysSystem.replayPlayback&&[m.x,m.y,m.z].every(Number.isFinite))
         soundSystem.playSpatialCue(m.kind==='glass'?'glassBreak':'packingBreak',m.x,m.y,m.z,32,.83);
@@ -77,7 +85,10 @@ export function createEventsPackets({
     reconPulse(m) {
       const accepted=minimapSystem.setReconPulse(m);
       if(accepted && !replaysSystem?.replayPlayback)
-        soundSystem?.playSoundCue?.('semtexBeep',.32,{playbackRate:.72,priority:4});
+        {
+          soundSystem.radio?.('friendly_uav_online',5);
+          soundSystem.timedLoop?.('uav_loop',Math.min(25000,m.endsAt-matchSystem.serverNow()),.24);
+        }
       return accepted;
     },
     equipmentAction(m) {
@@ -103,6 +114,7 @@ export function createEventsPackets({
     throwableEnd: (m) => effectsSystem.removeThrowableVisual(m.id),
     flashDetonate(m) {
       replaysSystem.recordReplayDetonation('flash', m);
+
       if (!replaysSystem.replayPlayback) soundSystem.soundTacticalDetonation('flash', m);
       rewardEffectsSystem.spawnDetonationFx('flash', m);
       effectsSystem.removeThrowableVisual(m.id);
@@ -122,6 +134,7 @@ export function createEventsPackets({
       effectsSystem.removeThrowableVisual(m.id);
     },
     tacticalPulseEffect(m) {
+      if(!replaysSystem.replayPlayback)soundSystem.playSoundCue?.(m.kind==='disrupt'?'ui_error':m.kind==='supply'?'ui_pickup':'ui_recover',.67);
       if (m.kind === 'cleanse') {
         playerSystem.flashUntil = playerSystem.flashPeakUntil = 0;
         playerSystem.equipmentDisruptedUntil = 0;
@@ -139,6 +152,7 @@ export function createEventsPackets({
       }
     },
     explosion(m) {
+      if (!replaysSystem.replayPlayback && m.kind==='vehicle')soundSystem.timedLoop?.('fire_loop',8500,.53,m);
       replaysSystem.recordReplayDetonation(m.kind || 'sticky', m);
       if (!replaysSystem.replayPlayback) effectsSystem.applyExplosionFeedback(m.kind || 'sticky', m);
       const projectile = effectsSystem.bullets.get(m.id);

@@ -5,7 +5,7 @@ import {
   ladderTopExitPoint,
   findLadderEntry,
   ladderClimbStep,
-} from '../movement-model.js?v=4.14.92';
+} from '../movement-model.js?v=4.14.93';
 export function installTraversalSystem({
   builderSystem,
   mapsSystem,
@@ -87,6 +87,7 @@ export function installTraversalSystem({
       }
       if (!local && incoming.seq <= traversalSystem.traversalSeq &&
           performance.now() >= incoming.startedAt + incoming.durationMs) return;
+      if(!traversalSystem.traversal)soundSystem.playSoundCue?.('mantle',.82);
       traversalSystem.traversal = incoming;
       playerSystem.clearCorrectionView();
       playerSystem.resetViewVertical();

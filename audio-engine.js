@@ -12,9 +12,15 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
   const decoding = new Map();
   const unlockWaiters = new Set();
   const activeVoices = new Set();
+  const pendingLoops = new Set();
+  function stopScene(){
+    for (const h of pendingLoops) h.stop();
+    for (const v of activeVoices)
+      if (v.group==='Radio' || (v.handle.source?.loop && v.group!=='Music')) stopVoice(v);
+  }
 
   const GROUP_VOICE_LIMITS = Object.freeze({
-    Gunfire: 14,
+    Radio: 1, Environment: 4, Gunfire: 14,
     Explosions: 4,
     Feedback: 3,
     Impacts: 5,
@@ -180,7 +186,14 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
     const cue = cues[id];
     if (!cue) return null;
     const promise = (async () => {
-      const response = await fetch(cue.url, { cache: 'force-cache' });
+      let response;
+      try {
+        response = await fetch(cue.url, { cache: 'force-cache' });
+        if(!response.ok) throw Error(String(response.status));
+      } catch(error) {
+        if(!cue.fallback) throw error;
+        response=await fetch(cue.fallback,{cache:'force-cache'});
+      }
       if (!response.ok) throw new Error(`Audio ${id}: HTTP ${response.status}`);
       const bytes = await response.arrayBuffer();
       if (!bytes.byteLength) throw new Error(`Audio ${id}: empty response`);
@@ -206,7 +219,14 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
       if (!bytes) return null;
       const ready = await waitForUnlock();
       if (!ready || !ctx) return null;
-      const decoded = await ctx.decodeAudioData(bytes.slice(0));
+      let decoded;
+      try { decoded=await ctx.decodeAudioData(bytes.slice(0)); }
+      catch(error){
+        if(!cue.fallback) throw error;
+        const alt=await fetch(cue.fallback,{cache:'force-cache'});
+        if(!alt.ok) throw error;
+        decoded=await ctx.decodeAudioData(await alt.arrayBuffer());
+      }
       buffers.set(id, decoded);
       return decoded;
     })()
@@ -396,7 +416,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
       cancelled: false,
       volumeOverride: null,
       stop() {
-        this.cancelled = true;
+        this.cancelled = true; pendingLoops.delete(this);
         try {
           this.source?.stop();
         } catch {}
@@ -427,9 +447,11 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
       return handle;
     }
 
+    if((loops||cue.group==='Radio') && cue.group!=='Music') pendingLoops.add(handle);
     void (async () => {
       if (!unlocked || ctx?.state !== 'running') await waitForUnlock();
       const buffer = await decode(id);
+      pendingLoops.delete(handle);
       if(handle.cancelled)return;
       if(!loops&&performance.now()-now>Math.max(60,Number(options.maxAgeMs??cue.maxAgeMs??280))){handle.cancelled=true;return;}
       if (ctx?.state !== 'running') await resumeExisting();
@@ -454,7 +476,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
     context: existingContext,
     unlock,
     resume: resumeExisting,
-    load: decode,
+    stopScene, load: decode,
     preloadAll,
     prepareAll,
     play,

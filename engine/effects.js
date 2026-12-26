@@ -1,5 +1,5 @@
-import {soccerBallModel} from '../soccer-model.js?v=4.14.92';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.92';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.93';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.93';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
@@ -12,8 +12,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.92';
-import { dressLight } from '../lighting.js?v=4.14.92';
+} from '../game-config.js?v=4.14.93';
+import { dressLight } from '../lighting.js?v=4.14.93';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -443,7 +443,12 @@ export function installEffectsSystem({
     const projectile = ['grenadeLauncher', 'rpg','soccerBall'].includes(m.weapon)
       ? createLauncherProjectile(visualPacket)
       : createTracer(visualPacket);
-    if (projectile) effectsSystem.bullets.set(m.id, projectile);
+    if (projectile) {
+      projectile.remoteShot=m.ownerId!==identitySystem.clientId;
+      effectsSystem.bullets.set(m.id, projectile);
+      if(m.weapon==='soccerBall'&&!replaysSystem.replayPlayback)
+        soundSystem.playSpatialCue('soccer_flight',m.x,m.y,m.z,24,.55);
+    }
     if (m.ownerId === identitySystem.clientId) {
       // Local sound, muzzle flash, ammo presentation and weapon kick were already
       // predicted on the trigger frame. The server echo is only authoritative
@@ -558,6 +563,15 @@ export function installEffectsSystem({
       const tailX = b.start.x + b.dir.x * speed * tailT,
         tailY = b.start.y + b.dir.y * speed * tailT - 0.5 * gravity * tailT * tailT,
         tailZ = b.start.z + b.dir.z * speed * tailT;
+      if(b.remoteShot&&!b.passedListener&&!replaysSystem.replayPlayback){
+        const p=graphicsSystem.camera.position;
+        const q=(p.x-b.start.x)*b.dir.x+(p.y-b.start.y)*b.dir.y+(p.z-b.start.z)*b.dir.z;
+        if(q>1 && speed*t>=q){
+          b.passedListener=true;
+          const x=b.start.x+b.dir.x*q,y=b.start.y+b.dir.y*q-.5*gravity*(q/speed)**2,z=b.start.z+b.dir.z*q;
+          if(Math.hypot(p.x-x,p.y-y,p.z-z)<2.4)soundSystem.playSpatialCue('near_miss',x,y,z,4,.8);
+        }
+      }
       const attr = b.geometry.getAttribute('position');
       attr.setXYZ(0, tailX, tailY, tailZ);
       attr.setXYZ(1, headX, headY, headZ);
@@ -753,7 +767,7 @@ export function installEffectsSystem({
     }
   }
   function playBulletImpactSound(kind, x, y, z) {
-    soundSystem.playSpatialCue(kind==='player'?'impactPlayer':'impactWall', Number(x) || 0, Number(y) || 0, Number(z) || 0, kind==='player'?18:30, kind==='player'?.38:.58, {
+    soundSystem.playSpatialCue(kind==='player'?'impactPlayer':kind==='soccerBall'?'soccer_impact':['metal','wood','glass'].includes(kind)?kind+'_hit':'impactWall', Number(x) || 0, Number(y) || 0, Number(z) || 0, kind==='player'?18:30, kind==='player'?.38:.58, {
       playbackRate: 0.94 + Math.random() * 0.1,
     });
   }
@@ -781,7 +795,7 @@ export function installEffectsSystem({
     };
     effectsSystem.liveEffects.impact(event, event.kind);
     replaysSystem.recordReplayEvent(event);
-    if (!replaysSystem.replayPlayback) playBulletImpactSound(actor ? 'player' : 'world', x, y, z);
+    if (!replaysSystem.replayPlayback) playBulletImpactSound(m.weapon==='soccerBall'?'soccerBall':event.kind, x, y, z);
   }
   function updateSceneWeather(dt, rate = 1) {
     scenerySystem.mapDetailView?.update(dt);

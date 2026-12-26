@@ -1,5 +1,5 @@
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.92';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.92';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.93';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.93';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -133,6 +133,53 @@ export function installSoundSystem({
     for (const id of ALL_WEAPON_AUDIO_IDS) if (!ids.includes(id)) void soundSystem.gameAudio.load(id);
     return results.every(Boolean);
   }
+  let radioHandle, radioRank=0, lastKill=-Infinity, chain=0;
+  const loops=new Map();
+  function radio(line,rank=4){
+    if(!line || replaysSystem?.replayPlayback || widgetsSystem.tree.hidden || settingsSystem.masterMuted) return;
+    if(radioHandle && !radioHandle.cancelled && (!radioHandle.started||radioHandle.source)){
+      if(rank<=radioRank)return;
+      radioHandle.stop();
+    }
+    radioRank=rank;
+    radioHandle=playSoundCue('radio_'+line,.85,{priority:rank,maxAgeMs:650});
+  }
+  function elimination(head){
+    const now=performance.now();
+    chain=now-lastKill<3300?chain+1:1;
+    lastKill=now;
+    radio(chain===3?'triple_kill':chain===2?'double_kill':head?'headshot':'tango_down',Math.min(6,2+chain));
+  }
+  function timedLoop(id,ms,gain,point=null){
+    if(!(ms>0)||widgetsSystem.tree.hidden||replaysSystem?.replayPlayback||settingsSystem.masterMuted)return;
+    const key=id; // Keep a single moving/attenuated bed per effect kind.
+    loops.get(key)?.handle?.stop();
+    loops.set(key,{id,until:performance.now()+ms,gain,point});
+    updateLoops(performance.now());
+  }
+  function updateLoops(now){
+    for(const [k,e] of loops){
+      if(now>=e.until){e.handle?.stop();loops.delete(k);continue;}
+      const p=e.point,m=p?spatialAudioParams(p.x,p.y,p.z,32):{volume:1};
+      m.volume*=e.gain*Math.min(1,(e.until-now)/480);
+      if(m.volume<.002){e.handle?.stop();e.handle=null;continue;}
+      if(!e.handle||e.handle.cancelled)e.handle=playSoundCue(e.id,m.volume,{...m,loop:true,priority:1});
+      else e.handle.updateMix(m);
+    }
+  }
+  function resetScene(){
+    for(const e of loops.values())e.handle?.stop();
+    loops.clear(); radioHandle?.stop();radioHandle=null;lastKill=-Infinity;
+    air?.stop();air=null;nextAir=0;
+    soundSystem.gameAudio?.stopScene?.();
+  }
+  let stride=0;
+  function stepId(x,y,z){
+    const kind=effectsSystem.surfaceAt?.(x,y,z)?.kind;
+    const material=kind==='earth'?(mapsSystem.currentMapId==='moon'||mapsSystem.authoredEnvironment?.ground==='sand'?'sand':'dirt'):
+      ['sand','wood','metal'].includes(kind)?kind:'concrete';
+    return 'step_'+material+'_'+(++stride%3+1);
+  }
   function playSoundCue(cueId, volume = 1, override = {}) {
     return soundSystem.gameAudio.play(cueId, volume, override);
   }
@@ -166,6 +213,7 @@ export function installSoundSystem({
     const p = spatialAudioParams(x, y, z, maxDistance);
     if (p.volume <= 0.004) return null;
     if (cueId === 'footstepLeft' || cueId === 'footstepRight') {
+      cueId=stepId(x,y,z);
       const surface = stepSurface(x, y, z);
       p.lowpassHz = Math.min(p.lowpassHz, surface.hz);
       override = { playbackRate: surface.rate, ...override };
@@ -294,7 +342,7 @@ export function installSoundSystem({
     };
   }
   function meleeSound(kind, position=null) {
-    const cue=kind==='glove'?'impactPlayer':kind==='sword'?'slide':'flashThrow';
+    const cue=(kind==='glove'?'fist':kind==='sword'?'sword':'commando')+'_swing';
     const options={playbackRate:kind==='sword'?1.22:kind==='glove'?.83:1.12,priority:3,maxDuration:.24};
     if(position)return playSpatialCue(cue,position.x,position.y+1,position.z,13,.45,options);
     return playSoundCue(cue,.62,options);
@@ -332,12 +380,22 @@ export function installSoundSystem({
     const surface = effectsSystem.surfaceAt?.(x, y, z)?.kind;
     return steps[surface] || steps.stone;
   }
+  let airId='', nextStorm=0, wasInMatch=false;
   let air = null,
     nextAir = 0;
   function updateAmbience(now) {
     soundSystem.gameAudio?.syncVolumes?.();
     const shell = lifecycleSystem.shell,
       prefs = settingsSystem.playerSettings;
+    if(wasInMatch&&(!shell.inMatch||replaysSystem?.replayPlayback))resetScene();
+    wasInMatch=!!shell.inMatch&&!replaysSystem?.replayPlayback;
+    if(!shell.inMatch||widgetsSystem.tree.hidden||settingsSystem.masterMuted||replaysSystem?.replayPlayback||!prefs.sfxVolume||!prefs.masterVolume){
+      for(const e of loops.values())e.handle?.stop();
+      loops.clear();
+    } else {
+      if((!shell.canPlay||movementSystem.sprintViewBlend<.48)&&loops.has('exertion'))loops.get('exertion').until=0;
+      updateLoops(now);
+    }
     const audible =
       shell.inMatch &&
       !replaysSystem?.replayPlayback &&
@@ -361,9 +419,15 @@ export function installSoundSystem({
       trajectorySystem.trajectoryCollision?.firstHitT(p.x, p.y, p.z, p.x, p.y + 9, p.z, 0, true) != null;
     const gain =
       (covered ? 0.025 : 0.065) * (shell.canPlay ? 1 : 0.38) * (1 + 0.62 * movementSystem.sprintViewBlend);
+    const desired=covered&&SOUND_CUES?.room_loop?'room_loop':'ridgeAir';
+    if(desired!==airId){air?.stop();air=null;airId=desired;}
+    if(!covered&&mapsSystem.authoredEnvironment?.weather==='storm'&&now>nextStorm){
+      playSoundCue('thunder',.36);nextStorm=now+24000+Math.random()*20000;
+    }
     if (air?.cancelled || (air?.started && !air.source)) air=null;
     if (!air)
-      air = playSoundCue('ridgeAir', gain, {
+      air = playSoundCue(airId, gain, {
+        loop:true,
         priority: 0,
         playbackRate: mapsSystem.currentMapId === 'rig' ? 0.76 : 1,
       });
@@ -372,7 +436,12 @@ export function installSoundSystem({
   function soundFootstep(side = 0, volume = 1) {
     const p = movementSystem.position,
       surface = stepSurface(p.x, p.y, p.z);
-    playSoundCue(side ? 'footstepRight' : 'footstepLeft', volume * (0.96 + Math.random() * 0.08), {
+    if(movementSystem.sprintViewBlend>.65){
+      if(side)playSoundCue('sprint_gear',.35);
+      if(!loops.has('exertion'))timedLoop('exertion',1450,.38);
+      else loops.get('exertion').until=performance.now()+1450;
+    }
+    playSoundCue(stepId(p.x,p.y,p.z), volume * (0.96 + Math.random() * 0.08), {
       pan: side ? 0.115 : -0.115,
       lowpassHz: surface.hz,
       playbackRate: surface.rate * (0.96 + Math.random() * 0.08),
@@ -459,8 +528,7 @@ export function installSoundSystem({
   }
   function indexCues() {
     CORE_GAMEPLAY_AUDIO_IDS = Object.freeze([
-      'footstepLeft',
-      'footstepRight',
+      ...Object.keys(SOUND_CUES).filter(id=>id.startsWith('step_')),
       'jump',
       'land',
       'slide',
@@ -514,6 +582,9 @@ export function installSoundSystem({
       widgetsSystem.tree.addEventListener(type, unlockAudioFromGesture, {
         capture: true,
       });
+    widgetsSystem.tree.addEventListener('focusin',e=>{
+      if(!lifecycleSystem.shell.inMatch && e.target?.matches?.('button:focus-visible,[role=tab]:focus-visible'))playSoundCue('ui_navigate',.5);
+    });
     widgetsSystem.tree.addEventListener('click', e=>{
       if(lifecycleSystem.shell.canPlay||settingsSystem.masterMuted)return;
       const el=e.target?.closest?.('button,[role="button"],[role="tab"]');
@@ -521,10 +592,11 @@ export function installSoundSystem({
       playSoundCue('menuConfirm',.7,{priority:1,maxAgeMs:140});
     },{capture:true});
     widgetsSystem.tree.addEventListener('visibilitychange', () => {
-      if (!widgetsSystem.tree.hidden) void soundSystem.gameAudio.resume();
+      if (!widgetsSystem.tree.hidden) void soundSystem.gameAudio.resume();else resetScene();
     });
   }
   Object.assign(soundSystem, {
+    radio, elimination, resetScene, timedLoop,
     updateAmbience,
     syncMusicUI,
     setMasterMuted,
