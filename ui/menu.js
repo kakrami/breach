@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.96';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.96';
+import { weaponFamily } from '../game-config.js?v=4.14.97';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.97';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.96';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.96';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.96';
+} from '../game-config.js?v=4.14.97';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.97';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.97';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,

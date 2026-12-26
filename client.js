@@ -1,6 +1,12 @@
-import { createRuntime } from './runtime.js?v=4.14.96';
+import { createRuntime } from './runtime.js?v=4.14.97';
 // Browser assets derived from the approved Breach Sound masters.
 const SOUND_CUES = {
+  Devourer_pulse: {"url": "audio/v493/Devourer_pulse.wav", "group": "Tactical", "gain": 0.56, "minIntervalMs": 400, "maxVoices": 1},
+  curve: {"url": "audio/v493/curve.wav", "group": "Tactical", "gain": 0.44, "minIntervalMs": 260, "maxVoices": 1},
+  cheer: {"url": "audio/v493/cheer.wav", "group": "Tactical", "gain": 0.41, "minIntervalMs": 45000, "maxVoices": 1},
+  radio_next: {"url": "audio/v493/radio_next.wav", "group": "Radio", "gain": 0.66, "minIntervalMs": 60000, "maxVoices": 1},
+  radio_exit: {"url": "audio/v493/radio_exit.wav", "group": "Radio", "gain": 0.66, "minIntervalMs": 60000, "maxVoices": 1},
+
   smokeRelease: {url:'audio/v493/smoke.wav',group:'Tactical',gain:.61,minIntervalMs:170,maxVoices:2},
   introMusic: {"url":"audio/intro.wav?rev=audio-20261008-arsenal","group":"Music","gain":0.4,"loop":true},
   headshot: {"url":"audio/headshot.wav","group":"Feedback","gain":0.48,"maxVoices":1,"minIntervalMs":90},

@@ -1,5 +1,5 @@
-import {soccerBallModel} from '../soccer-model.js?v=4.14.96';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.96';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.97';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.97';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
@@ -12,8 +12,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.96';
-import { dressLight } from '../lighting.js?v=4.14.96';
+} from '../game-config.js?v=4.14.97';
+import { dressLight } from '../lighting.js?v=4.14.97';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -419,6 +419,14 @@ export function installEffectsSystem({
     if (!b || b.type !== 'launcher') return;
     const at = Number(m.at) || matchSystem.serverNow();
     if (at + 2 < b.snapshotAt) return;
+    if(b.weapon==='soccerBall'&&!b.curved&&!replaysSystem.replayPlayback){
+      const v=b.snapshotVel;
+      const angle=Math.abs(Math.atan2(v.x*m.vz-v.z*m.vx,v.x*m.vx+v.z*m.vz));
+      if(angle>.035){
+        b.curved=true;
+        b.whistle=soundSystem.playSpatialCue('curve',m.x,m.y,m.z,42,.58);
+      }
+    }
     b.snapshotPos.set(Number(m.x) || 0, Number(m.y) || 0, Number(m.z) || 0);
     b.snapshotVel.set(Number(m.vx) || 0, Number(m.vy) || 0, Number(m.vz) || 0);
     b.snapshotAt = at;
@@ -498,7 +506,7 @@ export function installEffectsSystem({
   function removeBullet(id) {
     const b = effectsSystem.bullets.get(id);
     if (!b) return;
-    effectsSystem.bullets.delete(id);
+    b.whistle?.stop();effectsSystem.bullets.delete(id);
     const root = b.root || b.mesh;
     removeLiveTransient(root);
     if (b.type === 'launcher') disposeObject3D(root);

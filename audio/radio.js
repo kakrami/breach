@@ -1,6 +1,7 @@
 // All speech, including reserved lines, is classified here. Unknown lines stay silent.
 // Priority, family spacing (ms), exact repeat (ms), probability, allowed phase.
 const groups={
+  reaction:[2,45000,60000,.14,'active'],
   combat:[2,15000,30000,.125,'active'],
   milestone:[5,12000,20000,1,'active'],
   support:[4,12000,25000,1,'active'],
@@ -12,6 +13,7 @@ const groups={
   finish:[10,3000,5000,1,'ended'],
 };
 export const families=Object.freeze({
+  next:'reaction',exit:'reaction',
   tango_down:'combat',headshot:'combat',enemy_infected:'combat',
   double_kill:'milestone',triple_kill:'milestone',
   friendly_uav_online:'support',supply_drop_inbound:'support',streak_ready:'support',dinner_is_served:'support',
@@ -84,7 +86,7 @@ export function createRadio({play,blocked,phase=()=> 'active',now=()=>performanc
     const count=m.multiKill||1;
     if(count===3)say('triple_kill');
     else if(count===2)say('double_kill');
-    else if(count===1&&!m.finalKill)say(m.headshot?'headshot':'tango_down');
+    else if(count===1&&!m.finalKill&&m.weapon!=='devourer'&&m.weapon!=='soccerBall')say(m.headshot?'headshot':'tango_down');
     return true;
   }
   function stop(){current?.stop();toneHandle?.stop();current=toneHandle=null;}

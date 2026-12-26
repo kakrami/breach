@@ -1,9 +1,9 @@
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.96';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.96';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.96';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.96';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.96';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.96';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.97';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.97';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.97';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.97';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.97';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.97';
 export function installRewardEffectsSystem({
   replaysSystem,
   widgetsSystem,
@@ -1421,6 +1421,8 @@ export function installRewardEffectsSystem({
         }
         if(m.phase==='swallow' && f.swallow?.at !== m.at){
           f.swallow={at:m.at,victim:m.victim};devourerSound(f,'swallow');
+          if(identitySystem.samePlayerId(m.ownerId,identitySystem.clientId))
+            soundSystem.radio?.('next',m.id+':'+m.at);
         }
         if(m.phase==='move')f.moving=!!m.moving;
         if(m.phase==='emerge' && !!m.attack!==!!f.attack){
@@ -1570,7 +1572,7 @@ export function installRewardEffectsSystem({
             type: 'solarnuke',
             id: String(m.id || ''),
             ...fx,
-            audioHandles: charge ? [charge] : [],
+            audioHandles: replayMuted?[]:[charge,soundSystem.playSoundCue('thunder',.48,{fitDuration:7.45,priority:3})].filter(Boolean),
             start: Number(m.startedAt) || matchSystem.serverNow(),
             blastAt: Number(m.blastAt) || matchSystem.serverNow() + SOLAR_PRESENTATION_MS,
             end: Number(m.endsAt) || matchSystem.serverNow() + SOLAR_PRESENTATION_MS + SOLAR_AFTERGLOW_MS,

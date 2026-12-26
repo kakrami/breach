@@ -1,8 +1,8 @@
-import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.96';
-import {soccerBallModel} from '../soccer-model.js?v=4.14.96';
-import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.96';
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.96';
-import { recoil } from '../carry.js?v=4.14.96';
+import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.97';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.97';
+import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.97';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.97';
+import { recoil } from '../carry.js?v=4.14.97';
 import {
   resolveWeaponRules,
   weaponFamily,
@@ -16,14 +16,14 @@ import {
   MELEE_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.96';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.96';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.96';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.96';
-import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.96';
-import { actorScale } from '../actor-rules.js?v=4.14.96';
-import { normalizeTeam } from '../team-model.js?v=4.14.96';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.96';
+} from '../game-config.js?v=4.14.97';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.97';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.97';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.97';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.97';
+import { actorScale } from '../actor-rules.js?v=4.14.97';
+import { normalizeTeam } from '../team-model.js?v=4.14.97';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.97';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, with respawn held until playback exits.
 export function replayTiming(kind, killAt, shotAt) {
@@ -1135,16 +1135,26 @@ export function installReplaysSystem({
         replay.cinematicImpactPlayed=true;
         if(cinema.kind==='asteroids'){
           effectsSystem.replayEffects?.burst({...cinema,kind:'rpg'},'rpg');
-          soundSystem.playSoundCue('ksAsteroidImpact',.9,{priority:9});
+          soundSystem.playSoundCue('ksAsteroidImpact',.9,{priority:9,playbackRate:Math.max(.64,replay.currentRate||1)});
         }else if(cinema.kind==='lightning')soundSystem.playSoundCue('ksLightning',.8,{priority:9});
         else if(cinema.kind==='solarnuke')soundSystem.playSoundCue('ksSolarBlast',.9,{priority:9});
         else if(cinema.kind==='ufo')soundSystem.playSoundCue('ksUfoBeam',.7,{priority:7,maxDuration:.9});
         else if(cinema.kind==='devourer'){
-          soundSystem.playSoundCue('Devourer_Swallow',.94,{priority:8});
+          soundSystem.playSoundCue('Devourer_Swallow',.94,{priority:8,playbackRate:Math.max(.66,replay.currentRate||1)});
         }
       }
     }
     if(!shot)return;
+    const bed={soccerBall:'ridgeAir',asteroids:'ksEarthquakeRumble',devourer:'Devourer_Burrow_Loop'}[cinema.kind];
+    if(bed && at<cinema.impact && at>= (cinema.start??cinema.warnAt??cinema.impact-1600)){
+      const center=shot.center||shot.look, eye=shot.position;
+      const d=Math.hypot(...center.map((x,i)=>x-eye[i]));
+      const ahead=Math.max(0,Math.min(1,1-(cinema.impact-at)/1600));
+      const mix={volume:(.14+.36*ahead)/(1+d/35),playbackRate:Math.max(.52,Math.sqrt(replay.currentRate||1))*(.94+.34*ahead),
+        lowpassHz:1800+6500*(replay.currentRate||1)};
+      if(!replay.followSound)replay.followSound=soundSystem.playSoundCue(bed,mix.volume,{...mix,loop:true,priority:5});
+      replay.followSound?.updateMix?.(mix);
+    }else if(replay.followSound){replay.followSound.stop();replay.followSound=null;}
     if(cinema.kind==='solarnuke')camera.far=Math.max(camera.far||360,700);
     for(const view of Object.values(graphicsSystem.weaponViews||{}))view.group.visible=false;
     if(graphicsSystem.firstPersonHands)graphicsSystem.firstPersonHands.visible=false;
@@ -1157,6 +1167,7 @@ export function installReplaysSystem({
     const replay = replaysSystem.replayPlayback;
     if (!replay) return false;
     feedbackSystem.damageIndicators.length = 0;
+    replay.followSound?.stop();
     if(replay.cinematicBall){graphicsSystem.scene?.remove(replay.cinematicBall);effectsSystem.disposeObject3D(replay.cinematicBall);}
     rewardEffectsSystem.clearReplayStreak?.(replay.cinematicFx);
     for (const r of actorsSystem.remotes.values()) restoreRemoteAfterReplay(r);

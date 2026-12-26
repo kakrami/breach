@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.96';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.96';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.96';
+import { createRadio } from './radio.js?v=4.14.97';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.97';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.97';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -163,7 +163,7 @@ export function installSoundSystem({
   }
   function resetScene(){
     for(const e of loops.values())e.handle?.stop();
-    loops.clear(); comms.stop();
+    loops.clear(); comms.stop();lastPerspective='';soundSystem.gameAudio?.perspective?.(false,false);
     air?.stop();air=null;nextAir=0;
     soundSystem.gameAudio?.stopScene?.();
   }
@@ -387,7 +387,26 @@ export function installSoundSystem({
   let airId='', nextStorm=0, wasInMatch=false;
   let air = null,
     nextAir = 0;
+  let lastPerspective='',breathAt=0;
+  function updatePerspective(now){
+    const enabled=lifecycleSystem.shell.inMatch&&!widgetsSystem.tree.hidden&&!replaysSystem?.replayPlayback&&
+      !settingsSystem.masterMuted&&settingsSystem.playerSettings.sfxVolume>0&&settingsSystem.playerSettings.masterVolume>0;
+    const wormId=rewardsSystem?.killstreakTargeting?.devourerId;
+    const fx=effectsSystem.killstreakFx||[];
+    const underground=enabled&&!!wormId&&fx.some(f=>f.type==='devourer'&&f.id===wormId&&!f.attack);
+    const quiet=enabled&&fx.some(f=>f.type==='solarnuke'&&!f.blasted&&f.blastAt-matchSystem.serverNow()<470&&f.blastAt>matchSystem.serverNow());
+    const key=Number(underground)+2*Number(quiet);
+    if(key!==lastPerspective){
+      soundSystem.gameAudio?.perspective?.(underground,quiet);lastPerspective=key;
+    }
+    if(underground){
+      if(!loops.has('Devourer_pulse'))timedLoop('Devourer_pulse',2000,.54);
+      else loops.get('Devourer_pulse').until=now+2000;
+      if(now>=breathAt){breathAt=now+6800;playSoundCue('Devourer_Breath',.36,{playbackRate:.83});}
+    }else if(loops.has('Devourer_pulse'))loops.get('Devourer_pulse').until=0;
+  }
   function updateAmbience(now) {
+    updatePerspective(now);
     comms.sync();
     soundSystem.gameAudio?.syncVolumes?.();
     const shell = lifecycleSystem.shell,

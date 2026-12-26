@@ -1,6 +1,12 @@
 export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 1, music: 1 }) }) {
   let ctx = null;
   let unlocked = false;
+  let worldBus,worldFilter;
+  function perspective(underground,quiet){
+    if(!ctx||!worldFilter)return;
+    worldFilter.frequency.setTargetAtTime(underground?720:21000,ctx.currentTime,.075);
+    worldBus.gain.setTargetAtTime(quiet?.12:underground?.48:1,ctx.currentTime,.06);
+  }
   let sfxBus = null;
   let sfxCompressor = null;
   let musicBus = null;
@@ -55,7 +61,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
   function resetGraph() {
     sfxBus = null;
     sfxCompressor = null;
-    musicBus = null;
+    worldBus=worldFilter=null;musicBus = null;
     activeVoices.clear();
     lastCueAt.clear();lastVolumes=null;
   }
@@ -76,6 +82,12 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
         sfxBus.connect(sfxCompressor).connect(ctx.destination);
       } else sfxBus.connect(ctx.destination);
       musicBus.connect(ctx.destination);
+      if(ctx.createBiquadFilter){
+        worldBus=ctx.createGain();worldBus.gain.value=1;
+        worldFilter=ctx.createBiquadFilter();worldFilter.type='lowpass';
+        worldFilter.frequency.value=21000;worldFilter.Q.value=.2;
+        worldBus.connect(worldFilter);worldFilter.connect(sfxBus);
+      }
       syncVolumes(true);
       return true;
     } catch {
@@ -360,7 +372,8 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
       filter.frequency.value = lowpassHz;
       filter.Q.value = 0.36;
     }
-    const bus = cue.group === 'Music' ? musicBus : sfxBus;
+    const bypass=options.direct||['Feedback','Radio','UI'].includes(cue.group)||cueId.startsWith('Devourer_')||cueId==='ksSolarBlast';
+    const bus = cue.group === 'Music' ? musicBus : bypass?sfxBus:(worldBus||sfxBus);
     source.connect(gain);
     let tail = gain;
     if (filter) {
@@ -476,7 +489,7 @@ export function createAudioEngine({ cues, getVolumes = () => ({ master: 1, sfx: 
     context: existingContext,
     unlock,
     resume: resumeExisting,
-    stopScene, load: decode,
+    perspective, stopScene, load: decode,
     preloadAll,
     prepareAll,
     play,
