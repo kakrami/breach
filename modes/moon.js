@@ -1,6 +1,6 @@
-import { createMoonSupplyPresentation } from '../mode-presentation.js?v=4.14.95';
+import { createMoonSupplyPresentation } from '../mode-presentation.js?v=4.14.96';
 export function installMoonSystem({
-  graphicsSystem,
+  replaysSystem, graphicsSystem,
   rulesSystem,
   moonSystem,
   matchSystem,
@@ -37,8 +37,8 @@ export function installMoonSystem({
     const flyby = moonSystem.moonSupplyData.flyby;
     if (flyby && flyby.id !== moonSupplyAnnounced) {
       moonSupplyAnnounced = flyby.id;
-      if (!quiet && lifecycleSystem.shell.inMatch) {
-        soundSystem.playSoundCue('ksUfoInbound', 0.55, {
+      if (!quiet && !replaysSystem?.replayPlayback && lifecycleSystem.shell.inMatch) {
+        soundSystem.playSoundCue('supply_arrival', 0.55, {
           priority: 3,
         });
       }
@@ -49,8 +49,8 @@ export function installMoonSystem({
     if (!moonSupplyView && graphicsSystem.scene && graphicsSystem.THREE)
       syncMoonSupply(moonSystem.moonSupplyData, true);
     const phase = moonSupplyView?.update(matchSystem.serverNow()) || 'idle';
-    if (phase !== moonSupplyPhase && phase === 'beam' && lifecycleSystem.shell.inMatch)
-      soundSystem.playSoundCue('ksUfoBeam', 0.4, {
+    if (phase !== moonSupplyPhase && phase === 'beam' && !replaysSystem?.replayPlayback && lifecycleSystem.shell.inMatch)
+      soundSystem.playSoundCue('supply_drop', 0.4, {
         priority: 2,
       });
     moonSupplyPhase = phase;
@@ -59,7 +59,7 @@ export function installMoonSystem({
     if (rulesSystem.currentGameMode() !== 'moon') return;
     if (Number.isFinite(Number(message.hp))) playerSystem.hp = Math.max(0, Math.min(100, Number(message.hp)));
     if (message.ammo) playerSystem.ammo = equipmentSystem.normalizeClientAmmo(message.ammo);
-    soundSystem.soundHitmarker();
+    if(!replaysSystem?.replayPlayback)soundSystem.playSoundCue?.('ui_pickup',.75);
     playerSystem.syncLocalStatus();
   }
   moonSystem.moonSupplyData = {

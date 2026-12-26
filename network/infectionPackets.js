@@ -1,4 +1,4 @@
-import { INFECTION_SHOP as INFECTION_CATALOG } from '../infection-rules.js?v=4.14.95';
+import { INFECTION_SHOP as INFECTION_CATALOG } from '../infection-rules.js?v=4.14.96';
 export function createInfectionPackets({
   infectionSystem,
   identitySystem,
@@ -73,6 +73,7 @@ export function createInfectionPackets({
     infectionBuy(m) {
       if (!infectionSystem.infectionReceiptCurrent(m)) return;
       infectionSystem.infectionPurchasePending = false;
+      if(!m.cancelled)soundSystem.playSoundCue?.(m.accepted?'ui_pickup':'ui_error',.56);
       infectionSystem.applyInfectionInventory(m.player);
       if (m.accepted && INFECTION_CATALOG[m.item]?.weapon) {
         playerSystem.pendingWeapon = '';

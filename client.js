@@ -1,6 +1,7 @@
-import { createRuntime } from './runtime.js?v=4.14.95';
+import { createRuntime } from './runtime.js?v=4.14.96';
 // Browser assets derived from the approved Breach Sound masters.
 const SOUND_CUES = {
+  smokeRelease: {url:'audio/v493/smoke.wav',group:'Tactical',gain:.61,minIntervalMs:170,maxVoices:2},
   introMusic: {"url":"audio/intro.wav?rev=audio-20261008-arsenal","group":"Music","gain":0.4,"loop":true},
   headshot: {"url":"audio/headshot.wav","group":"Feedback","gain":0.48,"maxVoices":1,"minIntervalMs":90},
   announcer: {"url":"audio/announcer.wav?rev=audio-20261008-arsenal","group":"Feedback","gain":0.36,"minIntervalMs":250},

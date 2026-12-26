@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.95';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.95';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.95';
+import { createRadio } from './radio.js?v=4.14.96';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.96';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.96';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -362,6 +362,21 @@ export function installSoundSystem({
       priority: 5,
     });
   }
+  // Trigger one contact per travelled rung interval. Ignore stationary poses and corrections.
+  const climbs=new WeakMap();
+  function ladderContact(actor,dy,pos){
+    if(!actor||!Number.isFinite(dy)||Math.abs(dy)>.85){if(actor)climbs.delete(actor);return;}
+    if(!dy||replaysSystem?.replayPlayback)return;
+    const state=climbs.get(actor)||{distance:0,next:0,index:0};
+    climbs.set(actor,state);
+    state.distance+=Math.abs(dy);
+    const now=performance.now();
+    if(state.distance<.62||now<state.next)return;
+    state.distance=0;state.next=now+240;
+    const id='step_metal_'+(1+state.index++%3);
+    if(pos)playSpatialCue(id,pos.x,pos.y+1,pos.z,24,.43);
+    else playSoundCue(id,.74);
+  }
   function soundJump() {
     playSoundCue('jump');
   }
@@ -484,7 +499,7 @@ export function installSoundSystem({
   function soundTacticalDetonation(kind, m, { playbackRate = 1 } = {}) {
     if (!m) return;
     const cue =
-        kind === 'vehicle' ? 'vehicleExplosion' : kind === 'flash' || kind === 'smoke'
+        kind === 'vehicle' ? 'vehicleExplosion' : kind === 'smoke' ? 'smokeRelease' : kind === 'flash'
           ? 'flashDetonate'
           : kind === 'grenadeLauncher'
             ? 'glExplosion'
@@ -534,7 +549,7 @@ export function installSoundSystem({
       'soccerKick',
       'kill',
       'announcer',
-      'flashDetonate',
+      'smokeRelease', 'flashDetonate',
       'grenadeExplosion',
       'glExplosion',
       'rpgExplosion',
@@ -609,7 +624,7 @@ export function installSoundSystem({
     soundKill,
     soundAnnouncer,
     soundHurt,
-    soundJump,
+    ladderContact, soundJump,
     soundFootstep,
     soundLanding,
     soundSlide,

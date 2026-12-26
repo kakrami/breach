@@ -5,7 +5,7 @@ import {
   ladderTopExitPoint,
   findLadderEntry,
   ladderClimbStep,
-} from '../movement-model.js?v=4.14.95';
+} from '../movement-model.js?v=4.14.96';
 export function installTraversalSystem({
   builderSystem,
   mapsSystem,
@@ -345,7 +345,9 @@ export function installTraversalSystem({
       input = ladderInputAmount();
     movementSystem.position.x = cp.x;
     movementSystem.position.z = cp.z;
-    movementSystem.position.y = ladderClimbStep(ladder, movementSystem.position.y, input, dt);
+    const oldHeight=movementSystem.position.y;
+    movementSystem.position.y = ladderClimbStep(ladder, oldHeight, input, dt);
+    soundSystem.ladderContact?.(traversalSystem.ladderState,movementSystem.position.y-oldHeight);
     playerSystem.verticalVelocity = 0;
     playerSystem.moveVelocityX = playerSystem.moveVelocityZ = 0;
     playerSystem.onGround = false;
