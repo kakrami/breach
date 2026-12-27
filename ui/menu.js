@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.105';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.105';
+import { weaponFamily } from '../game-config.js?v=4.14.106';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.106';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.105';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.105';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.105';
+} from '../game-config.js?v=4.14.106';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.106';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.106';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -53,6 +53,12 @@ export function installMenuSystem({
   actionsSystem,
 }) {
   function createIntegratedMenuAdapter() {
+    function finishSelection() {
+      const shell = lifecycleSystem.shell;
+      if (!shell.inMatch || shell.owner !== 'loadout') return;
+      shell.showMatchPresentation();
+      void shell.resumeFromGesture();
+    }
     let hostRevision = 0,
       hostAcceptedRevision = 0;
     const hostPending = new Map(),
@@ -178,7 +184,7 @@ export function installMenuSystem({
       snapshot() {
         const display = lifecycleSystem.shell.snapshot(),
           loadingChoice = loadoutSystem.loadingClassChoice,
-          loadingClassChoice = !!(lifecycleSystem.shell.connecting && loadingChoice && !loadingChoice.picked
+          loadingClassChoice = !!(lifecycleSystem.shell.connecting && loadingChoice?.current() && !loadingChoice.picked
             && matchSystem.matchState.status === 'warmup' && matchSystem.serverNow() < matchSystem.matchState.warmupEndsAt),
           surface = lifecycleSystem.shell.inLobby ? 'lobby' : 'match',
           classes = loadoutSystem.loadoutClassesForSurface(surface),
@@ -372,7 +378,7 @@ export function installMenuSystem({
       closeLoadout: loadoutSystem.closeMatchLoadout,
       chooseLoadingClass(id) {
         const choice = loadoutSystem.loadingClassChoice;
-        if (!choice || choice.picked || !lifecycleSystem.shell.connecting ||
+        if (!choice?.current() || choice.picked || !lifecycleSystem.shell.connecting ||
             matchSystem.matchState.status !== 'warmup' ||
             matchSystem.serverNow() >= matchSystem.matchState.warmupEndsAt) return;
         if (id && normalizeLoadoutClassId(id) !== gearSystem.activeClassId) {
@@ -386,22 +392,16 @@ export function installMenuSystem({
         }
         choice.picked = true;
       },
-      finishClassSelection() {
-        loadoutSystem.closeMatchLoadout();
-        void lifecycleSystem.shell.resumeFromGesture();
-      },
+      finishClassSelection: finishSelection,
       closeAdmin: adminSystem.closeAdminPanel,
       class(id) {
         preferencesSystem.preferences.setItem('breachEditorClass', normalizeLoadoutClassId(id));
         loadoutSystem.switchLoadoutClass(lifecycleSystem.shell.inLobby ? 'lobby' : 'match', id);
       },
       chooseClass(id) {
-        if (!lifecycleSystem.shell.inMatch || lifecycleSystem.shell.inLobby) return;
+        if (!lifecycleSystem.shell.inMatch || lifecycleSystem.shell.owner !== 'loadout') return;
         loadoutSystem.selectLoadoutClass('match', id);
-        if (lifecycleSystem.shell.inMatch) {
-          loadoutSystem.closeMatchLoadout();
-          void lifecycleSystem.shell.resumeFromGesture();
-        }
+        finishSelection();
       },
       weaponAttachments,
       equip(next) {

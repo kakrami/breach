@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.105';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.106';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.105';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.105';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.105';
+} from '../match-menu-ui.js?v=4.14.106';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.106';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.106';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.105';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.105';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.105';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.105';
+} from '../game-config.js?v=4.14.106';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.106';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.106';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.106';
 export function installOverlaysSystem({
   settingsSystem,
   replaysSystem,
@@ -119,7 +119,7 @@ export function installOverlaysSystem({
       h: hudSystem.viewH,
       safe: (hudSystem.hudLayout || hudSystem.computeHudLayout()).safe,
       controller: devicesSystem.controllerInputActive(),
-      touch: identitySystem.isTouch,
+      touch: identitySystem.isTouch && devicesSystem.activeInputMode !== devicesSystem.INPUT_MODE.KEYBOARD_MOUSE,
       focusId: overlaysSystem.matchCanvasMenus.getFocus(),
     };
   }
@@ -269,9 +269,8 @@ export function installOverlaysSystem({
       hudSystem.invalidate();
       return true;
     }
-    if (overlaysSystem.matchCanvasLayout.kind === 'death' && pressed[GAMEPAD_BUTTON.Y]) {
-      if (rulesSystem.currentGameMode() === 'infection') infectionSystem.openInfectionArmory();
-      else loadoutSystem.openMatchLoadout();
+    if (overlaysSystem.matchCanvasLayout.kind === 'death' && overlaysSystem.matchCanvasLayout.loadout && pressed[GAMEPAD_BUTTON.Y]) {
+      infectionSystem.openInfectionArmory();
       return true;
     }
     if (overlaysSystem.matchCanvasLayout.kind === 'shop' && pressed[GAMEPAD_BUTTON.X]) {
@@ -536,6 +535,11 @@ export function installOverlaysSystem({
   }
   function drawHud(now) {
     if(playerSystem.hp<=0)rewardsSystem.supplyClaimRect=null;
+    const prompt = replaysSystem.replayPresentation?.() && (devicesSystem.controllerInputActive() ? "controller" : devicesSystem.activeInputMode);
+    if (prompt !== overlaysSystem.replayControllerHint) {
+      overlaysSystem.replayControllerHint = prompt;
+      hudSystem.invalidate();
+    }
     const scopeAmount = opticsSystem.activeScopeMaskAmount(),
       scoped = scopeAmount > 0.002,
       scopeAnimating = scoped && scopeAmount < 0.998;
@@ -755,7 +759,7 @@ export function installOverlaysSystem({
     const classId = gearSystem.pendingClassId || gearSystem.activeClassId,
       classInfo = loadoutClassById(gearSystem.loadoutClasses, classId, loadoutSystem.selectedLoadout()),
       infection = rulesSystem.currentGameMode() === 'infection';
-    const layout = setMatchCanvasLayout(
+    setMatchCanvasLayout(
       drawMatchDeath(c, {
         ...matchCanvasOptions(),
         attacker: opticsSystem.lastWastedBy,
@@ -773,12 +777,12 @@ export function installOverlaysSystem({
             : remain > 120
               ? `RESPAWN ${Math.max(1, Math.ceil(remain / 1000))}`
               : 'RESPAWNING',
-        allowLoadout: !playerSystem.replayDeathAt && (!infection || infectionSystem.localInfected),
+        allowLoadout: !playerSystem.replayDeathAt && infection && infectionSystem.localInfected,
         loadoutLabel: infection ? 'CHOOSE NEXT SPAWN CLASS' : '',
         backdrop: false,
       }),
     );
-    L.deathLoadout = layout.loadout;
+
   }
   function drawFinalStandings(c, w, h, returnIn) {
     const footerLines = [
@@ -837,6 +841,7 @@ export function installOverlaysSystem({
         hudSystem.invalidate();
       },
       onAction(action, target) {
+        if (!matchCanvasReady()) return;
         if (action === 'skip') replaysSystem.skipReplayPlayback();
         else if (action === 'shopTab') infectionSystem.setInfectionTab(target.tab);
         else if (action === 'buy') infectionSystem.buyInfectionItem(target.index);

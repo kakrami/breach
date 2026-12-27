@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.105';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.105';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.105';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.106';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.106';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.106';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -446,7 +446,14 @@ export function installBindingsSystem({
       },
     );
     widgetsSystem.tree.addEventListener('keydown', (e) => {
-      if (replaysSystem.replayPresentation?.()) {
+      const owner = lifecycleSystem.shell.owner;
+      if (owner === 'connection' || owner === 'rotate') {
+        if (owner === 'connection' && e.code === 'Escape' && !e.repeat && frameSystem.integratedMenu.back())
+          e.preventDefault();
+        return;
+      }
+      if (owner === 'replay') {
+        if (e.isTrusted) devicesSystem.setActiveInputMode(devicesSystem.INPUT_MODE.KEYBOARD_MOUSE, {quiet:true});
         if (!e.repeat && e.code === 'Space' && replaysSystem.replayPresentation().canSkip)
           replaysSystem.skipReplayPlayback();
         e.preventDefault();
@@ -456,7 +463,7 @@ export function installBindingsSystem({
         chatSystem.handlePhysicalGameTextKey(e);
         return;
       }
-      if (overlaysSystem.matchCanvasHandleKey(e)) return;
+      if (overlaysSystem.matchCanvasHandleKey(e) || owner === 'results') return;
       if (
         lifecycleSystem.shell.canPlay &&
         rulesSystem.currentGameMode() === 'infection' &&
@@ -470,7 +477,7 @@ export function installBindingsSystem({
         return;
       }
       if (
-        !chatSystem.chatOpen &&
+        lifecycleSystem.shell.canPlay && !chatSystem.chatOpen &&
         !e.repeat &&
         rulesSystem.currentGameMode() === 'infection' &&
         ['buy', 'active'].includes(matchSystem.matchState.infectionPhase) &&
@@ -498,7 +505,7 @@ export function installBindingsSystem({
         }
       }
       if (
-        infectionSystem.infectionBuying() &&
+        lifecycleSystem.shell.canPlay && infectionSystem.infectionBuying() &&
         !chatSystem.chatOpen &&
         !e.repeat &&
         /^Digit[1-6]$/.test(e.code)
@@ -667,7 +674,7 @@ export function installBindingsSystem({
       }
       if (
         matchAllowsMovement(matchSystem.matchState) &&
-        playerSystem.hp <= 0 &&
+        playerSystem.hp <= 0 && rulesSystem.currentGameMode() === 'infection' && infectionSystem.localInfected &&
         e.code === 'KeyL' &&
         !e.repeat
       ) {

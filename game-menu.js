@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.105';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.105';
-import { durations, targets } from './benchmark.js?v=4.14.105';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.106';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.106';
+import { durations, targets } from './benchmark.js?v=4.14.106';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -26,13 +26,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.105';
-import { INFECTION } from './infection-rules.js?v=4.14.105';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.105';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.105';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.105';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.105';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.105';
+} from './game-config.js?v=4.14.106';
+import { INFECTION } from './infection-rules.js?v=4.14.106';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.106';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.106';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.106';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.106';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.106';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -394,7 +394,7 @@ export function createGameMenu({ ui, adapter, preview }) {
   // Controller focus belongs to the visible page, including nested overlays.
   // The lobby and pause share the same controls but retain separate histories.
   function controllerView(surface) {
-    if (surface !== screen || !S) return null;
+    if (!screen || surface !== screen || !S) return null;
     if (screen.id === 'connectionOverlay') return S.loadingClassChoice
       ? {scope:'connection:starting-class',preferred:'loading-class-' + (state.classPreview || S.loadingActiveClass)} : null;
     if (screen.id === 'loadoutPanel' && S.inMatch && state.edit === 'classes')
@@ -3435,8 +3435,9 @@ export function createGameMenu({ ui, adapter, preview }) {
   }) {
     if (!['menu', 'lobbyScreen', 'loadoutPanel', 'settingsPanel', 'adminPanel', 'pause', 'connectionOverlay'].includes(root.id))
       return false;
+    let loadingState;
     if (root.id === 'connectionOverlay') {
-      const loadingState = adapter.snapshot();
+      loadingState = adapter.snapshot();
       if (!loadingState.loadingClassChoice) {
         if (currentScreen === root.id) { S=loadingState; currentScreen=''; }
         return false;
@@ -3446,7 +3447,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     mark = markNode;
     hit = hitNode;
     screen = root;
-    S = adapter.snapshot();
+    S = loadingState || adapter.snapshot();
     railInfo = null;
     mapGallery = null;
     if (!roots.has(screen.id)) {
@@ -3577,6 +3578,15 @@ export function createGameMenu({ ui, adapter, preview }) {
   return {
     draw,
     drawBrand,
+    releaseMatchScreen() {
+      if (!['loadoutPanel','pause','adminPanel','settingsPanel','connectionOverlay'].includes(currentScreen)) return;
+      currentScreen = '';
+      screen = null;
+      state.pending = state.classPreview = state.hud = null;
+      state.inspect = false;
+      state.drawer = '';
+      revision++;
+    },
     state,
     cycle,
     openResults,

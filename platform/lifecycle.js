@@ -1,9 +1,10 @@
-import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.105';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.105';
-import { createSessionShell } from '../app-lifecycle.js?v=4.14.105';
-import { createControllerRecording } from '../controller-recording.js?v=4.14.105';
+import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.106';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.106';
+import { createSessionShell } from '../app-lifecycle.js?v=4.14.106';
+import { createControllerRecording } from '../controller-recording.js?v=4.14.106';
 export function installLifecycleSystem({
   widgetsSystem,
+  loadoutSystem, frameSystem, navigationSystem,
   replaysSystem,
   builderSystem,
   graphicsSystem,
@@ -27,7 +28,31 @@ export function installLifecycleSystem({
   lifecycleSystem,
   reticleSystem,
 }) {
-  function handleShellState(state) {
+  let previousOwner;
+  function handleShellState(state, reason) {
+    if (reason === 'connection-start' || !state.connecting) navigationSystem?.cancelGameEntry?.();
+    if (!state.panel && loadoutSystem?.matchEditorOpen) loadoutSystem.discardMatchLoadout();
+    const playback = replaysSystem.replayPlayback;
+    if (playback) {
+      if (state.owner !== 'replay' || state.hidden) playback.coveredAt ??= performance.now();
+      else if (playback.coveredAt != null) {
+        playback.startedAt += performance.now() - playback.coveredAt;
+        delete playback.coveredAt;
+      }
+    }
+    if (previousOwner !== state.owner) {
+      if (state.inMatch && !state.panel && state.owner !== 'rotate')
+        frameSystem?.integratedMenu?.releaseMatchScreen?.();
+      previousOwner = state.owner;
+      hudSystem.invalidate?.();
+      hudSystem.setDedicatedHudVisible?.(false);
+      frameSystem?.nativeRenderer?.invalidate();
+      controllerNavigationSystem.clearControllerUiFocus?.();
+      if (state.owner !== 'rotate') {
+        widgetsSystem.lobbyQuitConfirm?.classList.add('hide');
+        if (chatSystem.gameTextEditorTarget) chatSystem.cancelGameTextEditor();
+      }
+    }
     if (benchmarkSystem.benchmark.active && !state.canPlay) {
       benchmarkSystem.benchmark.suspend();
       if (benchmarkSystem.benchmark.active.meta && !state.inMatch)
@@ -35,11 +60,11 @@ export function installLifecycleSystem({
     }
     widgetsSystem.inputOwner.sync('shell-state');
     if (builderSystem.builderSession && !state.inBuilder) builderSystem.integratedMapBuilder?.suspend();
-    if (chatSystem.chatOpen && (!state.inMatch || state.paused || state.panel || state.connecting))
+    if (chatSystem.chatOpen && (state.owner !== 'match'))
       void chatSystem.dismissChat({
         restorePointer: false,
       });
-    if (state.inMatch && state.paused) lobbySystem.syncPauseContext();
+    if (state.owner === 'pause') lobbySystem.syncPauseContext();
     controlsSystem.$('resumeBtn').disabled =
       !graphicsSystem.graphicsContextAvailable || !!state.resumeOrientationBlocked;
     const fsBtn = controlsSystem.$('settingsFullscreenBtn');
@@ -131,6 +156,8 @@ export function installLifecycleSystem({
         matchSystem.matchState.status === MATCH_STATUS.ENDED ||
         infectionSystem.infectionBuying(),
       pointerInputRequired: () => devicesSystem.mouseCaptureRequired(),
+      matchPresentation: () => replaysSystem.replayPresentation?.() ? 'replay' :
+        matchSystem.matchState.status === MATCH_STATUS.ENDED ? 'results' : '',
       gameplayAvailable: () => graphicsSystem.graphicsContextAvailable,
       gameplayOrientationRequired: () => true,
     });

@@ -74,6 +74,7 @@ export function createSessionShell({
   onPointerLockUnavailable = () => {},
   alternateInputReady = () => false,
   pointerInputRequired = () => !platform.touchControls,
+  matchPresentation = () => '',
   gameplayAvailable = () => true,
 } = {}) {
   if (!root || !stage || !canvas) throw new Error('Session shell requires root, stage, and canvas.');
@@ -142,7 +143,12 @@ export function createSessionShell({
       return true;
     }
   };
+  // One owner for both native panels and canvas input. Obstructions cover, never replace, a replay.
+  const presentation = () => inMatch() ? matchPresentation() : '';
+  const screenOwner = (blocked, showing = presentation()) => blocked ? 'rotate' : connecting ? 'connection'
+    : showing || panel || (inMatch() && paused ? 'pause' : location);
   function pauseForOrientation() {
+    if (presentation()) return false;
     if (
       !awaitingLandscape &&
       !fullscreenPending &&
@@ -171,6 +177,7 @@ export function createSessionShell({
       orientationRequired = requiresGameplayOrientation();
     const resumeOrientationBlocked = match && platform.touchControls && orientationRequired && !landscape,
       blocked = !inBuilder() && platform.touchControls && !landscape;
+    const showing = presentation(), owner = screenOwner(blocked, showing);
     const inputReady = !pointerInputRequired() || pointerLocked() || alternateReady();
     const playSurfaceReady = !platform.touchControls || !orientationRequired || landscape;
     return Object.freeze({
@@ -178,7 +185,8 @@ export function createSessionShell({
       inMatch: match,
       inLobby: inLobby(),
       inBuilder: inBuilder(),
-      paused: match ? paused : false,
+      owner,
+      paused: match && !showing && !connecting && paused,
       pauseReason: match ? pauseReason : '',
       panel,
       connecting,
@@ -199,7 +207,7 @@ export function createSessionShell({
       focused,
       inputReady,
       canPlay:
-        gameplayAvailable() &&
+        owner === 'match' && gameplayAvailable() &&
         playSurfaceReady &&
         match &&
         !paused &&
@@ -222,13 +230,10 @@ export function createSessionShell({
     visible(elements.menu, frontUsable && s.location === 'menu' && !s.panel && !s.connecting);
     visible(elements.lobby, frontUsable && s.location === 'lobby' && !s.panel && !s.connecting);
     visible(elements.builder, s.inBuilder && !s.panel && !s.connecting);
-    visible(
-      elements.pause,
-      frontUsable && s.inMatch && s.paused && !s.orientationBlocked && !s.panel && !s.connecting,
-    );
-    visible(elements.settings, frontUsable && s.panel === SHELL_PANEL.SETTINGS);
-    visible(elements.admin, frontUsable && s.panel === SHELL_PANEL.ADMIN);
-    visible(elements.loadout, frontUsable && s.panel === SHELL_PANEL.LOADOUT);
+    visible(elements.pause, s.owner === 'pause');
+    visible(elements.settings, s.owner === SHELL_PANEL.SETTINGS);
+    visible(elements.admin, s.owner === SHELL_PANEL.ADMIN);
+    visible(elements.loadout, s.owner === SHELL_PANEL.LOADOUT);
     visible(elements.connection, frontUsable && s.connecting);
     if (elements.connectionText) elements.connectionText.textContent = s.connectionText || 'Connecting…';
     if (elements.orientationMessage) elements.orientationMessage.textContent = s.orientationMessage;
@@ -413,7 +418,7 @@ export function createSessionShell({
     preferFullscreen = false;
     screenNotice = '';
     fullscreenPending = true;
-    if (inMatch() && !paused) {
+    if (inMatch() && !connecting && !presentation() && !paused) {
       paused = true;
       pauseReason = 'fullscreen';
       clearPanels();
@@ -435,6 +440,7 @@ export function createSessionShell({
   }
 
   function beginConnection(text = 'Connecting…') {
+    revision++;
     connecting = true;
     connectionText = String(text || 'Connecting…');
     clearPanels();
@@ -457,6 +463,7 @@ export function createSessionShell({
 
   function enterLobby() {
     awaitingLandscape = false;
+    revision++;
     location = 'lobby';
     paused = false;
     pauseReason = '';
@@ -515,6 +522,7 @@ export function createSessionShell({
     return requestPointerLock();
   }
   async function enterMatch() {
+    revision++;
     location = 'match';
     clearPanels();
     connecting = false;
@@ -532,6 +540,7 @@ export function createSessionShell({
   }
   function showMatchPresentation() {
     if (!inMatch()) return snapshot();
+    revision++;
     // Match-end presentation is read-only gameplay. Close any modal/pause layer
     // without requesting pointer lock so victory/final standings always own the screen.
     paused = false;
@@ -541,6 +550,7 @@ export function createSessionShell({
   }
   function pause(reason = 'pause') {
     revision++;
+    if (connecting || presentation()) return snapshot();
     if (!inMatch() || paused) {
       onSuspend(reason, snapshot());
       return snapshot();
@@ -553,7 +563,7 @@ export function createSessionShell({
     return render(reason);
   }
   async function resumeFromGesture() {
-    if (!inMatch() || panel || ownerDocument.hidden || !focused || !gameplayAvailable()) return false;
+    if (connecting || presentation() || !inMatch() || panel || ownerDocument.hidden || !focused || !gameplayAvailable()) return false;
     const epoch = revision;
     if (platform.touchControls) {
       if (immersive()) await lockLandscape();
@@ -564,6 +574,7 @@ export function createSessionShell({
         return false;
       }
     }
+    if (destroyed || epoch !== revision || connecting || presentation()) return false;
     if (pointerInputRequired() && !alternateReady() && !(await requestPointerLock())) return false;
     if (destroyed || epoch !== revision || !inMatch() || panel || ownerDocument.hidden || !focused)
       return false;
@@ -573,7 +584,7 @@ export function createSessionShell({
     return true;
   }
   function resumeFromAlternateInput() {
-    if (!inMatch() || panel || !alternateReady() || ownerDocument.hidden || !focused || !gameplayAvailable())
+    if (connecting || presentation() || !inMatch() || panel || !alternateReady() || ownerDocument.hidden || !focused || !gameplayAvailable())
       return false;
     if (platform.touchControls && requiresGameplayOrientation() && !landscapeReady())
       return false;
@@ -592,10 +603,11 @@ export function createSessionShell({
     return true;
   }
   function openPanel(name) {
+    if (connecting || presentation()) return snapshot();
     revision++;
     if (name !== SHELL_PANEL.SETTINGS && name !== SHELL_PANEL.ADMIN && name !== SHELL_PANEL.LOADOUT)
       return snapshot();
-    if (inMatch() && !paused) {
+    if (inMatch() && !connecting && !presentation() && !paused) {
       paused = true;
       pauseReason = 'panel';
       if (pointerLocked())
@@ -629,7 +641,7 @@ export function createSessionShell({
     screenNotice = '';
     if (fullscreen()) preferFullscreen = true;
     if (!immersive()) {
-      if (inMatch() && !paused) {
+      if (inMatch() && !connecting && !presentation() && !paused) {
         paused = true;
         pauseReason = 'fullscreen';
         clearPanels();
@@ -704,8 +716,11 @@ export function createSessionShell({
     get inBuilder() {
       return inBuilder();
     },
+    get owner() {
+      return screenOwner(!inBuilder() && platform.touchControls && !landscapeReady());
+    },
     get paused() {
-      return inMatch() ? paused : false;
+      return inMatch() && !connecting && !presentation() && paused;
     },
     get panel() {
       return panel;

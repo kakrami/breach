@@ -1,6 +1,6 @@
-import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.14.105';
-import { relationshipFor, relationshipColor } from '../team-model.js?v=4.14.105';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.105';
+import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.14.106';
+import { relationshipFor, relationshipColor } from '../team-model.js?v=4.14.106';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.106';
 export function installChatSystem({
   widgetsSystem,
   tuningSystem,
@@ -111,7 +111,10 @@ export function installChatSystem({
     widgetsSystem.gameTextEditor.classList.add('hide');
     controllerNavigationSystem.clearControllerUiFocus();
     if (devicesSystem.controllerInputActive())
-      requestAnimationFrame(() => controllerNavigationSystem.setControllerUiFocus(target));
+      requestAnimationFrame(() => {
+        if (!chatSystem.gameTextEditorTarget && target.visible && controllerNavigationSystem.controllerUiSurface()?.contains(target))
+          controllerNavigationSystem.setControllerUiFocus(target);
+      });
   }
   function cancelGameTextEditor() {
     closeGameTextEditor(false);
@@ -447,15 +450,16 @@ export function installChatSystem({
       !lifecycleSystem.shell.paused &&
       !lifecycleSystem.shell.panel &&
       !devicesSystem.controllerInputActive();
-    let captured = true;
-    if (recapture) captured = await lifecycleSystem.shell.capturePointerFromGesture();
+    const session = matchSystem.matchState.sessionId;
     chatSystem.chatOpen = false;
     chatSystem.chatScroll = 0;
     chatSystem.chatDrag = null;
     chatSystem.chatPanel = null;
     hudSystem.hudLayout = null;
     hudSystem.invalidate();
-    if (recapture && !captured) feedbackSystem.showToast('CLICK GAME TO CAPTURE MOUSE');
+    if (recapture && !(await lifecycleSystem.shell.capturePointerFromGesture()) &&
+        session === matchSystem.matchState.sessionId && lifecycleSystem.shell.canPlay && !chatSystem.chatOpen)
+      feedbackSystem.showToast('CLICK GAME TO CAPTURE MOUSE');
     return true;
   }
   function submitChat() {

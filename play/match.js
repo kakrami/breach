@@ -1,5 +1,5 @@
-import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.105';
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.105';
+import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.106';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.106';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -10,20 +10,20 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.105';
-import { teamLabel } from '../team-model.js?v=4.14.105';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.105';
+} from '../game-config.js?v=4.14.106';
+import { teamLabel } from '../team-model.js?v=4.14.106';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.106';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.105';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.105';
+} from '../gameplay-phase.js?v=4.14.106';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.106';
 // The timed selector must never leave a mouse user stranded on the pause menu.
 export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
   if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
-  loadoutSystem.closeMatchLoadout();
+  (loadoutSystem.discardMatchLoadout || loadoutSystem.closeMatchLoadout).call(loadoutSystem);
   lifecycleSystem.shell.showMatchPresentation();
   return true;
 }
@@ -92,6 +92,10 @@ export function installMatchSystem({
     if (next.status !== 'waiting') frameSystem.integratedMenu.closeResults?.();
     const changedSession=next.sessionId!==previous.sessionId;
     if (!matchPhaseChanged(previous,next) && !changedSession) return;
+    if (changedSession && lifecycleSystem.shell.inMatch) {
+      replaysSystem.clearReplayState();
+      lifecycleSystem.shell.showMatchPresentation();
+    }
     if(changedSession || next.status==='waiting'||next.status==='ended')soundSystem.resetScene?.();
     if(next.status==='warmup')soundSystem.transition?.(next,'match_starting');
     if(next.status==='active')soundSystem.transition?.(next,'ui_match');
@@ -120,7 +124,6 @@ export function installMatchSystem({
       if (chatSystem.gameTextEditorTarget) chatSystem.cancelGameTextEditor();
       if (lifecycleSystem.shell.panel === SHELL_PANEL.SETTINGS) settingsSystem.closePlayerSettings();
       else if (lifecycleSystem.shell.panel === SHELL_PANEL.ADMIN) adminSystem.closeAdminPanel();
-      else if (lifecycleSystem.shell.panel === SHELL_PANEL.LOADOUT) loadoutSystem.closeMatchLoadout();
       lifecycleSystem.shell.showMatchPresentation?.();
       if (lifecycleSystem.playerPointerLocked())
         (
@@ -597,13 +600,18 @@ export function installMatchSystem({
       rewardsSystem.ufoLocalDeath = Number(player.hp) <= 0 && !!player.ufoDeath;
       rewardsSystem.ufoLocalLift = 0;
       rewardsSystem.killstreakControlUntil = 0;
-      if (Number(player.hp) > 0) replaysSystem.replayExit = null;
-      if (replaysSystem.replayPending?.kind === 'killcam') replaysSystem.replayPending = null;
-      if (replaysSystem.replayPlayback?.kind === 'killcam')
-        replaysSystem.stopReplayPlayback({
-          reason: 'respawn',
-          sendSkip: false,
-        });
+      const wasReplay = !!replaysSystem.replayPresentation?.();
+      const sameDeath = Number(player.hp) <= 0 && player.replayDeathAt && player.replayDeathAt === playerSystem.replayDeathAt;
+      if (!sameDeath) {
+        replaysSystem.replayExit = null;
+        if (replaysSystem.replayPending?.kind === 'killcam') replaysSystem.replayPending = null;
+        if (replaysSystem.replayPlayback?.kind === 'killcam')
+          replaysSystem.stopReplayPlayback({
+            reason: 'respawn',
+            sendSkip: false,
+          });
+        if (wasReplay && !replaysSystem.replayPresentation?.()) lifecycleSystem.shell.render?.('life-restored');
+      }
       if (Number(player.hp) > 0) {
         // A new life is authoritative. Discard old movement probes as well as
         // prediction history, and resume continuous stick input without

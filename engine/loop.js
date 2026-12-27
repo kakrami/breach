@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.105';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.105';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.105';
-import { movementClock } from '../character-motion.js?v=4.14.105';
-import { advanceDrive } from '../locomotion.js?v=4.14.105';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.105';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.105';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.105';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.106';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.106';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.106';
+import { movementClock } from '../character-motion.js?v=4.14.106';
+import { advanceDrive } from '../locomotion.js?v=4.14.106';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.106';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.106';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.106';
 export function installLoopSystem({
   frameSystem,
   settingsSystem,
@@ -85,6 +85,7 @@ export function installLoopSystem({
     graphicsSystem.renderer.autoClear = true;
   }
   function renderReplayFrame(now = performance.now()) {
+    if (lifecycleSystem.shell.owner !== 'replay') return;
     scenerySystem.updateShadows();
     overlaysSystem.drawHud(now);
     graphicsSystem.renderer.autoClear = true;
@@ -101,6 +102,7 @@ export function installLoopSystem({
     const callbackStart=performance.now();
     const elapsed = previous === null ? 0 : Math.max(0, (now - previous) / 1000);
     previous = now;
+    const ownerAtTick = lifecycleSystem.shell.owner;
     try {
       frameSystem.nativeRenderer.tick();
     } finally {
@@ -110,6 +112,8 @@ export function installLoopSystem({
         try { runGameFrame(elapsed,now,callbackStart); }
         finally {
           if(!measured)diagnosticsSystem.gameplay?.pause(lifecycleSystem.shell.inMatch);
+          // A controller action can change the surface after the native pass.
+          if (ownerAtTick !== lifecycleSystem.shell.owner) frameSystem.nativeRenderer.render();
           hudSystem.setDedicatedHudVisible(dedicatedHudThisFrame && !widgetsSystem.tree.hidden);
           graphicsSystem.sampleAdaptiveFrame(elapsed, adaptiveEligibleThisFrame);
         }
@@ -130,11 +134,11 @@ export function installLoopSystem({
   function runGameFrame(rawFrameDt,raf,callbackStart) {
     if(!rewardsSystem.killstreakTargeting?.devourerId||replaysSystem.replayPlayback)graphicsSystem.audioListenerCamera=null;
     soundSystem.updateAmbience(performance.now());
-    if(matchSystem.matchState.status==='warmup' && lifecycleSystem.shell.inMatch){
+    if(matchSystem.matchState.status==='warmup' && lifecycleSystem.shell.inMatch && !lifecycleSystem.shell.connecting){
       const sec=Math.ceil((matchSystem.matchState.warmupEndsAt-matchSystem.serverNow())/1000);
       if(sec>0&&sec<=3&&sec!==soundSystem.lastCountdown&&!widgetsSystem.tree.hidden){
         const session=matchSystem.matchState.sessionId;
-        soundSystem.playSoundCue?.('ui_countdown',.67,{valid:()=>lifecycleSystem.shell.inMatch&&
+        soundSystem.playSoundCue?.('ui_countdown',.67,{valid:()=>lifecycleSystem.shell.inMatch&&!lifecycleSystem.shell.connecting&&
           matchSystem.matchState.sessionId===session&&matchSystem.matchState.status==='warmup'&&
           Math.ceil((matchSystem.matchState.warmupEndsAt-matchSystem.serverNow())/1000)===sec});
       }
@@ -166,7 +170,7 @@ export function installLoopSystem({
     rewardEffectsSystem.updateSupplyHold?.(supplyHeld, connectionSystem.send);
 
     const previews=frameSystem.nativeRenderer.visiblePreviews;
-    if(previews?.size && !widgetsSystem.tree.hidden)
+    if(previews?.size && !widgetsSystem.tree.hidden && !replaysSystem.replayPresentation?.())
       previewSystem.updateLoadoutPreviewFrame(performance.now(), Math.min(rawFrameDt, 0.1),previews);
     if (lifecycleSystem.shell.inBuilder && builderSystem.builderSession) {
       if (!widgetsSystem.tree.hidden) builderSystem.frameBuilderRuntime(frameDt);
@@ -200,6 +204,7 @@ export function installLoopSystem({
     }
     if (replaysSystem.replayPlayback) {
       connectionSystem.updatePausedNetwork();
+      if (lifecycleSystem.shell.owner !== 'replay') return;
       replaysSystem.updateReplayPlayback(Math.min(frameDt, 0.1), performance.now());
       if (replaysSystem.replayPlayback) renderReplayFrame(performance.now());
       return;
@@ -216,7 +221,7 @@ export function installLoopSystem({
     avatarsSystem.updateAim(visualDt);
     avatarsSystem.updateRemoteVisuals(visualDt);
     replaysSystem.captureReplayFrame();
-    replaysSystem.maybeStartPendingReplay(performance.now());
+    if (lifecycleSystem.shell.owner === 'replay') replaysSystem.maybeStartPendingReplay(performance.now());
     if (replaysSystem.replayPlayback) {
       benchmarkSystem.benchmark.suspend();
       replaysSystem.updateReplayPlayback(0, performance.now());
@@ -271,7 +276,8 @@ export function installLoopSystem({
     // Draw the 2D HUD texture before the compositing pass so visual state and the
     // world frame are presented together.
     const renderNow = performance.now(),
-      showMatchCanvas =
+      owner = lifecycleSystem.shell.owner,
+      showMatchCanvas = owner === 'replay' || owner === 'results' || (owner === 'match' && (
         lifecycleSystem.shell.canPlay ||
         (lifecycleSystem.shell.inMatch &&
           !lifecycleSystem.shell.paused &&
@@ -280,7 +286,7 @@ export function installLoopSystem({
             infectionSystem.infectionBuying() ||
             playerSystem.hp <= 0 ||
             !matchAllowsMovement(matchSystem.matchState) ||
-            !!rewardsSystem.killstreakTargeting));
+            !!rewardsSystem.killstreakTargeting))));
     if (showMatchCanvas) overlaysSystem.drawHud(renderNow);
     const hudEnd=performance.now(), trace=diagnosticsSystem.gameplay;
     measured=!!trace && lifecycleSystem.shell.canPlay && matchSystem.matchState.status==='active' &&

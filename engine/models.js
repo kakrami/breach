@@ -1,13 +1,13 @@
-import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.105';
-import { dressProp } from '../prop-art.js?v=4.14.105';
-import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.105';
+import { deferHidden, shareDecorations } from '../presentation.js?v=4.14.106';
+import { dressProp } from '../prop-art.js?v=4.14.106';
+import { createWeaponModel, selectWeaponComponents } from '../weapon-models.js?v=4.14.106';
 import {
   WEAPON_ORDER,
   weaponFamily,
   normalizeWeaponAttachments,
   attachmentOptionsForWeapon,
   weaponHasAttachment,
-} from '../game-config.js?v=4.14.105';
+} from '../game-config.js?v=4.14.106';
 export function installModelsSystem({
   replaysSystem,
   graphicsSystem,
@@ -17,6 +17,7 @@ export function installModelsSystem({
   opticsSystem,
   actorsSystem,
   lobbySystem,
+  lifecycleSystem,
   modelsSystem,
 }) {
   let laserRaycaster, laserWorldOrigin, laserWorldDirection, laserWorldQuaternion;
@@ -1429,7 +1430,7 @@ export function installModelsSystem({
         !opticsSystem.weaponHiddenForScope(view.id);
     }
     syncLocalAttachmentVisuals();
-    lobbySystem.syncPauseContext();
+    if (lifecycleSystem.shell.owner === "pause") lobbySystem.syncPauseContext();
   }
   Object.assign(modelsSystem, {
     weaponUsesIronSights,

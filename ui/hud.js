@@ -1,6 +1,6 @@
-import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.105';
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.105';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.105';
+import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.106';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.106';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.106';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -426,12 +426,6 @@ export function installHudSystem({
         y: modeY,
         r: modeR,
       },
-      deathLoadout: {
-        x: viewW / 2 - 92,
-        y: Math.min(viewH - safe.bottom - margin - 34, viewH / 2 + (compact ? 60 : 70)),
-        w: 184,
-        h: 34,
-      },
     };
     if(identitySystem.isTouch)layout.melee=findMeleePosition(layout,layout.melee)||layout.melee;
     if (preview || !identitySystem.isTouch) return layout;
@@ -481,6 +475,8 @@ export function installHudSystem({
     return scopeAmount < 0.82;
   }
   function matchCanvasCurrentKey() {
+    const owner = lifecycleSystem.shell.owner;
+    if (owner && owner !== 'match' && owner !== 'replay' && owner !== 'results') return '';
     const replay = replaysSystem.replayPresentation?.();
     if (lifecycleSystem.shell.inMatch && replay)
       return `replay:${replay.replay.kind}:${replay.replay.killAt}:${replay.phase === 'respawning' ? 'exit' : 'view'}`;

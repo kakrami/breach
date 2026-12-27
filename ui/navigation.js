@@ -4,8 +4,8 @@ import {
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.105';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.105';
+} from '../game-config.js?v=4.14.106';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.106';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,
@@ -55,22 +55,32 @@ export function installNavigationSystem({
     connectionSystem.finishInitialConnectionAttempt();
     reticleSystem.stopIntroMusic();
     lifecycleSystem.shell.beginConnection('Loading game…');
-    const initialChoice = matchSystem.matchState.status === MATCH_STATUS.WARMUP
+    const initialChoice = rulesSystem.currentGameMode() !== "infection" && matchSystem.matchState.status === MATCH_STATUS.WARMUP
       && matchSystem.serverNow() < matchSystem.matchState.warmupEndsAt
       ? { snapshot, picked: false } : null;
     loadoutSystem.loadingClassChoice = initialChoice;
     const socket = connectionSystem.socket, session=matchSystem.matchState.sessionId;
     const current = () =>
+      navigationSystem.cancelGameEntry === cancel &&
       session===matchSystem.matchState.sessionId &&
       socket === connectionSystem.socket &&
       snapshot === snapshotSystem.pendingGameSnapshot &&
       lifecycleSystem.shell.connecting;
+    let cancel;
+    if (initialChoice) initialChoice.current = current;
+    const cancelled = new Promise(resolve => {
+      cancel = () => {
+        if (loadoutSystem.loadingClassChoice === initialChoice) loadoutSystem.loadingClassChoice = null;
+        resolve(false);
+      };
+      navigationSystem.cancelGameEntry = cancel;
+    });
     // The connection timeout ends at welcome. Bound the separate engine load too.
     let timer,
       applying = false;
     try {
       const ready = await Promise.race([
-        graphicsSystem.prepareGameRuntime(),
+        cancelled, graphicsSystem.prepareGameRuntime(),
         new Promise((_, reject) => {
           timer = setTimeout(() => reject(new Error('Engine startup timed out')), 30000);
         }),
@@ -102,6 +112,7 @@ export function installNavigationSystem({
       roomsSystem.setStatus('Could not start the match. Please try again.', 'error');
     } finally {
       if (loadoutSystem.loadingClassChoice === initialChoice) loadoutSystem.loadingClassChoice = null;
+      if (navigationSystem.cancelGameEntry === cancel) navigationSystem.cancelGameEntry = null;
       clearTimeout(timer);
     }
   }
@@ -161,18 +172,19 @@ export function installNavigationSystem({
     controllerNavigationSystem.clearControllerUiFocus();
     if (devicesSystem.controllerInputActive())
       requestAnimationFrame(() =>
-        controllerNavigationSystem.setControllerUiFocus(controlsSystem.$('lobbyQuitStayBtn')),
+        lobbyQuitPromptOpen() && controllerNavigationSystem.setControllerUiFocus(controlsSystem.$('lobbyQuitStayBtn')),
       );
     return true;
   }
   function closeLobbyQuitConfirm() {
     if (!lobbyQuitPromptOpen()) return false;
-    const restore = lobbyQuitReturnFocusKey;
+    const owner = lifecycleSystem.shell.owner, restore = lobbyQuitReturnFocusKey;
     lobbyQuitReturnFocusKey = '';
     widgetsSystem.lobbyQuitConfirm.classList.add('hide');
     controllerNavigationSystem.clearControllerUiFocus();
     if (devicesSystem.controllerInputActive())
       requestAnimationFrame(() => {
+        if (owner !== lifecycleSystem.shell.owner || lobbyQuitPromptOpen()) return;
         const list = controllerNavigationSystem.controllerFocusableElements(),
           target =
             (restore && list.find((el) => controllerNavigationSystem.controllerFocusKey(el) === restore)) ||

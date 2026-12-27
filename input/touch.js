@@ -1,10 +1,10 @@
-import { weaponFamily } from '../game-config.js?v=4.14.105';
-import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.105';
-import { dragAim } from '../touch-layout.js?v=4.14.105';
-import { dragStick } from './stick.js?v=4.14.105';
-import { touchStick } from '../game-feel.js?v=4.14.105';
-import { displayedKillstreaks } from '../game-config.js?v=4.14.105';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.105';
+import { weaponFamily } from '../game-config.js?v=4.14.106';
+import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.106';
+import { dragAim } from '../touch-layout.js?v=4.14.106';
+import { dragStick } from './stick.js?v=4.14.106';
+import { touchStick } from '../game-feel.js?v=4.14.106';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.106';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.106';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -281,15 +281,6 @@ export function installTouchSystem({
       // control that did not exist when the press began.
       if (liveHud && pointInRect(p.x, p.y, layout.chat)) {
         armCanvasAction(e, layout.chat, chatSystem.openChat);
-        return;
-      }
-      if (
-        activeRound &&
-        playerSystem.hp <= 0 &&
-        layout.deathLoadout &&
-        pointInRect(p.x, p.y, layout.deathLoadout)
-      ) {
-        armCanvasAction(e, layout.deathLoadout, loadoutSystem.openMatchLoadout);
         return;
       }
       if (pointInRect(p.x, p.y, layout.team)) {

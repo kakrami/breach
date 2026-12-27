@@ -1,8 +1,8 @@
-import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.105';
-import {soccerBallModel} from '../soccer-model.js?v=4.14.105';
-import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.105';
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.105';
-import { recoil } from '../carry.js?v=4.14.105';
+import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.106';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.106';
+import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.106';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.106';
+import { recoil } from '../carry.js?v=4.14.106';
 import {
   resolveWeaponRules,
   weaponFamily,
@@ -16,14 +16,14 @@ import {
   MELEE_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.105';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.105';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.105';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.105';
-import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.105';
-import { actorScale } from '../actor-rules.js?v=4.14.105';
-import { normalizeTeam } from '../team-model.js?v=4.14.105';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.105';
+} from '../game-config.js?v=4.14.106';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.106';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.106';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.106';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.106';
+import { actorScale } from '../actor-rules.js?v=4.14.106';
+import { normalizeTeam } from '../team-model.js?v=4.14.106';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.106';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, with respawn held until playback exits.
 export function replayTiming(kind, killAt, shotAt) {
@@ -619,12 +619,15 @@ export function installReplaysSystem({
   }
   function beginReplayRespawn(replay) {
     if (replay?.kind !== 'killcam') return;
+    const shell = lifecycleSystem?.shell;
     replaysSystem.replayExit = {kind:replay.kind,killAt:replay.killAt,deathAt:replay.deathAt||playerSystem?.replayDeathAt||replay.killAt,session:matchSystem.matchState.sessionId,attacker:replay.attacker,victim:replay.victim};
+    if (shell?.paused || shell?.panel) shell.showMatchPresentation?.();
+    else shell?.render?.('replay-release');
     retryReplayRelease();
     hudSystem.invalidate();
   }
   function releaseMissingReplay(deathAt){
-    if(!deathAt||replaysSystem.replayPending||replaysSystem.replayPlayback||matchSystem.matchState.status!==MATCH_STATUS.ACTIVE)return;
+    if(!deathAt||replaysSystem.replayExit?.deathAt===deathAt||replaysSystem.replayPending||replaysSystem.replayPlayback||matchSystem.matchState.status!==MATCH_STATUS.ACTIVE)return;
     beginReplayRespawn({kind:'killcam',killAt:deathAt,deathAt,attacker:{name:''},victim:{name:''}});
   }
   function retryReplayRelease(now=performance.now()){
@@ -645,13 +648,14 @@ export function installReplaysSystem({
     if (!m?.attacker?.id || !m?.victim?.id || rulesSystem.currentModeSpec().cooperative) return false;
     const final = kind === 'final';
     if (!final && (identitySystem.samePlayerId(m.attacker.id,m.victim.id)||replaysSystem.replayExit||!playerSystem.replayDeathAt||Math.abs(Number(m.at)-playerSystem.replayDeathAt)>1)) return false;
-    if (final && replaysSystem.replayPlayback?.kind === 'final') return false;
+    const current = replaysSystem.replayPlayback || replaysSystem.replayPending;
+    if (current?.kind === 'final') return false;
+    if (!final && current?.deathAt === playerSystem.replayDeathAt) return true;
     if (final && replaysSystem.replayPlayback?.kind === 'killcam')
       stopReplayPlayback({
         reason: 'final-override',
         sendSkip: false,
       });
-    if (replaysSystem.replayPending?.kind === 'final' && !final) return false;
     const killAt = Number.isFinite(Number(m.at)) ? Number(m.at) : matchSystem.serverNow();
     const shotAt =
       replaysSystem.replayEvents.some(
@@ -665,7 +669,7 @@ export function installReplaysSystem({
     captureReplayFrame(true);
     replaysSystem.replayExit = null;
     replaysSystem.replayPending = {
-      timing,cinematic,
+      session:matchSystem.matchState.sessionId, timing,cinematic,
       kind: final ? 'final' : 'killcam',
       killAt,
       deathAt: final?0:(playerSystem.replayDeathAt||killAt),
@@ -699,6 +703,10 @@ export function installReplaysSystem({
   }
   function maybeStartPendingReplay(now = performance.now()) {
     const pending = replaysSystem.replayPending;
+    if (pending && pending.session !== matchSystem.matchState.sessionId) {
+      replaysSystem.replayPending = null;
+      return false;
+    }
     if (!pending || replaysSystem.replayPlayback || now < pending.readyAt) return false;
     const frames = replayFramesForKill(pending.timing),
       killerId = String(pending.attacker.id || ''),
@@ -724,12 +732,12 @@ export function installReplaysSystem({
         reason: 'replace',
         sendSkip: false,
       });
-    const killerId = String(descriptor.attacker.id || ''),
-      localFirst = frames
-        .flatMap((frame) => frame.actors || [])
-        .find((actor) => identitySystem.samePlayerId(actor.id, identitySystem.clientId)),
-      returnPaused = !!lifecycleSystem.shell.paused || !!lifecycleSystem.shell.panel,
-      timing = descriptor.timing;
+    const killerId = String(descriptor.attacker.id || ''), timing = descriptor.timing;
+    let localFirst;
+    for (const frame of frames) {
+      localFirst = frame.actors?.find(actor => identitySystem.samePlayerId(actor.id, identitySystem.clientId));
+      if (localFirst) break;
+    }
     for (const r of actorsSystem.remotes.values()) {
       reticleSystem.restoreRemoteThermalSignature(r, false);
       if (r.tag) r.tag.visible = false;
@@ -757,13 +765,11 @@ export function installReplaysSystem({
       cameraPosition: graphicsSystem.camera.position.clone(),
       cameraRotation: graphicsSystem.camera.rotation.clone(),
       markerVisibility: actorsSystem.teammateDeathMarkers.map((marker) => [marker, !!marker.sprite?.visible]),
-      returnPaused,
       liveEnvironment: replayEnvironmentSnapshot(),
     };
     for (const [marker] of saved.markerVisibility) if (marker.sprite) marker.sprite.visible = false;
     effectsSystem.suppressLiveTransientPresentation();
     clearReplayTransientFx();
-    lifecycleSystem.shell.showMatchPresentation?.();
     if (chatSystem.chatOpen)
       void chatSystem.dismissChat({
         restorePointer: false,
@@ -929,6 +935,10 @@ export function installReplaysSystem({
   function updateReplayPlayback(dt, now = performance.now()) {
     const replay = replaysSystem.replayPlayback;
     if (!replay) return false;
+    if (replay.session !== matchSystem.matchState.sessionId) {
+      clearReplayState();
+      return false;
+    }
     const elapsed = Math.max(0, now - replay.startedAt);
     if (elapsed >= replay.playbackDurationMs) {
       stopReplayPlayback({
@@ -1213,12 +1223,7 @@ export function installReplaysSystem({
     opticsSystem.updateThermalOpticWorld();
     modelsSystem.syncLocalWeaponModel();
     actorsSystem.updateTeammateDeathMarkers(performance.now());
-    if (
-      replay.kind === 'killcam' &&
-      !sendSkip && replay.saved.returnPaused &&
-      matchSystem.matchState.status !== MATCH_STATUS.ENDED
-    )
-      lifecycleSystem.shell.pause('replay-return');
+    if (replay.kind === 'final') lifecycleSystem.shell.render?.('final-finished');
     hudSystem.invalidate();
     diagnosticsSystem.diagnosticsVisualEvent('replay_stopped', {
       kind: replay.kind,
@@ -1227,6 +1232,7 @@ export function installReplaysSystem({
     return true;
   }
   function skipReplayPlayback() {
+    if (lifecycleSystem?.shell?.owner && lifecycleSystem.shell.owner !== 'replay') return false;
     if (replaysSystem.replayPending?.kind === 'killcam' && !replaysSystem.replayPlayback) {
       const pending = replaysSystem.replayPending;
       replaysSystem.replayPending = null;

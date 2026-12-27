@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.105';
-import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.105';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.106';
+import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.106';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -1002,7 +1002,7 @@ export function installControllerNavigationSystem({
   }
   function controllerInputContext() {
     const replay = replaysSystem?.replayPresentation?.();
-    if (replay) return `replay:${replay.replay.kind}:${replay.replay.killAt}:${replay.phase === 'respawning' ? 'exit' : 'view'}`;
+    if (replay && (!lifecycleSystem.shell.owner || lifecycleSystem.shell.owner === 'replay')) return `replay:${replay.replay.kind}:${replay.replay.killAt}:${replay.phase === 'respawning' ? 'exit' : 'view'}`;
     const surface = controllerUiSurface();
     if (surface) return controllerUiScopeId(surface);
     return `${lifecycleSystem.shell.location}:${rewardsSystem.killstreakTargeting ? 'target' : scoresSystem.scoreboardOpen ? 'scoreboard' : infectionSystem.infectionBuying() ? 'shop' : 'play'}:${matchSystem.matchState.status}:${playerSystem.hp > 0 ? 'alive' : 'dead'}:${rulesSystem.currentGameMode()}:${matchSystem.matchState.sessionId || ''}:${matchSystem.matchState.infectionRound || 0}:${matchSystem.matchState.infectionPhase || ''}:${infectionSystem.localInfected ? 'infected' : 'human'}`;

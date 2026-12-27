@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.105';
+import { mergeRoomResult } from '../match-results.js?v=4.14.106';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -10,10 +10,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.105';
-import { teamLabel } from '../team-model.js?v=4.14.105';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.105';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.105';
+} from '../game-config.js?v=4.14.106';
+import { teamLabel } from '../team-model.js?v=4.14.106';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.106';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.106';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -202,7 +202,13 @@ export function createLobbyPackets({
         connectionSystem.rejoin.session === matchSystem.matchState.sessionId
       ) {
         // Same round. Use the server pose before releasing the input lock.
-        replaysSystem.clearReplayState();
+        // The server holds this exact death until its replay completes. Rebuilding
+        // remote actors must not manufacture a missing-replay release on rejoin.
+        const view = replaysSystem.replayPresentation?.()?.replay;
+        const retain = view && view.session === matchSystem.matchState.sessionId &&
+          (view.kind === 'final' ? matchSystem.matchState.status === MATCH_STATUS.ENDED :
+           m.self.hp <= 0 && m.self.replayDeathAt && m.self.replayDeathAt === view.deathAt);
+        if (!retain) replaysSystem.clearReplayState();
         effectsSystem.clearBullets();
         effectsSystem.clearThrowables();
         effectsSystem.clearRocketTrailPuffs();

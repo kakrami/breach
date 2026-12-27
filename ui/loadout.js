@@ -1,4 +1,4 @@
-import { armoryStatRows } from '../armory-stats.js?v=4.14.105';
+import { armoryStatRows } from '../armory-stats.js?v=4.14.106';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
@@ -24,10 +24,10 @@ import {
   normalizeLoadoutClasses,
   loadoutClassById,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.105';
-import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.105';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.105';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.105';
+} from '../game-config.js?v=4.14.106';
+import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.106';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.106';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.106';
 export function installLoadoutSystem({
   replaysSystem,
   widgetsSystem,
@@ -1140,7 +1140,7 @@ export function installLoadoutSystem({
           : 'NEXT SPAWN · CHANGES SAVE IMMEDIATELY';
   }
   async function openMatchLoadout() {
-    if (replaysSystem.replayPresentation?.()) return;
+    if (lifecycleSystem.shell.connecting || replaysSystem.replayPresentation?.() || loadoutSystem.matchEditorOpen) return;
     if (lifecycleSystem.shell.inMatch && rulesSystem.currentGameMode() === 'infection') {
       if (lifecycleSystem.shell.paused && !(await lifecycleSystem.shell.resumeFromGesture())) return;
       infectionSystem.openInfectionArmory();
@@ -1161,12 +1161,14 @@ export function installLoadoutSystem({
     gearSystem.loadoutBaseDraft = classLoadout(gearSystem.matchClassBase, loadoutSystem.loadoutEditClass.match);
     gearSystem.loadoutDraft = classLoadout(gearSystem.matchClassDrafts, loadoutSystem.loadoutEditClass.match);
     syncMatchLoadoutEditor();
+    loadoutSystem.matchEditorOpen = true;
     lifecycleSystem.shell.openPanel(SHELL_PANEL.LOADOUT);
     setLoadoutWorkspaceMode('match', 'classes', {
       ensurePreview: false,
     });
   }
-  function closeMatchLoadout() {
+  function discardMatchLoadout() {
+    loadoutSystem.matchEditorOpen = false;
     loadoutSystem.startingClassPrompt = false;
     setLoadoutWorkspaceMode('match', 'classes', {
       ensurePreview: false,
@@ -1175,6 +1177,14 @@ export function installLoadoutSystem({
     gearSystem.loadoutBaseDraft = null;
     gearSystem.matchClassDrafts = null;
     gearSystem.matchClassBase = null;
+  }
+  function closeMatchLoadout() {
+    if (lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return;
+    if (loadoutSystem.startingClassPrompt) {
+      lifecycleSystem.shell.showMatchPresentation();
+      return;
+    }
+    discardMatchLoadout();
     lifecycleSystem.shell.closePanel(SHELL_PANEL.LOADOUT);
   }
   function commitMatchLoadoutChange({ selectClass = false } = {}) {
@@ -1299,7 +1309,7 @@ export function installLoadoutSystem({
     normalizeLoadoutChoice,
     syncMatchLoadoutEditor,
     openMatchLoadout,
-    closeMatchLoadout,
+    closeMatchLoadout, discardMatchLoadout,
     setMatchLoadoutDraft,
     populateChoices,
   });

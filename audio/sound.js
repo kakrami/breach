@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.105';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.105';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.105';
+import { createRadio } from './radio.js?v=4.14.106';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.106';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.106';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -142,11 +142,13 @@ export function installSoundSystem({
   const paused=()=>lifecycleSystem.shell.paused && !(matchSystem.matchState.status==='warmup' &&
     ((loadoutSystem.startingClassPrompt && lifecycleSystem.shell.panel==='loadout') ||
      (!lifecycleSystem.shell.panel && lifecycleSystem.shell.snapshot?.().pauseReason==='panel')));
+  const obstructed = () => !!(replaysSystem?.replayPresentation?.() || replaysSystem?.replayPlayback ||
+    connectionSystem?.rejoin || widgetsSystem.tree.hidden || lifecycleSystem.shell.owner === 'rotate');
   const comms=createRadio({
     play:(...args)=>soundSystem.gameAudio.play(...args),
     phase:()=>matchSystem?.matchState?.status,
-    hidden:()=>!!(paused()||replaysSystem?.replayPlayback||connectionSystem?.rejoin||widgetsSystem.tree.hidden),
-    blocked:menu=>!!((!menu && paused()) || replaysSystem?.replayPlayback || connectionSystem?.rejoin || widgetsSystem.tree.hidden ||
+    hidden:()=>!!(paused()||obstructed()),
+    blocked:menu=>!!((!menu && paused()) || obstructed() ||
       settingsSystem.masterMuted || settingsSystem.playerSettings?.sfxVolume===0 || settingsSystem.playerSettings?.masterVolume===0),
   });
   function timedLoop(id,ms,gain,point=null){
@@ -190,8 +192,7 @@ export function installSoundSystem({
         !!prefs.sfxVolume&&!!prefs.masterVolume;
     };
     if(!valid()||now-q.at>(q.status==='ended'?20000:3000)){queued=null;return;}
-    if(!shell.inMatch||shell.connecting||replaysSystem?.replayPlayback||
-       replaysSystem?.replayPending?.kind==='final'||paused()||
+    if(!shell.inMatch||shell.connecting||obstructed()||paused()||
        soundSystem.gameAudio?.status?.().contextState!=='running')return;
     queued=null;
     if(q.line.startsWith('ui_'))comms.cue(q.line,.67,{valid});
