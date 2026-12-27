@@ -1,5 +1,5 @@
-import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.108';
-import { createTimings } from '../timings.js?v=4.14.108';
+import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.109';
+import { createTimings } from '../timings.js?v=4.14.109';
 
 const KEY='breachGameplayV1', LIMIT=300;
 const round=n=>Math.round(n*100)/100;
@@ -91,6 +91,8 @@ export function createRoundPerformance(doc=globalThis.document, host=globalThis)
         players:a.size+1,bots,focused:doc?.hasFocus?.(),hidden:!!doc?.hidden,
         dtMs:[],updateTotalMs:0,hudTotalMs:0,submitTotalMs:0,callbackMaxMs:0,
         rafDelayMaxMs:0,callsTotal:0,trianglesTotal:0,rttMs:net?.rttMs||null};
+      if(net?.lastTraffic&&data.windows.at(-1)?.traffic?.epochMs!==net.lastTraffic.epochMs&&
+         epochMs-net.lastTraffic.epochMs<1800)row.traffic=net.lastTraffic;
       data.windows.push(row);
       if(data.windows.length>LIMIT)data.windows.shift();
     }

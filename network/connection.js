@@ -1,6 +1,6 @@
-import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.108';
-import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.108';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.108';
+import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.109';
+import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.109';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.109';
 export function installConnectionSystem({
   widgetsSystem,
   builderSystem,
@@ -256,6 +256,11 @@ export function installConnectionSystem({
         ...payload,
         round: matchSystem.matchState.infectionRound,
       };
+    if(payload.t==='state'||payload.t==='simTick'){
+      const sentMs=Math.round(performance.now());
+      payload.sentMs=sentMs;
+      metricsSystem.recordRoomSend?.(sentMs,connectionSystem.socket.bufferedAmount);
+    }
     connectionSystem.socket.send(JSON.stringify(payload));
     return true;
   }
@@ -310,6 +315,7 @@ export function installConnectionSystem({
             t: 'ping',
             clientAt: connectionSystem.lastPingLocalAt,
             diag: 1,
+            sentMs: Math.round(performance.now()),
             bufferedBytes: ownedSocket.bufferedAmount || 0,
           }),
         );

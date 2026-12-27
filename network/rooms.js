@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=4.14.108';
+import { createRoomBrowser } from '../room-discovery.js?v=4.14.109';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -8,9 +8,9 @@ import {
   normalizeMelee,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=4.14.108';
-import { createBotDecoder } from './botDecoder.js?v=4.14.108';
-import { createMessageHandler } from './messages.js?v=4.14.108';
+} from '../game-config.js?v=4.14.109';
+import { createBotDecoder } from './botDecoder.js?v=4.14.109';
+import { createMessageHandler } from './messages.js?v=4.14.109';
 export function installRoomsSystem(game) {
   const handleMessage = createMessageHandler(game);
   const {
@@ -335,6 +335,7 @@ export function installRoomsSystem(game) {
       if (!reconnecting) connectionSystem.sessionNetwork.start(ws);
       else if(connectionSystem.rejoin)lifecycleSystem.shell.updateConnection?.('Restoring '+room+'…');
     });
+    metricsSystem.resetTraffic?.();
     const decode = createBotDecoder();
     ws.addEventListener('message', (e) => {
       if (ws !== connectionSystem.socket) return;
@@ -354,6 +355,7 @@ export function installRoomsSystem(game) {
               return;
           }
           if (!connectionSystem.rejoin && connectionSystem.movementWatch.confirm(m.probe, performance.now())) {
+            metricsSystem.recordMovementAck?.(connectionSystem.movementWatch.lastAckMs);
             connectionSystem.sessionNetwork.confirmed(ws);
             if (held) connectionSystem.resumePrediction(m.pose);
           }

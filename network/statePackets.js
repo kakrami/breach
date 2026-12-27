@@ -33,6 +33,7 @@ export function createStatePackets({
     motion: (m) => predictionSystem.applyServerCorrection(m),
     correction: (m) => predictionSystem.applyServerCorrection(m),
     botState(m) {
+      metricsSystem.recordBotArrival?.(m.at);
       for (const b of m.bots || [])
         actorsSystem.upsertRemote(
           {

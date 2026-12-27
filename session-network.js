@@ -199,6 +199,7 @@ export function createMovementWatch() {
     confirm,
     check,
     observeHeartbeat,
+    get lastAckMs(){return delays.at(-1);},
     get travel() {
       return travel;
     },

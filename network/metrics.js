@@ -1,5 +1,5 @@
-import { createSafeStorage } from '../browser-storage.js?v=4.14.108';
-import { APP_VERSION } from '../game-config.js?v=4.14.108';
+import { createSafeStorage } from '../browser-storage.js?v=4.14.109';
+import { APP_VERSION } from '../game-config.js?v=4.14.109';
 
 export function installMetricsSystem({
   tuningSystem,
@@ -13,13 +13,40 @@ export function installMetricsSystem({
   // recorder. No additional messages, requests, or per-frame storage writes.
   const storage = createSafeStorage('sessionStorage');
   const storageKey = 'breachNetworkIncidentsV1';
-  const retainedTypes = new Set(['frame','ping_spike','prediction_hold','prediction_resumed','heartbeat_timeout','rejoin_started','reconnect','close','socket_error']);
+  const retainedTypes = new Set(['frame','room_gap','ping_spike','prediction_hold','prediction_resumed','heartbeat_timeout','rejoin_started','reconnect','close','socket_error']);
   let retained = [], roundKey = storage.getItem(storageKey + ':round') || '';
   try {
     const saved=JSON.parse(storage.getItem(storageKey)||'[]');
     if(Array.isArray(saved)) retained=saved.slice(-48);
   } catch {}
   const pingHistory=[];
+  let prevSend,prevBot,prevServer,reportedGap;
+  function windowStats(){
+    return {sendGapMs:0,bufferPeakBytes:0,ackCount:0,ackPeakMs:null,botGapMs:0,botServerGapMs:0};
+  }
+  let traffic=windowStats();
+  function recordMovementAck(ms){
+    if(!Number.isFinite(ms))return;
+    traffic.ackCount++;
+    traffic.ackPeakMs=Math.max(traffic.ackPeakMs||0,Math.round(ms));
+  }
+  function recordRoomSend(at,bytes){
+    if(prevSend!=null)traffic.sendGapMs=Math.max(traffic.sendGapMs,at-prevSend);
+    traffic.bufferPeakBytes=Math.max(traffic.bufferPeakBytes,bytes||0);
+    prevSend=at;
+  }
+  function recordBotArrival(stamp){
+    const t=performance.now();
+    if(prevBot!=null&&Number.isFinite(stamp)&&Number.isFinite(prevServer)&&stamp>=prevServer){
+      traffic.botGapMs=Math.max(traffic.botGapMs,Math.round(t-prevBot));
+      traffic.botServerGapMs=Math.max(traffic.botServerGapMs,stamp-prevServer);
+    }
+    prevServer=stamp;prevBot=t;
+  }
+  function resetTraffic(){
+    traffic=windowStats();prevSend=prevBot=prevServer=reportedGap=undefined;
+    metricsSystem.netDiag.lastTraffic=null;
+  }
   // Persist isolated hitches immediately. Coalesce bursts so slow frames
   // do not trigger a growing synchronous JSON write on every callback.
   let frameSave=null,lastFrameSave=-Infinity;
@@ -107,13 +134,24 @@ export function installMetricsSystem({
     const sample = {
       epochMs: received, rttMs: rtt, clientBufferBytes,
       roomTiming:serverNet?.roomTiming,
+      arrivals:serverNet?.arrivals,traffic,
       serverHandlerMs: Number.isFinite(serverNet?.handlerMs) ? serverNet.handlerMs : null,
       serverStateAgeMs: serverNet?.stateAgeMs ?? null,
       serverMaxStateGapMs: serverNet?.maxStateGapMs ?? null,
     };
+    const timing=sample.roomTiming;
+    metricsSystem.netDiag.lastTraffic={epochMs:received,...traffic,
+      stretchMs:sample.arrivals?.intervalStretchMs,serverGapAt:timing?.lastGapAt,
+      serverGapMs:timing?.lastGapMs,serverBatches:timing?.batches};
+    traffic=windowStats();
     pingHistory.push(sample);
     if(pingHistory.length>60)pingHistory.shift();
+    const gap=sample.arrivals&&timing?.lastGapAt;
+    const changed=gap&&gap!==reportedGap;
+    if(gap)reportedGap=gap;
     if(rtt>=500)netDiagEvent('ping_spike',sample);
+    else if(sample.arrivals&&((changed&&timing.lastGapMs>=500)||sample.traffic.ackPeakMs>=500))
+      netDiagEvent('room_gap',sample);
   }
   function recordNetCorrection(m, magnitude) {
     const reason = String(m?.reason || 'unspecified');
@@ -143,7 +181,7 @@ export function installMetricsSystem({
     renderedFrames=0;frameWindowAt=null;
     if(frameSave!==null)clearTimeout(frameSave);
     frameSave=null;lastFrameSave=-Infinity;
-    retained=[];pingHistory.length=0;storage.removeItem(storageKey);
+    resetTraffic();retained=[];pingHistory.length=0;storage.removeItem(storageKey);
     Object.assign(metricsSystem.netDiag, {
       startedAt: keep,
       rttMs: 0,
@@ -240,7 +278,7 @@ export function installMetricsSystem({
     recordNetFrame,
     recordRenderedFrame,
     recordNetStateSend,
-    recordNetPong,
+    recordNetPong,recordMovementAck,recordRoomSend,recordBotArrival,resetTraffic,
     recordNetCorrection,
     recordNetReject,
     resetNetworkDiagnostics,
