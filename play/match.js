@@ -1,5 +1,5 @@
-import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.112';
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.112';
+import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.113';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.113';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -10,18 +10,18 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.112';
-import { teamLabel } from '../team-model.js?v=4.14.112';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.112';
+} from '../game-config.js?v=4.14.113';
+import { teamLabel } from '../team-model.js?v=4.14.113';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.113';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.112';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.112';
+} from '../gameplay-phase.js?v=4.14.113';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.113';
 // The timed selector must never leave a mouse user stranded on the pause menu.
-import {fallStyle} from '../fall.js?v=4.14.112';
+import {fallStyle} from '../fall.js?v=4.14.113';
 export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
   if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
   (loadoutSystem.discardMatchLoadout || loadoutSystem.closeMatchLoadout).call(loadoutSystem);

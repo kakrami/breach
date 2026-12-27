@@ -22,3 +22,5 @@ canvas[hidden]{display:none!important}
 @media(max-width:680px){#roomVoice{font-size:11px;bottom:calc(var(--safe-bottom) + 3px)}#roomVoice button{padding:5px}}
 #roomVoice>div:nth-child(2):not([hidden]):has(button:nth-of-type(6)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(290px,51vw);column-gap:5px;max-height:calc(100vh - 88px);overflow-y:auto;touch-action:pan-y}
 #roomVoice>div:nth-child(2) strong{grid-column:1/-1}
+#roomVoice>div[role=status]{white-space:pre-line;text-align:center;line-height:1.4}
+#roomVoice button:disabled{opacity:.5}

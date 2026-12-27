@@ -1,4 +1,5 @@
-import { MAX_PLAYERS } from '../game-config.js?v=4.14.112';
+import { checkMic } from './check-mic.js?v=4.14.113';
+import { MAX_PLAYERS } from '../game-config.js?v=4.14.113';
 // One consent boundary per room. Media never goes through the room transport.
 export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSystem,settingsSystem}){
   if(!globalThis.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return;
@@ -14,6 +15,19 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
   const mic=button(bar,'Join Voice',()=>{if(joining)leave();else if(!stream)join();else if(deaf){deaf=false;mix();}else{muted=!muted;mix();}});
   mic.title='Room-wide open mic. Direct calls can reveal your IP to other participants.';
   const more=button(bar,'•••',()=>{open=!open;render();});more.ariaLabel='Voice options';
+  let cancelTest,resultTimer;
+  const test=button(bar,"Test mic",()=>{
+    if(cancelTest)return cancelTest();
+    if(stream||joining||!ws||!lifecycleSystem.shell.inLobby)return;
+    clearTimeout(resultTimer);
+    cancelTest=checkMic(msg=>{if(error!==msg){error=msg;render();}},()=>{
+      cancelTest=null;render();
+      const result=error;
+      resultTimer=setTimeout(()=>{if(!stream&&error===result){error="";render();}},5500);
+    });
+    render();
+  });
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelTest?.();});
   const status=document.createElement('div');status.role='status';root.append(status);
   for(const type of ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend'])
     root.addEventListener(type,e=>e.stopPropagation());
@@ -36,6 +50,7 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
     p.audio.pause();p.audio.srcObject=null;p.audio.remove();
   }
   function suspend(){
+    cancelTest?.();
     clearTimeout(deadline);ws=null;session=null;turn=null;
     for(const id of peers.keys())drop(id);
     if(stream)stream.getAudioTracks()[0].enabled=false;
@@ -43,6 +58,7 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
     render();
   }
   function leave(reason=''){
+    cancelTest?.();
     epoch++;clearTimeout(deadline);mic.dataset.talking="no";
     if(session||joining||stream)send('leave');
     session=null;joining=false;turn=null;open=muted=deaf=false;silenced.clear();
@@ -169,6 +185,8 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
     const shell=lifecycleSystem.shell;
     root.hidden=!(shell.inLobby&&ws&&!shell.panel||stream||joining);
     root.className=shell.inMatch?'playing':'';
+    if(root.hidden)cancelTest?.();
+    mic.disabled=!!cancelTest;test.hidden=!!stream||joining;test.textContent=cancelTest?"Stop":"Test mic";
     mic.textContent=joining?'Cancel mic':!stream?'Join Voice':!session?'Connecting…':deaf?'Restore':muted?'Unmute':document.hidden?'Mic paused':'Mute mic';
     if(stream&&shell.inMatch&&matchMedia('(pointer:fine)').matches)mic.textContent+=' · U';
     more.hidden=!stream;panel.hidden=!open||!stream;
