@@ -1,7 +1,7 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.107';
-import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.107';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.108';
+import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.108';
 export function installMinimapSystem({
-  soundSystem, widgetsSystem,
+  soundSystem, widgetsSystem, avatarsSystem,
   mapsSystem,
   tuningSystem,
   rulesSystem,
@@ -39,14 +39,14 @@ export function installMinimapSystem({
     if (replace) reconPulse = null;
     if (!reconEligible(pulse)) return false;
     if (reconEligible(reconPulse) && reconPulse.endsAt >= pulse.endsAt) return false;
-    reconPulse = { ...pulse,received:matchSystem.serverNow() };
+    reconPulse = { ...pulse,received:matchSystem.serverNow()-(replace?1500:0) };
     hudSystem.invalidate();
     return true;
   }
   function reconRemainingMs() {
     if (!reconEligible(reconPulse)) {
       if(reconPulse&&matchSystem.serverNow()>=reconPulse.endsAt&&!replaysSystem.replayPlayback&&matchSystem.matchState?.status==='active')
-        soundSystem.playSoundCue('ui_countdown',.28,{playbackRate:.73});
+        soundSystem.playSoundCue('uav_loop',.14,{playbackRate:.68,maxDuration:.38});
       reconPulse = null;
       return 0;
     }
@@ -534,7 +534,13 @@ export function installMinimapSystem({
     c.stroke();
     if (reconActive) {
       const scan=(matchSystem.serverNow()-reconPulse.received)/1200;
-      if(scan>=0&&scan<1){
+      if(!avatarsSystem?.reduceMotion?.matches){
+        const radius=Math.min(iw,ih)*.46*Math.min(1,reconRemaining/950),angle=scan*1.75;
+        c.save();c.strokeStyle='#6ffff0';c.globalAlpha=.66;
+        for(let i=0;i<2;i++){c.beginPath();c.arc(cx,iy+ih/2,radius,angle+i*Math.PI,angle+.75+i*Math.PI);c.stroke();}
+        c.restore();
+      }
+      if(scan>=0&&scan<1&&!avatarsSystem?.reduceMotion?.matches){
         c.save();c.strokeStyle='#6ffff0';c.globalAlpha=1-scan;c.beginPath();
         c.arc(cx,iy+ih/2,Math.min(iw,ih)*.48*scan,0,2*Math.PI);c.stroke();c.restore();
       }

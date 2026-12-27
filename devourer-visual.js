@@ -1,4 +1,4 @@
-import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.107";
+import {DEVOURER_SCALE,DEVOURER_RISE_MS} from "./game-config.js?v=4.14.108";
 const clamp=n=>Math.max(0,Math.min(1,n));
 const SLICES=88,SIDES=32,TAU=Math.PI*2;
 const wave=(t,a)=>Math.sin(t*43.7+a*17.9)*Math.cos(t*71.7-a*10.3);
@@ -172,15 +172,15 @@ function updateTrail(f,at,up,terrain,active){
  }
  f.dust.count=idx;f.dust.instanceMatrix.needsUpdate=true;
  if(f.eruption){
-   const burst=f.earthBurst,life=burst?.rise?900:620,age=burst?(at-burst.at)/life:2;
+   const pulse=f.surfacePulse&&(!f.earthBurst||f.surfacePulse.at>=f.earthBurst.at),burst=pulse?f.surfacePulse:f.earthBurst,life=burst?.rise?900:620,age=burst?(at-burst.at)/life:2;
    f.eruption.count=age>=0&&age<1?24:0;
    if(f.eruption.count){
      const q=clamp(age),fade=1-q;
      f.eruption.material.opacity=.36*fade;
      for(let i=0;i<24;i++){
-       const a=i*2.399963,spread=burst.rise?1+q*7:3.6-q*2.6;
+       const a=i*2.399963,spread=pulse?(burst.rise?1+9*q:6*(1-q)):burst.rise?1+q*7:3.6-q*2.6;
        const x=burst.x+Math.cos(a)*spread,z=burst.z+Math.sin(a)*spread;
-       const y=(terrain?.(x,z)??burst.y)+.2+(burst.rise?Math.sin(q*Math.PI)*3.6:Math.sin(q*Math.PI)*1.35);
+       const y=(terrain?.(x,z)??burst.y)+.2+(pulse?.5*Math.sin(q*Math.PI):burst.rise?Math.sin(q*Math.PI)*3.6:Math.sin(q*Math.PI)*1.35);
        const r=(.42+q*1.3)*fade*(.8+(i%4)*.15);
        place(f.eruption,i,x,y,z,r,r*.75,r,a,q*2,0);
      }

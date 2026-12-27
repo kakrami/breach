@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.107';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.108';
 export function createEventsPackets({
   mapsSystem,
   identitySystem,
@@ -87,7 +87,7 @@ export function createEventsPackets({
       if(accepted && !replaysSystem?.replayPlayback)
         {
           soundSystem.radio?.('friendly_uav_online',m.endsAt);
-          soundSystem.timedLoop?.('uav_loop',Math.min(25000,m.endsAt-matchSystem.serverNow()),.24);
+          soundSystem.timedLoop?.('uav_loop',Math.min(25000,m.endsAt-matchSystem.serverNow()),.17);
         }
       return accepted;
     },

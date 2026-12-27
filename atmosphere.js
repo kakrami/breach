@@ -1,4 +1,4 @@
-import { naturalParts } from './collision-primitives.js?v=4.14.107';
+import { naturalParts } from './collision-primitives.js?v=4.14.108';
 // Shared, seamless cloud field. Generate once at startup, never in the frame loop.
 let clouds;
 function noiseTexture(T) {
@@ -43,6 +43,7 @@ export function createSky(T, color, sun, amount = 0.45, dark = false, panorama =
     depthWrite: false,
     toneMapped: false,
     uniforms: {
+      storm:{value:0},stormGlow:{value:0},skySign:{value:new T.Vector3()},
       solarAsh:{value:0},ridges: { value: panorama },
       haze: { value: new T.Color(color) },
       keyDir: { value: sun.clone().normalize() },
@@ -58,7 +59,8 @@ export function createSky(T, color, sun, amount = 0.45, dark = false, panorama =
         gl_Position=p.xyww;
       }`,
     fragmentShader: `varying vec3 ray;
-      uniform vec3 haze,keyDir;
+      uniform vec3 haze,keyDir,skySign;
+      uniform float storm,stormGlow;
       uniform float solarAsh,coverage,daylight,cloudOffset;
       uniform sampler2D cloudField, ridges;
       void main(){
@@ -76,6 +78,7 @@ export function createSky(T, color, sun, amount = 0.45, dark = false, panorama =
         shade*=mix(vec3(1.),vec3(.68,.77,.86),smoothstep(.50,.78,n)*daylight);
         shade+=sunlight*pow(facing,5.)*(1.-density)*.65;
         rgb=mix(rgb,shade,density*.87);
+        float skyline=1.;
         #ifdef RIDGELINE
           float az=atan(d.z,d.x)/6.2831853+.5;
           float elevation=atan(d.y,length(d.xz));
@@ -94,7 +97,18 @@ export function createSky(T, color, sun, amount = 0.45, dark = false, panorama =
           vec3 relief=rangeColor.rgb*mix(vec3(.14,.23,.34),vec3(1.),daylight);
           relief+=vec3(.29,.102,.032)*pow(facing,22.)*daylight;
           rgb=mix(rgb,relief,rangeColor.a);
+          skyline=1.-rangeColor.a;
         #endif
+        if(storm>0.){
+          float bankDepth=smoothstep(.28,.71,n+.08*h);
+          float front=smoothstep(.04,.40,h+.22*n);
+          vec3 shelf=mix(vec3(.21,.29,.39),vec3(.026,.044,.081),bankDepth);
+          shelf*=1.-.29*smoothstep(.12,.6,h);
+          shelf+=vec3(.32,.51,.74)*stormGlow*(1.-.68*bankDepth);
+          rgb=mix(rgb,shelf*mix(.27,1.,daylight),storm*mix(.49,.96,front)*skyline);
+          rgb*=1.-.32*(1.-skyline)*storm;
+        }
+        rgb+=skySign*skyline*(1.-smoothstep(.0,.46,h));
         rgb=mix(rgb,mix(vec3(.76,.29,.052),vec3(.28,.072,.018),smoothstep(.02,.88,d.y)),solarAsh*.88);
         gl_FragColor=vec4(rgb,1.);
         #include <colorspace_fragment>

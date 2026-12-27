@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.107';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.107';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.107';
+import { createRadio } from './radio.js?v=4.14.108';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.108';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.108';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -494,7 +494,7 @@ export function installSoundSystem({
       (covered ? 0.025 : 0.065) * (shell.canPlay ? 1 : 0.38) * (1 + 0.62 * movementSystem.sprintViewBlend);
     const desired=covered&&SOUND_CUES?.room_loop?'room_loop':'ridgeAir';
     if(desired!==airId){air?.stop();air=null;airId=desired;}
-    if(!covered&&mapsSystem.authoredEnvironment?.weather==='storm'&&now>nextStorm){
+    if(!covered&&mapsSystem.authoredEnvironment?.weather==='storm'&&now>nextStorm&&!(matchSystem.serverNow()<soundSystem.stormUntil)){
       playSoundCue('thunder',.36);nextStorm=now+24000+Math.random()*20000;
     }
     if (air?.cancelled || (air?.started && !air.source)) air=null;
