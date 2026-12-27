@@ -13,7 +13,7 @@ function stats(values) {
   };
 }
 
-export function createTimings() {
+export function createTimings(onGpu=null) {
   const windows = new Map();
   function bucket(ms) {
     const start = Math.floor((ms + 1e-6) / WINDOW) * WINDOW;
@@ -65,7 +65,7 @@ export function createTimings() {
       drop();
     } else if (ready) {
       const ns = gl.getQueryParameter(pending, gl.QUERY_RESULT);
-      if (Number.isFinite(ns) && ns > 0) bucket(pendingAt).gpu.push(ns / 1e6);
+      if (Number.isFinite(ns) && ns > 0) { if(onGpu)onGpu(pendingAt,ns/1e6);else bucket(pendingAt).gpu.push(ns / 1e6); }
       else discarded++;
       drop();
     }
@@ -128,5 +128,5 @@ export function createTimings() {
         })),
     };
   }
-  return { capture, begin, reset, summary };
+  return { capture, begin, reset, summary, get gpuStatus(){return status;} };
 }

@@ -1,13 +1,15 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.104';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.104';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.104';
-import { movementClock } from '../character-motion.js?v=4.14.104';
-import { advanceDrive } from '../locomotion.js?v=4.14.104';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.104';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.104';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.104';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.105';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.105';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.105';
+import { movementClock } from '../character-motion.js?v=4.14.105';
+import { advanceDrive } from '../locomotion.js?v=4.14.105';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.105';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.105';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.105';
 export function installLoopSystem({
   frameSystem,
+  settingsSystem,
+  identitySystem,
   replaysSystem,
   widgetsSystem,
   builderSystem,
@@ -96,6 +98,7 @@ export function installLoopSystem({
     started = false;
   function frame(now) {
     requestAnimationFrame(frame);
+    const callbackStart=performance.now();
     const elapsed = previous === null ? 0 : Math.max(0, (now - previous) / 1000);
     previous = now;
     try {
@@ -103,8 +106,10 @@ export function installLoopSystem({
     } finally {
       if (graphicsSystem.engineReady) {
         dedicatedHudThisFrame = adaptiveEligibleThisFrame = false;
-        try { runGameFrame(elapsed); }
+        measured=false;
+        try { runGameFrame(elapsed,now,callbackStart); }
         finally {
+          if(!measured)diagnosticsSystem.gameplay?.pause(lifecycleSystem.shell.inMatch);
           hudSystem.setDedicatedHudVisible(dedicatedHudThisFrame && !widgetsSystem.tree.hidden);
           graphicsSystem.sampleAdaptiveFrame(elapsed, adaptiveEligibleThisFrame);
         }
@@ -121,7 +126,8 @@ export function installLoopSystem({
     clock.reset();
     previous = null;
   }
-  function runGameFrame(rawFrameDt) {
+  let measured=false;
+  function runGameFrame(rawFrameDt,raf,callbackStart) {
     if(!rewardsSystem.killstreakTargeting?.devourerId||replaysSystem.replayPlayback)graphicsSystem.audioListenerCamera=null;
     soundSystem.updateAmbience(performance.now());
     if(matchSystem.matchState.status==='warmup' && lifecycleSystem.shell.inMatch){
@@ -276,8 +282,11 @@ export function installLoopSystem({
             !matchAllowsMovement(matchSystem.matchState) ||
             !!rewardsSystem.killstreakTargeting));
     if (showMatchCanvas) overlaysSystem.drawHud(renderNow);
-    const endTimer =
-      sampleAt === null ? null : benchmarkSystem.benchmark.beginRender(graphicsSystem.renderer, sampleAt);
+    const hudEnd=performance.now(), trace=diagnosticsSystem.gameplay;
+    measured=!!trace && lifecycleSystem.shell.canPlay && matchSystem.matchState.status==='active' &&
+      playerSystem.hp>0 && !lifecycleSystem.shell.panel && !chatSystem.chatOpen && !scoresSystem.scoreboardOpen;
+    const endTimer = sampleAt!==null ? benchmarkSystem.benchmark.beginRender(graphicsSystem.renderer,sampleAt)
+      : measured ? trace.beginGpu(graphicsSystem.renderer,hudEnd,!!identitySystem.performanceConsole) : null;
     try {
       graphicsSystem.renderer.autoClear = true;
       renderMatchWorld();
@@ -295,6 +304,9 @@ export function installLoopSystem({
     } finally {
       endTimer?.();
     }
+    if(measured)trace.frame(rawFrameDt,raf,callbackStart,renderNow,hudEnd,performance.now(),
+      graphicsSystem,actorsSystem,mapsSystem.currentMapId,matchSystem.matchState.mode,
+      settingsSystem.playerSettings.graphics,devicesSystem.activeInputMode,metricsSystem.netDiag);
     adaptiveEligibleThisFrame =
       lifecycleSystem.shell.canPlay &&
       matchAllowsMovement(matchSystem.matchState) &&

@@ -1,4 +1,4 @@
-import { createAdaptiveQuality, baseGameplayQuality, renderRatio } from './adaptive-quality.js?v=4.14.104';
+import { createAdaptiveQuality, baseGameplayQuality, renderRatio } from './adaptive-quality.js?v=4.14.105';
 export function installGraphicsSystem({
   graphicsSystem,
   identitySystem,
@@ -73,7 +73,7 @@ export function installGraphicsSystem({
   graphicsSystem.fpEquipmentProp = undefined;
   graphicsSystem.fpRigScratch = undefined;
   graphicsSystem.graphicsContextAvailable = true;
-  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=4.14.104';
+  ENGINE_MODULE_URL = '../vendor/three.module.min.js?v=4.14.105';
   graphicsSystem.engineReady = false;
   engineLoadPromise = null;
   graphicsSystem.engineInitialized = false;
@@ -205,6 +205,7 @@ export function installGraphicsSystem({
     gameplayQuality,
     isAutoGraphics: () => settingsSystem.playerSettings.graphics === 'auto',
     graphicsPresentation,
+    diagnosticTier:()=>adaptive?.tier,
     sampleAdaptiveFrame,
     applyGraphicsQuality,
   });

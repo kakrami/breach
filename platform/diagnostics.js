@@ -1,4 +1,5 @@
-import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.14.104';
+import { createRoundPerformance } from './round-performance.js?v=4.14.105';
+import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.14.105';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -6,8 +7,8 @@ import {
   factionColor,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.104';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.104';
+} from '../team-model.js?v=4.14.105';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.105';
 export function installDiagnosticsSystem({
   replaysSystem,
   widgetsSystem,
@@ -37,6 +38,7 @@ export function installDiagnosticsSystem({
   controllerNavigationSystem,
   lifecycleSystem,
 }) {
+  const gameplay=diagnosticsSystem.gameplay=createRoundPerformance(widgetsSystem.browserDocument);
   let DIAGNOSTICS_SAMPLE_INTERVAL_MS,
     DIAGNOSTICS_MAX_SAMPLES,
     DIAGNOSTICS_MAX_EVENTS,
@@ -297,6 +299,7 @@ export function installDiagnosticsSystem({
     if (!room || !match?.sessionId || !['warmup','active'].includes(match.status)) return;
     const key=room+':'+match.sessionId+(match.mode==='infection'?':'+(match.infectionRound||0):'');
     if(metricsSystem.beginNetworkRound(key))resetDiagnosticsRecording({resetNetwork:false});
+    gameplay.start(key);
   }
   function diagnosticsControllerSnapshot() {
     return {
@@ -535,6 +538,7 @@ export function installDiagnosticsSystem({
       playerSettings: settings,
       controllerInput: devicesSystem.controllerRecording?.exportData() ?? null,
       network: metricsSystem.networkDiagnosticsSnapshot(),
+      gameplay: gameplay.snapshot(),
       sampleIntervalMs: DIAGNOSTICS_SAMPLE_INTERVAL_MS,
       samples: diagnosticsSystem.diagnosticsRecorder.samples,
       events: diagnosticsSystem.diagnosticsRecorder.events,

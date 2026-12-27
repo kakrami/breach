@@ -1,5 +1,5 @@
-import { createSafeStorage } from '../browser-storage.js?v=4.14.104';
-import { APP_VERSION } from '../game-config.js?v=4.14.104';
+import { createSafeStorage } from '../browser-storage.js?v=4.14.105';
+import { APP_VERSION } from '../game-config.js?v=4.14.105';
 
 export function installMetricsSystem({
   tuningSystem,
@@ -20,6 +20,16 @@ export function installMetricsSystem({
     if(Array.isArray(saved)) retained=saved.slice(-48);
   } catch {}
   const pingHistory=[];
+  // Persist isolated hitches immediately. Coalesce bursts so slow frames
+  // do not trigger a growing synchronous JSON write on every callback.
+  let frameSave=null,lastFrameSave=-Infinity;
+  function flushFrames(){
+    if(frameSave!==null)clearTimeout(frameSave);
+    frameSave=null;
+    storage.setItem(storageKey,JSON.stringify(retained));
+    lastFrameSave=performance.now();
+  }
+  globalThis.addEventListener?.('pagehide',()=>{if(frameSave!==null)flushFrames();});
   function retainNetworkIncident(type, data) {
     const net=metricsSystem.netDiag;
     retained.push({
@@ -28,7 +38,8 @@ export function installMetricsSystem({
       recentPings:pingHistory.slice(-6),...data,
     });
     if(retained.length>48)retained.splice(0,retained.length-48);
-    storage.setItem(storageKey,JSON.stringify(retained));
+    if(type!=='frame'||performance.now()-lastFrameSave>=3000)flushFrames();
+    else if(frameSave===null)frameSave=setTimeout(flushFrames,3000);
   }
   function recordRenderedFrame(now=performance.now()){
     if(frameWindowAt===null||now-frameWindowAt>2500){frameWindowAt=now;renderedFrames=0;metricsSystem.netDiag.fps=null;return;}
@@ -130,6 +141,8 @@ export function installMetricsSystem({
   function resetNetworkDiagnostics() {
     const keep = performance.now();
     renderedFrames=0;frameWindowAt=null;
+    if(frameSave!==null)clearTimeout(frameSave);
+    frameSave=null;lastFrameSave=-Infinity;
     retained=[];pingHistory.length=0;storage.removeItem(storageKey);
     Object.assign(metricsSystem.netDiag, {
       startedAt: keep,
