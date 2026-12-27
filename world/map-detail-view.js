@@ -1,4 +1,4 @@
-import { mapDetails } from '../map-detail.js?v=4.14.103';
+import { mapDetails } from '../map-detail.js?v=4.14.104';
 
 const words={
  highlands:['GENERAL STORE','POST OFFICE','NORTH ROAD','LOCAL MARKET','REPAIR SHOP','KEEP CLEAR'],
@@ -96,6 +96,8 @@ export function buildMapDetails(T,root,world,state={}) {
   const glassMat=new T.MeshStandardMaterial({color:0x96bdc5,transparent:true,opacity:.42,roughness:.17,metalness:.09,depthWrite:false,side:T.DoubleSide});
   const metal=new T.MeshStandardMaterial({color:theme==='moon'?0xb8c0c3:0x5d6668,roughness:.7,metalness:.28});
   const slatMat=new T.MeshStandardMaterial({color:0x343c3e,roughness:.88});
+  // Keep ownership per prop, but submit nearby pieces of the same material together.
+  const cells=new Map(), hidden=new T.Matrix4().makeScale(0,0,0);
   for(const d of data.props){
     const obj=new T.Group();obj.position.set(d.x,d.y,d.z);obj.rotation.y=d.yaw;
     if(d.kind==='glass'){
@@ -116,7 +118,30 @@ export function buildMapDetails(T,root,world,state={}) {
         const tape=new T.Mesh(box,tapeMat);tape.position.x=x;tape.scale.set(d.w*.12,d.h*1.015,d.d*1.015);obj.add(tape);
       }
     }
-    group.add(obj);batchBoxes(T,obj,[...obj.children],box);obj.visible=state[d.id]!==0&&state[d.parentEdibleId]!==0;pieces.set(d.id,{obj,def:d});
+    obj.updateMatrixWorld(true);
+    obj.visible=state[d.id]!==0&&state[d.parentEdibleId]!==0;
+    const entry={obj,def:d,slots:[]};
+    pieces.set(d.id,entry);
+    for(const part of obj.children){
+      const mat=part.material, size=mat.transparent?24:48;
+      const key=[mat.id,Math.floor(d.x/size+.5),Math.floor(d.z/size+.5)].join('/');
+      if(!cells.has(key))cells.set(key,{mat,parts:[]});
+      cells.get(key).parts.push({entry,matrix:part.matrixWorld.clone()});
+    }
+    obj.clear();
+  }
+  for(const {mat,parts} of cells.values()){
+    const mesh=new T.InstancedMesh(box,mat,parts.length);
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    parts.forEach(({entry,matrix},i)=>{
+      mesh.setMatrixAt(i,matrix);
+      entry.slots.push({mesh,i,matrix});
+    });
+    // Bounds include initially destroyed props so a reset can restore them.
+    mesh.computeBoundingSphere();
+    parts.forEach(({entry},i)=>{if(!entry.obj.visible)mesh.setMatrixAt(i,hidden);});
+    mesh.updateMatrix();mesh.matrixAutoUpdate=false;
+    group.add(mesh);
   }
   const fixturesStart=group.children.length;
   const overheadMat=new T.MeshStandardMaterial({color:0xffedca,emissive:theme==='moon'?0xb0dbed:0xd1a878,emissiveIntensity:1.4,roughness:.45});
@@ -138,7 +163,7 @@ export function buildMapDetails(T,root,world,state={}) {
   }
   batchBoxes(T,group,group.children.slice(fixturesStart),box);
   function sync(next={},animate=false){
-    for(const [id,{obj,def:d}] of pieces){
+    for(const [id,{obj,def:d,slots}] of pieces){
       const visible=next[id]!==0&&next[d.parentEdibleId]!==0;
       if(animate&&obj.visible&&!visible){
         const count=d.kind==='cover'?16:d.kind==='glass'?10:7;
@@ -151,6 +176,10 @@ export function buildMapDetails(T,root,world,state={}) {
           mesh.scale.set(d.kind==='cover'?.32:d.kind==='glass'?.10:.08,d.kind==='cover'?.5:d.kind==='glass'?.17:.14,d.kind==='cover'?.09:.035);mesh.raycast=()=>{};group.add(mesh);
           fragments.push({mesh,t:0,vx:Math.cos(q)*1.7,vy:1.8+(i%4)*.55,vz:Math.sin(q)*1.7});
         }
+      }
+      if(visible!==obj.visible)for(const {mesh,i,matrix} of slots){
+        mesh.setMatrixAt(i,visible?matrix:hidden);
+        mesh.instanceMatrix.needsUpdate=true;
       }
       obj.visible=visible;
     }

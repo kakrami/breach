@@ -1,4 +1,4 @@
-import { naturalParts } from './collision-primitives.js?v=4.14.103';
+import { naturalParts } from './collision-primitives.js?v=4.14.104';
 // Shared, seamless cloud field. Generate once at startup, never in the frame loop.
 let clouds;
 function noiseTexture(T) {
@@ -237,13 +237,13 @@ export function createGroundLight(T, size, colliders, height, sun, world) {
         if (detail) {
           shader.uniforms.grit = { value: detail };
           shader.fragmentShader =
-            'uniform sampler2D grit;\n' +
+            'varying vec4 gritCoords; uniform sampler2D grit;\n' +
             shader.fragmentShader.replace(
               '#include <map_fragment>',
               `#include <map_fragment>
-            vec2 field = floorPos * 6.7;
+            vec2 field = gritCoords.xy;
             vec3 stone = texture2D(grit,field).rgb;
-            float grain = texture2D(grit,mat2(.81,.59,-.59,.81)*field*8.7).r;
+            float grain = texture2D(grit,gritCoords.zw).r;
             float bed = texture2D(grit,field*.37).g;
             float ochre = smoothstep(.32,.62,stone.r*.57+bed*.43+(grain-.5)*.18);
             diffuseColor.rgb*=mix(vec3(.35,.55,.66),vec3(1.38,1.02,.78),ochre)*(.34+grain*1.32);
@@ -254,10 +254,10 @@ export function createGroundLight(T, size, colliders, height, sun, world) {
         shader.uniforms.floorStrength = strength;
         shader.uniforms.floorWidth = { value: size };
         shader.vertexShader =
-          'varying vec2 floorPos; uniform float floorWidth;\n' +
+          (detail?'varying vec4 gritCoords;':'')+'varying vec2 floorPos; uniform float floorWidth;\n' +
           shader.vertexShader.replace(
             '#include <project_vertex>',
-            '#include <project_vertex>\nfloorPos=(modelMatrix*vec4(transformed,1.)).xz/floorWidth+.5;',
+            '#include <project_vertex>\nfloorPos=(modelMatrix*vec4(transformed,1.)).xz/floorWidth+.5;'+(detail?'gritCoords.xy=floorPos*6.7;gritCoords.zw=mat2(.81,.59,-.59,.81)*gritCoords.xy*8.7;':''),
           );
         shader.fragmentShader =
           'varying vec2 floorPos;uniform sampler2D floorMask;uniform float floorStrength;\n' +

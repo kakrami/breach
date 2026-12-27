@@ -1,6 +1,6 @@
-import { confirmEvent } from '../game-feel.js?v=4.14.103';
-import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=4.14.103';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.103';
+import { confirmEvent } from '../game-feel.js?v=4.14.104';
+import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=4.14.104';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.104';
 export function installFeedbackSystem({
   replaysSystem,
   widgetsSystem,
@@ -216,7 +216,17 @@ export function installFeedbackSystem({
         priority: Math.max(0, Number(priority) || 0),
         queuedAt: performance.now(),
       };
-    if (toastCurrent?.key === toastKey || toastQueue.some((entry) => entry.key === toastKey)) return;
+    // An explicit key names a changing status. Unkeyed events retain FIFO order.
+    const now=item.queuedAt;
+    if(toastCurrent && now>=toastCurrent.until)toastCurrent=null;
+    toastQueue=toastQueue.filter(entry=>now-entry.queuedAt<=3000);
+    const queued=toastQueue.findIndex(entry=>entry.key===toastKey);
+    const same=toastCurrent?.key===toastKey;
+    const previous=same?toastCurrent:toastQueue[queued];
+    if(previous && (!key || (previous.text===label && previous.priority===item.priority)))return;
+    if(queued>=0)toastQueue.splice(queued,1);
+    if(same || (toastCurrent && item.priority>=3 && item.priority>toastCurrent.priority))
+      toastCurrent=null;
     toastQueue.push(item);
     toastQueue.sort((a, b) => b.priority - a.priority || a.queuedAt - b.queuedAt);
     if (toastQueue.length > 5) toastQueue.length = 5;

@@ -1,10 +1,10 @@
-import { smoothPropMesh } from './smooth-prop.js?v=4.14.103';
-import { finishCover, dressPlants } from './field-art.js?v=4.14.103';
-import { finishWalls } from './finish.js?v=4.14.103';
-import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.103';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.103';
-import { authoredYaw } from '../geometry-contract.js?v=4.14.103';
-import { ladderFrame } from '../movement-model.js?v=4.14.103';
+import { smoothPropMesh } from './smooth-prop.js?v=4.14.104';
+import { finishCover, dressPlants } from './field-art.js?v=4.14.104';
+import { finishWalls } from './finish.js?v=4.14.104';
+import { COVER, naturalParts } from '../collision-primitives.js?v=4.14.104';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.104';
+import { authoredYaw } from '../geometry-contract.js?v=4.14.104';
+import { ladderFrame } from '../movement-model.js?v=4.14.104';
 export function installTerrainSystem({
   mapsSystem,
   graphicsSystem,
@@ -28,38 +28,31 @@ export function installTerrainSystem({
   function addLaddersBatch() {
     if (!mapsSystem.LADDERS.length) return;
     const metal = scenerySystem.worldMat(0x8d8170, 'rustedMetal', 0.82, 0.35);
-    for (const ladder of mapsSystem.LADDERS) {
-      const frame = ladderFrame(ladder);
-      if (!frame) continue;
-      const g = new graphicsSystem.THREE.Group(),
-        height = Math.max(0.8, ladder.topY - ladder.bottomY),
-        cx = ladder.x + frame.nx * 0.05,
-        cz = ladder.z + frame.nz * 0.05;
-      g.position.set(cx, ladder.bottomY, cz);
-      graphicsSystem.worldRoot.add(g);
-      const horizontal = Math.abs(frame.tx) > 0.5;
-      const railOffset = ladder.width * 0.43;
-      for (const side of [-1, 1]) {
-        const rail = new graphicsSystem.THREE.Mesh(
-          new graphicsSystem.THREE.CylinderGeometry(0.045, 0.045, height, 8),
-          metal,
-        );
-        rail.position.set(frame.tx * railOffset * side, height / 2, frame.tz * railOffset * side);
-        g.add(rail);
+    const T=graphicsSystem.THREE, rod=new T.CylinderGeometry(1,1,1,8);
+    const up=new T.Vector3(0,1,0), part=new T.Object3D();
+    for(const ladder of mapsSystem.LADDERS){
+      const frame=ladderFrame(ladder);
+      if(!frame)continue;
+      const height=Math.max(.8,ladder.topY-ladder.bottomY);
+      const rungs=Math.max(4,Math.floor(height/.34));
+      const mesh=new T.InstancedMesh(rod,metal,rungs+3);
+      mesh.position.set(ladder.x+frame.nx*.05,ladder.bottomY,ladder.z+frame.nz*.05);
+      part.quaternion.identity();
+      part.scale.set(.045,height,.045);
+      for(let i=0;i<2;i++){
+        const offset=ladder.width*.43*(2*i-1);
+        part.position.set(frame.tx*offset,height/2,frame.tz*offset);
+        part.updateMatrix();mesh.setMatrixAt(i,part.matrix);
       }
-      const rungCount = Math.max(4, Math.floor(height / 0.34));
-      for (let i = 0; i <= rungCount; i++) {
-        const rung = new graphicsSystem.THREE.Mesh(
-          new graphicsSystem.THREE.CylinderGeometry(0.032, 0.032, ladder.width * 0.9, 8),
-          metal,
-        );
-        rung.position.y = 0.18 + (height - 0.36) * (i / rungCount);
-        rung.quaternion.setFromUnitVectors(
-          new graphicsSystem.THREE.Vector3(0, 1, 0),
-          new graphicsSystem.THREE.Vector3(frame.tx, 0, frame.tz),
-        );
-        g.add(rung);
+      part.quaternion.setFromUnitVectors(up,new T.Vector3(frame.tx,0,frame.tz));
+      part.scale.set(.032,ladder.width*.9,.032);
+      for(let i=0;i<=rungs;i++){
+        part.position.set(0,.18+(height-.36)*i/rungs,0);
+        part.updateMatrix();mesh.setMatrixAt(i+2,part.matrix);
       }
+      mesh.computeBoundingSphere();
+      mesh.updateMatrix();mesh.matrixAutoUpdate=false;
+      graphicsSystem.worldRoot.add(mesh);
     }
   }
   function authoredPropRole(role) {

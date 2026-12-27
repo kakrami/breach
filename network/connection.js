@@ -1,6 +1,6 @@
-import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.103';
-import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.103';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.103';
+import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.104';
+import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.104';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.104';
 export function installConnectionSystem({
   widgetsSystem,
   builderSystem,
@@ -229,17 +229,22 @@ export function installConnectionSystem({
     metricsSystem.netDiagEvent('retry_scheduled',{attempt,delay,overloaded});
     const generation = connectionSystem.connectGeneration,
       room = sessionSystem.currentRoom;
-    connectionSystem.reconnectTimer = setTimeout(
-      () => {
-        if (
-          generation === connectionSystem.connectGeneration &&
-          room === sessionSystem.currentRoom &&
-          sessionSystem.roomSessionActive()
-        )
-          roomsSystem.connectMatch(room, true);
-      },
-      delay,
-    );
+    const until=performance.now()+delay;
+    function tick(){
+      if(generation!==connectionSystem.connectGeneration || room!==sessionSystem.currentRoom ||
+         !connectionSystem.rejoin || !sessionSystem.roomSessionActive())return;
+      const remaining=Math.ceil(until-performance.now());
+      if(remaining<=0){
+        lifecycleSystem.shell.updateConnection?.('Reconnecting to '+room+'…');
+        roomsSystem.connectMatch(room,true);
+        return;
+      }
+      const seconds=Math.ceil(remaining/1000);
+      const reason=navigator.onLine===false?'Offline':overloaded?'Server busy':'Connection lost';
+      lifecycleSystem.shell.updateConnection?.(reason+' · Retrying in '+seconds+'s');
+      connectionSystem.reconnectTimer=setTimeout(tick,remaining-(seconds-1)*1000);
+    }
+    tick();
   }
   function send(payload) {
     if (connectionSystem.rejoin || connectionSystem.socket?.readyState !== WebSocket.OPEN) return false;

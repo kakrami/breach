@@ -85,12 +85,14 @@ export function finishWalls(T, material, index, base, storey) {
 export function addMeadow(T, root, height, limit, light) {
   let seed = 47;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
-  const vertices = [],
-    tints = [];
+  const tiles = new Map();
   for (let i = 0; i < 6200; i++) {
     const x = (rand() * 2 - 1) * limit,
       z = (rand() * 2 - 1) * limit;
     if (Math.sin(x * 0.45 + z * 0.121) + Math.cos(z * 0.24 - x * 0.23) < -0.15) continue;
+    const cell=Math.floor((x/limit+1)*2)+4*Math.floor((z/limit+1)*2);
+    if(!tiles.has(cell))tiles.set(cell,{vertices:[],tints:[]});
+    const {vertices,tints}=tiles.get(cell);
     const shade = 0.5 + rand() * 0.5;
     for (let j = 0; j < 6; j++) {
       const u = x + rand() * 0.64,
@@ -113,13 +115,18 @@ export function addMeadow(T, root, height, limit, light) {
       tints.push(0.085, 0.059, 0.017, 0.12, 0.082, 0.022, 0.79 * shade, 0.52 * shade, 0.19 * shade);
     }
   }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
-  geometry.setAttribute('color', new T.Float32BufferAttribute(tints, 3));
-  const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+  const grass=new T.Group(), mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   light.apply(mat);
-  const grass = new T.Mesh(geometry, mat);
-  grass.raycast = () => {};
+  for(const {vertices,tints} of tiles.values()){
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(tints,3));
+    geometry.computeBoundingSphere();
+    const patch=new T.Mesh(geometry,mat);
+    patch.raycast=()=>{};
+    patch.updateMatrix();patch.matrixAutoUpdate=false;
+    grass.add(patch);
+  }
   root.add(grass);
   return grass;
 }

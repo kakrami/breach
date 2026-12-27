@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=4.14.103';
+import { createRoomBrowser } from '../room-discovery.js?v=4.14.104';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -8,9 +8,9 @@ import {
   normalizeMelee,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=4.14.103';
-import { createBotDecoder } from './botDecoder.js?v=4.14.103';
-import { createMessageHandler } from './messages.js?v=4.14.103';
+} from '../game-config.js?v=4.14.104';
+import { createBotDecoder } from './botDecoder.js?v=4.14.104';
+import { createMessageHandler } from './messages.js?v=4.14.104';
 export function installRoomsSystem(game) {
   const handleMessage = createMessageHandler(game);
   const {
@@ -293,7 +293,8 @@ export function installRoomsSystem(game) {
                   ? 'CLIENT UPDATE REQUIRED · REOPEN BREACH'
                   : 'MATCH UPDATED · CREATE OR JOIN A NEW MATCH'
               : ticketData.error || 'Could not authorize match connection.',
-          error = new Error(message);
+          error = new Error(reconnecting && [404,410].includes(ticketResponse.status)
+            ? 'Room is no longer available. Join or create another match.' : message);
         error.terminal = [403, 404, 409, 410].includes(ticketResponse.status);
         throw error;
       }
@@ -330,7 +331,9 @@ export function installRoomsSystem(game) {
       return;
     }
     ws.addEventListener('open', () => {
-      if (ws === connectionSystem.socket && !reconnecting) connectionSystem.sessionNetwork.start(ws);
+      if (ws !== connectionSystem.socket) return;
+      if (!reconnecting) connectionSystem.sessionNetwork.start(ws);
+      else if(connectionSystem.rejoin)lifecycleSystem.shell.updateConnection?.('Restoring '+room+'…');
     });
     const decode = createBotDecoder();
     ws.addEventListener('message', (e) => {

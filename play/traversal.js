@@ -5,7 +5,7 @@ import {
   ladderTopExitPoint,
   findLadderEntry,
   ladderClimbStep,
-} from '../movement-model.js?v=4.14.103';
+} from '../movement-model.js?v=4.14.104';
 export function installTraversalSystem({
   builderSystem,
   mapsSystem,

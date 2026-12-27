@@ -1,5 +1,5 @@
-import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.14.103';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.103';
+import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.14.104';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.104';
 export function installLibrarySystem({
   widgetsSystem,
   mapsSystem,
@@ -156,9 +156,9 @@ export function installLibrarySystem({
       lobbySystem.renderLobbySetupControls();
       lobbySystem.setLobbyActionState();
       lobbySystem.publishLobbySetup(['mapId','customMapDefinition']);
-      feedbackSystem.showToast(`MAP READY · ${libraryMapLabel(entry)}`);
+      feedbackSystem.showToast(`MAP READY · ${libraryMapLabel(entry)}`,{key:'map-sync'});
     } catch (error) {
-      feedbackSystem.showToast(`MAP LOAD FAILED · ${String(error?.message || 'unavailable').slice(0, 80)}`, {
+      feedbackSystem.showToast(`MAP LOAD FAILED · ${String(error?.message || 'unavailable').slice(0, 80)}`, {key:'map-sync',
         priority: 3,
       });
     }

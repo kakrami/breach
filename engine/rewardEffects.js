@@ -1,9 +1,9 @@
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.103';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.103';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.103';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.103';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.103';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.103';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.104';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.104';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.104';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.104';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.104';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.104';
 export function installRewardEffectsSystem({
   scenerySystem,replaysSystem,
   widgetsSystem,
@@ -1559,7 +1559,6 @@ export function installRewardEffectsSystem({
       if (!replaysSystem.replayPlayback && KILLSTREAK_SPECS[m.reward]) {
         const name=KILLSTREAK_SPECS[m.reward].name;
         scoresSystem.queueAnnouncer('SUPPLY DROP CLAIMED', name+' READY', 2400, 9);
-        feedbackSystem.showToast(name+' READY', { duration: 2200, priority: 7, key: 'supply-' + m.id });
       }
       return;
     }

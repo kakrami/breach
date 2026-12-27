@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.103';
+import { mergeRoomResult } from '../match-results.js?v=4.14.104';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -10,10 +10,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.103';
-import { teamLabel } from '../team-model.js?v=4.14.103';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.103';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.103';
+} from '../game-config.js?v=4.14.104';
+import { teamLabel } from '../team-model.js?v=4.14.104';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.104';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.104';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -87,7 +87,7 @@ export function createLobbyPackets({
           });
         } catch (error) {
           feedbackSystem.showToast(`CUSTOM MAP SYNC FAILED · ${String(error?.message || 'invalid map')}`, {
-            priority: 3,
+            priority: 3, key:'map-sync',
           });
         }
       }
@@ -324,7 +324,7 @@ export function createLobbyPackets({
       if(!lobbySystem.acceptLobbySetup(m))return;
       if(m.customMapDefinition){
         try{mapsSystem.installCustomMapDefinition(m.customMapDefinition,{persist:false,source:'room',quiet:true});}
-        catch(error){feedbackSystem.showToast('CUSTOM MAP SYNC FAILED');}
+        catch(error){feedbackSystem.showToast('CUSTOM MAP SYNC FAILED',{priority:3,key:'map-sync'});}
       }
       if(m.mapId&&(m.mapId!==mapsSystem.currentMapId || m.mapId==='custom-map'))mapsSystem.setActiveMap(m.mapId,{rebuild:false});
       if(m.settings)rulesSystem.applyWorldSettings(m.settings);
@@ -334,7 +334,7 @@ export function createLobbyPackets({
       if(sessionSystem.isMatchAdmin)frameSystem.integratedMenuAdapter.hostBegin();
       lobbySystem.reconcileLobbySetup();
       lobbySystem.syncLobby();
-      if(m.accepted===false)feedbackSystem.showToast('LOBBY SETTINGS NOT SAVED');
+      if(m.accepted===false)feedbackSystem.showToast('LOBBY SETTINGS NOT SAVED',{priority:3,key:'host-rejected'});
     },
     adminRole(m) {
       if (m.id === identitySystem.clientId) {
@@ -393,7 +393,7 @@ export function createLobbyPackets({
           });
         } catch (error) {
           feedbackSystem.showToast(`CUSTOM MAP SYNC FAILED · ${String(error?.message || 'invalid map')}`, {
-            priority: 3,
+            priority: 3, key:'map-sync',
           });
         }
       }
