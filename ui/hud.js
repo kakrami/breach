@@ -1,6 +1,6 @@
-import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.113';
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.113';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.113';
+import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.114';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.114';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.114';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -443,6 +443,15 @@ export function installHudSystem({
     c.fillStyle='rgba(0,0,0,.62)';c.fillRect(x-3,y-2,c.measureText(ping+'   '+fps).width+7,14);
     c.fillStyle=closed||held?'#ff9979':fresh&&d.rttMs>150?'#ffd27b':'#c4d2db';c.fillText(ping,x,y);
     c.fillStyle=Number.isFinite(d.fps)&&d.fps<30?'#ffd27b':'#c4d2db';c.fillText(fps,x+c.measureText(ping+'   ').width,y);
+    const voice=connectionSystem.voice;
+    if(voice?.joined){
+      const left=x+c.measureText(ping+'   '+fps).width+8, state=voice.state;
+      const label=(state==='Speaking'?'TALK':state==='Live'?'MIC':state.toUpperCase())+(voice.speaker?' · '+voice.speaker:'');
+      const width=Math.max(0,Math.min(c.canvas.width/2-122-left,L?.compact?78:142,c.measureText(label).width));
+      c.fillStyle='#061119ce';c.fillRect(left,y-2,width+8,14);
+      c.fillStyle=state==='Speaking'?'#caff45':state==='Live'?'#92dcf8':'#ffa589';
+      c.fillText(label,left+4,y,width);
+    }
     c.restore();
   }
   function drawNetworkDiagnostics(c, w, h) {

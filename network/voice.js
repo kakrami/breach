@@ -1,36 +1,32 @@
-import { checkMic } from './check-mic.js?v=4.14.113';
-import { MAX_PLAYERS } from '../game-config.js?v=4.14.113';
+import { checkMic } from './check-mic.js?v=4.14.114';
+import { MAX_PLAYERS } from '../game-config.js?v=4.14.114';
 // One consent boundary per room. Media never goes through the room transport.
 export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSystem,settingsSystem}){
   if(!globalThis.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return;
-  const root=document.createElement('div'),bar=document.createElement('div'),panel=document.createElement('div');
-  root.id='roomVoice';root.hidden=true;root.append(bar,panel);document.body.append(root);
   const peers=new Map(),silenced=new Set();
-  let ws,room,stream,session,epoch=0,joining=false,muted=false,deaf=false,open=false;
+  let ws,room,stream,session,epoch=0,joining=false,muted=false,deaf=false;
   let error='',timer,deadline,turn,ctx,localMeter,retryAt=0;
-  function button(parent,text,action){
-    const b=document.createElement('button');b.type='button';b.textContent=text;
-    b.onclick=e=>{e.stopPropagation();action();b.blur();};parent.append(b);return b;
+  let speaking=false,speaker='';
+  function toggle(){
+    if(cancelTest)return;
+    if(joining)leave();
+    else if(!stream)join();
+    else if(deaf){deaf=false;mix();}
+    else{muted=!muted;mix();}
   }
-  const mic=button(bar,'Join Voice',()=>{if(joining)leave();else if(!stream)join();else if(deaf){deaf=false;mix();}else{muted=!muted;mix();}});
-  mic.title='Room-wide open mic. Direct calls can reveal your IP to other participants.';
-  const more=button(bar,'•••',()=>{open=!open;render();});more.ariaLabel='Voice options';
   let cancelTest,resultTimer;
-  const test=button(bar,"Test mic",()=>{
+  function test(){
     if(cancelTest)return cancelTest();
     if(stream||joining||!ws||!lifecycleSystem.shell.inLobby)return;
     clearTimeout(resultTimer);
-    cancelTest=checkMic(msg=>{if(error!==msg){error=msg;render();}},()=>{
-      cancelTest=null;render();
+    cancelTest=checkMic(msg=>{if(error!==msg){error=msg;}},()=>{
+      cancelTest=null;
       const result=error;
-      resultTimer=setTimeout(()=>{if(!stream&&error===result){error="";render();}},5500);
+      resultTimer=setTimeout(()=>{if(!stream&&error===result){error="";}},5500);
     });
-    render();
-  });
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelTest?.();});
-  const status=document.createElement('div');status.role='status';root.append(status);
-  for(const type of ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend'])
-    root.addEventListener(type,e=>e.stopPropagation());
+    
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelTest?.();});
   function send(op,extra={}){
     if(!ws||ws!==net.socket||ws.readyState!==1||ws.bufferedAmount>65536&&op==='signal')return false;
     try{ws.send(JSON.stringify({t:'voice',op,...extra}));return true;}catch{return false;}
@@ -55,17 +51,17 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
     for(const id of peers.keys())drop(id);
     if(stream)stream.getAudioTracks()[0].enabled=false;
     if(joining&&!stream)leave();
-    render();
+    
   }
   function leave(reason=''){
     cancelTest?.();
-    epoch++;clearTimeout(deadline);mic.dataset.talking="no";
+    epoch++;clearTimeout(deadline);speaking=false;speaker='';
     if(session||joining||stream)send('leave');
-    session=null;joining=false;turn=null;open=muted=deaf=false;silenced.clear();
+    session=null;joining=false;turn=null;muted=deaf=false;silenced.clear();
     for(const id of peers.keys())drop(id);
     stream?.getTracks().forEach(t=>t.stop());stream=null;
     localMeter?.close();localMeter=null;ctx?.close().catch(()=>{});ctx=null;
-    error=reason;render();
+    error=reason;
   }
   function register(){
     if(!stream||!ws)return;
@@ -75,8 +71,8 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
     clearTimeout(deadline);deadline=setTimeout(()=>leave('Voice unavailable'),10000);
   }
   async function join(){
-    if(!ws||joining||!lifecycleSystem.shell.inLobby||!room)return;
-    const token=++epoch;joining=true;error='';render();
+    if(!ws||joining||!(lifecycleSystem.shell.inLobby||lifecycleSystem.shell.paused)||!room)return;
+    const token=++epoch;joining=true;error='';
     try{
       try{if(globalThis.AudioContext){ctx=new AudioContext();ctx.resume().catch(()=>{});}}catch{}
       const media=await navigator.mediaDevices.getUserMedia({video:false,audio:{
@@ -85,7 +81,7 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
       stream=media;localMeter=meter(stream);
       stream.getAudioTracks()[0].onended=()=>{if(epoch===token)leave('Microphone disconnected');};
       register();
-    }catch(e){if(epoch===token)leave(e.name==='NotAllowedError'?'Allow microphone to join':'Microphone unavailable');}
+    }catch(e){if(epoch===token)leave(e.name==='NotAllowedError'?'Allow microphone in site settings, then retry':'Microphone unavailable');}
   }
   function output(p){
     const volume=settingsSystem.playerSettings?.masterVolume??1;
@@ -96,12 +92,12 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
   function mix(){
     if(stream)stream.getAudioTracks()[0].enabled=!!session&&!muted&&!deaf&&!document.hidden;
     for(const p of peers.values())output(p);
-    render();
+    
   }
   function config(){return {iceServers:[{urls:'stun:stun.cloudflare.com:3478'},...(turn?[turn]:[])]};}
   function retry(p){
     if(peers.get(p.session)!==p)return;
-    p.failed=true;render();
+    p.failed=true;
     if(session<p.session&&p.tries<2){
       clearTimeout(p.timeout);
       p.timeout=setTimeout(()=>{
@@ -125,7 +121,7 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
       if(peers.get(p.session)!==p||e.track.kind!=='audio')return;
       const media=new MediaStream([e.track]);audio.srcObject=media;
       p.meter?.close();p.meter=meter(media);
-      audio.play().catch(()=>{p.blocked=true;render();});
+      audio.play().catch(()=>{p.blocked=true;});
     };
     pc.onicecandidate=e=>{
       if(e.candidate&&peers.get(p.session)===p)send('signal',{from:session,to:p.session,data:e.candidate.toJSON()});
@@ -137,7 +133,7 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
         clearTimeout(p.timeout);p.timeout=setTimeout(()=>retry(p),5000);
       }
       if(pc.connectionState==='connected'){p.failed=false;clearTimeout(p.timeout);}
-      render();
+      
     };
     pc.addTrack(stream.getAudioTracks()[0],stream);
     if(session<p.session)offer(p).catch(()=>retry(p));
@@ -181,52 +177,33 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
       }
     }catch{leave('Voice unavailable');}
   }
-  function render(){
-    const shell=lifecycleSystem.shell;
-    root.hidden=!(shell.inLobby&&ws&&!shell.panel||stream||joining);
-    root.className=shell.inMatch?'playing':'';
-    if(root.hidden)cancelTest?.();
-    mic.disabled=!!cancelTest;test.hidden=!!stream||joining;test.textContent=cancelTest?"Stop":"Test mic";
-    mic.textContent=joining?'Cancel mic':!stream?'Join Voice':!session?'Connecting…':deaf?'Restore':muted?'Unmute':document.hidden?'Mic paused':'Mute mic';
-    if(stream&&shell.inMatch&&matchMedia('(pointer:fine)').matches)mic.textContent+=' · U';
-    more.hidden=!stream;panel.hidden=!open||!stream;
-    status.textContent=error;status.hidden=!error;
-    if(panel.hidden)return;
-    panel.replaceChildren();
-    const title=document.createElement('strong');title.textContent='ROOM VOICE · '+(peers.size+1)+'/'+MAX_PLAYERS;panel.append(title);
-    button(panel,deaf?'Restore audio':'Deafen',()=>{deaf=!deaf;mix();});
-    for(const p of peers.values()){
-      p.button=button(panel,'',()=>{if(silenced.has(p.id))silenced.delete(p.id);else silenced.add(p.id);mix();});
-      p.button.textContent=(silenced.has(p.id)?'Unmute ':'Mute ')+p.name;
-    }
-    button(panel,'Leave voice',()=>leave());
-  }
   function tick(){
     if(!room)return;
-    if(room!==sessionSystem.currentRoom){suspend();leave();room=null;ws=null;clearInterval(timer);root.hidden=true;return;}
-    const shell=lifecycleSystem.shell;
-    if(root.className!==(shell.inMatch?'playing':'')||root.hidden===!!(shell.inLobby&&ws&&!shell.panel||stream||joining))render();
+    if(room!==sessionSystem.currentRoom){suspend();leave();room=null;ws=null;clearInterval(timer);return;}
+    if(!lifecycleSystem.shell.inLobby||lifecycleSystem.shell.panel)cancelTest?.();
     if(!stream||document.hidden)return;
-    let label=error;
-    const talking=[];
+    speaker='';
     for(const p of peers.values()){
       output(p);
-      const active=!p.audio.muted&&p.meter?.active();
-      if(active)talking.push(p.name);
-      if(p.button)p.button.dataset.talking=active?'yes':'no';
-      if(p.failed)label='Voice link failed';
-      if(p.blocked)label='Tap to hear voice';
+      p.talking=!p.audio.muted&&p.meter?.active();
+      if(!speaker&&p.talking)speaker=p.name;
     }
-    mic.dataset.talking=stream.getAudioTracks()[0].enabled&&localMeter?.active()?'yes':'no';
-    const next=label||talking.join(', ');
-    if(status.textContent!==next)status.textContent=next;
-    status.hidden=!next;
+    speaking=stream.getAudioTracks()[0].enabled&&localMeter?.active();
   }
-  status.onclick=()=>{ctx?.resume().catch(()=>{});for(const p of peers.values())if(p.blocked)p.audio.play().then(()=>p.blocked=false).catch(()=>{});};
+  function retryPlayback(){
+    ctx?.resume().catch(()=>{});
+    for(const p of peers.values())if(p.blocked)p.audio.play().then(()=>p.blocked=false).catch(()=>{});
+  }
+  function participant(id,self=false){
+    if(self)return !stream?'':!session?'Linking':muted||deaf?'Muted':speaking?'Speaking':'Live';
+    for(const p of peers.values())if(p.id===id)return silenced.has(id)?'Muted':p.failed?'Failed':
+      p.blocked?'Blocked':p.pc.connectionState!=='connected'?'Linking':p.talking?'Speaking':'Live';
+    return '';
+  }
   function welcome(socket,code){
     if(room&&room!==code)leave();
     room=code;ws=socket;clearInterval(timer);timer=setInterval(tick,stream?150:400);
-    if(stream)register();render();
+    if(stream)register();
   }
   function sync(id){
     if(session&&session!==id&&Date.now()>retryAt){retryAt=Date.now()+5000;register();}
@@ -236,8 +213,19 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
   window.addEventListener('keydown',e=>{
     if(stream&&session&&document.pointerLockElement&&lifecycleSystem.shell.canPlay&&
        e.code==='KeyU'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
-      e.preventDefault();mic.click();
+      e.preventDefault();toggle();
     }
   });
-  net.voice={welcome,suspend,receive,sync,leave,get session(){return session;}};
+  net.voice={
+    toggle,test,participant,retryPlayback,
+    close(){cancelTest?.();if(joining&&!stream)leave();},
+    silence(id){if(silenced.has(id))silenced.delete(id);else silenced.add(id);mix();},
+    deafen(){deaf=!deaf;mix();},
+    get testing(){return !!cancelTest;},get error(){return error;},
+    get joined(){return !!stream;},get pending(){return joining;},
+    get deaf(){return deaf;},get speaker(){return session?speaker:'';},
+    get blocked(){for(const p of peers.values())if(p.blocked)return true;return false;},
+    get members(){return [...peers.values()];},
+    get state(){return !ws?'Reconnecting':!stream?joining?'Opening mic':'Voice':!session?'Linking':deaf?'Deafened':participant(null,true);},
+    welcome,suspend,receive,sync,leave,get session(){return session;}};
 }
