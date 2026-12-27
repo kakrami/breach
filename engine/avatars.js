@@ -1,23 +1,23 @@
-import { soccerStyle,soccerTarget,soccerLockRadius } from '../soccer-rules.js?v=4.14.102';
-import { createAuthoredServerCollision } from '../authored-server-collision.js?v=4.14.102';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.102';
-import { meleePose } from '../melee-presentation.js?v=4.14.102';
-import { buildMeleeModel } from '../melee-model.js?v=4.14.102';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.102';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.102';
-import { syncFlash } from '../muzzle.js?v=4.14.102';
-import { recoil } from '../carry.js?v=4.14.102';
-import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.102';
-import { advanceDrive } from '../locomotion.js?v=4.14.102';
-import { poseOperator } from '../operator.js?v=4.14.102';
-import { gaitStep } from '../game-feel.js?v=4.14.102';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.102';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.102';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.102';
-import { actorScale } from '../actor-rules.js?v=4.14.102';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.102';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.102';
-import { traversalPose } from '../movement-model.js?v=4.14.102';
+import { soccerStyle,soccerTarget,soccerLockRadius } from '../soccer-rules.js?v=4.14.103';
+import { createAuthoredServerCollision } from '../authored-server-collision.js?v=4.14.103';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.103';
+import { meleePose } from '../melee-presentation.js?v=4.14.103';
+import { buildMeleeModel } from '../melee-model.js?v=4.14.103';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.103';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.103';
+import { syncFlash } from '../muzzle.js?v=4.14.103';
+import { recoil } from '../carry.js?v=4.14.103';
+import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.103';
+import { advanceDrive } from '../locomotion.js?v=4.14.103';
+import { poseOperator } from '../operator.js?v=4.14.103';
+import { gaitStep } from '../game-feel.js?v=4.14.103';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.103';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.103';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.103';
+import { actorScale } from '../actor-rules.js?v=4.14.103';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.103';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.103';
+import { traversalPose } from '../movement-model.js?v=4.14.103';
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,
@@ -203,7 +203,19 @@ export function installAvatarsSystem({
     r.rig.elbowR.rotation.x=.35*(1-a);
     r.rig.armL.rotation.x=-.7*w;
   }
+  let frustum, viewProjection, bounds;
   function updateRemoteVisuals(dt) {
+    const camera=graphicsSystem.camera;
+    const thin = actorsSystem.remotes.size && !graphicsSystem.audioListenerCamera &&
+      !graphicsSystem.renderer.shadowMap.enabled && camera.isPerspectiveCamera;
+    if(thin){
+      const T=graphicsSystem.THREE;
+      frustum??=new T.Frustum();
+      viewProjection??=new T.Matrix4();
+      bounds??=new T.Sphere(new T.Vector3(),4);
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    }
     const now = performance.now(),
       srv = matchSystem.serverNow(),
       remoteDelay = snapshotSystem.currentRemoteViewDelayMs(),
@@ -215,7 +227,7 @@ export function installAvatarsSystem({
     for (const r of actorsSystem.remotes.values()) {
       const previousY=r.group.position.y, previousX = r.group.position.x,
         previousZ = r.group.position.z;
-      syncRemoteBodyVisual(r, now);
+
       const traversalPoseNow = r.traversal ? traversalPose(r.traversal, remoteTraversalNow) : null;
       if (r.traversal && traversalPoseNow?.done) r.traversal = null;
       const traversing = !!traversalPoseNow && !traversalPoseNow.done,
@@ -250,12 +262,27 @@ export function installAvatarsSystem({
         r.model.rotation.z=.25+Math.sin(r.soccerLaunch.age*4)*.3;
       }
       updateRemoteNameTagPresentation(r);
+      // Interpolate movement every frame. Allow a wide margin for limbs
+      // and refresh the pose immediately whenever the camera turns back.
+      if(thin && !dead && !r.boss && !traversing && !laddering &&
+         now-(r.lastCosmeticAt??-Infinity)<80){
+        bounds.center.copy(r.group.position);
+        bounds.center.y+=1;
+        if(!frustum.intersectsSphere(bounds)){
+          r.poseDebt=Math.min(.08,(r.poseDebt||0)+dt);
+          continue;
+        }
+      }
+      const poseDt=dt+(r.poseDebt||0);
+      r.poseDebt=0;
+      r.lastCosmeticAt=now;
+      syncRemoteBodyVisual(r,now);
       if (!dead) {
-        r.crouchBlend = playerSystem.expFollow(r.crouchBlend || 0, r.crouched ? 1 : 0, 13, dt);
-        r.sprintBlend = playerSystem.expFollow(r.sprintBlend || 0, r.sprinting ? 1 : 0, 16, dt);
-        r.slideBlend = playerSystem.expFollow(r.slideBlend || 0, r.sliding ? 1 : 0, 18, dt);
+        r.crouchBlend = playerSystem.expFollow(r.crouchBlend || 0, r.crouched ? 1 : 0, 13, poseDt);
+        r.sprintBlend = playerSystem.expFollow(r.sprintBlend || 0, r.sprinting ? 1 : 0, 16, poseDt);
+        r.slideBlend = playerSystem.expFollow(r.slideBlend || 0, r.sliding ? 1 : 0, 18, poseDt);
         r.model.scale.y = actorScale(r);
-        r.aimBlend = playerSystem.expFollow(r.aimBlend ?? +!!r.ads, +!!r.ads, 18, dt);
+        r.aimBlend = playerSystem.expFollow(r.aimBlend ?? +!!r.ads, +!!r.ads, 18, poseDt);
         if (r.tag)
           r.tag.position.y =
             (r.boss ? r.bossScale : 1) * graphicsSystem.THREE.MathUtils.lerp(2.18, 1.48, r.crouchBlend);
@@ -273,7 +300,7 @@ export function installAvatarsSystem({
             r.drive,
             pos,
             r.group.rotation.y,
-            dt,
+            poseDt,
             r.airborne,
             r.crouchBlend,
             r.slideBlend,

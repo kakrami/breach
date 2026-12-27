@@ -1,9 +1,9 @@
-import { APP_VERSION } from './game-config.js?v=4.14.102';
-import { createBuilderHUD } from './builder-hud.js?v=4.14.102';
-import { BUILDING_ASSETS, PROP_ASSETS, resolveAsset, assetResizeMode } from './object-catalog.js?v=4.14.102';
-import { createAuthoredWorldGeometry } from './authored-world-geometry.js?v=4.14.102';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.102';
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.14.102';
+import { APP_VERSION } from './game-config.js?v=4.14.103';
+import { createBuilderHUD } from './builder-hud.js?v=4.14.103';
+import { BUILDING_ASSETS, PROP_ASSETS, resolveAsset, assetResizeMode } from './object-catalog.js?v=4.14.103';
+import { createAuthoredWorldGeometry } from './authored-world-geometry.js?v=4.14.103';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.103';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.14.103';
 const rad = (d) => (d * Math.PI) / 180,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const WALK_ITEMS = Object.freeze([

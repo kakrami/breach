@@ -41,8 +41,8 @@ export function createAdaptiveQuality(touch, consoleBrowser = false) {
     const fps = frames / elapsed;
     clearWindow();
     slow = fps < (consoleBrowser ? 52 : 48) ? slow + 1 : 0;
-    fast = fps > 55 ? fast + 1 : 0;
-    const next = fps < 19 ? Math.max(0,tier-1) : slow >= (consoleBrowser ? 1 : 2) ? Math.max(0, tier - 1) : fast >= 6 ? Math.min(max, tier + 1) : tier;
+    fast = fps > (touch && !consoleBrowser ? 53 : 55) ? fast + 1 : 0;
+    const next = fps < 19 ? Math.max(0,tier-1) : slow >= (consoleBrowser ? 1 : 2) ? Math.max(0, tier - 1) : fast >= (touch && !consoleBrowser ? 5 : 6) ? Math.min(max, tier + 1) : tier;
     if (next === tier) return false;
     cooldown = (fps < 19 || consoleBrowser) && next < tier ? 2 : 4;
     tier = next;

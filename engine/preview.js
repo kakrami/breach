@@ -1,4 +1,4 @@
-import { normalizeWeaponAttachments } from '../game-config.js?v=4.14.102';
+import { normalizeWeaponAttachments } from '../game-config.js?v=4.14.103';
 export function installPreviewSystem({
   widgetsSystem,
   graphicsSystem,
@@ -278,12 +278,16 @@ export function installPreviewSystem({
       }
     }
   }
-  function updateLoadoutPreviewFrame(now, dt) {
+  function updateLoadoutPreviewFrame(now, dt, previews) {
     if (!graphicsSystem.engineReady || !graphicsSystem.THREE) return;
-    for (const [key, desired] of loadoutSystem.loadoutPreviewDesired) {
-      const canvas = widgetsSystem.tree.querySelector(`[data-loadout-preview="${key}"]`);
-      if (!canvas || !canvas.getClientRects().length || canvas.closest('[hidden]')) continue;
+    for (const [key, canvas] of previews) {
+      const desired=loadoutSystem.loadoutPreviewDesired.get(key);
+      if(!desired)continue;
       let ctx = loadoutSystem.loadoutPreviewContexts.get(key);
+      if(ctx && ctx.canvas!==canvas){
+        ctx.renderer.dispose();
+        ctx=null;
+      }
       if (!ctx) {
         ctx = createLoadoutPreviewContext(key, canvas);
         loadoutSystem.loadoutPreviewContexts.set(key, ctx);

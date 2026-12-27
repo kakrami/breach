@@ -55,11 +55,11 @@ export function interiorLight(T, data) {
       old.call(this,shader,...args);
       shader.uniforms.shelterMap={value:map};
       shader.uniforms.shelterExtent={value:data.extent};
-      shader.vertexShader='varying vec3 vShelterWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',
-        '#include <project_vertex>\nvec4 shelterPosition=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nshelterPosition=instanceMatrix*shelterPosition;\n#endif\nvShelterWorld=(modelMatrix*shelterPosition).xyz;');
-      shader.fragmentShader='uniform sampler2D shelterMap;uniform float shelterExtent;varying vec3 vShelterWorld;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+      shader.vertexShader='uniform float shelterExtent;varying vec3 vShelterWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\nvec4 shelterPosition=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nshelterPosition=instanceMatrix*shelterPosition;\n#endif\nvShelterWorld=(modelMatrix*shelterPosition).xyz;vShelterWorld.xz=vShelterWorld.xz/(2.*shelterExtent)+.5;');
+      shader.fragmentShader='uniform sampler2D shelterMap;varying vec3 vShelterWorld;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
         `
-        vec4 shelter=texture2D(shelterMap,vShelterWorld.xz/(2.*shelterExtent)+.5);
+        vec4 shelter=texture2D(shelterMap,vShelterWorld.xz);
         float sheltered=step(.5,shelter.a)*(1.-smoothstep(shelter.r*32.-.14,shelter.r*32.+.18,vShelterWorld.y));
         float depth=smoothstep(0.,1.,shelter.g);
         vec3 indoorTint=mix(vec3(.79,.76,.73),vec3(.40,.43,.48),depth);

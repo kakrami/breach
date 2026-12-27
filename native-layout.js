@@ -8,10 +8,10 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.102';
-import { menuGlyph } from './menu-art.js?v=4.14.102';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.102';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.102';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.103';
+import { menuGlyph } from './menu-art.js?v=4.14.103';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.103';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.103';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -167,6 +167,9 @@ export function createNativeRenderer({
   const qa = (selector, root = ui.root) => Array.from(root?.querySelectorAll?.(selector) || []);
   const viewRect = () => rect(0, 0, vp.width, vp.height);
 
+  // Layout owns preview visibility. Collect handles during the existing
+  // layout walk, never by running selectors from the gameplay frame loop.
+  const previews=new Map();
   function mark(n, r, style = {}) {
     if (!n) return;
     n.setRect?.(r);
@@ -183,6 +186,8 @@ export function createNativeRenderer({
   }
   function zero(n) {
     if (!n) return;
+    const key=n.dataset?.loadoutPreview;
+    if(key)previews.set(key,n);
     n.setRect?.(ZERO);
     if (!n.setRect) n._rect = ZERO;
     n.layoutClip = null;
@@ -753,7 +758,8 @@ export function createNativeRenderer({
     scrolls = [];
     painted = [];
     clip = viewRect();
-    zero(ui.root);
+    previews.clear();
+
     const screens = NATIVE_SCREEN_IDS.map(get).filter(shown),
       gates = ['rotateGate'],
       overlayIds = [
@@ -766,6 +772,7 @@ export function createNativeRenderer({
     const main = screens.filter((n) => !overlayIds.includes(n.id) && !gates.includes(n.id)),
       overlays = screens.filter((n) => overlayIds.includes(n.id)),
       ordered = [...main, ...overlays, ...gates.map(get).filter(shown)];
+    if (lastScreen || ordered.length) zero(ui.root);
     const fullViewport = vp,
       notice = ordered.length ? getNotice() : null,
       noticeText = String(notice?.text || '').trim();
@@ -815,6 +822,8 @@ export function createNativeRenderer({
       }
     });
     activeScreen = ordered.at(-1) || null;
+    for(const [key,n] of previews)
+      if(!n._rect?.width || !shown(n) || !activeScreen?.contains(n))previews.delete(key);
     if (noticeText) {
       vp = fullViewport;
       clip = viewRect();
@@ -1177,7 +1186,7 @@ export function createNativeRenderer({
       dirty ||
       lastRevision !== ui.revision ||
       activeScreen?.id === 'connectionOverlay' ||
-      qa('canvas[data-loadout-preview]').some((n) => shown(n) && n._rect?.width)
+      previews.size
     )
       return render();
   }
@@ -1210,6 +1219,7 @@ export function createNativeRenderer({
     get scrollRegions() {
       return scrolls;
     },
+    get visiblePreviews(){return previews;},
     get visibleScreens() {
       return lastScreen ? lastScreen.split('|') : [];
     },

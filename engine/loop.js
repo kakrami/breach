@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.102';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.102';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.102';
-import { movementClock } from '../character-motion.js?v=4.14.102';
-import { advanceDrive } from '../locomotion.js?v=4.14.102';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.102';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.102';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.102';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.103';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.103';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.103';
+import { movementClock } from '../character-motion.js?v=4.14.103';
+import { advanceDrive } from '../locomotion.js?v=4.14.103';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.103';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.103';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.103';
 export function installLoopSystem({
   frameSystem,
   replaysSystem,
@@ -75,7 +75,7 @@ export function installLoopSystem({
     }else {graphicsSystem.audioListenerCamera=null;graphicsSystem.renderer.render(graphicsSystem.scene,graphicsSystem.camera);}
   }
   function compositeHud() {
-    dedicatedHudThisFrame = graphicsSystem.isAutoGraphics();
+    dedicatedHudThisFrame = !!hudSystem.hudCanvas;
     if (dedicatedHudThisFrame) return;
     graphicsSystem.renderer.autoClear = false;
     graphicsSystem.renderer.clearDepth();
@@ -159,7 +159,9 @@ export function installLoopSystem({
         (devicesSystem.controllerInputActive() && devicesSystem.supplyClaimHeld));
     rewardEffectsSystem.updateSupplyHold?.(supplyHeld, connectionSystem.send);
 
-    previewSystem.updateLoadoutPreviewFrame(performance.now(), Math.min(rawFrameDt, 0.1));
+    const previews=frameSystem.nativeRenderer.visiblePreviews;
+    if(previews?.size && !widgetsSystem.tree.hidden)
+      previewSystem.updateLoadoutPreviewFrame(performance.now(), Math.min(rawFrameDt, 0.1),previews);
     if (lifecycleSystem.shell.inBuilder && builderSystem.builderSession) {
       if (!widgetsSystem.tree.hidden) builderSystem.frameBuilderRuntime(frameDt);
       return;
