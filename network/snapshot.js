@@ -1,4 +1,15 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.109';
+import { roleMovement } from '../actor-rules.js?v=4.14.110';
+export function clearPresentationPath(maps,from,x,y,z){
+  if(!maps?.worldMoveBlockedAt)return false;
+  const n=Math.max(1,Math.ceil(Math.hypot(x-from.x,z-from.z)/.22));
+  let px=from.x,py=from.y,pz=from.z;
+  for(let i=1;i<=n;i++){
+    const t=i/n,nx=from.x+(x-from.x)*t,ny=from.y+(y-from.y)*t,nz=from.z+(z-from.z)*t;
+    if(maps.worldMoveBlockedAt(nx,nz,ny,px,pz,undefined,undefined,py))return false;
+    px=nx;py=ny;pz=nz;
+  }
+  return true;
+}
 export function installSnapshotSystem({
   mapsSystem, replaysSystem,
   graphicsSystem,
@@ -16,7 +27,7 @@ export function installSnapshotSystem({
   rewardEffectsSystem,
   viewSystem,
 }) {
-  let viewDelay, delayMean, jitter, sampleCount, observedAt;
+  let humans,bots;
   snapshotSystem.pendingGameSnapshot = null;
   snapshotSystem.localDrive = null;
   function gameSnapshot(self, players = [], bots = [], at = undefined, resupplyZones = undefined) {
@@ -169,46 +180,67 @@ export function installSnapshotSystem({
     lobbySystem.syncPauseContext();
     return true;
   }
-  function currentRemoteViewDelayMs() {
-    return graphicsSystem.THREE.MathUtils.clamp(
-      viewDelay,
-      tuningSystem.REMOTE_INTERPOLATION_MIN_MS,
-      tuningSystem.REMOTE_INTERPOLATION_MAX_MS,
-    );
+  function clock(){
+    return {delay:tuningSystem.REMOTE_INTERPOLATION_MS,goal:tuningSystem.REMOTE_INTERPOLATION_MS,
+      stamp:-Infinity,mean:0,jitter:0,last:null};
   }
-  function resetRemoteNetworkTiming() {
-    viewDelay = tuningSystem.REMOTE_INTERPOLATION_MS;
-    delayMean = tuningSystem.REMOTE_INTERPOLATION_MS;
-    jitter = 0;
-    sampleCount = 0;
-    observedAt = -Infinity;
+  function resetRemoteNetworkTiming(){ humans=clock();bots=clock(); }
+  function currentRemoteViewDelayMs(bot=false,now=matchSystem.serverNow()){
+    const c=bot?bots:humans;
+    // Slew once per elapsed interval. A queued burst cannot rewind playback.
+    const elapsed=c.last===null?0:Math.max(0,now-c.last);
+    const prior=c.playAt??-Infinity;
+    c.last=now;
+    c.delay+=Math.max(-elapsed*.045,Math.min(elapsed*.32,c.goal-c.delay));
+    c.delay=Math.min(tuningSystem.REMOTE_INTERPOLATION_MAX_MS,c.delay,Math.max(0,now-prior));
+    c.playAt=Math.min(now-c.delay,c.stamp+tuningSystem.REMOTE_EXTRAPOLATION_MAX_MS);
+    return c.delay;
   }
-  function observeRemoteNetworkTime(value) {
-    const at = Number(value);
-    // A bot batch is one observation, regardless of roster size.
-    if (!Number.isFinite(at) || at <= observedAt) return;
-    observedAt = at;
-    const age = graphicsSystem.THREE.MathUtils.clamp(matchSystem.serverNow() - at, 0, 360);
-    if (sampleCount === 0) {
-      delayMean = age;
-      jitter = 0;
-      viewDelay = graphicsSystem.THREE.MathUtils.clamp(
-        Math.max(tuningSystem.REMOTE_INTERPOLATION_MS, age + 18),
-        tuningSystem.REMOTE_INTERPOLATION_MIN_MS,
-        tuningSystem.REMOTE_INTERPOLATION_MAX_MS,
-      );
-    } else {
-      const previousMean = delayMean;
-      delayMean = graphicsSystem.THREE.MathUtils.lerp(delayMean, age, 0.08);
-      jitter = graphicsSystem.THREE.MathUtils.lerp(jitter, Math.abs(age - previousMean), 0.12);
-      const desired = graphicsSystem.THREE.MathUtils.clamp(
-        delayMean + Math.max(18, jitter * 1.6),
-        tuningSystem.REMOTE_INTERPOLATION_MIN_MS,
-        tuningSystem.REMOTE_INTERPOLATION_MAX_MS,
-      );
-      viewDelay = graphicsSystem.THREE.MathUtils.lerp(viewDelay, desired, sampleCount < 4 ? 0.45 : 0.08);
+  function observeRemoteNetworkTime(at,bot){
+    const c=bot?bots:humans;
+    if(at<=c.stamp)return;
+    const now=matchSystem.serverNow();
+    // When playback has exhausted its history, refill from the returning
+    // packets. Stay at or ahead of the last pose we could have displayed.
+    if(c.stamp!==-Infinity&&now-c.stamp>c.delay+tuningSystem.REMOTE_EXTRAPOLATION_MAX_MS+35&&now-at>90)
+      c.delay=Math.min(tuningSystem.REMOTE_INTERPOLATION_MAX_MS,now-c.stamp-tuningSystem.REMOTE_EXTRAPOLATION_MAX_MS,Math.max(c.delay,now-at));
+    const age=Math.max(0,Math.min(360,now-at));
+    if(c.stamp===-Infinity){
+      c.mean=age;
+      c.delay=c.goal=Math.min(tuningSystem.REMOTE_INTERPOLATION_MAX_MS,Math.max(c.delay,age+18));
+      c.last=now;
+    }else{
+      const diff=age-c.mean;
+      c.mean+=diff*.08;
+      c.jitter+=(Math.abs(diff)-c.jitter)*.12;
+      c.goal=Math.min(tuningSystem.REMOTE_INTERPOLATION_MAX_MS,
+        Math.max(tuningSystem.REMOTE_INTERPOLATION_MIN_MS,c.mean+Math.max(18,c.jitter*1.6)));
     }
-    sampleCount = Math.min(100000, sampleCount + 1);
+    c.stamp=at;
+  }
+  // Only the transient live draw sample may be changed. Never edit history.
+  function presentRemote(r,pose,now){
+    const previous=r.drawStamp;
+    r.drawStamp=now;
+    const dt=now-previous;
+    if(previous==null||dt<=0||dt>100||r.hp<=0||r.ladder||r.traversal){
+      r.catchUntil=0;return;
+    }
+    const from=r.group.position,dx=pose.x-from.x,dz=pose.z-from.z,dy=pose.y-from.y;
+    const distance=Math.hypot(dx,dz);
+    if(distance>5||Math.abs(dy)>.36){r.catchUntil=0;return;}
+    const stride=dt*.009;
+    if(!r.catchUntil&&distance>stride+.065){
+      if(!clearPresentationPath(mapsSystem,from,pose.x,pose.y,pose.z))return;
+      r.catchUntil=now+190;
+    }
+    if(!r.catchUntil)return;
+    const remaining=r.catchUntil-now;
+    if(remaining<=0||distance<=stride){r.catchUntil=0;return;}
+    const fraction=Math.min(1,(stride+(distance-stride)*dt/(remaining+dt))/distance);
+    const x=from.x+dx*fraction,z=from.z+dz*fraction,y=from.y+dy*fraction;
+    if(!clearPresentationPath(mapsSystem,from,x,y,z)){r.catchUntil=0;return;}
+    pose.x=x;pose.y=y;pose.z=z;
   }
   function pushRemoteSnapshot(r, player, { reset = false } = {}) {
     const history = r.snapshots;
@@ -217,7 +249,8 @@ export function installSnapshotSystem({
     const previous = reset ? null : history.at(-1);
     // Validate once, before changing any state consumed by collision, drawing or replay.
     if (previous && at < previous.at) return null;
-    if (stamped) observeRemoteNetworkTime(at);
+    if(reset){r.drawStamp=null;r.catchUntil=0;}
+    if (stamped) observeRemoteNetworkTime(at,r.bot);
     const sample = {
       at,
       x: Number.isFinite(player.x) ? player.x : (previous?.x ?? 0),
@@ -317,7 +350,7 @@ export function installSnapshotSystem({
     gameSnapshot,
     updatePendingSnapshot,
     applyGameSnapshot,
-    currentRemoteViewDelayMs,
+    currentRemoteViewDelayMs,presentRemote,
     resetRemoteNetworkTiming,
     pushRemoteSnapshot,
     remoteSnapshotAt,

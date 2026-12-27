@@ -1,9 +1,10 @@
-import { weaponFamily } from '../game-config.js?v=4.14.109';
-import { InputHistory } from './input-history.js?v=4.14.109';
-import { MAX_BATCH } from '../character-motion.js?v=4.14.109';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.109';
+import {clearPresentationPath} from './snapshot.js?v=4.14.110';
+import { weaponFamily } from '../game-config.js?v=4.14.110';
+import { InputHistory } from './input-history.js?v=4.14.110';
+import { MAX_BATCH } from '../character-motion.js?v=4.14.110';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.110';
 export function installPredictionSystem({
-  builderSystem,
+  builderSystem,mapsSystem,avatarsSystem,
   graphicsSystem,
   tuningSystem,
   connectionSystem,
@@ -144,8 +145,13 @@ export function installPredictionSystem({
           horizontal > tuningSystem.CORRECTION_MAX_HORIZONTAL
             ? tuningSystem.CORRECTION_MAX_HORIZONTAL / horizontal
             : 1;
-      predictionSystem.correctionViewX = errorX * scale;
-      predictionSystem.correctionViewZ = errorZ * scale;
+      // Allow a larger visual offset only on clear, nearly level ground.
+      let weight=scale;
+      if(horizontal>.72&&horizontal<=1.35&&Math.abs(errorY)<.12&&pose.grounded&&
+         !avatarsSystem?.reduceMotion?.matches&&!traversalSystem.traversal&&!traversalSystem.ladderState)
+        weight=clearPresentationPath(mapsSystem,pose,visualX,visualY,visualZ)?1:0;
+      predictionSystem.correctionViewX = errorX * weight;
+      predictionSystem.correctionViewZ = errorZ * weight;
       predictionSystem.correctionViewY = graphicsSystem.THREE.MathUtils.clamp(
         errorY,
         -tuningSystem.CORRECTION_MAX_VERTICAL,
@@ -160,6 +166,11 @@ export function installPredictionSystem({
   }
   function updateCorrectionView(dt) {
     const decay = Math.exp(-tuningSystem.CORRECTION_VIEW_RATE * Math.max(0, dt));
+    if(Math.hypot(predictionSystem.correctionViewX,predictionSystem.correctionViewZ)>.72){
+      const p=movementSystem.position;
+      if(!clearPresentationPath(mapsSystem,p,p.x+predictionSystem.correctionViewX,p.y,p.z+predictionSystem.correctionViewZ))
+        predictionSystem.correctionViewX=predictionSystem.correctionViewZ=0;
+    }
     predictionSystem.correctionViewX *= decay;
     predictionSystem.correctionViewY *= decay;
     predictionSystem.correctionViewZ *= decay;

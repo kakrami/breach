@@ -1,6 +1,6 @@
-import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.109';
-import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.109';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.109';
+import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.110';
+import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.110';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.110';
 export function installConnectionSystem({
   widgetsSystem,
   builderSystem,

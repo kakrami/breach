@@ -1,21 +1,21 @@
-import { infectionPublicState } from '../infection-rules.js?v=4.14.109';
-import { createOperator } from '../operator.js?v=4.14.109';
-import { dressLight } from '../lighting.js?v=4.14.109';
-import { createBossPresentation } from '../mode-presentation.js?v=4.14.109';
-import { actorScale } from '../actor-rules.js?v=4.14.109';
+import { infectionPublicState } from '../infection-rules.js?v=4.14.110';
+import { createOperator } from '../operator.js?v=4.14.110';
+import { dressLight } from '../lighting.js?v=4.14.110';
+import { createBossPresentation } from '../mode-presentation.js?v=4.14.110';
+import { actorScale } from '../actor-rules.js?v=4.14.110';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
   SECONDARY_WEAPONS,
   normalizeWeaponAttachments,
-} from '../game-config.js?v=4.14.109';
+} from '../game-config.js?v=4.14.110';
 import {
   RELATIONSHIP,
   normalizeTeam,
   teamLabel,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.109';
+} from '../team-model.js?v=4.14.110';
 export function installActorsSystem({
   mapsSystem,
   soundSystem,
@@ -440,6 +440,7 @@ export function installActorsSystem({
     });
   }
   function restoreRemotePose(r) {
+    r.drawStamp=null;r.catchUntil=0;
     const pose = r.snapshots.at(-1);
     if (!pose) return;
     r.group.position.copy(pose);

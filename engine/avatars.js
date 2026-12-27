@@ -1,24 +1,24 @@
-import { soccerStyle,soccerTarget,soccerLockRadius } from '../soccer-rules.js?v=4.14.109';
-import { createAuthoredServerCollision } from '../authored-server-collision.js?v=4.14.109';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.109';
-import { meleePose } from '../melee-presentation.js?v=4.14.109';
-import { buildMeleeModel } from '../melee-model.js?v=4.14.109';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.109';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.109';
-import { syncFlash } from '../muzzle.js?v=4.14.109';
-import { recoil } from '../carry.js?v=4.14.109';
-import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.109';
-import { advanceDrive } from '../locomotion.js?v=4.14.109';
-import { poseOperator } from '../operator.js?v=4.14.109';
-import { gaitStep } from '../game-feel.js?v=4.14.109';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.109';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.109';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.109';
-import { actorScale } from '../actor-rules.js?v=4.14.109';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.109';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.109';
-import { traversalPose } from '../movement-model.js?v=4.14.109';
-import {fallStyle,ease} from '../fall.js?v=4.14.109';
+import { soccerStyle,soccerTarget,soccerLockRadius } from '../soccer-rules.js?v=4.14.110';
+import { createAuthoredServerCollision } from '../authored-server-collision.js?v=4.14.110';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.110';
+import { meleePose } from '../melee-presentation.js?v=4.14.110';
+import { buildMeleeModel } from '../melee-model.js?v=4.14.110';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.110';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.110';
+import { syncFlash } from '../muzzle.js?v=4.14.110';
+import { recoil } from '../carry.js?v=4.14.110';
+import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.110';
+import { advanceDrive } from '../locomotion.js?v=4.14.110';
+import { poseOperator } from '../operator.js?v=4.14.110';
+import { gaitStep } from '../game-feel.js?v=4.14.110';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.110';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.110';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.110';
+import { actorScale } from '../actor-rules.js?v=4.14.110';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.110';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.110';
+import { traversalPose } from '../movement-model.js?v=4.14.110';
+import {fallStyle,ease} from '../fall.js?v=4.14.110';
 const standardFall=fallStyle('tdm','',1,'');
 export function installAvatarsSystem({
   movementSystem,
@@ -86,7 +86,7 @@ export function installAvatarsSystem({
       air: air && !down,
       special: !actor && !!(r.traversal || r.ladder),
       climbing: !actor && r.traversal ? traversalPresentation(r.traversal,
-        traversalPose(r.traversal,now-snapshotSystem.currentRemoteViewDelayMs()).progress) : null,
+        traversalPose(r.traversal,now-snapshotSystem.currentRemoteViewDelayMs(r.bot)).progress) : null,
       pitch: actor?.pitch ?? r.renderPitch ?? 0,
       zombie: actor ? !!actor.zombie : r.zombie,
       dead: down,
@@ -249,9 +249,8 @@ export function installAvatarsSystem({
     }
     const now = performance.now(),
       srv = matchSystem.serverNow(),
-      remoteDelay = snapshotSystem.currentRemoteViewDelayMs(),
-      remoteRenderAt = srv - remoteDelay,
-      remoteTraversalNow = now - remoteDelay;
+      humanDelay=snapshotSystem.currentRemoteViewDelayMs(false,srv),
+      botDelay=snapshotSystem.currentRemoteViewDelayMs(true,srv);
     for (const [id] of actorsSystem.remotes) {
       if (identitySystem.samePlayerId(id, identitySystem.clientId)) actorsSystem.removeRemote(id);
     }
@@ -259,12 +258,15 @@ export function installAvatarsSystem({
       const previousY=r.group.position.y, previousX = r.group.position.x,
         previousZ = r.group.position.z;
 
+      const delay=r.bot?botDelay:humanDelay, remoteRenderAt=srv-delay,remoteTraversalNow=now-delay;
       const traversalPoseNow = r.traversal ? traversalPose(r.traversal, remoteTraversalNow) : null;
       if (r.traversal && traversalPoseNow?.done) r.traversal = null;
       const traversing = !!traversalPoseNow && !traversalPoseNow.done,
         laddering = !!r.ladder,
         rendered = traversing ? traversalPoseNow : snapshotSystem.remoteSnapshotAt(r, remoteRenderAt);
       if (rendered) {
+        if(traversalPoseNow||laddering||r.hp<=0)r.drawStamp=null;
+        else snapshotSystem.presentRemote(r,rendered,now);
         r.group.position.set(rendered.x, rendered.y, rendered.z);
         if (Number.isFinite(Number(rendered.yaw))) r.group.rotation.y = Number(rendered.yaw);
         if (Number.isFinite(Number(rendered.pitch))) r.renderPitch = Number(rendered.pitch);
