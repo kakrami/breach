@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=4.14.110';
+import { createRoomBrowser } from '../room-discovery.js?v=4.14.111';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -8,9 +8,9 @@ import {
   normalizeMelee,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=4.14.110';
-import { createBotDecoder } from './botDecoder.js?v=4.14.110';
-import { createMessageHandler } from './messages.js?v=4.14.110';
+} from '../game-config.js?v=4.14.111';
+import { createBotDecoder } from './botDecoder.js?v=4.14.111';
+import { createMessageHandler } from './messages.js?v=4.14.111';
 export function installRoomsSystem(game) {
   const handleMessage = createMessageHandler(game);
   const {
@@ -239,6 +239,7 @@ export function installRoomsSystem(game) {
     if (!reconnecting) lifecycleSystem.shell.updateConnection(`Connecting to ${sessionSystem.currentRoom}…`);
     connectionSystem.sessionNetwork.stop();
     const previousSocket = connectionSystem.socket;
+    if(previousSocket)connectionSystem.voice?.suspend();
     connectionSystem.socket = null;
     try {
       previousSocket?.close(1000, 'Replacing connection');
@@ -343,6 +344,8 @@ export function installRoomsSystem(game) {
       try {
         m = decode(JSON.parse(e.data));
         if (!m) return;
+        if(m.t==='voice'){connectionSystem.voice?.receive(m);return;}
+        if(m.t==='pong'&&m.voice!==undefined)connectionSystem.voice?.sync(m.voice);
         if (m.t === 'moveAck') {
           const held = connectionSystem.movementWatch.held;
           if (held && connectionSystem.movementSync) {
@@ -387,6 +390,7 @@ export function installRoomsSystem(game) {
             connectionSystem.sessionNetwork.start(ws);
           }
         } else handleMessage(m);
+        if(m.t==='welcome'&&ws===connectionSystem.socket)connectionSystem.voice?.welcome(ws,m.code);
       } catch (error) {
         metricsSystem.netDiag.messageErrors++;
         console.error('WebSocket message handling failed', error);
@@ -405,6 +409,7 @@ export function installRoomsSystem(game) {
     ws.addEventListener('close', (e) => {
       connectionSystem.sessionNetwork.stop(ws);
       if (ws !== connectionSystem.socket) return;
+      connectionSystem.voice?.suspend();
       connectionSystem.socket = null;
       clearTimeout(connectionSystem.rejoinDeadline);
       metricsSystem.netDiag.socketCloses++;

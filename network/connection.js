@@ -1,6 +1,6 @@
-import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.110';
-import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.110';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.110';
+import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.111';
+import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.111';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.111';
 export function installConnectionSystem({
   widgetsSystem,
   builderSystem,
@@ -315,6 +315,7 @@ export function installConnectionSystem({
             t: 'ping',
             clientAt: connectionSystem.lastPingLocalAt,
             diag: 1,
+            voice:connectionSystem.voice?.session||undefined,
             sentMs: Math.round(performance.now()),
             bufferedBytes: ownedSocket.bufferedAmount || 0,
           }),
@@ -330,6 +331,7 @@ export function installConnectionSystem({
         )
           return;
         // The old socket may never deliver close. Invalidate its callbacks first.
+        connectionSystem.voice?.suspend();
         connectionSystem.socket = null;
         metricsSystem.netDiagEvent('heartbeat_timeout');
         try {

@@ -4,8 +4,8 @@ import {
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.110';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.110';
+} from '../game-config.js?v=4.14.111';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.111';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,
@@ -203,6 +203,7 @@ export function installNavigationSystem({
     else leaveMatch();
   }
   function leaveMatch() {
+    connectionSystem.voice?.leave();
     connectionSystem.movementWatch.reset(false);
     connectionSystem.invalidateConnection();
     connectionSystem.rejoin = null;

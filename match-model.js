@@ -1,5 +1,5 @@
-import { DEFAULT_MATCH_RULES, gameModeSpec, normalizeGameMode } from './game-config.js?v=4.14.110';
-import { normalizeMatchStatus } from './gameplay-phase.js?v=4.14.110';
+import { DEFAULT_MATCH_RULES, gameModeSpec, normalizeGameMode } from './game-config.js?v=4.14.111';
+import { normalizeMatchStatus } from './gameplay-phase.js?v=4.14.111';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const finiteNumber = (value, fallback = 0) => {

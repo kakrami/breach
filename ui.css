@@ -8,3 +8,15 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:
 #game{z-index:0}#gameHud{z-index:1;pointer-events:none}#uiCanvas{z-index:20}.hide{display:none!important}
 
 canvas[hidden]{display:none!important}
+#roomVoice{position:fixed;z-index:30;bottom:calc(var(--safe-bottom) + 7px);left:53%;transform:translateX(-50%);font:600 12px system-ui;color:white}
+#roomVoice.playing{bottom:auto;top:calc(var(--safe-top) + 5px);left:68%}
+#roomVoice button,#roomVoice>div:not(:first-child){font:inherit;color:#d9faaa;border:1px solid #86b35380;border-radius:7px;background:#101e25f5;padding:8px;white-space:nowrap}
+#roomVoice>div:first-child{display:flex;gap:3px}
+#roomVoice>div:not(:first-child){position:absolute;bottom:110%;left:50%;transform:translateX(-50%);max-width:52vw;overflow:hidden;text-overflow:ellipsis}
+#roomVoice>div:nth-child(2){z-index:1;min-width:135px}
+#roomVoice.playing>div:not(:first-child){bottom:auto;top:110%}
+#roomVoice button{cursor:pointer;min-height:32px}
+#roomVoice>div:nth-child(2) button{display:block;width:100%;margin-top:5px;text-overflow:ellipsis;overflow:hidden}
+#roomVoice button[data-talking=yes]{background:#bbf660;color:#08160e}
+#roomVoice button:hover{border-color:#caf875}
+@media(max-width:680px){#roomVoice{font-size:11px;bottom:calc(var(--safe-bottom) + 3px)}#roomVoice button{padding:5px}}

@@ -1,4 +1,5 @@
-import { createRuntime } from './runtime.js?v=4.14.110';
+import { installRoomVoice } from './network/voice.js?v=4.14.111';
+import { createRuntime } from './runtime.js?v=4.14.111';
 // Browser assets derived from the approved Breach Sound masters.
 const SOUND_CUES = {
   Devourer_pulse: {"url": "audio/v493/Devourer_pulse.wav", "group": "Tactical", "gain": 0.56, "minIntervalMs": 400, "maxVoices": 1},
@@ -164,3 +165,4 @@ const SOUND_CUES = {
   shotSniperSuppressed: {"url":"audio/v493/shotSniperSuppressed.wav","group":"Gunfire","gain":0.64,"maxVoices":2,"minIntervalMs":18},
 };
 const game = createRuntime(SOUND_CUES);
+installRoomVoice(game);
