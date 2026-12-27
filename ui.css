@@ -20,3 +20,5 @@ canvas[hidden]{display:none!important}
 #roomVoice button[data-talking=yes]{background:#bbf660;color:#08160e}
 #roomVoice button:hover{border-color:#caf875}
 @media(max-width:680px){#roomVoice{font-size:11px;bottom:calc(var(--safe-bottom) + 3px)}#roomVoice button{padding:5px}}
+#roomVoice>div:nth-child(2):not([hidden]):has(button:nth-of-type(6)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(290px,51vw);column-gap:5px;max-height:calc(100vh - 88px);overflow-y:auto;touch-action:pan-y}
+#roomVoice>div:nth-child(2) strong{grid-column:1/-1}

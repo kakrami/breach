@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from '../game-config.js?v=4.14.112';
 // One consent boundary per room. Media never goes through the room transport.
 export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSystem,settingsSystem}){
   if(!globalThis.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return;
@@ -143,7 +144,7 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
   function receive(m){
     if(!stream||!ws||ws!==net.socket)return;
     try{
-      if(m.op==='full'||m.op==='busy')return leave(m.op==='full'?'Voice full · 4 max':'Try again shortly');
+      if(m.op==='full'||m.op==='busy')return leave(m.op==='full'?'Voice full · '+MAX_PLAYERS+' max':'Try again shortly');
       if(m.op==='roster'){
         if(!m.members.some(v=>v.session===m.self))return;
         clearTimeout(deadline);session=m.self;joining=false;
@@ -174,7 +175,7 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
     status.textContent=error;status.hidden=!error;
     if(panel.hidden)return;
     panel.replaceChildren();
-    const title=document.createElement('strong');title.textContent='ROOM VOICE · '+(peers.size+1)+'/4';panel.append(title);
+    const title=document.createElement('strong');title.textContent='ROOM VOICE · '+(peers.size+1)+'/'+MAX_PLAYERS;panel.append(title);
     button(panel,deaf?'Restore audio':'Deafen',()=>{deaf=!deaf;mix();});
     for(const p of peers.values()){
       p.button=button(panel,'',()=>{if(silenced.has(p.id))silenced.delete(p.id);else silenced.add(p.id);mix();});
