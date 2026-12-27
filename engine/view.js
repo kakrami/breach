@@ -1,15 +1,15 @@
-import { meleePose } from '../melee-presentation.js?v=4.14.106';
-import { buildMeleeModel } from '../melee-model.js?v=4.14.106';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.106';
-import { fadeFlash } from '../muzzle.js?v=4.14.106';
-import { reloadPose } from '../carry.js?v=4.14.106';
-import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.106';
-import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.106';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.106';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.106';
-import { INFECTION } from '../infection-rules.js?v=4.14.106';
-import { weaponFamily, WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.106';
-import { traversalPose } from '../movement-model.js?v=4.14.106';
+import { meleePose } from '../melee-presentation.js?v=4.14.107';
+import { buildMeleeModel } from '../melee-model.js?v=4.14.107';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.107';
+import { fadeFlash } from '../muzzle.js?v=4.14.107';
+import { reloadPose } from '../carry.js?v=4.14.107';
+import { createMotion, stepMotion, exchangePose, equipmentPose } from '../view-motion.js?v=4.14.107';
+import { jumpOffset, landingPulse } from '../game-feel.js?v=4.14.107';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.107';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.107';
+import { INFECTION } from '../infection-rules.js?v=4.14.107';
+import { weaponFamily, WEAPON_ORDER, WEAPON_SWITCH_MS, EQUIPMENT_THROW_COMMIT_MS } from '../game-config.js?v=4.14.107';
+import { traversalPose } from '../movement-model.js?v=4.14.107';
 export function installViewSystem({
   replaysSystem,
   graphicsSystem,
@@ -280,7 +280,7 @@ export function installViewSystem({
       : 0;
     const deathP =
         !replaysSystem.replayPlayback && playerSystem.hp <= 0
-          ? graphicsSystem.THREE.MathUtils.clamp((now - (soundSystem.deathAnimStartedAt || now)) / 650, 0, 1)
+          ? graphicsSystem.THREE.MathUtils.clamp((now - (soundSystem.deathAnimStartedAt || now)) / (playerSystem.fall?.ms || 700), 0, 1)
           : 0,
       deathEase = deathP * deathP * (3 - 2 * deathP);
     const traversePoseNow =
@@ -319,7 +319,7 @@ export function installViewSystem({
       slideLower * 0.045 +
       equipmentLower * 0.07;
     const reloadRoll = reloadPoseNow.roll,
-      deathRoll = deathEase * 0.58;
+      deathRoll = reduced ? 0 : deathEase * .38 * (playerSystem.fall?.side||1);
     const mobilityRoll = (mobilityLower * 0.35 + slideLower * 0.16) * amount + equipmentLower * 0.1;
     // Keep the camera aim intact while a visible weapon moves out of the
     // sight line for its existing reload animation.

@@ -1,8 +1,8 @@
-import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.106';
-import {soccerBallModel} from '../soccer-model.js?v=4.14.106';
-import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.106';
-import { ignite, syncFlash } from '../muzzle.js?v=4.14.106';
-import { recoil } from '../carry.js?v=4.14.106';
+import {selectCinematic,cinematicTiming,ballCamera,effectCamera} from '../cinematic-replay.js?v=4.14.107';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.107';
+import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.107';
+import { ignite, syncFlash } from '../muzzle.js?v=4.14.107';
+import { recoil } from '../carry.js?v=4.14.107';
 import {
   resolveWeaponRules,
   weaponFamily,
@@ -16,14 +16,14 @@ import {
   MELEE_SPECS,
   CROUCH_HEIGHT,
   weaponSpreadRadians,
-} from '../game-config.js?v=4.14.106';
-import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.106';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.106';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.106';
-import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.106';
-import { actorScale } from '../actor-rules.js?v=4.14.106';
-import { normalizeTeam } from '../team-model.js?v=4.14.106';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.106';
+} from '../game-config.js?v=4.14.107';
+import { recordDrive, mixDrive } from '../locomotion.js?v=4.14.107';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.107';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.107';
+import { drawMatchReplay, matchMenuViewport } from '../match-menu-ui.js?v=4.14.107';
+import { actorScale } from '../actor-rules.js?v=4.14.107';
+import { normalizeTeam } from '../team-model.js?v=4.14.107';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.107';
 // A kill can arrive well after a bot changed targets. Keep the original view
 // and play the actual shot through impact slowly, with respawn held until playback exits.
 export function replayTiming(kind, killAt, shotAt) {
@@ -203,7 +203,7 @@ export function installReplaysSystem({
       drive: recordDrive(snapshotSystem.localDrive),
       phase: soundSystem.moveBobPhase,
       gait: soundSystem.localMoveAmount,
-      airborne: !playerSystem.onGround,
+      airborne: playerSystem.soccerLaunch ? !playerSystem.soccerLaunch.settled : !playerSystem.onGround,
       crouchBlend: movementSystem.crouchBlend,
       slideBlend: movementSystem.slideViewBlend,
       sprintBlend: movementSystem.sprintViewBlend,
@@ -245,7 +245,7 @@ export function installReplaysSystem({
       drive: recordDrive(r.drive),
       phase: r.animPhase,
       gait: r.gaitBlend || 0,
-      airborne: r.airborne,
+      airborne: r.soccerLaunch ? !r.soccerLaunch.settled : r.airborne,
       crouchBlend: r.crouchBlend,
       slideBlend: r.slideBlend,
       sprintBlend: r.sprintBlend,
@@ -545,7 +545,8 @@ export function installReplaysSystem({
     const lifeEvent = replay.lifeEvents.get(String(actor.id))?.find(e=>e.at===deathAt),
       captured = actor.dead && (lifeEvent ? lifeEvent.weapon==='ufo' : !!actor.ufoDeath);
     r.group.visible = !cameraActor && !captured;
-    avatarsSystem.applyDeathPose(r, actor.dead && !captured, elapsed, 0);
+    const fall=lifeEvent?.fall;
+    avatarsSystem.applyDeathPose(r, actor.dead && !captured, elapsed, 0, fall, !!actor.airborne);
     const ufo = [...(replay.ufoVisuals?.values() || [])].find(f=>f.targetId===String(actor.id));
     if (ufo && !actor.dead && replay.playAt < (ufo.resolvedAt || ufo.killAt)) {
       r.group.position.set(ufo.targetX,ufo.targetY+(ufo.lift||0),ufo.targetZ);
@@ -1270,6 +1271,14 @@ export function installReplaysSystem({
   function drawReplayHud(c, w, h) {
     const replay = replaysSystem.replayPlayback;
     if (!replay) return;
+    // A brief dip on the camera cut, behind the HUD. Never delays Skip.
+    const elapsed=performance.now()-replay.startedAt;
+    if (elapsed>=0 && elapsed<175 && !avatarsSystem?.reduceMotion?.matches) {
+      c.save();
+      c.fillStyle='rgba(7,16,25,'+(.42*(1-elapsed/175)**2)+')';
+      c.fillRect(0,0,w,h);
+      c.restore();
+    }
     const actor = replay.actor, options = { ...overlaysSystem.matchCanvasOptions(), canSkip: replay.kind === 'killcam' };
     if (actor && !replay.cinematicView) {
       const mask = opticsSystem.activeScopeMaskAmount(), scope = opticsSystem.activeScopeReticleAmount();
@@ -1312,11 +1321,12 @@ export function installReplaysSystem({
     const state = replayPresentation();
     if (!state || state.phase === 'playing') return;
     const replay = state.replay;
+    const style=playerSystem?.fall;
     const layout = drawMatchReplay(c, {
       ...overlaysSystem.matchCanvasOptions(), w, h,
-      title: replay.kind === 'final' ? 'FINAL KILL' : 'KILLCAM',
+      title: replay.kind === 'final' ? 'FINAL KILL' : state.phase==='respawning' ? 'RETURN' : 'KILLCAM',
       players: `${replay.attacker?.name || 'Player'} → ${replay.victim?.name || 'Player'}`,
-      detail: state.phase === 'respawning' ? 'RESPAWNING' : 'PREPARING REPLAY',
+      detail: state.phase === 'respawning' ? 'RESPAWNING' : (style && replay.kind==='killcam' ? style.label+' · ' : '')+'PREPARING REPLAY',
       progress: state.phase === 'respawning' ? 1 : 0,
       canSkip: state.canSkip,
     });

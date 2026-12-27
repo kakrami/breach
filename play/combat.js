@@ -1,5 +1,5 @@
-import { ignite } from '../muzzle.js?v=4.14.106';
-import { INFECTION } from '../infection-rules.js?v=4.14.106';
+import { ignite } from '../muzzle.js?v=4.14.107';
+import { INFECTION } from '../infection-rules.js?v=4.14.107';
 import {
   WEAPON_ORDER,
   MELEE_SPECS, normalizeMelee,
@@ -10,9 +10,9 @@ import {
   weaponHasAttachment,
   weaponHeatAfterDelay,
   weaponHeatAfterShot,
-} from '../game-config.js?v=4.14.106';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.106';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.106';
+} from '../game-config.js?v=4.14.107';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.107';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.107';
 export function installCombatSystem({
   graphicsSystem,
   gearSystem,

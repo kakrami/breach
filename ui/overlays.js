@@ -1,22 +1,23 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.106';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.107';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.106';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.106';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.106';
+} from '../match-menu-ui.js?v=4.14.107';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.107';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.107';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.106';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.106';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.106';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.106';
+} from '../game-config.js?v=4.14.107';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.107';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.107';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.107';
 export function installOverlaysSystem({
   settingsSystem,
+  avatarsSystem,
   replaysSystem,
   widgetsSystem,
   mapsSystem,
@@ -579,13 +580,17 @@ export function installOverlaysSystem({
     }
     c.lineCap = 'round';
     c.lineJoin = 'round';
+    if (!avatarsSystem?.reduceMotion?.matches && playerSystem.returnAt && now-playerSystem.returnAt<200 && playerSystem.hp>0) {
+      c.fillStyle='rgba(12,30,40,'+(.25*(1-Math.max(0,now-playerSystem.returnAt)/200)**2)+')';
+      c.fillRect(0,0,w,h);
+    }
     const missingHealth = Math.max(
         0,
         Math.min(1, (infectionSystem.localMaxHp - playerSystem.hp) / infectionSystem.localMaxHp),
       ),
       hurtPulse = now < feedbackSystem.hurtUntil ? Math.max(0, (feedbackSystem.hurtUntil - now) / 700) : 0,
       damageAlpha = Math.min(0.82, missingHealth * 0.58 + hurtPulse * 0.38);
-    if (damageAlpha > 0.01) {
+    if (playerSystem.hp>0 && damageAlpha > 0.01) {
       const g = c.createRadialGradient(
         w / 2,
         h / 2,
@@ -601,7 +606,7 @@ export function installOverlaysSystem({
       c.fillStyle = g;
       c.fillRect(0, 0, w, h);
     }
-    feedbackSystem.drawBloodSplatter(c, w, h, now, missingHealth);
+    if (playerSystem.hp>0) feedbackSystem.drawBloodSplatter(c, w, h, now, missingHealth);
     if (scoresSystem.scoreboardOpen) {
       scoresSystem.drawScoreboard(c, L);
       hudSystem.drawNetworkDiagnostics(c, w, h);
@@ -740,7 +745,7 @@ export function installOverlaysSystem({
     hudSystem.hudTexture.needsUpdate = true;
   }
   function drawDeathScreen(c, L, w, h, now) {
-    c.fillStyle = 'rgba(24,3,8,.36)';
+    c.fillStyle = 'rgba(8,17,27,.29)';
     c.fillRect(0, 0, w, h);
     scoresSystem.drawTeamBar(c, L.team);
     minimapSystem.drawMiniMap(c, L.map);
@@ -753,6 +758,7 @@ export function installOverlaysSystem({
       remain = Math.max(0, playerSystem.wastedUntil - matchSystem.serverNow()),
       progress = Math.max(0, Math.min(1, 1 - remain / total)),
       details = [];
+    if (playerSystem.fall) details.push(playerSystem.fall.label);
     if (opticsSystem.lastWastedWeapon) details.push(scoresSystem.weaponLabel(opticsSystem.lastWastedWeapon));
     if (opticsSystem.lastWastedHeadshot) details.push('HEADSHOT');
     if (opticsSystem.lastWastedDistance >= 1) details.push(`${opticsSystem.lastWastedDistance.toFixed(1)} m`);

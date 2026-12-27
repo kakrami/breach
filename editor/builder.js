@@ -1,9 +1,9 @@
-import { finishCover } from '../world/field-art.js?v=4.14.106';
-import { smoothPropMesh } from '../world/smooth-prop.js?v=4.14.106';
-import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.106';
-import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.14.106';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.106';
-import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.14.106';
+import { finishCover } from '../world/field-art.js?v=4.14.107';
+import { smoothPropMesh } from '../world/smooth-prop.js?v=4.14.107';
+import { BUILDING_MATERIALS } from '../object-catalog.js?v=4.14.107';
+import { authoredYaw, collisionDebugShapes } from '../geometry-contract.js?v=4.14.107';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.107';
+import { MAX_PLAYER_PHYSICS_STEP_SEC } from '../movement-model.js?v=4.14.107';
 export function installBuilderSystem({
   widgetsSystem,
   builderSystem,
@@ -111,8 +111,8 @@ export function installBuilderSystem({
     try {
       const [ready, editor, scene] = await Promise.all([
         graphicsSystem.ensureThreeEngine(),
-        import('../map-builder.js?v=4.14.106'),
-        import('../editor-scene.js?v=4.14.106'),
+        import('../map-builder.js?v=4.14.107'),
+        import('../editor-scene.js?v=4.14.107'),
       ]);
       if (!canOpenBuilder() || room !== sessionSystem.currentRoom) return;
       if (!ready)

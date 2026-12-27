@@ -1,23 +1,25 @@
-import { soccerStyle,soccerTarget,soccerLockRadius } from '../soccer-rules.js?v=4.14.106';
-import { createAuthoredServerCollision } from '../authored-server-collision.js?v=4.14.106';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.106';
-import { meleePose } from '../melee-presentation.js?v=4.14.106';
-import { buildMeleeModel } from '../melee-model.js?v=4.14.106';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.106';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.106';
-import { syncFlash } from '../muzzle.js?v=4.14.106';
-import { recoil } from '../carry.js?v=4.14.106';
-import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.106';
-import { advanceDrive } from '../locomotion.js?v=4.14.106';
-import { poseOperator } from '../operator.js?v=4.14.106';
-import { gaitStep } from '../game-feel.js?v=4.14.106';
-import { battleRifleCycle } from '../battle-rifle.js?v=4.14.106';
-import { poseWeaponModel } from '../weapon-models.js?v=4.14.106';
-import { updateBossPresentation } from '../mode-presentation.js?v=4.14.106';
-import { actorScale } from '../actor-rules.js?v=4.14.106';
-import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.106';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.106';
-import { traversalPose } from '../movement-model.js?v=4.14.106';
+import { soccerStyle,soccerTarget,soccerLockRadius } from '../soccer-rules.js?v=4.14.107';
+import { createAuthoredServerCollision } from '../authored-server-collision.js?v=4.14.107';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.107';
+import { meleePose } from '../melee-presentation.js?v=4.14.107';
+import { buildMeleeModel } from '../melee-model.js?v=4.14.107';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.107';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.107';
+import { syncFlash } from '../muzzle.js?v=4.14.107';
+import { recoil } from '../carry.js?v=4.14.107';
+import { weaponFamily, resolveWeaponRules, WEAPON_SWITCH_MS } from '../game-config.js?v=4.14.107';
+import { advanceDrive } from '../locomotion.js?v=4.14.107';
+import { poseOperator } from '../operator.js?v=4.14.107';
+import { gaitStep } from '../game-feel.js?v=4.14.107';
+import { battleRifleCycle } from '../battle-rifle.js?v=4.14.107';
+import { poseWeaponModel } from '../weapon-models.js?v=4.14.107';
+import { updateBossPresentation } from '../mode-presentation.js?v=4.14.107';
+import { actorScale } from '../actor-rules.js?v=4.14.107';
+import { RELATIONSHIP, normalizeTeam, teamLabel, relationshipColor } from '../team-model.js?v=4.14.107';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.107';
+import { traversalPose } from '../movement-model.js?v=4.14.107';
+import {fallStyle,ease} from '../fall.js?v=4.14.107';
+const standardFall=fallStyle('tdm','',1,'');
 export function installAvatarsSystem({
   movementSystem,
   mapsSystem,
@@ -67,7 +69,9 @@ export function installAvatarsSystem({
   }
   function updateOperatorPose(r, now, actor = null, pose = null) {
     const air = actor ? !!actor.airborne : r.airborne;
-    r.rig.air = air;
+    const down=actor ? actor.dead : r.hp<=0;
+    const bend=down ? r.fallWeight||0 : 0;
+    r.rig.air = air && !down;
     poseOperator(r, now, {
       crouch: actor ? (actor.crouchBlend ?? +!!actor.crouched) : r.crouchBlend || 0,
       slide: actor ? (actor.slideBlend ?? +!!actor.sliding) : r.slideBlend || 0,
@@ -79,16 +83,25 @@ export function installAvatarsSystem({
       kick: actor ? pose?.kick || 0 : recoil(now - (r.shotAt || -Infinity)),
       reload: actor ? pose?.reload || 0 : r.reloadProgress || 0,
       empty: actor ? pose?.empty : r.ammo[r.weapon] === 0,
-      air,
+      air: air && !down,
       special: !actor && !!(r.traversal || r.ladder),
       climbing: !actor && r.traversal ? traversalPresentation(r.traversal,
         traversalPose(r.traversal,now-snapshotSystem.currentRemoteViewDelayMs()).progress) : null,
       pitch: actor?.pitch ?? r.renderPitch ?? 0,
       zombie: actor ? !!actor.zombie : r.zombie,
-      dead: actor ? actor.dead : r.hp <= 0,
+      dead: down,
       weapon: actor?.weapon || r.weapon,
       aim: actor ? (actor.aimBlend ?? actor.ads) : (r.aimBlend ?? r.ads),
     });
+    if (bend) {
+      const b=r.rig, side=r.model.rotation.z<0?-1:1;
+      b.body.rotation.x += (.13 + .34*(1-bend))*bend;
+      b.armL.rotation.x += (.4+.19*side)*bend;
+      b.armR.rotation.x += (.4-.19*side)*bend;
+      b.legL.rotation.x += (.18+.13*side)*bend;
+      b.legR.rotation.x += (.18-.13*side)*bend;
+      b.head.rotation.x *= 1-bend;
+    }
   }
   function disposeRemoteTag(r) {
     if (!r?.tag) return;
@@ -168,13 +181,31 @@ export function installAvatarsSystem({
       source: String(source || 'identity'),
     });
   }
-  function applyDeathPose(r, dead, dt, start = r.deathPose) {
-    r.deathPose = playerSystem.expFollow(start, dead ? 1 : 0, dead ? 6 : 13, dt);
-    const dp = r.deathPose * r.deathPose * (3 - 2 * r.deathPose);
-    r.model.rotation.z = 1.34 * dp;
-    r.model.rotation.x = 0.1 * dp;
-    r.model.position.y = 0.21 * dp;
-    return dp;
+  function applyDeathPose(r, dead, dt, start = r.deathPose, style = r.fall || standardFall, recordedAir) {
+    if (!dead) {
+      if (r.deathPose || r.fallWeight) {
+        r.model.rotation.x = r.model.rotation.z = r.model.position.y = 0;
+        r.deathPose = r.fallWeight = 0;
+      }
+      return 0;
+    }
+    // Authored collapse, weight transfer, then a short, damped settle.
+    const t=r.deathPose=Math.min(1,start+dt*1000/style.ms);
+    const weight=r.fallWeight=ease(t/.88), contact=ease((t-.69)/.31);
+    const scale=r.model.scale.x;
+    const pos=r.group.position;
+    // A launch already carries the actor through the air. Only settle at contact.
+    const airborneArc=style.key==='arc' && (recordedAir ?? (r.soccerLaunch ? !r.soccerLaunch.settled : r.airborne));
+    if (!airborneArc && (!r.fallFloor || r.fallFloor.x!==pos.x || r.fallFloor.z!==pos.z || r.fallFloor.y!==pos.y)) {
+      const ground=mapsSystem.worldSupportHeight(pos.x,pos.z,pos.y+.03,false);
+      r.fallFloor={x:pos.x,y:pos.y,z:pos.z,offset:Number.isFinite(ground)?Math.min(0,ground-pos.y):0};
+    }
+    r.model.rotation.z=style.side*(1.53*weight+.042*(weight-contact));
+    r.model.rotation.x=style.tilt*weight;
+    const sink=style.key==='burrow' ? ease((t-.14)/.86) : 0;
+    r.model.position.y=weight*(scale*(.25+.033*(1-contact))+(airborneArc?0:r.fallFloor.offset))-sink*scale*1.1;
+    if (sink===1) r.group.visible=false;
+    return weight;
   }
   function presentRemoteMelee(r,srv,dead,traversing,laddering) {
     const m=r.meleePresentation;
@@ -252,14 +283,20 @@ export function installAvatarsSystem({
       // A confirmed capture has no ground corpse. A new living snapshot
       // resets visibility; unrelated deaths retain their normal pose.
       r.group.visible = !(dead && r.ufoDeath);
+      if(dead && r.soccerLaunch && !r.soccerLaunch.settled){
+        r.soccerLaunch.blend=0;
+      }
       if(dead && r.soccerLaunch){
         const p=advanceSoccerLaunch(r.soccerLaunch,dt,mapsSystem.activeWorldCollision);
         r.group.position.set(p.x,p.y,p.z);
       }
       applyDeathPose(r, dead && !r.ufoDeath, dt);
-      if(dead && r.soccerLaunch && !r.soccerLaunch.settled){
-        r.model.rotation.x=-Math.min(1.2,r.soccerLaunch.age*2.7);
-        r.model.rotation.z=.25+Math.sin(r.soccerLaunch.age*4)*.3;
+      if(dead && r.soccerLaunch){
+        const launch=r.soccerLaunch;
+        if(launch.settled) launch.blend=Math.min(1,(launch.blend||0)+dt*4);
+        const mix=1-ease(launch.blend||0);
+        r.model.rotation.x+=(-Math.min(1.2,launch.age*2.7)-r.model.rotation.x)*mix;
+        r.model.rotation.z+=(Math.min(1,launch.age*6)*(.25+Math.sin(launch.age*4)*.3)-r.model.rotation.z)*mix;
       }
       updateRemoteNameTagPresentation(r);
       // Interpolate movement every frame. Allow a wide margin for limbs
@@ -644,7 +681,7 @@ export function installAvatarsSystem({
     avatarsSystem.reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   }
   Object.assign(avatarsSystem, {
-    applyDeathPose,
+    applyDeathPose, fallStyle,
     presentReplayMelee(r,actor,playAt) {
       if(!r)return;
       const saved=r.meleePresentation;

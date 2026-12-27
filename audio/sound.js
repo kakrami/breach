@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.106';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.106';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.106';
+import { createRadio } from './radio.js?v=4.14.107';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.107';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.107';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -396,6 +396,15 @@ export function installSoundSystem({
     });
   }
   function soundAnnouncer(){playSoundCue('announcer',.7,{priority:1,maxAgeMs:180});}
+  function fallCue(style) {
+    // A single short texture replaces the ordinary hurt cue. Existing streak
+    // audio supplies the beam, swallow and ball contact.
+    if (obstructed() || paused() || !lifecycleSystem.shell.inMatch || settingsSystem.masterMuted) return;
+    playSoundCue(style.cue,style.gain,{
+      playbackRate:style.rate,lowpassHz:style.key==='lunar'?1200:3400,priority:5,maxAgeMs:170,
+      valid:()=>playerSystem.fall===style && lifecycleSystem.shell.inMatch && !lifecycleSystem.shell.connecting
+    });
+  }
   function soundHurt() {
     playSoundCue('hurt', 1, {
       priority: 5,
@@ -595,6 +604,7 @@ export function installSoundSystem({
       'radio_match_starting','radio_victory','radio_defeat','ui_match','ui_round','ui_countdown',
       ...Object.keys(SOUND_CUES).filter(id=>id.startsWith('step_')),
       'jump',
+      'sprint_gear','metal_hit',
       'land',
       'slide',
       'impactWall',
@@ -685,7 +695,7 @@ export function installSoundSystem({
     soundHeadshot,
     soundKill,
     soundAnnouncer,
-    soundHurt,
+    soundHurt, fallCue,
     ladderContact, soundJump,
     soundFootstep,
     soundLanding,

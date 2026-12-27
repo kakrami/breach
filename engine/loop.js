@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.106';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.106';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.106';
-import { movementClock } from '../character-motion.js?v=4.14.106';
-import { advanceDrive } from '../locomotion.js?v=4.14.106';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.106';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.106';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.106';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.107';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.107';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.107';
+import { movementClock } from '../character-motion.js?v=4.14.107';
+import { advanceDrive } from '../locomotion.js?v=4.14.107';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.107';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.107';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.107';
 export function installLoopSystem({
   frameSystem,
   settingsSystem,
@@ -215,6 +215,9 @@ export function installLoopSystem({
       updateGameFrame(Math.min(frameDt, MAX_PLAYER_PHYSICS_STEP_SEC), Math.min(frameDt, 0.1));
     } else {
       clock.reset();
+      // The post-roll owns input, but its camera still follows the local animation.
+      if (playerSystem.hp<=0 && replaysSystem.replayPending && lifecycleSystem.shell.owner==='replay')
+        updateCamera(Math.min(frameDt,.1),performance.now());
       connectionSystem.updatePausedNetwork();
     }
     const visualDt = Math.min(frameDt, 0.1);
@@ -418,9 +421,15 @@ export function installLoopSystem({
     predictionSystem.updateCorrectionView(dt);
     combatSystem.updateAimRecoil(dt);
     opticsSystem.updateSniperBreathing(dt, now);
+    updateCamera(dt,now);
+    connectionSystem.maintainNetwork();
+  }
+  function updateCamera(dt,now) {
+    const style=playerSystem.fall;
+    const quiet=avatarsSystem.reduceMotion?.matches;
     const deathP =
         playerSystem.hp <= 0 && !rewardsSystem.ufoLocalDeath
-          ? graphicsSystem.THREE.MathUtils.clamp((now - (soundSystem.deathAnimStartedAt || now)) / 700, 0, 1)
+          ? graphicsSystem.THREE.MathUtils.clamp((now - (soundSystem.deathAnimStartedAt || now)) / (style?.ms || 700), 0, 1)
           : 0,
       deathEase = deathP * deathP * (3 - 2 * deathP),
       viewY = movementSystem.updateViewVertical(dt),
@@ -435,7 +444,7 @@ export function installLoopSystem({
     let cameraY =
       viewY +
       stanceHeight -
-      0.42 * deathEase -
+      Math.max(0,stanceHeight-(quiet ? 1.09 : .57)) * deathEase -
       movementSystem.slideViewBlend * 0.13 +
       rewardsSystem.ufoLocalLift;
     if (traversePose) {
@@ -473,21 +482,22 @@ export function installLoopSystem({
       quakeZ = quakeFade * (Math.cos(now * 0.043 + quakeSeed * 0.013) * 0.115);
     const launched=playerSystem.hp<=0 && playerSystem.soccerLaunch
       ? advanceSoccerLaunch(playerSystem.soccerLaunch,dt,mapsSystem.activeWorldCollision) : null;
+    const followLaunch = launched && !quiet;
     graphicsSystem.camera.position.set(
-      launched ? launched.x : movementSystem.position.x + cameraCorrectionX + quakeX,
-      launched ? launched.y+.65 : cameraY + quakeY,
-      launched ? launched.z : movementSystem.position.z + cameraCorrectionZ + quakeZ,
+      followLaunch ? launched.x : movementSystem.position.x + cameraCorrectionX + quakeX,
+      followLaunch ? launched.y+stanceHeight+(.65-stanceHeight)*deathEase : cameraY + quakeY,
+      followLaunch ? launched.z : movementSystem.position.z + cameraCorrectionZ + quakeZ,
     );
     const liveYaw = movementSystem.effectiveAimYaw(),
       deathYaw = Number.isFinite(opticsSystem.deathViewTargetYaw)
         ? opticsSystem.deathViewStartYaw +
-          viewSystem.normalizeAngle(opticsSystem.deathViewTargetYaw - opticsSystem.deathViewStartYaw) *
+          (quiet ? 0 : Math.max(-.48,Math.min(.48,viewSystem.normalizeAngle(opticsSystem.deathViewTargetYaw - opticsSystem.deathViewStartYaw)))) *
             deathEase
         : opticsSystem.deathViewStartYaw;
     graphicsSystem.camera.rotation.y = playerSystem.hp <= 0 ? deathYaw : liveYaw;
     const livePitch = predictionSystem.effectiveAimPitch(),
       deathPitch = graphicsSystem.THREE.MathUtils.clamp(
-        opticsSystem.deathViewStartPitch + 0.1 * deathEase,
+        opticsSystem.deathViewStartPitch + (quiet ? 0 : .08-opticsSystem.deathViewStartPitch*.72) * deathEase,
         -1.4,
         1.4,
       );
@@ -513,12 +523,11 @@ export function installLoopSystem({
         (-0.013 * (viewSystem.viewMotion?.lean || 0) +
           0.006 * stride +
           0.026 * movementSystem.slideViewBlend) +
-      0.72 * deathEase +
+      (quiet ? 0 : (style?.roll??.28)*(style?.side||1)) * deathEase +
       (playerSystem.hp > 0
         ? effectsSystem.explosionVisualRoll(now) * (avatarsSystem.reduceMotion?.matches ? 0.15 : 1)
         : 0) +
       quakeFade * Math.sin(now * 0.039 + quakeSeed * 0.005) * 0.052;
-    connectionSystem.maintainNetwork();
   }
   Object.assign(loopSystem, { start, resetClock, updateGameFrame });
 }

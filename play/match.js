@@ -1,5 +1,5 @@
-import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.106';
-import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.106';
+import { createSoccerLaunch } from '../soccer-launch.js?v=4.14.107';
+import { resolveDamageSource, damageSourceYaw } from '../damage-indicators.js?v=4.14.107';
 import {
   MAX_BOTS_PER_TEAM,
   SECONDARY_WEAPONS,
@@ -10,17 +10,18 @@ import {
   DEFAULT_MATCH_RULES,
   DEFAULT_GAME_MODE,
   gameModeSpec,
-} from '../game-config.js?v=4.14.106';
-import { teamLabel } from '../team-model.js?v=4.14.106';
-import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.106';
+} from '../game-config.js?v=4.14.107';
+import { teamLabel } from '../team-model.js?v=4.14.107';
+import { normalizeMatchState as normalizeSharedMatchState } from '../match-model.js?v=4.14.107';
 import {
   MATCH_STATUS,
   matchAllowsMovement,
   matchAllowsCombat,
   matchPhaseChanged,
-} from '../gameplay-phase.js?v=4.14.106';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.106';
+} from '../gameplay-phase.js?v=4.14.107';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.107';
 // The timed selector must never leave a mouse user stranded on the pause menu.
+import {fallStyle} from '../fall.js?v=4.14.107';
 export function expireStartingClassPrompt(loadoutSystem, lifecycleSystem) {
   if (!loadoutSystem.startingClassPrompt || lifecycleSystem.shell.panel !== SHELL_PANEL.LOADOUT) return false;
   (loadoutSystem.discardMatchLoadout || loadoutSystem.closeMatchLoadout).call(loadoutSystem);
@@ -92,6 +93,7 @@ export function installMatchSystem({
     if (next.status !== 'waiting') frameSystem.integratedMenu.closeResults?.();
     const changedSession=next.sessionId!==previous.sessionId;
     if (!matchPhaseChanged(previous,next) && !changedSession) return;
+    if (changedSession) { playerSystem.fall=null; playerSystem.returnAt=0; }
     if (changedSession && lifecycleSystem.shell.inMatch) {
       replaysSystem.clearReplayState();
       lifecycleSystem.shell.showMatchPresentation();
@@ -335,6 +337,8 @@ export function installMatchSystem({
     opticsSystem.lastWastedWeapon = '';
     opticsSystem.lastWastedHeadshot = false;
     opticsSystem.lastWastedDistance = 0;
+    playerSystem.fall=null;
+    playerSystem.returnAt=0;
     opticsSystem.deathViewStartYaw = 0;
     opticsSystem.deathViewTargetYaw = NaN;
     opticsSystem.deathViewStartPitch = 0;
@@ -456,6 +460,8 @@ export function installMatchSystem({
   }
   function handleHit(m) {
     const targetRemote = actorsSystem.remotes.get(m.target);
+    const fall=m.wasted ? fallStyle(rulesSystem.currentGameMode(),m.weapon,m.replayDeathAt || m.respawnAt,m.target,m.blast) : null;
+    if (fall && targetRemote) { targetRemote.fall=fall; targetRemote.fallFloor=null; }
     if (targetRemote) {
       targetRemote.hp = m.hp;
       if (m.wasted) {
@@ -497,18 +503,24 @@ export function installMatchSystem({
         }
       }
       playerSystem.syncLocalStatus();
-      if (m.wasted) {
+      if (m.wasted && (!playerSystem.fall || playerSystem.fall.until !== m.respawnAt)) {
         rewardsSystem.ufoLocalDeath = m.weapon === 'ufo';
         playerSystem.soccerLaunch=m.weapon==='soccerBall'?createSoccerLaunch(movementSystem.position,m.knockback):null;
         rewardsSystem.killstreakControlUntil = 0;
+        playerSystem.fall={...fall,until:m.respawnAt};
+        playerSystem.returnAt=0;
         enterLocalDeath(m);
+        soundSystem.fallCue?.(playerSystem.fall);
+        hudSystem.invalidate();
       }
     }
     feedbackSystem.presentHit(m, { targetRemote, blocked, shieldBroken });
   }
   function handleKill(m) {
     if (!m?.attacker || !m?.victim) return;
-    replaysSystem.recordReplayEvent({ type: 'death', actorId: m.victim.id, weapon: m.weapon, at: m.at ?? serverNow() });
+    const local=m.victim.id===identitySystem.clientId;
+    const fall=local?playerSystem.fall:actorsSystem.remotes.get(m.victim.id)?.fall;
+    replaysSystem.recordReplayEvent({ type: 'death', fall, actorId: m.victim.id, weapon: m.weapon, at: m.at ?? serverNow() });
     const update = (p) => {
       if (!p) return;
       if (p.id === identitySystem.clientId) {
@@ -596,7 +608,12 @@ export function installMatchSystem({
     if (!player?.id) return;
     const selfRespawn = player.id === identitySystem.clientId;
     if (selfRespawn) {
-      if(Number(player.hp)>0)playerSystem.soccerLaunch=null;
+      if (Number(player.hp)>0) {
+        playerSystem.returnAt=playerSystem.fall && !lifecycleSystem.shell.connecting ? performance.now() : 0;
+        playerSystem.fall=null;
+        playerSystem.soccerLaunch=null;
+        hudSystem.invalidate();
+      }
       rewardsSystem.ufoLocalDeath = Number(player.hp) <= 0 && !!player.ufoDeath;
       rewardsSystem.ufoLocalLift = 0;
       rewardsSystem.killstreakControlUntil = 0;

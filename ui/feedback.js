@@ -1,6 +1,6 @@
-import { confirmEvent } from '../game-feel.js?v=4.14.106';
-import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=4.14.106';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.106';
+import { confirmEvent } from '../game-feel.js?v=4.14.107';
+import { addDamageIndicator, drawDamageIndicatorLayer } from '../damage-indicators.js?v=4.14.107';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.107';
 export function installFeedbackSystem({
   replaysSystem,
   widgetsSystem,
@@ -52,9 +52,11 @@ export function installFeedbackSystem({
       }
     }
     if (m.target === identitySystem.clientId && !blocked) {
-      addDamageFeedback(m);
-      showHurt();
-      soundSystem.soundHurt();
+      if (!m.wasted) {
+        addDamageFeedback(m);
+        showHurt();
+        soundSystem.soundHurt();
+      }
     }
   }
   function addDamageFeedback(m) {
