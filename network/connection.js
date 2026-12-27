@@ -1,6 +1,6 @@
-import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.101';
-import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.101';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.101';
+import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.102';
+import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.102';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.102';
 export function installConnectionSystem({
   widgetsSystem,
   builderSystem,
@@ -107,7 +107,7 @@ export function installConnectionSystem({
       };
       lifecycleSystem.shell.beginConnection('Rejoining match…');
     }
-    scheduleReconnect();
+    scheduleReconnect(code===1013);
   }
   function completeRejoin(m) {
     const saved = connectionSystem.rejoin;
@@ -219,11 +219,14 @@ export function installConnectionSystem({
       !attempt.controller.signal.aborted
     );
   }
-  function scheduleReconnect() {
+  function scheduleReconnect(overloaded=false) {
     if (!sessionSystem.roomSessionActive() || !sessionSystem.currentRoom) return;
     clearTimeout(connectionSystem.rejoinDeadline);
     clearTimeout(connectionSystem.reconnectTimer);
-    connectionSystem.reconnectAttempt++;
+    const attempt=++connectionSystem.reconnectAttempt;
+    const cap=Math.min(5000,(overloaded?1500:700)*2**Math.min(4,attempt-1));
+    const delay=Math.round(cap*(0.5+0.5*Math.random()));
+    metricsSystem.netDiagEvent('retry_scheduled',{attempt,delay,overloaded});
     const generation = connectionSystem.connectGeneration,
       room = sessionSystem.currentRoom;
     connectionSystem.reconnectTimer = setTimeout(
@@ -235,7 +238,7 @@ export function installConnectionSystem({
         )
           roomsSystem.connectMatch(room, true);
       },
-      Math.min(5000, 700 * connectionSystem.reconnectAttempt),
+      delay,
     );
   }
   function send(payload) {

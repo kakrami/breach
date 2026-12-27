@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=4.14.101';
+import { createRoomBrowser } from '../room-discovery.js?v=4.14.102';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -8,9 +8,9 @@ import {
   normalizeMelee,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=4.14.101';
-import { createBotDecoder } from './botDecoder.js?v=4.14.101';
-import { createMessageHandler } from './messages.js?v=4.14.101';
+} from '../game-config.js?v=4.14.102';
+import { createBotDecoder } from './botDecoder.js?v=4.14.102';
+import { createMessageHandler } from './messages.js?v=4.14.102';
 export function installRoomsSystem(game) {
   const handleMessage = createMessageHandler(game);
   const {
@@ -277,6 +277,10 @@ export function installRoomsSystem(game) {
           signal,
         },
       );
+      if([429,503].includes(ticketResponse.status)&&reconnecting){
+        if(current())connectionSystem.scheduleReconnect(true);
+        return;
+      }
       const ticketData = await ticketResponse.json();
       if (!current()) return;
       if (!ticketResponse.ok) {

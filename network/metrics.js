@@ -1,5 +1,5 @@
-import { createSafeStorage } from '../browser-storage.js?v=4.14.101';
-import { APP_VERSION } from '../game-config.js?v=4.14.101';
+import { createSafeStorage } from '../browser-storage.js?v=4.14.102';
+import { APP_VERSION } from '../game-config.js?v=4.14.102';
 
 export function installMetricsSystem({
   tuningSystem,
@@ -95,6 +95,7 @@ export function installMetricsSystem({
     }
     const sample = {
       epochMs: received, rttMs: rtt, clientBufferBytes,
+      roomTiming:serverNet?.roomTiming,
       serverHandlerMs: Number.isFinite(serverNet?.handlerMs) ? serverNet.handlerMs : null,
       serverStateAgeMs: serverNet?.stateAgeMs ?? null,
       serverMaxStateGapMs: serverNet?.maxStateGapMs ?? null,
