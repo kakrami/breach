@@ -1,4 +1,4 @@
-import { MAX_MATCH_BOTS, MAX_PLAYERS } from '../game-config.js?v=4.14.116';
+import { MAX_MATCH_BOTS, MAX_PLAYERS } from '../game-config.js?v=4.14.117';
 export default {
   type: 'section',
   id: 'lobbyScreen',

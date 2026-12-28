@@ -1,9 +1,9 @@
-import { weaponFamily } from '../game-config.js?v=4.14.116';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.116';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.116';
-import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.116';
-import { createMeleeClick } from '../melee-presentation.js?v=4.14.116';
-import { createPointerSessions } from '../pointer-sessions.js?v=4.14.116';
+import { weaponFamily } from '../game-config.js?v=4.14.117';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.117';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.117';
+import { scoreboardButton, controllerPausePressed, GAMEPAD_BUTTON, createGamepadInput, gameplayDpadAction, createReloadButtonAction, consoleOwnsNativeInput, browserReservedGameControl, createMenuTapInput, isXboxBrowser } from '../gamepad-input.js?v=4.14.117';
+import { createMeleeClick } from '../melee-presentation.js?v=4.14.117';
+import { createPointerSessions } from '../pointer-sessions.js?v=4.14.117';
 export function installDevicesSystem({
   loopSystem,
   replaysSystem,
@@ -52,11 +52,12 @@ export function installDevicesSystem({
   }
   const fallbackMode=()=>identitySystem.isTouch ? devicesSystem.INPUT_MODE.TOUCH : devicesSystem.INPUT_MODE.KEYBOARD_MOUSE;
   const xboxBrowser = isXboxBrowser();
+  // A saved desktop controller choice survives a reload before the first pad event.
   function consoleControllerOwned() {
     // A paired pad on a phone is not a console browser. Touch menus and native
     // keyboard input still belong to the user; only actual console platforms
     // (including desktop-UA Edge compatibility) need persistent native blocking.
-    return xboxBrowser || consoleOwned || (preference===true && !identitySystem.isTouch && (devicesSystem.gamepadFrame?.connected || !!lastGamepadKey));
+    return xboxBrowser || consoleOwned || (preference===true && !identitySystem.isTouch);
   }
   function mouseCaptureRequired() {
     return !xboxBrowser && !consoleControllerOwned() && devicesSystem.activeInputMode === devicesSystem.INPUT_MODE.KEYBOARD_MOUSE;

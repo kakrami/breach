@@ -1,11 +1,12 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.116';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.116';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.116';
-import { movementClock } from '../character-motion.js?v=4.14.116';
-import { advanceDrive } from '../locomotion.js?v=4.14.116';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.116';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.116';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.116';
+import {terrainApron} from '../world/terrain-apron.js?v=4.14.117';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.117';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.117';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.117';
+import { movementClock } from '../character-motion.js?v=4.14.117';
+import { advanceDrive } from '../locomotion.js?v=4.14.117';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.117';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.117';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.117';
 export function installLoopSystem({
   terrainSystem,frameSystem,
   settingsSystem,
@@ -68,8 +69,11 @@ export function installLoopSystem({
         g.audioListenerCamera=t.cam=cam;
         const visible=base.visible;base.visible=false;
         const wall=terrainSystem.arenaWall,wasVisible=wall?.visible;
+        const ground=scenerySystem.terrain;
+        const apron=ground && (ground.aerialSkirt ??= terrainApron(g.THREE,ground));
+        if(apron)apron.visible=true;
         if(wall)wall.visible=false;
-        try{g.renderer.render(g.scene,cam);}finally{base.visible=visible;if(wall)wall.visible=wasVisible;}
+        try{g.renderer.render(g.scene,cam);}finally{if(apron)apron.visible=false;base.visible=visible;if(wall)wall.visible=wasVisible;}
         return;
       }
       const pose=devourerCameraPose(x,y,z,t.viewYaw,Math.max(.48,t.viewPitch));
