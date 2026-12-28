@@ -1,21 +1,21 @@
-import { NULLIFIER as N } from '../game-config.js?v=4.14.119';
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.119';
+import { NULLIFIER as N } from '../game-config.js?v=4.14.120';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.120';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.119';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.119';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.119';
+} from '../match-menu-ui.js?v=4.14.120';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.120';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.120';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.119';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.119';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.119';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.119';
+} from '../game-config.js?v=4.14.120';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.120';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.120';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.120';
 export function installOverlaysSystem({
   graphicsSystem,settingsSystem,
   avatarsSystem,
@@ -509,8 +509,7 @@ export function installOverlaysSystem({
     c.fillStyle='#ffffff44';c.fillRect(w/2-49,26,98,3);
     c.fillStyle='#d0aeff';c.fillRect(w/2-49,26,98*Math.max(0,1-wait/N.interval),3);
     if(cam){
-      const p=cam.position.clone().set(t.wx,mapsSystem.terrainHeight(t.wx,t.wz),t.wz).project(cam);
-      const x=(1+p.x)*w/2,y=(1-p.y)*h/2;
+      const x=w*.5,y=h*.5;
       c.fillStyle=wait?'#c79aff':'#fff';c.shadowColor='#130b21';c.shadowBlur=3;
       for(const i of [-1,1]){c.fillRect(x+i*12-4,y-1,8,2);c.fillRect(x-1,y+i*12-4,2,8);}
       c.textAlign='center';c.font='bold 11px system-ui';
@@ -623,7 +622,8 @@ export function installOverlaysSystem({
     const scopeAmount = opticsSystem.activeScopeMaskAmount(),
       scoped = scopeAmount > 0.002,
       scopeAnimating = scoped && scopeAmount < 0.998;
-    if (!hudSystem.beginDraw(now, scoped, scopeAnimating)) return;
+    const aerial=rewardsSystem.killstreakTargeting?.kind==='nullifier';
+    if (!hudSystem.beginDraw(now, scoped, scopeAnimating||aerial)) return;
     if (!hudSystem.hudLayout) hudSystem.hudLayout = hudSystem.computeHudLayout();
     const c = hudSystem.hudCtx,
       s = hudSystem.hudScale,

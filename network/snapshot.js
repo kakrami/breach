@@ -1,4 +1,4 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.119';
+import { roleMovement } from '../actor-rules.js?v=4.14.120';
 export function clearPresentationPath(maps,from,x,y,z){
   if(!maps?.worldMoveBlockedAt)return false;
   const n=Math.max(1,Math.ceil(Math.hypot(x-from.x,z-from.z)/.22));

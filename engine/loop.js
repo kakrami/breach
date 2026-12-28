@@ -1,12 +1,12 @@
-import {terrainApron} from '../world/terrain-apron.js?v=4.14.119';
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.119';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.119';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.119';
-import { movementClock } from '../character-motion.js?v=4.14.119';
-import { advanceDrive } from '../locomotion.js?v=4.14.119';
-import { CROUCH_HEIGHT, NULLIFIER as N } from '../game-config.js?v=4.14.119';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.119';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.119';
+import {terrainApron} from '../world/terrain-apron.js?v=4.14.120';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.120';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.120';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.120';
+import { movementClock } from '../character-motion.js?v=4.14.120';
+import { advanceDrive } from '../locomotion.js?v=4.14.120';
+import { CROUCH_HEIGHT, NULLIFIER as N } from '../game-config.js?v=4.14.120';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.120';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.120';
 export function installLoopSystem({
   terrainSystem,frameSystem,
   settingsSystem,
@@ -54,29 +54,33 @@ export function installLoopSystem({
   reticleSystem,
 }) {
   let dedicatedHudThisFrame = false, adaptiveEligibleThisFrame = false, wormCamera, wormCameraLift=0, wormCameraAt=0, wormCameraId;
+  // Prepare once before the HUD so the scene and all projected labels agree.
+  function prepareAerialView(t){
+    const g=graphicsSystem,cam=wormCamera||=new g.THREE.PerspectiveCamera(58,g.camera.aspect,.25,360);
+    const fx=effectsSystem.killstreakFx.find(v=>v.type===t.kind&&v.id===t.devourerId);
+    const pos=fx?.root.position,remaining=Math.max(0,t.readyAt-matchSystem.serverNow());
+    const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const u=Math.min(1,remaining/2100),intro=reduced?0:u*u*(3-2*u);
+    const yaw=t.viewYaw+intro*(.32+1.26*remaining/N.arrival);
+    const x=pos?.x??t.wx,z=pos?.z??t.wz,y=pos?.y??t.wy;
+    const floor=mapsSystem.terrainHeight(x,z);
+    const focusY=floor+(y-floor)*intro;
+    const distance=Math.max(12,y-floor-1.2);
+    const offset=distance*Math.sin(t.viewPitch)*(1-intro)+15.5*intro;
+    const lift=distance*Math.cos(t.viewPitch)*(1-intro)+6.8*intro;
+    cam.aspect=g.camera.aspect;cam.updateProjectionMatrix();
+    cam.position.set(x+Math.sin(yaw)*offset,focusY+lift,z+Math.cos(yaw)*offset);
+    cam.lookAt(x,focusY,z);cam.updateMatrixWorld();
+    t.cam=cam;t.aerialRoot=fx?.root;t.showArrival=intro>=.34;
+  }
   function renderMatchWorld(){
     const t=rewardsSystem.killstreakTargeting;
     if(t?.devourerId){
       const g=graphicsSystem,base=g.camera,cam=wormCamera||=(new g.THREE.PerspectiveCamera(58,base.aspect,.25,360));
-      const f=effectsSystem.killstreakFx.find(v=>v.type===t.kind&&v.id===t.devourerId);
-      const x=f?.root.position.x??t.wx,z=f?.root.position.z??t.wz,y=f?.root.position.y??mapsSystem.terrainHeight(x,z);
       if(t.kind==='nullifier'){
-        const remaining=Math.max(0,t.readyAt-matchSystem.serverNow());
-        const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const mix=Math.min(1,remaining/2100),intro=reduced?0:mix*mix*(3-2*mix);
-        const yaw=t.viewYaw+intro*(.32+1.26*remaining/N.arrival);
-        const dx=Math.sin(yaw),dz=Math.cos(yaw),d=2.5+intro*13;
-        const floor=mapsSystem.terrainHeight(x,z);
-        // Screen up stays aligned with forward movement, even looking straight down.
-        const pitch=8+(.46-t.viewPitch)*38;
-        cam.aspect=base.aspect;cam.updateProjectionMatrix();
-        cam.position.set(x+dx*d,y-1.2+intro*8,z+dz*d);
-        cam.up.set(-dx,0,-dz);
-        cam.lookAt(x-dx*pitch*(1-intro),floor+(y-floor)*intro,z-dz*pitch*(1-intro));
-        cam.up.set(0,1,0);cam.updateMatrixWorld();
-        const showCraft=f?.root.visible;
-        if(f&&intro<.34)f.root.visible=false;
-        g.audioListenerCamera=t.cam=cam;
+        const craft=t.aerialRoot,showCraft=craft?.visible;
+        if(craft&&!t.showArrival)craft.visible=false;
+        g.audioListenerCamera=cam;
         const visible=base.visible;base.visible=false;
         const wall=terrainSystem.arenaWall,wasVisible=wall?.visible;
         const ground=scenerySystem.terrain;
@@ -84,9 +88,11 @@ export function installLoopSystem({
         if(ground?.aerialIR)ground.aerialIR.value=1;
         if(apron)apron.visible=true;
         if(wall)wall.visible=false;
-        try{g.renderer.render(g.scene,cam);}finally{if(ground?.aerialIR)ground.aerialIR.value=0;if(f)f.root.visible=showCraft;if(apron)apron.visible=false;base.visible=visible;if(wall)wall.visible=wasVisible;}
+        try{g.renderer.render(g.scene,cam);}finally{if(ground?.aerialIR)ground.aerialIR.value=0;if(craft)craft.visible=showCraft;if(apron)apron.visible=false;base.visible=visible;if(wall)wall.visible=wasVisible;}
         return;
       }
+      const f=effectsSystem.killstreakFx.find(v=>v.type===t.kind&&v.id===t.devourerId);
+      const x=f?.root.position.x??t.wx,z=f?.root.position.z??t.wz,y=f?.root.position.y??mapsSystem.terrainHeight(x,z);
       const pose=devourerCameraPose(x,y,z,t.viewYaw,Math.max(.48,t.viewPitch));
       t.senseYaw=Math.atan2(pose.position[0]-pose.look[0],pose.position[2]-pose.look[2]);
       // Overhead chase camera: clear the obstacle vertically instead of snapping inward.
@@ -319,6 +325,8 @@ export function installLoopSystem({
             playerSystem.hp <= 0 ||
             !matchAllowsMovement(matchSystem.matchState) ||
             !!rewardsSystem.killstreakTargeting))));
+    const aerial=rewardsSystem.killstreakTargeting;
+    if(aerial?.kind==='nullifier'&&aerial.devourerId)prepareAerialView(aerial);
     if (showMatchCanvas) overlaysSystem.drawHud(renderNow);
     const hudEnd=performance.now(), trace=diagnosticsSystem.gameplay;
     measured=!!trace && lifecycleSystem.shell.canPlay && matchSystem.matchState.status==='active' &&

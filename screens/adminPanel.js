@@ -1,4 +1,4 @@
-import { MAX_MATCH_BOTS } from '../game-config.js?v=4.14.119';
+import { MAX_MATCH_BOTS } from '../game-config.js?v=4.14.120';
 export default {
   type: 'section',
   id: 'adminPanel',

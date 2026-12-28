@@ -4,9 +4,9 @@ import {
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.119';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.119';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.119';
+} from '../game-config.js?v=4.14.120';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.120';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.120';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -182,7 +182,7 @@ export function installRewardsSystem({
     if(t?.devourerId!==m.id){
       if(m.phase!=='start')return;
       if(!t?.pendingWorm&&m.ownerId!==identitySystem.clientId)return;
-      t=rewardsSystem.killstreakTargeting={kind:m.kind,startedAt:m.startedAt,devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:.46,endsAt:m.endsAt,swallowed:0,sense:Array(12).fill(0),senseTarget:Array(12).fill(0)};
+      t=rewardsSystem.killstreakTargeting={kind:m.kind,startedAt:m.startedAt,devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:m.kind==='nullifier'?.54:.46,endsAt:m.endsAt,swallowed:0,sense:Array(12).fill(0),senseTarget:Array(12).fill(0)};
       lastWormSteer=-Infinity;controllerSystem.resetControllerAimMotion();
       movementSystem.keys.clear();touchSystem?.resetTouchInput?.();combatSystem.clearFireInput();
     }
@@ -197,9 +197,12 @@ export function installRewardsSystem({
   }
   function lookDevourer(dx,dy){
     const t=rewardsSystem.killstreakTargeting;if(!t?.devourerId)return;
-    if(t.readyAt>matchSystem.serverNow())return;
+    if(t.kind==='nullifier'&&t.readyAt>matchSystem.serverNow())return;
     t.viewYaw=Math.atan2(Math.sin(t.viewYaw-dx),Math.cos(t.viewYaw-dx));
-    t.viewPitch=Math.max(.18,Math.min(.95,t.viewPitch+dy));
+    // Aerial tilt is measured away from vertical. Never orbit through the pole.
+    t.viewPitch=t.kind==='nullifier'
+      ?Math.max(.16,Math.min(.99,t.viewPitch-dy))
+      :Math.max(.18,Math.min(.95,t.viewPitch+dy));
   }
   function attackDevourer(){
     const t=rewardsSystem.killstreakTargeting;
@@ -211,11 +214,12 @@ export function installRewardsSystem({
   function updateDevourerInput(dt=0){
     const t=rewardsSystem.killstreakTargeting;
     if(!t?.devourerId)return;
-    if(t.readyAt>matchSystem.serverNow())return;
+    if(t.kind==='nullifier'&&t.readyAt>matchSystem.serverNow())return;
     const now=performance.now(),controller=devicesSystem.controllerInputActive();
     if(controller){
       const delta=controllerSystem.controllerAimDelta(dt);
-      lookDevourer(-delta.yaw*1.65,-delta.pitch*1.35);
+      if(t.kind==='nullifier')lookDevourer(-delta.yaw,-delta.pitch);
+      else lookDevourer(-delta.yaw*1.65,-delta.pitch*1.35);
     }
     const {mx:x,mz:z}=movementSystem.movementInput({remoteControl:true});
     const h=t.viewYaw,co=Math.cos(h),si=Math.sin(h);
