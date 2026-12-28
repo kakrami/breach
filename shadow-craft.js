@@ -1,3 +1,4 @@
+import { NULLIFIER } from './game-config.js?v=4.14.124';
 // Floating obsidian facets with a luminous, broken halo.
 export function shadowCraft(G){
   const root=new G.Group(),rotor=new G.Group();
@@ -34,8 +35,15 @@ export function mist(G){
   }
   root.add(smoke);
   const halo=new G.Mesh(new G.TorusGeometry(.77,.026,4,26),new G.MeshBasicMaterial({color:0xadaeb2,transparent:true,depthWrite:false}));
+  const wisps=shadowCloud(G,document);
+  wisps.children.forEach((w,i)=>{
+    const a=i*2.4;
+    w.position.set(Math.sin(a)*.75,.25+i*.12,Math.cos(a)*.75);
+    w.scale.setScalar(.85+i%3*.15);w.material.opacity=.8;
+  });
+  root.add(halo,wisps);
   mat.userData.thermalOpticSignature=halo.material.userData.thermalOpticSignature=true;
-  halo.rotation.x=1.34;halo.position.y=.82;root.add(halo);
+  halo.rotation.x=1.34;halo.position.y=.82;
   return root;
 }
 
@@ -77,7 +85,7 @@ export function shadowCloud(G,tree){
   }
   return root;
 }
-export const CLOUD_BLOOM_MS=310;
+export const CLOUD_BLOOM_MS=NULLIFIER.bloom;
 export function rollCloud(f,now,quiet){
   const age=now-f.start;
   f.root.children.forEach((p,i)=>{

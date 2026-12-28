@@ -1,8 +1,8 @@
-import { weaponFamily, veilAllows } from '../game-config.js?v=4.14.123';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.123';
-import { markerShape } from '../game-feel.js?v=4.14.123';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.123';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.123';
+import { weaponFamily, veilAllows } from '../game-config.js?v=4.14.124';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.124';
+import { markerShape } from '../game-feel.js?v=4.14.124';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.124';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.124';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -253,13 +253,20 @@ export function installReticleSystem({
       r.rig.thermal = null;
     }
   }
+  const reducedShadowMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   function syncThermalOpticSignatures() {
     // A lobby can receive its roster before the 3D scene exists.
     if (!graphicsSystem.engineReady || !actorsSystem.remotes.size) return;
     const creature = !!opticsSystem.devourerThermalActive?.(),
       mode = creature ? 'red' : opticsSystem.thermalOpticMode(),
       active = creature || (!!mode && opticsSystem.thermalOpticScopeAmount() > 0.9 && playerSystem.hp > 0);
-    for (const r of actorsSystem.remotes.values()) {
+    const now=rewardsSystem?.veils?.size?matchSystem.serverNow():0,quiet=reducedShadowMotion?.matches;
+    for (const [id,r] of actorsSystem.remotes) {
+      if(r.hp>0&&now&&rewardsSystem.visibleVeil?.(id,now)){
+        setRemoteThermalSignature(r,'white');
+        r.rig.thermal.color.setScalar(quiet?.15:.12+.11*Math.sin(now*.013));
+        continue;
+      }
       const visibleHeat = active && r.hp > 0 && (creature || !rulesSystem.modeFriendly(r.team));
       if (visibleHeat) setRemoteThermalSignature(r, creature&&rulesSystem.modeFriendly(r.team)?'blue':mode);
       else if (r.thermalActive) restoreRemoteThermalSignature(r);

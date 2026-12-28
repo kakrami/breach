@@ -1,15 +1,16 @@
+import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.124';
 import {
   KILLSTREAK_SPECS, NULLIFIER as N,
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.123';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.123';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.123';
+} from '../game-config.js?v=4.14.124';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.124';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.124';
 export function installRewardsSystem({
   widgetsSystem,
-  graphicsSystem,
+  graphicsSystem, mapsSystem,
   loadoutSystem,
   identitySystem,
   hudSystem,
@@ -186,7 +187,7 @@ export function installRewardsSystem({
     if(t?.devourerId!==m.id){
       if(m.phase!=='start')return;
       if(!t?.pendingWorm&&m.ownerId!==identitySystem.clientId)return;
-      t=rewardsSystem.killstreakTargeting={kind:m.kind,startedAt:m.startedAt,devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:m.kind==='nullifier' ? -Math.PI/2 : .46,endsAt:m.endsAt,swallowed:0,sense:Array(12).fill(0),senseTarget:Array(12).fill(0)};
+      t=rewardsSystem.killstreakTargeting={kind:m.kind,startedAt:m.startedAt,devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:m.kind==='nullifier' ? -.86 : .46,endsAt:m.endsAt,swallowed:0,sense:Array(12).fill(0),senseTarget:Array(12).fill(0)};
       lastWormSteer=-Infinity;controllerSystem.resetControllerAimMotion();
       movementSystem.keys.clear();touchSystem?.resetTouchInput?.();combatSystem.clearFireInput();
     }
@@ -208,12 +209,26 @@ export function installRewardsSystem({
       ?Math.max(-Math.PI/2,Math.min(1.28,t.viewPitch-dy))
       :Math.max(.18,Math.min(.95,t.viewPitch+dy));
   }
+  let shadowMap,shadowScene;
+  function shadowSurface(cam){
+    const map=mapsSystem.worldGeometry;
+    if(!cam||!map)return null;
+    if(shadowMap!==map){shadowMap=map;shadowScene=createAuthoredServerCollision(map);}
+    const o=cam.position,end=o.clone().set(0,0,1).unproject(cam);
+    const u=shadowScene.segmentFirstWorldOcclusionT(o.x,o.y,o.z,end.x,end.y,end.z);
+    if(u==null)return null;
+    const point=o.clone().lerp(end,u);
+    if(Math.max(Math.abs(point.x),Math.abs(point.z))>map.ARENA_LIMIT)return null;
+    return {x:point.x,z:point.z,surfaceY:point.y};
+  }
   function attackDevourer(){
     const t=rewardsSystem.killstreakTargeting;
     if(!t?.devourerId||performance.now()<(t.pendingAttackUntil||0))return false;
     if(rewardsSystem.veiled()||t.kind==='nullifier'&&matchSystem.serverNow()<t.next)return false;
+    const tile=t.kind==='nullifier'?shadowSurface(t.cam):null;
+    if(t.kind==='nullifier'&&!tile)return false;
     t.pendingAttackUntil=performance.now()+280;
-    connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'attack',heading:t.viewYaw});return true;
+    connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'attack',heading:t.viewYaw,...tile});return true;
   }
   function updateDevourerInput(dt=0){
     const t=rewardsSystem.killstreakTargeting;

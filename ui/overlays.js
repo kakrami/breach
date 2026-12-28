@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.123';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.124';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.123';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.123';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.123';
+} from '../match-menu-ui.js?v=4.14.124';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.124';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.124';
 import {
   loadoutClassById,
-  KILLSTREAK_SPECS, NULLIFIER,
+  KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.123';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.123';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.123';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.123';
+} from '../game-config.js?v=4.14.124';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.124';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.124';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.124';
 export function installOverlaysSystem({
   graphicsSystem,settingsSystem,
   avatarsSystem,
@@ -463,7 +463,7 @@ export function installOverlaysSystem({
       c.save();c.translate(x,y);
       c.strokeStyle=ally?'#66bfff':'#ff625a';c.lineWidth=1.6;
       if(tagged){
-        c.scale(size/10,size/10);c.lineWidth=1.2;c.fillStyle='#818389ed';c.strokeStyle='#ededed';
+        c.scale(size/10,size/10);c.lineWidth=1.2;c.fillStyle=avatarsSystem?.reduceMotion?.matches||Math.sin(now*.013)>0?'#818389ed':'#292831ed';c.strokeStyle='#ededed';
         c.beginPath();c.arc(0,-8,2.35,0,Math.PI*2);c.fill();c.stroke();
         c.beginPath();c.moveTo(-4,-4);c.lineTo(4,-4);c.lineTo(6,2);c.lineTo(4,3);c.lineTo(3,0);
         c.lineTo(3,10);c.lineTo(1,10);c.lineTo(0,4);c.lineTo(-1,10);c.lineTo(-3,10);
@@ -481,25 +481,9 @@ export function installOverlaysSystem({
     const srv=matchSystem.serverNow(),cam=t.cam;
     c.save();c.textBaseline='middle';
     if(!cam||srv<t.readyAt){c.restore();return;}
-    // Four short marks follow the shadow footprint on the map. Free look
-    // can leave it behind, so never pin them to the screen edge.
-    const x=t.wx,z=t.wz;
-    const y=mapsSystem.worldSupportHeight(x,z,1000,false);
-    const v=cam.position.clone().set(x,y,z).project(cam);
-    if(v.z>0&&v.z<1&&Math.abs(v.y)<1&&Math.abs(v.x)<1){
-      c.save();c.beginPath();
-      for(let i=0;i<4;i++){
-        const angle=i*Math.PI/2-t.viewYaw;
-        for(let j=-1;j<=1;j++){
-          const a=angle+j*.085;
-          v.set(x+NULLIFIER.radius*Math.cos(a),y,z+NULLIFIER.radius*Math.sin(a)).project(cam);
-          const px=w*(1+v.x)/2,py=h*(1-v.y)/2;
-          if(j===-1)c.moveTo(px,py);else c.lineTo(px,py);
-        }
-      }
-      c.strokeStyle='rgba(10,7,21,.76)';c.lineWidth=3;c.stroke();
-      c.strokeStyle=srv<t.next?'#aa97c8':'#ebe6ff';c.lineWidth=1.4;c.stroke();c.restore();
-    }
+    c.save();c.translate(w/2,h/2);c.shadowColor='#111';c.shadowBlur=3;
+    c.strokeStyle=srv<t.next?'#afa0bf':'#faf9ff';c.lineWidth=1.5;
+    c.beginPath();for(let i=0;i<4;i++){c.moveTo(4,0);c.lineTo(9,0);c.rotate(Math.PI/2);}c.stroke();c.restore();
     shadowMarks(c,w,h,cam,true);
     c.shadowColor='#000';c.shadowBlur=3;c.font='bold 12px monospace';
     c.fillStyle='#eefaff';c.textAlign='right';
@@ -817,9 +801,9 @@ export function installOverlaysSystem({
     if (rewardsSystem.killstreakTargeting) drawKillstreakTargeting(c, w, h);
     if(rewardsSystem.visibleVeil?.(identitySystem.clientId,matchSystem.serverNow())&&playerSystem.hp>0&&!replaysSystem.replayPlayback){
       const left=rewardsSystem.veils.get(identitySystem.clientId).until-matchSystem.serverNow();
-      c.save();c.fillStyle='#171225ee';c.fillRect(w/2-92,h*.21-12,184,24);
+      c.save();c.fillStyle='#171225ee';c.fillRect(w/2-66,h*.21-12,132,24);
       c.textAlign='center';c.textBaseline='middle';c.fillStyle='#e5caff';c.font='bold 12px system-ui';
-      c.fillText('NULLIFIED   /   '+Math.ceil(left/1000)+'s   ·   EVADE',w/2,h*.21);c.restore();
+      c.fillText('NULLIFIED   /   '+Math.ceil(left/1000)+'s',w/2,h*.21);c.restore();
     }
     hudSystem.drawConnectionReadout(c,L,now);
     hudSystem.drawNetworkDiagnostics(c, w, h);

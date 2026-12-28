@@ -1,11 +1,11 @@
-import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.123';
-import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.123';
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.123';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.123';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.123';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.123';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.123';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.123';
+import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.124';
+import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.124';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.124';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.124';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.124';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.124';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.124';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.124';
 export function installRewardEffectsSystem({
   combatSystem,equipmentSystem,scenerySystem,replaysSystem,avatarsSystem,opticsSystem,lifecycleSystem,
   widgetsSystem,
@@ -1545,15 +1545,17 @@ export function installRewardEffectsSystem({
       if(m.assist&&mine)notify('NULLIFIER ASSIST','ALLY ELIMINATION');
       return;
     }
-    if(m.phase==='cast'||m.phase==='restore'){
+    if(m.phase==='cast'||m.phase==='bloom'||m.phase==='restore'){
       if(m.until<=srv)return;
-      if(m.phase==='cast'){
-        const key=m.id+':'+m.at;
+      if(m.phase!=='restore'){
+        const key=m.id+':'+m.phase+':'+m.at;
         if(shadowCasts.has(key))return;
         shadowCasts.add(key);
         if(shadowCasts.size>64)shadowCasts.delete(shadowCasts.values().next().value);
       }
-      const status={...m,visibleAt:m.phase==='restore'?srv:srv+CLOUD_BLOOM_MS};
+      const pulseAt=m.phase==='bloom'?effectsSystem.killstreakFx.find(v=>v.type==='shadowPulse'&&v.id===m.id&&v.castAt===m.castAt):null;
+      if(pulseAt)pulseAt.localStatus=m.targets.includes(identitySystem.clientId);
+      const status={...m,visibleAt:m.phase==='cast'?srv+CLOUD_BLOOM_MS:Math.max(srv,pulseAt?pulseAt.start+CLOUD_BLOOM_MS:0)};
       for(const id of m.targets){
         rewardsSystem.veils.set(id,status);
         if(id===identitySystem.clientId){
@@ -1567,12 +1569,12 @@ export function installRewardEffectsSystem({
             addKillstreakVisual({type:'veil',root,target:id});
           }
       }
-      if(m.phase==='restore')return;
-      const root=shadowCloud(G,widgetsSystem.tree),floor=mapsSystem.worldSupportHeight(m.x,m.z,1000,false);
+      if(m.phase!=='cast')return;
+      const root=shadowCloud(G,widgetsSystem.tree),floor=m.surfaceY??mapsSystem.worldSupportHeight(m.x,m.z,1000,false);
       root.position.set(m.x,floor,m.z);
       const heading=(mine?rewardsSystem.killstreakTargeting?.viewYaw:m.heading)??0;
-      const pulse=addKillstreakVisual({type:'shadowPulse',root,start:srv,end:srv+1550,
-        height:Math.max(3,m.y-floor-5),dx:Math.cos(heading)*2.5,dz:-Math.sin(heading)*2.5});
+      const pulse=addKillstreakVisual({type:'shadowPulse',id:m.id,castAt:m.at,root,start:srv,end:srv+1550,
+        height:Math.max(3,m.y-floor-5),dx:(m.originX??m.x)-m.x+Math.cos(heading)*1.2,dz:(m.originZ??m.z)-m.z-Math.sin(heading)*1.2});
       rollCloud(pulse,srv,quietMotion());
       replaysSystem.recordReplayEvent({type:'shadow',x:m.x,y:root.position.y,z:m.z,at:m.at});
       pulse.mine=mine;
@@ -1580,7 +1582,7 @@ export function installRewardEffectsSystem({
       pulse.audioHandles=[];
       if(!quietAudio()){
         pulse.audioHandles.push(mine?soundSystem.playSoundCue('shadowCast',.68,{priority:3}):
-          soundSystem.playSpatialCue('shadowCast',m.x,m.y,m.z,72,.43,{priority:1}));
+          soundSystem.playSpatialCue('shadowCast',m.originX??m.x,m.y,m.originZ??m.z,72,.43,{priority:1}));
       }
       if(mine){const t=rewardsSystem.killstreakTargeting;if(t?.devourerId===m.id){t.next=m.next;}}
       return;
@@ -1648,7 +1650,7 @@ export function installRewardEffectsSystem({
     }
     if(f.target===identitySystem.clientId&&!f.heard&&srv>=v.visibleAt){
       f.heard=true;
-      if(v.phase==='cast'&&srv-v.visibleAt<400&&!quietAudio())
+      if(v.phase!=='restore'&&srv-v.visibleAt<400&&!quietAudio())
         f.audioHandles=[soundSystem.playSoundCue('shadowVeil',.72,{priority:4})];
     }
     root.visible=srv>=v.visibleAt&&!!r&&r.hp>0;
