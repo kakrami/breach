@@ -1,5 +1,5 @@
-import {soccerBallModel} from '../soccer-model.js?v=4.14.115';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.115';
+import {soccerBallModel} from '../soccer-model.js?v=4.14.116';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.116';
 import {
   resolveWeaponRules,
   WEAPON_ORDER,
@@ -12,8 +12,8 @@ import {
   equipmentCollisionRadius,
   SMOKE_GROW_MS,
   SMOKE_START_SCALE,
-} from '../game-config.js?v=4.14.115';
-import { dressLight } from '../lighting.js?v=4.14.115';
+} from '../game-config.js?v=4.14.116';
+import { dressLight } from '../lighting.js?v=4.14.116';
 export function installEffectsSystem({
   replaysSystem,
   widgetsSystem,

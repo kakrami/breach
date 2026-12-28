@@ -1,6 +1,6 @@
-import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.115';
-import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.115';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.115';
+import { fitButtons, findMeleePosition } from '../touch-layout.js?v=4.14.116';
+import { KILLSTREAK_SELECTION_COUNT } from '../game-config.js?v=4.14.116';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.116';
 export function installHudSystem({
   replaysSystem,
   widgetsSystem,
@@ -314,6 +314,8 @@ export function installHudSystem({
         w: killW,
         h: killH,
       },
+      phaseScores: {x:contentRight-98,y:mapY,w:50,h:44},
+      phaseMenu: {x:contentRight-44,y:mapY,w:44,h:44},
       team: {
         x: teamX,
         y: teamY,

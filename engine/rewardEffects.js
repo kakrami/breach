@@ -1,11 +1,11 @@
-import {shadowCraft,mist} from '../shadow-craft.js?v=4.14.115';
-import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.115';
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.115';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.115';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.115';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.115';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.115';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.115';
+import {shadowCraft,mist} from '../shadow-craft.js?v=4.14.116';
+import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.116';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.116';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.116';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.116';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.116';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.116';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.116';
 export function installRewardEffectsSystem({
   combatSystem,equipmentSystem,scenerySystem,replaysSystem,avatarsSystem,opticsSystem,lifecycleSystem,
   widgetsSystem,

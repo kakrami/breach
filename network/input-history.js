@@ -1,5 +1,5 @@
-import { SimReconciler } from '../vendor/colyseus-prediction.js?v=4.14.115';
-import { STEP, MAX_PENDING, MAX_BATCH, stepCharacter } from '../character-motion.js?v=4.14.115';
+import { SimReconciler } from '../vendor/colyseus-prediction.js?v=4.14.116';
+import { STEP, MAX_PENDING, MAX_BATCH, stepCharacter } from '../character-motion.js?v=4.14.116';
 
 // Ordered WebSocket input handle for the Colyseus SDK. A network packet can cover
 // several fixed steps. Reconciliation consumes a prefix without resending any step.

@@ -1,7 +1,7 @@
-import { unit as clamp01 } from '../game-feel.js?v=4.14.115';
-import { ATTACHMENTS, weaponFamily } from '../game-config.js?v=4.14.115';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.115';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.115';
+import { unit as clamp01 } from '../game-feel.js?v=4.14.116';
+import { ATTACHMENTS, weaponFamily } from '../game-config.js?v=4.14.116';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.116';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.116';
 export function installOpticsSystem({
   graphicsSystem,
   loadoutSystem,

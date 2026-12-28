@@ -1,5 +1,5 @@
-import { TACTICAL_PULSES } from './tactical-pulses.js?v=4.14.115';
-import { coverPlanes, naturalParts } from './collision-primitives.js?v=4.14.115';
+import { TACTICAL_PULSES } from './tactical-pulses.js?v=4.14.116';
+import { coverPlanes, naturalParts } from './collision-primitives.js?v=4.14.116';
 // Visual events only. Index authored surfaces once per world, in eight-unit cells.
 const cell = (x) => Math.floor(x / 8);
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));

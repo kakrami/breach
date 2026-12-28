@@ -8,10 +8,10 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.115';
-import { menuGlyph } from './menu-art.js?v=4.14.115';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.115';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.115';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.116';
+import { menuGlyph } from './menu-art.js?v=4.14.116';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.116';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.116';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -512,22 +512,16 @@ export function createNativeRenderer({
   function connectionScreen(n) {
     ctx.fillStyle = 'rgba(3,6,8,.88)';
     ctx.fillRect(0, 0, vp.width, vp.height);
-    const w = Math.min(420, vp.content.width),
-      r = rect((vp.width - w) / 2, (vp.height - 188) / 2, w, 188);
-    panel(r, C.raised, C.line);
-    mark(n, r);
-    ctx.beginPath();
-    ctx.arc(r.left + 30, r.top + 37, 9, performanceNow() / 650, performanceNow() / 650 + Math.PI * 1.45);
-    ctx.strokeStyle = C.lime;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    simpleText(get('connectionText'), rect(r.left + 54, r.top + 27, w - 78, 72), {
-      size: 18,
-      color: C.text,
-      weight: 650,
-      maxLines: 3,
-    });
-    button(get('connectionCancelBtn'), rect(r.left + 24, r.bottom - 72, w - 48, 48), { center: true });
+    const status=get('connectionText'), cancel=get('connectionCancelBtn'),
+      w=Math.min(348,vp.content.width), rows=splitLines(text(status),w-32,18,700,4).length,
+      hasCancel=cancel&&shown(cancel), h=52+25*rows+(hasCancel?58:0),
+      r=rect(vp.content.left+(vp.content.width-w)/2,vp.content.top+(vp.content.height-h)/2,w,h);
+    mark(n,r);
+    panel(r,C.surface,C.line,0);
+    panel(rect(r.left,r.top,4,h),C.lime,null,0);
+    txt('BREACH   /   ONLINE',r.left+16,r.top+12,w-32,12,C.lime,800);
+    simpleText(status,rect(r.left+16,r.top+35,w-32,25*rows),{size:18,color:C.text,weight:700,maxLines:4});
+    if(hasCancel) button(cancel,rect(r.right-124,r.bottom-54,112,44),{center:true});
   }
   function keyboardScreen(n) {
     ctx.fillStyle = '#101713';

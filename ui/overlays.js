@@ -1,21 +1,21 @@
-import { NULLIFIER as N } from '../game-config.js?v=4.14.115';
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.115';
+import { NULLIFIER as N } from '../game-config.js?v=4.14.116';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.116';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.115';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.115';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.115';
+} from '../match-menu-ui.js?v=4.14.116';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.116';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.116';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.115';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.115';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.115';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.115';
+} from '../game-config.js?v=4.14.116';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.116';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.116';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.116';
 export function installOverlaysSystem({
   settingsSystem,
   avatarsSystem,
@@ -661,9 +661,17 @@ export function installOverlaysSystem({
     }
     if (!matchAllowsMovement(matchSystem.matchState)) {
       scoresSystem.drawMatchStatus(c, w, h);
-      if (touchSystem.phaseMenuVisible()) {
-        scoresSystem.drawScoreboardButton(c, L.team);
-        reticleSystem.drawMenuButton(c, L.menu);
+      if (identitySystem.isTouch && touchSystem.phaseMenuVisible()) {
+        const r=L.phaseScores;
+        c.save();
+        reticleSystem.roundRect(c,r.x+4,r.y+4,r.w-8,r.h-8,10,'rgba(7,14,20,.64)',tuningSystem.HUD_LINE);
+        c.fillStyle='#e7eef2';
+        for(let i=0;i<3;i++){
+          c.fillRect(r.x+15,r.y+15+i*6,3,2);
+          c.fillRect(r.x+21,r.y+15+i*6,14,2);
+        }
+        c.restore();
+        reticleSystem.drawMenuButton(c, L.phaseMenu);
       }
       hudSystem.drawNetworkDiagnostics(c, w, h);
       hudSystem.hudTexture.needsUpdate = true;

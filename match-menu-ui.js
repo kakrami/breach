@@ -1,8 +1,8 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.115';
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.115';
-import { matchResultStat } from './match-results.js?v=4.14.115';
+import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.116';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.116';
+import { matchResultStat } from './match-results.js?v=4.14.116';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -799,18 +799,39 @@ export function drawMatchTarget(c, options = {}) {
 export function drawMatchNotice(c, options = {}) {
   const view = matchMenuViewport(options),
     lines = (options.lines || []).filter(Boolean),
-    p = centered(view, 560, Math.min(320, 104 + lines.length * 32));
+    p = centered(view, 384, Math.min(320, 72 + lines.length * 32));
+  if (options.countdown) {
+    const panel = centered(view,180,134), x=panel.x+panel.w/2, y=panel.y+panel.h/2;
+    c.save();
+    c.translate(x,y);
+    const scale=Math.min(1,panel.w/180,panel.h/134);
+    c.scale(scale,scale);
+    const shade=c.createRadialGradient(0,0,12,0,0,104);
+    shade.addColorStop(0,'rgba(3,10,15,.74)');
+    shade.addColorStop(1,'rgba(3,10,15,0)');
+    c.fillStyle=shade;c.fillRect(-104,-104,208,208);
+    c.shadowColor='#000';c.shadowBlur=5;
+    label(c,lines[0],0,-46,{align:'center',size:15,weight:900,width:120});
+    label(c,options.title,0,9,{align:'center',size:78,weight:900,width:120});
+    c.fillStyle=C.accent;
+    for(const side of [-1,1]) {
+      c.fillRect(side*65-11,-47,22,3);
+      for(let i=0;i<3;i++) c.fillRect(side*(48+i*7)-2,6,3,14-i*4);
+    }
+    c.restore();
+    return {kind:'notice',view,panel,hits:[],focusTargets:[]};
+  }
   c.save();
   if (options.backdrop !== false) backdrop(c, view, 0.7);
   rr(c, p, C.panel, C.line);
-  label(c, options.title || 'MATCH', p.x + 16, p.y + 38, {
-    size: options.large ? 36 : 24,
+  label(c, options.title || 'MATCH', p.x + 16, p.y + 36, {
+    minSize: 15, size: options.large ? 36 : 24,
     weight: 800,
     fill: options.accent || C.accent,
     width: p.w - 32,
   });
   lines.forEach((text, i) =>
-    label(c, text, p.x + 16, p.y + 84 + i * 32, {
+    label(c, text, p.x + 16, p.y + 72 + i * 32, {
       size: 16,
       fill: i === lines.length - 1 ? C.muted : C.text,
       width: p.w - 32,

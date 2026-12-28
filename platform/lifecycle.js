@@ -1,7 +1,7 @@
-import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.115';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.115';
-import { createSessionShell } from '../app-lifecycle.js?v=4.14.115';
-import { createControllerRecording } from '../controller-recording.js?v=4.14.115';
+import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.116';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.116';
+import { createSessionShell } from '../app-lifecycle.js?v=4.14.116';
+import { createControllerRecording } from '../controller-recording.js?v=4.14.116';
 export function installLifecycleSystem({
   widgetsSystem,
   loadoutSystem, frameSystem, navigationSystem,

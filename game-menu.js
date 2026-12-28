@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.115';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.115';
-import { durations, targets } from './benchmark.js?v=4.14.115';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.116';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.116';
+import { durations, targets } from './benchmark.js?v=4.14.116';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -15,6 +15,7 @@ import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
   MAX_MATCH_BOTS,
+  MAX_PLAYERS,
   MAX_BOTS_PER_TEAM,
   attachmentOptionsForWeapon,
   ATTACHMENT_SLOTS,
@@ -26,13 +27,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.115';
-import { INFECTION } from './infection-rules.js?v=4.14.115';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.115';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.115';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.115';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.115';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.115';
+} from './game-config.js?v=4.14.116';
+import { INFECTION } from './infection-rules.js?v=4.14.116';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.116';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.116';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.116';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.116';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.116';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -1968,7 +1969,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         capacity = Math.max(1, Math.floor((avail - rosterHead) / 48)),
         split = !grouped && cardW >= 338,
         count = Math.max(1,(capacity - (grouped?1:0)) * (split ? 2 : 1)),
-        paged = total > count,
+        paged = (grouped ? MAX_BOTS_PER_TEAM + MAX_PLAYERS : MAX_MATCH_BOTS + MAX_PLAYERS) > count,
         visible = capacity,
         height = avail,
         y = baseY,
@@ -2436,11 +2437,15 @@ export function createGameMenu({ ui, adapter, preview }) {
         for(const [key,n] of controls)if(key.startsWith(screen.id+':'))n.hidden=true;
         box(0,0,W,H,'#03080da6');
       } else backdrop();
-      function dialog(kind,count=0,detailLines=2) {
-        const d=menuDialogLayout(W,H,{kind,count,detailLines}),{x,y,w,h}=d;
+      function dialogSurface(x,y,w,h){
         box(x+3,y+5,w,h,'#00000055');
         box(x,y,w,h,'#101d28','#536c7c');
-        box(x,y,w,2,T.blue);
+        box(x,y,4,42,accent);
+        line(x+12,y+43,x+w-12,y+43,'#ffffff26');
+      }
+      function dialog(kind,count=0,detailLines=2) {
+        const d=menuDialogLayout(W,H,{kind,count,detailLines}),{x,y,w,h}=d;
+        dialogSurface(x,y,w,h);
         text((pending.title||'Restore defaults').toUpperCase(),x+12,y+15,18,T.text,w-24,'display');
         return d;
       }
@@ -2458,22 +2463,22 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
       if(pending.kind==='voice'){
         const list=voice.members,joined=voice.joined,n=list.length;
-        const w=Math.min(568,W-24),h=joined?Math.min(H-8,122+48*Math.max(1,Math.ceil(n/2))):226;
+        const w=Math.min(joined?534:438,W-24),h=joined?Math.min(H-8,122+48*Math.max(1,Math.ceil(n/2))):voice.error?186:157;
         const x=(W-w)/2,y=(H-h)/2,left=x+12,width=w-24;
-        box(x,y,w,h,'#0a1824','#425968');box(x,y,w,2,blue);
+        dialogSurface(x,y,w,h);
         micIcon(left+10,y+25,voice.state);
         text('ROOM VOICE',left+30,y+14,21,T.text,150,'display');
-        const close=b('voice-close','Done',x+w-84,y+2,80,back,{quiet:true});
+        const close=b('voice-close','Back',x+w-84,y,80,back,{quiet:true},42);
         registerDialog(physical(r(x,y,w,h)),close,back);
-        text(joined?voice.state.toUpperCase()+'   /   '+(1+n)+' IN VOICE':'OPEN MIC   /   ALL TEAMS',left+180,y+19,11,joined?accent:blue,width-258);
+        text(joined?voice.state.toUpperCase()+'   /   '+(1+n)+' IN VOICE':'OPEN MIC   /   ALL TEAMS',left+166,y+18,11,joined?accent:muted,width-240);
         const count=joined?3:lobby?2:1,cw=(width+6)/count;
         const label=voice.pending?'Cancel':!joined?'Join voice':voice.deaf?'Mic off':voice.state==='Muted'?'Unmute mic':'Mute mic';
         b('voice-mic',label,left,y+50,cw-6,voice.toggle,{primary:!joined,disabled:voice.deaf||voice.testing||voice.state==='Reconnecting'});
         if(!joined){
           if(lobby)b('voice-test',voice.testing?'Stop test':'Test mic',left+cw,y+50,cw-6,voice.test,{disabled:voice.pending});
           const lines=voice.error?voice.error.split('\n'):voice.pending?['Allow microphone access to continue.']:
-            ['Anyone in room voice can hear you. Direct calls may reveal your IP.',lobby?'Test mic plays three seconds back privately on this device.':'Use U during play to toggle your mic.',lobby?'Internet connectivity is not tested.':''];
-          lines.forEach((v,i)=>text(v,left+4,y+119+i*28,13,i===0&&voice.error?accent:muted,width-8));
+            ['Joining opens your mic to the room and may expose your IP.',lobby?'Mic test   /   Private 3s playback · no network test':'Press U during play to toggle your mic.'];
+          lines.forEach((v,i)=>text(v,left+4,y+111+i*21,13,i===0&&voice.error?accent:muted,width-8));
         }else{
           b('voice-deaf',voice.blocked&&!voice.deaf?'Enable sound':voice.deaf?'Restore audio':'Deafen',left+cw,y+50,cw-6,voice.blocked&&!voice.deaf?voice.retryPlayback:voice.deafen);
           b('voice-leave','Leave voice',left+2*cw,y+50,cw-6,()=>voice.leave(),{danger:true});

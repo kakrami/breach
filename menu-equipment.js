@@ -1,6 +1,6 @@
-import {shadowCraft} from './shadow-craft.js?v=4.14.115';
-import {createDevourerModel,poseDevourerPreview} from './devourer-visual.js?v=4.14.115';
-import { TACTICAL_PULSES } from './tactical-pulses.js?v=4.14.115';
+import {shadowCraft} from './shadow-craft.js?v=4.14.116';
+import {createDevourerModel,poseDevourerPreview} from './devourer-visual.js?v=4.14.116';
+import { TACTICAL_PULSES } from './tactical-pulses.js?v=4.14.116';
 export function equipmentModel(G, id) {
   const group = new G.Group(),
     metal = new G.MeshStandardMaterial({ color: 0x424b46, metalness: 0.65, roughness: 0.36 }),

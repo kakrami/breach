@@ -1,11 +1,11 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.115';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.115';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.115';
-import { movementClock } from '../character-motion.js?v=4.14.115';
-import { advanceDrive } from '../locomotion.js?v=4.14.115';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.115';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.115';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.115';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.116';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.116';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.116';
+import { movementClock } from '../character-motion.js?v=4.14.116';
+import { advanceDrive } from '../locomotion.js?v=4.14.116';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.116';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.116';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.116';
 export function installLoopSystem({
   terrainSystem,frameSystem,
   settingsSystem,

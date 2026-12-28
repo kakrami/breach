@@ -1,10 +1,10 @@
-import { weaponFamily } from '../game-config.js?v=4.14.115';
-import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.115';
-import { dragAim } from '../touch-layout.js?v=4.14.115';
-import { dragStick } from './stick.js?v=4.14.115';
-import { touchStick } from '../game-feel.js?v=4.14.115';
-import { displayedKillstreaks } from '../game-config.js?v=4.14.115';
-import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.115';
+import { weaponFamily } from '../game-config.js?v=4.14.116';
+import { touchLookRadiansPerPixel } from './look-sensitivity.js?v=4.14.116';
+import { dragAim } from '../touch-layout.js?v=4.14.116';
+import { dragStick } from './stick.js?v=4.14.116';
+import { touchStick } from '../game-feel.js?v=4.14.116';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.116';
+import { MATCH_STATUS, matchAllowsMovement, matchAllowsCombat } from '../gameplay-phase.js?v=4.14.116';
 export function installTouchSystem({
   loopSystem,
   replaysSystem,
@@ -79,10 +79,10 @@ export function installTouchSystem({
         return;
       const p = canvasPoint(e),
         layout = hudSystem.hudLayout || hudSystem.computeHudLayout();
-      const target = pointInRect(p.x, p.y, layout.team)
-        ? layout.team
-        : pointInRect(p.x, p.y, layout.menu)
-          ? layout.menu
+      const target = pointInRect(p.x, p.y, layout.phaseScores)
+        ? layout.phaseScores
+        : pointInRect(p.x, p.y, layout.phaseMenu)
+          ? layout.phaseMenu
           : null;
       if (
         target &&
@@ -94,7 +94,7 @@ export function installTouchSystem({
         armCanvasAction(
           e,
           target,
-          target === layout.team ? scoresSystem.toggleScoreboard : navigationSystem.openPause,
+          target === layout.phaseScores ? scoresSystem.toggleScoreboard : navigationSystem.openPause,
         );
       }
       return;
