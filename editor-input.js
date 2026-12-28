@@ -1,5 +1,5 @@
-import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.14.114';
-import { clamp } from './builder-model.js?v=4.14.114';
+import { GAMEPAD_BUTTON as B } from './gamepad-input.js?v=4.14.115';
+import { clamp } from './builder-model.js?v=4.14.115';
 // Screen navigation is independent of document tools. Editing actions share one dispatcher.
 export function createEditorInput(e, active, panels) {
   const pointers = new Map();

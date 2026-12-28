@@ -1,4 +1,4 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.114';
+import { roleMovement } from '../actor-rules.js?v=4.14.115';
 export function clearPresentationPath(maps,from,x,y,z){
   if(!maps?.worldMoveBlockedAt)return false;
   const n=Math.max(1,Math.ceil(Math.hypot(x-from.x,z-from.z)/.22));
@@ -175,6 +175,10 @@ export function installSnapshotSystem({
         actorsSystem.upsertRemote(player, true);
     }
     for (const bot of snapshot.bots) actorsSystem.upsertRemote(bot, true);
+    if(Array.isArray(snapshot.shadows)){
+      rewardsSystem.veils.clear();
+      for(const m of snapshot.shadows)rewardEffectsSystem.handleKillstreakFx(m);
+    }
     if (Array.isArray(snapshot.resupplyZones))
       rewardEffectsSystem.restoreResupplyZones(snapshot.resupplyZones);
     lobbySystem.syncPauseContext();

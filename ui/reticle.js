@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.114';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.114';
-import { markerShape } from '../game-feel.js?v=4.14.114';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.114';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.114';
+import { weaponFamily, veilAllows } from '../game-config.js?v=4.14.115';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.115';
+import { markerShape } from '../game-feel.js?v=4.14.115';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.115';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.115';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,
@@ -468,7 +468,7 @@ export function installReticleSystem({
       L.flash,
       combatSystem.equipmentAimKind() === gearSystem.tacticalEquipment ||
         now < devicesSystem.touchVisual.flashUntil,
-      'flash',
+      'flash',rewardsSystem.veiled?.()&&!veilAllows(gearSystem.tacticalEquipment),
     );
     if (rulesSystem.currentGameMode() !== 'infection')
       drawRoundControl(
@@ -476,7 +476,7 @@ export function installReticleSystem({
         L.sticky,
         combatSystem.equipmentAimKind() === gearSystem.lethalEquipment ||
           now < devicesSystem.touchVisual.stickyUntil,
-        'sticky',
+        'sticky',rewardsSystem.veiled?.(),
       );
     drawRoundControl(c, L.fire, now < devicesSystem.touchVisual.fireUntil, 'fire', weaponLocked);
     if (!infectionSystem.localInfected && playerSystem.currentWeapon !== 'akimbo1887')

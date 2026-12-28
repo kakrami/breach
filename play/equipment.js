@@ -8,12 +8,13 @@ import {
   EQUIPMENT_WEAPON_RECOVER_MS,
   TACTICAL_THROW_SPEED,
   TACTICAL_THROW_LOFT,
-} from '../game-config.js?v=4.14.114';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.114';
-import { tacticalThrowVelocity } from '../movement-model.js?v=4.14.114';
+} from '../game-config.js?v=4.14.115';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.115';
+import {veilAllows} from '../game-config.js?v=4.14.115';
+import { tacticalThrowVelocity } from '../movement-model.js?v=4.14.115';
 export function installEquipmentSystem({
   preferencesSystem,
-  graphicsSystem,
+  rewardsSystem,graphicsSystem,
   rulesSystem,
   infectionSystem,
   loadoutSystem,
@@ -187,6 +188,7 @@ export function installEquipmentSystem({
     );
   }
   function beginEquipmentAim(kind) {
+    if(rewardsSystem?.veiled?.()&&!veilAllows(kind))return false;
     if (infectionSystem.localInfected) return false;
     const now = performance.now();
     kind = String(kind || '');
@@ -201,7 +203,7 @@ export function installEquipmentSystem({
       now < predictionSystem.localEquipmentCooldownUntil ||
       matchSystem.serverNow() < (playerSystem.equipmentDisruptedUntil || 0) ||
       (!sessionSystem.godMode && (playerSystem.equipment[kind] || 0) <= 0) ||
-      !combatSystem.combatWeaponAvailable(now)
+      !combatSystem.combatWeaponAvailable(now,veilAllows(kind))
     )
       return false;
     movementSystem.clearQueuedSprintShot();
@@ -280,6 +282,7 @@ export function installEquipmentSystem({
       return false;
     const pending = combatSystem.combatAction.pending,
       kind = pending.kind;
+    if(rewardsSystem?.veiled?.()&&!veilAllows(kind)){cancelEquipmentAction({notify:true});return false;}
     if (!lifecycleSystem.shell.canPlay || !matchAllowsCombat(matchSystem.matchState) || playerSystem.hp <= 0) {
       cancelEquipmentAction({
         notify: true,

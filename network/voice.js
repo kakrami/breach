@@ -1,5 +1,5 @@
-import { checkMic } from './check-mic.js?v=4.14.114';
-import { MAX_PLAYERS } from '../game-config.js?v=4.14.114';
+import { checkMic } from './check-mic.js?v=4.14.115';
+import { MAX_PLAYERS } from '../game-config.js?v=4.14.115';
 // One consent boundary per room. Media never goes through the room transport.
 export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSystem,settingsSystem}){
   if(!globalThis.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return;
@@ -195,7 +195,7 @@ export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSy
     for(const p of peers.values())if(p.blocked)p.audio.play().then(()=>p.blocked=false).catch(()=>{});
   }
   function participant(id,self=false){
-    if(self)return !stream?'':!session?'Linking':muted||deaf?'Muted':speaking?'Speaking':'Live';
+    if(self)return !stream?'':!session?'Linking':document.hidden?'Paused':muted||deaf?'Muted':speaking?'Speaking':'Live';
     for(const p of peers.values())if(p.id===id)return silenced.has(id)?'Muted':p.failed?'Failed':
       p.blocked?'Blocked':p.pc.connectionState!=='connected'?'Linking':p.talking?'Speaking':'Live';
     return '';

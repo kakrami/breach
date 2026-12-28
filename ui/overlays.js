@@ -1,20 +1,21 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.114';
+import { NULLIFIER as N } from '../game-config.js?v=4.14.115';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.115';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.114';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.114';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.114';
+} from '../match-menu-ui.js?v=4.14.115';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.115';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.115';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.114';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.114';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.114';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.114';
+} from '../game-config.js?v=4.14.115';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.115';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.115';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.115';
 export function installOverlaysSystem({
   settingsSystem,
   avatarsSystem,
@@ -445,9 +446,49 @@ export function installOverlaysSystem({
     }
     return inside.length;
   }
+  function drawShadow(c,w,h,t){
+    const srv=matchSystem.serverNow(),cam=t.cam;
+    c.save();c.textAlign='center';c.textBaseline='middle';
+    c.font='bold 13px system-ui';
+    if(cam){
+      const shade=c.createRadialGradient(w*.5,h*.5,h*.28,w*.5,h*.5,Math.hypot(w,h)*.52);
+      shade.addColorStop(0,'rgba(25,11,44,0)');shade.addColorStop(1,'rgba(13,7,23,.8)');
+      c.fillStyle=shade;c.fillRect(0,0,w,h);
+      const point=cam.position.clone(),project=(x,y,z)=>{
+        point.set(x,y,z).project(cam);
+        return [(1+point.x)*w/2,(1-point.y)*h/2,point.z];
+      };
+
+      c.strokeStyle='#d5adff';c.lineWidth=2;c.beginPath();
+      for(let i=0;i<=32;i++){
+        const a=i*Math.PI/16,x=t.wx+N.radius*Math.sin(a),z=t.wz+N.radius*Math.cos(a);
+        const [u,v]=project(x,mapsSystem.terrainHeight(x,z)+.2,z);c.lineTo(u,v);
+      }
+      c.stroke();
+      for(const r of actorsSystem.remotes.values()){
+        if(r.hp<=0)continue;
+        const q=r.group.position,[x,y,z]=project(q.x,q.y+1,q.z);
+        if(z>1||z<0||x<0||x>w||y<0||y>h)continue;
+        c.strokeStyle=rulesSystem.modeFriendly(r.team)?'#5bb9ff':'#ff525e';
+        const d=Math.max(6,Math.min(24,h*.64/cam.position.distanceTo(q)));
+        c.strokeRect(x-d,y-d,d*2,d*2);
+      }
+    }
+    const wait=Math.max(0,t.next-srv),sealed=rewardsSystem.veils.get(identitySystem.clientId)?.until-srv;
+    c.fillStyle='#130f22e8';c.fillRect(w/2-117,9,234,42);
+    c.fillStyle='#e0c6ff';c.fillText('NULLIFIER    /    '+(cam?Math.max(0,Math.ceil((t.endsAt-srv)/1000))+'s':'INBOUND'),w/2,21);
+    c.font='bold 11px system-ui';c.fillStyle='#fff';
+    c.fillText(sealed>0?'NULLIFIED   /   '+Math.ceil(sealed/1000)+'s':wait?'REFORMING   '+(wait/1000).toFixed(1)+'s   ·   '+(t.count||0)+' SEALED':'CAST BELOW   ·   FIRE',w/2,38);
+    c.restore();
+  }
   function drawKillstreakTargeting(c, w, h) {
     if (!rewardsSystem.killstreakTargeting) return;
     const wormState=rewardsSystem.killstreakTargeting;
+    if(wormState.kind==='nullifier'){
+      drawShadow(c,w,h,wormState);
+      if(devicesSystem.touchGameplayControlsVisible())reticleSystem.drawTouchControls(c,hudSystem.hudLayout||hudSystem.computeHudLayout(),performance.now(),'devourer');
+      return;
+    }
     if(wormState.devourerId||wormState.pendingWorm){
       if(wormState.devourerId){
         const quiet=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -733,6 +774,12 @@ export function installOverlaysSystem({
     }
     if (hitActive) reticleSystem.drawHitConfirm(c, w / 2, h / 2, now);
     if (rewardsSystem.killstreakTargeting) drawKillstreakTargeting(c, w, h);
+    if(rewardsSystem.veiled?.()&&playerSystem.hp>0&&!replaysSystem.replayPlayback){
+      const left=rewardsSystem.veils.get(identitySystem.clientId).until-matchSystem.serverNow();
+      c.save();c.fillStyle='#171225ee';c.fillRect(w/2-92,h*.21-12,184,24);
+      c.textAlign='center';c.textBaseline='middle';c.fillStyle='#e5caff';c.font='bold 12px system-ui';
+      c.fillText('NULLIFIED   /   '+Math.ceil(left/1000)+'s   ·   EVADE',w/2,h*.21);c.restore();
+    }
     hudSystem.drawConnectionReadout(c,L,now);
     hudSystem.drawNetworkDiagnostics(c, w, h);
     if (benchmarkSystem.benchmark.active && !chatSystem.chatOpen && !rewardsSystem.killstreakTargeting)

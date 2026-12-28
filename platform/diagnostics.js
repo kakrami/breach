@@ -1,5 +1,5 @@
-import { createRoundPerformance } from './round-performance.js?v=4.14.114';
-import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.14.114';
+import { createRoundPerformance } from './round-performance.js?v=4.14.115';
+import { APP_VERSION, PROTOCOL_VERSION } from '../game-config.js?v=4.14.115';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -7,8 +7,8 @@ import {
   factionColor,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.114';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.114';
+} from '../team-model.js?v=4.14.115';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.115';
 export function installDiagnosticsSystem({
   replaysSystem,
   widgetsSystem,

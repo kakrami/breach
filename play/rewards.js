@@ -4,9 +4,9 @@ import {
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.114';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.114';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.114';
+} from '../game-config.js?v=4.14.115';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.115';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.115';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -30,6 +30,8 @@ export function installRewardsSystem({
   touchSystem,
   equipmentSystem,
 }) {
+  rewardsSystem.veils=new Map();
+  rewardsSystem.veiled=()=>matchSystem.serverNow()<(rewardsSystem.veils.get(identitySystem.clientId)?.until||0);
   rewardsSystem.killstreakSelected = '';
   rewardsSystem.killstreakTargeting = null;
   rewardsSystem.killstreakTargetRect = null;
@@ -154,7 +156,7 @@ export function installRewardsSystem({
   function killstreakCanUse(kind) {
     const id = normalizeKillstreak(kind);
     return (
-      !!id &&
+      !!id && (!rewardsSystem.veiled()||['recon','resupply'].includes(id)) &&
       !rewardsSystem.killstreakTargeting?.pendingWorm && !rewardsSystem.killstreakTargeting?.devourerId &&
       lifecycleSystem.shell.canPlay &&
       matchAllowsCombat(matchSystem.matchState) &&
@@ -180,11 +182,12 @@ export function installRewardsSystem({
     if(t?.devourerId!==m.id){
       if(m.phase!=='start')return;
       if(!t?.pendingWorm&&m.ownerId!==identitySystem.clientId)return;
-      t=rewardsSystem.killstreakTargeting={kind:'devourer',devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:.46,endsAt:m.endsAt,swallowed:0,sense:Array(12).fill(0),senseTarget:Array(12).fill(0)};
+      t=rewardsSystem.killstreakTargeting={kind:m.kind,startedAt:m.startedAt,devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:.46,endsAt:m.endsAt,swallowed:0,sense:Array(12).fill(0),senseTarget:Array(12).fill(0)};
       lastWormSteer=-Infinity;controllerSystem.resetControllerAimMotion();
       movementSystem.keys.clear();touchSystem?.resetTouchInput?.();combatSystem.clearFireInput();
     }
     if(m.phase==='sense'){if(Array.isArray(m.levels)&&m.levels.length===12)t.senseTarget=m.levels.map(v=>Math.max(0,Math.min(1,Number(v)||0)));return;}
+    if(m.kind==='nullifier'){t.next=m.next||t.next||m.startedAt+1000;t.wy=m.y;}
     t.wx=Number(m.x)||0;t.wz=Number(m.z)||0;t.heading=Number(m.heading)||0;
     if(m.phase==='emerge'){t.pendingAttackUntil=0;}
     if(m.phase==='emerge'||m.phase==='move')t.attack=m.attack;
@@ -200,6 +203,7 @@ export function installRewardsSystem({
   function attackDevourer(){
     const t=rewardsSystem.killstreakTargeting;
     if(!t?.devourerId||performance.now()<(t.pendingAttackUntil||0))return false;
+    if(rewardsSystem.veiled()||t.kind==='nullifier'&&matchSystem.serverNow()<t.next)return false;
     t.pendingAttackUntil=performance.now()+280;
     connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'attack',heading:t.viewYaw});return true;
   }
@@ -216,13 +220,13 @@ export function installRewardsSystem({
     for(let i=0;i<12;i++)t.sense[i]+=(t.senseTarget[i]-t.sense[i])*Math.min(1,dt*8);
     if(now-lastWormSteer<80)return;
     lastWormSteer=now;
-    connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'steer',x:z>0?0:x*co+z*si,z:z>0?0:-x*si+z*co,heading:h});
+    connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'steer',x:t.kind!=='nullifier'&&z>0?0:x*co+z*si,z:t.kind!=='nullifier'&&z>0?0:-x*si+z*co,heading:h});
   }
-  function beginDevourer(){
+  function beginDevourer(kind){
     movementSystem.keys.clear();touchSystem.resetTouchInput();combatSystem.clearFireInput();
     equipmentSystem.cancelEquipmentAction();movementSystem.cancelSprint();scoresSystem.scoreboardOpen=false;
-    rewardsSystem.killstreakTargeting={kind:'devourer',pendingWorm:true,requestedAt:performance.now()};
-    connectionSystem.send({t:'killstreak',kind:'devourer'});hudSystem.invalidate();return true;
+    rewardsSystem.killstreakTargeting={kind,pendingWorm:true,requestedAt:performance.now()};
+    connectionSystem.send({t:'killstreak',kind});hudSystem.invalidate();return true;
   }
   function closeKillstreakTargeting({ recapture = false } = {}) {
     if (!rewardsSystem.killstreakTargeting) return;
@@ -306,7 +310,7 @@ export function installRewardsSystem({
       return false;
     }
     rewardsSystem.killstreakSelected = id;
-    if(id==='devourer')return beginDevourer();
+    if(id==='devourer'||id==='nullifier')return beginDevourer(id);
     if (KILLSTREAK_SPECS[id]?.targeted) return openKillstreakTargeting(id);
     combatSystem.clearFireInput();
     equipmentSystem.cancelEquipmentAction();

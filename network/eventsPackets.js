@@ -1,4 +1,4 @@
-import { resolveWeaponRules } from '../game-config.js?v=4.14.114';
+import { resolveWeaponRules } from '../game-config.js?v=4.14.115';
 export function createEventsPackets({
   mapsSystem,
   identitySystem,
@@ -57,7 +57,7 @@ export function createEventsPackets({
     killstreakState: (m) => rewardsSystem.applyKillstreakState(m),
     killstreakAck(m) {
       if (m.accepted === false) {
-        if(m.kind==='devourer'&&rewardsSystem.killstreakTargeting?.pendingWorm)rewardsSystem.finishDevourerControl?.();
+        if(['devourer','nullifier'].includes(m.kind)&&rewardsSystem.killstreakTargeting?.pendingWorm)rewardsSystem.finishDevourerControl?.();
         feedbackSystem.showActionFeedback('UNAVAILABLE', 'streak');
       }
     },

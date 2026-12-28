@@ -1,5 +1,5 @@
-import { ignite } from '../muzzle.js?v=4.14.114';
-import { INFECTION } from '../infection-rules.js?v=4.14.114';
+import { ignite } from '../muzzle.js?v=4.14.115';
+import { INFECTION } from '../infection-rules.js?v=4.14.115';
 import {
   WEAPON_ORDER,
   MELEE_SPECS, normalizeMelee,
@@ -10,11 +10,11 @@ import {
   weaponHasAttachment,
   weaponHeatAfterDelay,
   weaponHeatAfterShot,
-} from '../game-config.js?v=4.14.114';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.114';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.114';
+} from '../game-config.js?v=4.14.115';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.115';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.115';
 export function installCombatSystem({
-  graphicsSystem,
+  rewardsSystem,graphicsSystem,
   gearSystem,
   avatarsSystem,
   rulesSystem,
@@ -49,8 +49,8 @@ export function installCombatSystem({
       ? combatSystem.combatAction.kind
       : '';
   }
-  function combatWeaponAvailable(now = performance.now()) {
-    return now >= combatSystem.meleeReadyAt && (
+  function combatWeaponAvailable(now = performance.now(), defensive = false) {
+    return (defensive || !rewardsSystem?.veiled?.()) && now >= combatSystem.meleeReadyAt && (
       combatSystem.combatAction.phase === combatSystem.COMBAT_ACTION.READY ||
       (combatSystem.combatAction.phase === combatSystem.COMBAT_ACTION.WEAPON_RECOVER &&
         now >= combatSystem.combatAction.recoverUntil)

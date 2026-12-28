@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.114';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.114';
-import { durations, targets } from './benchmark.js?v=4.14.114';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.115';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.115';
+import { durations, targets } from './benchmark.js?v=4.14.115';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -26,13 +26,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.114';
-import { INFECTION } from './infection-rules.js?v=4.14.114';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.114';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.114';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.114';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.114';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.114';
+} from './game-config.js?v=4.14.115';
+import { INFECTION } from './infection-rules.js?v=4.14.115';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.115';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.115';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.115';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.115';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.115';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -2116,7 +2116,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         const detail=KILLSTREAK_SPECS[focused]||selected;
         const compact=space<285,slotH=48,header=16,slotY=top+header;
         const catalogY=slotY+slotH+(compact?7:20),detailH=compact?39:62,detailY=end-detailH-2;
-        const cols=4,cardGap=5,cardW=(full-(cols-1)*cardGap)/cols;
+        const cols=Math.ceil(KILLSTREAK_ORDER.length/2),cardGap=5,cardW=(full-(cols-1)*cardGap)/cols;
         const cardH=Math.min(132,(detailY-catalogY-cardGap-4)/2);
         const slotW=(full-2*cardGap)/3;
         text(S.streakLocked?'KILLSTREAKS LOCKED':'EQUIPPED  ·  3 / 3',pad+4,top+3,11,muted,full*.55);

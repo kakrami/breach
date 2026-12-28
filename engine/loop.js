@@ -1,13 +1,13 @@
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.114';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.114';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.114';
-import { movementClock } from '../character-motion.js?v=4.14.114';
-import { advanceDrive } from '../locomotion.js?v=4.14.114';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.114';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.114';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.114';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.115';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.115';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.115';
+import { movementClock } from '../character-motion.js?v=4.14.115';
+import { advanceDrive } from '../locomotion.js?v=4.14.115';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.115';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.115';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.115';
 export function installLoopSystem({
-  frameSystem,
+  terrainSystem,frameSystem,
   settingsSystem,
   identitySystem,
   replaysSystem,
@@ -57,8 +57,21 @@ export function installLoopSystem({
     const t=rewardsSystem.killstreakTargeting;
     if(t?.devourerId){
       const g=graphicsSystem,base=g.camera,cam=wormCamera||=(new g.THREE.PerspectiveCamera(58,base.aspect,.25,360));
-      const f=effectsSystem.killstreakFx.find(v=>v.type==='devourer'&&v.id===t.devourerId);
+      const f=effectsSystem.killstreakFx.find(v=>v.type===t.kind&&v.id===t.devourerId);
       const x=f?.root.position.x??t.wx,z=f?.root.position.z??t.wz,y=f?.root.position.y??mapsSystem.terrainHeight(x,z);
+      if(t.kind==='nullifier'){
+        const intro=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:Math.max(0,1-(matchSystem.serverNow()-t.startedAt)/1100);
+        const d=14+t.viewPitch*17+intro*9;
+        cam.aspect=base.aspect;cam.updateProjectionMatrix();
+        cam.position.set(x+Math.sin(t.viewYaw)*d,y+18+intro*6,z+Math.cos(t.viewYaw)*d);
+        cam.lookAt(x,y-10+intro*9,z);cam.updateMatrixWorld();
+        g.audioListenerCamera=t.cam=cam;
+        const visible=base.visible;base.visible=false;
+        const wall=terrainSystem.arenaWall,wasVisible=wall?.visible;
+        if(wall)wall.visible=false;
+        try{g.renderer.render(g.scene,cam);}finally{base.visible=visible;if(wall)wall.visible=wasVisible;}
+        return;
+      }
       const pose=devourerCameraPose(x,y,z,t.viewYaw,Math.max(.48,t.viewPitch));
       t.senseYaw=Math.atan2(pose.position[0]-pose.look[0],pose.position[2]-pose.look[2]);
       // Overhead chase camera: clear the obstacle vertically instead of snapping inward.
