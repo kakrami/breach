@@ -1,6 +1,6 @@
-import { BOSS_WEAKPOINT } from './moon-boss-rules.js?v=4.14.121';
-import { actorScale } from './actor-rules.js?v=4.14.121';
-import { CROUCH_HEIGHT } from './game-config.js?v=4.14.121';
+import { BOSS_WEAKPOINT } from './moon-boss-rules.js?v=4.14.122';
+import { actorScale } from './actor-rules.js?v=4.14.122';
+import { CROUCH_HEIGHT } from './game-config.js?v=4.14.122';
 import {
   naturalParts,
   coverPlanes,
@@ -9,7 +9,7 @@ import {
   segmentCylinderFirstT,
   segmentPyramidFirstT,
   segmentEllipsoidFirstT,
-} from './collision-primitives.js?v=4.14.121';
+} from './collision-primitives.js?v=4.14.122';
 
 export function createAuthoredServerCollision(world) {
   const {

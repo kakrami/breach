@@ -1,8 +1,8 @@
-import { weaponFamily, veilAllows } from '../game-config.js?v=4.14.121';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.121';
-import { markerShape } from '../game-feel.js?v=4.14.121';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.121';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.121';
+import { weaponFamily, veilAllows } from '../game-config.js?v=4.14.122';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.122';
+import { markerShape } from '../game-feel.js?v=4.14.122';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.122';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.122';
 export function installReticleSystem({
   graphicsSystem,
   loadoutSystem,

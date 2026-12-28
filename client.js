@@ -1,5 +1,5 @@
-import { installRoomVoice } from './network/voice.js?v=4.14.121';
-import { createRuntime } from './runtime.js?v=4.14.121';
+import { installRoomVoice } from './network/voice.js?v=4.14.122';
+import { createRuntime } from './runtime.js?v=4.14.122';
 // Browser assets derived from the approved Breach Sound masters.
 const SOUND_CUES = {
   Devourer_pulse: {"url": "audio/v493/Devourer_pulse.wav", "group": "Tactical", "gain": 0.56, "minIntervalMs": 400, "maxVoices": 1},
@@ -126,6 +126,10 @@ const SOUND_CUES = {
   crate_land: {"group":"Killstreaks","gain":0.62,"maxVoices":2,"minIntervalMs":55,"url":"audio/v493/crate_land.mp3","fallback":"audio/v493/crate_land.ogg"},
   crate_pickup: {"group":"Killstreaks","gain":0.62,"maxVoices":2,"minIntervalMs":55,"url":"audio/v493/crate_pickup.mp3","fallback":"audio/v493/crate_pickup.ogg"},
   departure: {"group":"Killstreaks","gain":0.62,"maxVoices":2,"minIntervalMs":55,"url":"audio/v493/departure.mp3","fallback":"audio/v493/departure.ogg"},
+  shadowCast: {"url":"audio/v493/shadowCast.mp3","group":"Killstreaks","gain":0.64,"minIntervalMs":540,"maxAgeMs":240,"maxVoices":1,"fallback":"audio/v493/shadowCast.ogg"},
+  shadowPuff: {"url":"audio/v493/shadowPuff.mp3","group":"Killstreaks","gain":0.64,"minIntervalMs":540,"maxAgeMs":240,"maxVoices":1,"fallback":"audio/v493/shadowPuff.ogg"},
+  shadowVeil: {"url":"audio/v493/shadowVeil.mp3","group":"Killstreaks","gain":0.64,"minIntervalMs":540,"maxAgeMs":240,"maxVoices":1,"fallback":"audio/v493/shadowVeil.ogg"},
+  shadowRelease: {"url":"audio/v493/shadowRelease.mp3","group":"Killstreaks","gain":0.64,"minIntervalMs":540,"maxAgeMs":240,"maxVoices":1,"fallback":"audio/v493/shadowRelease.ogg"},
   ksShadowRotor: {"url":"audio/v493/ksShadowRotor.mp3","group":"Killstreaks","gain":0.65,"minIntervalMs":500,"maxVoices":2,"fallback":"audio/v493/ksShadowRotor.ogg"},
   ksUfoInbound: {"url":"audio/v493/ksUfoInbound.mp3","group":"Killstreaks","gain":0.36,"minIntervalMs":500,"maxVoices":2,"fallback":"audio/v493/ksUfoInbound.ogg"},
   lava_loop: {"group":"Killstreaks","gain":0.62,"maxVoices":1,"minIntervalMs":55,"url":"audio/v493/lava_loop.wav"},

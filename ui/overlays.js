@@ -1,20 +1,21 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.121';
+import { drawCastMist } from '../shadow-craft.js?v=4.14.122';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.122';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.121';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.121';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.121';
+} from '../match-menu-ui.js?v=4.14.122';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.122';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.122';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.121';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.121';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.121';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.121';
+} from '../game-config.js?v=4.14.122';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.122';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.122';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.122';
 export function installOverlaysSystem({
   graphicsSystem,settingsSystem,
   avatarsSystem,
@@ -481,6 +482,7 @@ export function installOverlaysSystem({
     const srv=matchSystem.serverNow(),cam=t.cam;
     c.save();c.textBaseline='middle';
     if(!cam||srv<t.readyAt){c.restore();return;}
+    drawCastMist(c,w,h,cam,t,srv,avatarsSystem?.reduceMotion?.matches);
     shadowMarks(c,w,h,cam,true);
     c.shadowColor='#000';c.shadowBlur=3;c.font='bold 12px monospace';
     c.fillStyle='#eefaff';c.textAlign='right';

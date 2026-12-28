@@ -1,5 +1,5 @@
-import { MOVEMENT_FEEL, GROUND_FOLLOW_DROP, CROUCH_HEIGHT } from './game-config.js?v=4.14.121';
-import { advanceKnockback, advanceVerticalMotion, sweepHorizontalMovement } from './movement-model.js?v=4.14.121';
+import { MOVEMENT_FEEL, GROUND_FOLLOW_DROP, CROUCH_HEIGHT } from './game-config.js?v=4.14.122';
+import { advanceKnockback, advanceVerticalMotion, sweepHorizontalMovement } from './movement-model.js?v=4.14.122';
 
 export const STEP = 1 / 60;
 export const MAX_BATCH = 10;

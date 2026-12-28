@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.121';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.121';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.121';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.122';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.122';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.122';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,

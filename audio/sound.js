@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.121';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.121';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.121';
+import { createRadio } from './radio.js?v=4.14.122';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.122';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.122';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -632,6 +632,7 @@ export function installSoundSystem({
       'flashImpact',
       'stickyImpact',
       'semtexBeep',
+      'shadowCast','shadowPuff','shadowVeil','shadowRelease',
       'ksShadowRotor','radio_streak_ready',
       'ksUfoInbound',
       'ksUfoBeam',

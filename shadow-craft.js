@@ -78,6 +78,34 @@ export function shadowCloud(G,tree){
   return root;
 }
 export const CLOUD_BLOOM_MS=310;
+// A short foreground wisp starts in the view. Only the world cloud marks the effect.
+export function drawCastMist(c,w,h,cam,t,now,quiet){
+  if(!brush||!t.castCloud)return;
+  const age=now-t.castAt;
+  if(age< -CLOUD_BLOOM_MS||age>610)return;
+  const q=t.castCloud.clone().project(cam);
+  const outside=q.z<0||q.z>1||Math.abs(q.x)>1||Math.abs(q.y)>1;
+  const endX=outside?w*.5:w*(1+q.x)*.5,endY=outside?h*.87:h*(1-q.y)*.5;
+  const u=Math.min(1,1+age/CLOUD_BLOOM_MS);
+  c.save();
+  const fade=1-Math.max(0,age)/610;
+  if(!quiet){
+    for(let i=0;i<8;i++){
+      const p=Math.max(0,u-i*.054),a=i*2.4+u*2;
+      const size=h*(.11+.08*p+.08*(1-fade)),spread=h*(.028+.06*p);
+      const x=w*.5+(endX-w*.5)*p+Math.sin(a)*spread;
+      const y=h*.5+(endY-h*.5)*p+Math.cos(a)*spread;
+      c.globalAlpha=fade*(.66-i*.05);
+      c.drawImage(brush.image,x-size/2,y-size/2,size,size);
+    }
+  }
+  if(outside){
+    c.globalAlpha=fade;c.textAlign='center';c.font='bold 11px system-ui';
+    c.shadowColor='#000';c.shadowBlur=4;c.fillStyle='#eeeaf7';
+    c.fillText('↓  CLOUD BELOW',w*.5,h*.89);
+  }
+  c.restore();
+}
 export function rollCloud(f,now,quiet){
   const age=now-f.start;
   f.root.children.forEach((p,i)=>{
