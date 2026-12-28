@@ -1,23 +1,23 @@
-import { NULLIFIER as N } from '../game-config.js?v=4.14.117';
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.117';
+import { NULLIFIER as N } from '../game-config.js?v=4.14.118';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.118';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.117';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.117';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.117';
+} from '../match-menu-ui.js?v=4.14.118';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.118';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.118';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.117';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.117';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.117';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.117';
+} from '../game-config.js?v=4.14.118';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.118';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.118';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.118';
 export function installOverlaysSystem({
-  settingsSystem,
+  graphicsSystem,settingsSystem,
   avatarsSystem,
   replaysSystem,
   widgetsSystem,
@@ -446,39 +446,59 @@ export function installOverlaysSystem({
     }
     return inside.length;
   }
+  // Draw only the temporary friendly team's curse marks over scenery.
+  function shadowMarks(c,w,h,cam,aerial=false){
+    if(!cam||(!aerial&&!rewardsSystem.veils.size))return;
+    const point=cam.position.clone(),now=matchSystem.serverNow();
+    c.save();
+    for(const [id,r] of actorsSystem.remotes){
+      if(r.hp<=0)continue;
+      const v=rewardsSystem.veils.get(id),ally=rulesSystem.modeFriendly(r.team);
+      const tagged=!ally&&v?.until>now&&(v.ownerId===identitySystem.clientId||rulesSystem.modeFriendly(v.ownerTeam));
+      if(!tagged&&!aerial)continue;
+      const p=r.group.position;
+      point.set(p.x,p.y+1,p.z).project(cam);
+      if(point.z>1||point.z<0||Math.abs(point.x)>1||Math.abs(point.y)>1)continue;
+      const x=(1+point.x)*w/2,y=(1-point.y)*h/2;
+      const size=Math.max(7,Math.min(aerial?17:32,h*.58/cam.position.distanceTo(p)));
+      c.save();c.translate(x,y);
+      c.strokeStyle=ally?'#66bfff':'#ff625a';c.lineWidth=1.6;
+      if(tagged){
+        c.scale(size/10,size/10);c.lineWidth=1.2;c.fillStyle='#ef5049ce';c.strokeStyle='#ffd5c6';
+        c.beginPath();c.arc(0,-8,2.35,0,Math.PI*2);c.fill();c.stroke();
+        c.beginPath();c.moveTo(-4,-4);c.lineTo(4,-4);c.lineTo(6,2);c.lineTo(4,3);c.lineTo(3,0);
+        c.lineTo(3,10);c.lineTo(1,10);c.lineTo(0,4);c.lineTo(-1,10);c.lineTo(-3,10);
+        c.lineTo(-3,0);c.lineTo(-4,3);c.lineTo(-6,2);c.closePath();c.fill();c.stroke();
+      }else{
+        for(const i of [-1,1])for(const j of [-1,1]){
+          c.beginPath();c.moveTo(i*size*.45,j*size);c.lineTo(i*size,j*size);c.lineTo(i*size,j*size*.45);c.stroke();
+        }
+      }
+      c.restore();
+    }
+    c.restore();
+  }
   function drawShadow(c,w,h,t){
     const srv=matchSystem.serverNow(),cam=t.cam;
-    c.save();c.textAlign='center';c.textBaseline='middle';
-    c.font='bold 13px system-ui';
-    if(cam){
-      const shade=c.createRadialGradient(w*.5,h*.5,h*.28,w*.5,h*.5,Math.hypot(w,h)*.52);
-      shade.addColorStop(0,'rgba(25,11,44,0)');shade.addColorStop(1,'rgba(13,7,23,.8)');
-      c.fillStyle=shade;c.fillRect(0,0,w,h);
-      const point=cam.position.clone(),project=(x,y,z)=>{
-        point.set(x,y,z).project(cam);
-        return [(1+point.x)*w/2,(1-point.y)*h/2,point.z];
-      };
-
-      c.strokeStyle='#d5adff';c.lineWidth=2;c.beginPath();
-      for(let i=0;i<=32;i++){
-        const a=i*Math.PI/16,x=t.wx+N.radius*Math.sin(a),z=t.wz+N.radius*Math.cos(a);
-        const [u,v]=project(x,mapsSystem.terrainHeight(x,z)+.2,z);c.lineTo(u,v);
-      }
-      c.stroke();
-      for(const r of actorsSystem.remotes.values()){
-        if(r.hp<=0)continue;
-        const q=r.group.position,[x,y,z]=project(q.x,q.y+1,q.z);
-        if(z>1||z<0||x<0||x>w||y<0||y>h)continue;
-        c.strokeStyle=rulesSystem.modeFriendly(r.team)?'#5bb9ff':'#ff525e';
-        const d=Math.max(6,Math.min(24,h*.64/cam.position.distanceTo(q)));
-        c.strokeRect(x-d,y-d,d*2,d*2);
-      }
-    }
+    c.save();c.textBaseline='middle';
+    const shade=c.createRadialGradient(w*.5,h*.5,h*.27,w*.5,h*.5,Math.hypot(w,h)*.53);
+    shade.addColorStop(0,'rgba(25,11,44,0)');shade.addColorStop(1,'rgba(13,7,23,.68)');
+    c.fillStyle=shade;c.fillRect(0,0,w,h);
+    shadowMarks(c,w,h,cam,true);
     const wait=Math.max(0,t.next-srv),sealed=rewardsSystem.veils.get(identitySystem.clientId)?.until-srv;
-    c.fillStyle='#130f22e8';c.fillRect(w/2-117,9,234,42);
-    c.fillStyle='#e0c6ff';c.fillText('NULLIFIER    /    '+(cam?Math.max(0,Math.ceil((t.endsAt-srv)/1000))+'s':'INBOUND'),w/2,21);
-    c.font='bold 11px system-ui';c.fillStyle='#fff';
-    c.fillText(sealed>0?'NULLIFIED   /   '+Math.ceil(sealed/1000)+'s':wait?'REFORMING   '+(wait/1000).toFixed(1)+'s   ·   '+(t.count||0)+' SEALED':'CAST BELOW   ·   FIRE',w/2,38);
+    const left=w/2-104;
+    c.fillStyle='#0c0b16ca';c.fillRect(left,12,208,31);
+    c.fillStyle='#e3d5ff';c.font='800 13px system-ui';c.textAlign='left';c.fillText('NULLIFIER',left+10,27);
+    c.textAlign='right';c.fillText(cam?Math.max(0,Math.ceil((t.endsAt-srv)/1000))+' SEC':'INBOUND',left+197,27);
+    c.fillStyle='#b487ff';c.fillRect(left,42,208*Math.max(0,1-wait/N.interval),2);
+    if(cam){
+      const p=cam.position.clone().set(t.wx,mapsSystem.terrainHeight(t.wx,t.wz),t.wz).project(cam);
+      const x=(1+p.x)*w/2,y=(1-p.y)*h/2;
+      c.fillStyle=wait?'#c79aff':'#fff';c.shadowColor='#130b21';c.shadowBlur=3;
+      for(const i of [-1,1]){c.fillRect(x+i*12-4,y-1,8,2);c.fillRect(x-1,y+i*12-4,2,8);}
+      c.textAlign='center';c.font='bold 11px system-ui';
+      if(sealed>0||t.count&&srv-t.castAt<850||!t.castAt)c.fillText(sealed>0?'NULLIFIED':t.count?t.count+' TAGGED':'CAST SHADOW',x,y+28);
+    }
     c.restore();
   }
   function drawKillstreakTargeting(c, w, h) {
@@ -684,6 +704,7 @@ export function installOverlaysSystem({
       return;
     }
     if(rewardsSystem.killstreakTargeting?.devourerId||rewardsSystem.killstreakTargeting?.pendingWorm){drawKillstreakTargeting(c,w,h);scoresSystem.drawAnnouncer(c,L,now);hudSystem.drawConnectionReadout(c,L,now,{worm:true});hudSystem.hudTexture.needsUpdate=true;return;}
+    shadowMarks(c,w,h,graphicsSystem.camera);
     if (hudSystem.combatOverviewVisible(scopeAmount)) {
       minimapSystem.drawKillFeed(
         c,

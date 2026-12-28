@@ -1,11 +1,11 @@
-import {shadowCraft,mist} from '../shadow-craft.js?v=4.14.117';
-import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.117';
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.117';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.117';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.117';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.117';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.117';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.117';
+import {shadowCraft,mist,shadowCloud,rollCloud} from '../shadow-craft.js?v=4.14.118';
+import {veilAllows} from '../game-config.js?v=4.14.118';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.118';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.118';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.118';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.118';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.118';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.118';
 export function installRewardEffectsSystem({
   combatSystem,equipmentSystem,scenerySystem,replaysSystem,avatarsSystem,opticsSystem,lifecycleSystem,
   widgetsSystem,
@@ -1557,11 +1557,15 @@ export function installRewardEffectsSystem({
           addKillstreakVisual({type:'veil',root:mist(G),target:id});
       }
       if(m.phase==='restore')return;
-      const root=mist(G);root.position.set(m.x,mapsSystem.terrainHeight(m.x,m.z),m.z);
-      const pulse=addKillstreakVisual({type:'shadowPulse',root,start:m.at,end:m.at+950});
+      const root=shadowCloud(G,widgetsSystem.tree),floor=mapsSystem.worldSupportHeight(m.x,m.z,1000,false);
+      root.position.set(m.x,floor,m.z);
+      const heading=(mine?rewardsSystem.killstreakTargeting?.viewYaw:m.heading)??0;
+      const pulse=addKillstreakVisual({type:'shadowPulse',root,start:srv,end:srv+1550,
+        height:Math.max(3,m.y-floor-5),dx:Math.cos(heading)*2.5,dz:-Math.sin(heading)*2.5});
+      rollCloud(pulse,srv,quietMotion());
       replaysSystem.recordReplayEvent({type:'shadow',x:m.x,y:root.position.y,z:m.z,at:m.at});
-      if(!quietAudio())streakSound(pulse,'ksUfoBeam',55,.39,{playbackRate:.61,lowpassHz:1000,maxDuration:.8});
-      if(mine){const t=rewardsSystem.killstreakTargeting;if(t?.devourerId===m.id){t.next=m.next;t.count=m.targets.length;}}
+      if(!quietAudio())streakSound(pulse,'ksUfoBeam',55,.26,{playbackRate:.61,lowpassHz:1000,maxDuration:.8});
+      if(mine){const t=rewardsSystem.killstreakTargeting;if(t?.devourerId===m.id){t.next=m.next;t.castAt=srv;t.count=m.targets.length;}}
       return;
     }
     let f=effectsSystem.killstreakFx.find(v=>v.type==='nullifier'&&v.id===m.id);
@@ -1580,7 +1584,7 @@ export function installRewardEffectsSystem({
           if(feedbackSystem.announcerCurrent?.title==='NULLIFIER READY')feedbackSystem.announcerCurrent=null;
           feedbackSystem.announcerQueue=feedbackSystem.announcerQueue.filter(v=>v.title!=='NULLIFIER READY');
         }
-        notify(mine?'NULLIFIER':rulesSystem.modeFriendly(m.ownerTeam)?'ALLIED NULLIFIER':'ENEMY NULLIFIER',mine?'MOVE  /  CAST BELOW':'SHADOW CLOUDS INBOUND');
+        if(!mine)notify(rulesSystem.modeFriendly(m.ownerTeam)?'ALLIED NULLIFIER':'ENEMY NULLIFIER','SHADOW CLOUDS INBOUND');
         if(!quietAudio())streakSound(f,'ksUfoInbound',125,.53,{playbackRate:.57,lowpassHz:850,maxDuration:2.6});
       }
     }
@@ -1600,10 +1604,7 @@ export function installRewardEffectsSystem({
       return srv>=f.exit;
     }
     if(f.type==='shadowPulse'){
-      const u=clamp01((srv-f.start)/950);
-      root.scale.set(1+N.radius*ramp(u*2),1+u*2,1+N.radius*ramp(u*2));
-      root.rotation.y=quiet?0:u*1.8;
-      for(const part of root.children)part.material.opacity=.8*(1-u);
+      rollCloud(f,srv,quiet);
       return srv>=f.end;
     }
     const v=rewardsSystem.veils.get(f.target),r=actorsSystem.remotes.get(f.target);

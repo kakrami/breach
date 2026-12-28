@@ -1,12 +1,12 @@
-import {terrainApron} from '../world/terrain-apron.js?v=4.14.117';
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.117';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.117';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.117';
-import { movementClock } from '../character-motion.js?v=4.14.117';
-import { advanceDrive } from '../locomotion.js?v=4.14.117';
-import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.117';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.117';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.117';
+import {terrainApron} from '../world/terrain-apron.js?v=4.14.118';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.118';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.118';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.118';
+import { movementClock } from '../character-motion.js?v=4.14.118';
+import { advanceDrive } from '../locomotion.js?v=4.14.118';
+import { CROUCH_HEIGHT } from '../game-config.js?v=4.14.118';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.118';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.118';
 export function installLoopSystem({
   terrainSystem,frameSystem,
   settingsSystem,
@@ -62,10 +62,16 @@ export function installLoopSystem({
       const x=f?.root.position.x??t.wx,z=f?.root.position.z??t.wz,y=f?.root.position.y??mapsSystem.terrainHeight(x,z);
       if(t.kind==='nullifier'){
         const intro=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:Math.max(0,1-(matchSystem.serverNow()-t.startedAt)/1100);
-        const d=14+t.viewPitch*17+intro*9;
+        // Move from the arrival shot to the underside of the craft.
+        const d=2.8+intro*16, floor=mapsSystem.terrainHeight(x,z);
+        const pitch=(t.viewPitch-.46)*14+2.2;
         cam.aspect=base.aspect;cam.updateProjectionMatrix();
-        cam.position.set(x+Math.sin(t.viewYaw)*d,y+18+intro*6,z+Math.cos(t.viewYaw)*d);
-        cam.lookAt(x,y-10+intro*9,z);cam.updateMatrixWorld();
+        cam.position.set(x+Math.sin(t.viewYaw)*d,y-1.2+intro*14,z+Math.cos(t.viewYaw)*d);
+        cam.up.set(-Math.sin(t.viewYaw),0,-Math.cos(t.viewYaw));
+        cam.lookAt(x-Math.sin(t.viewYaw)*pitch,floor+intro*14,z-Math.cos(t.viewYaw)*pitch);
+        cam.up.set(0,1,0);cam.updateMatrixWorld();
+        const showCraft=f?.root.visible;
+        if(f&&intro<.42)f.root.visible=false;
         g.audioListenerCamera=t.cam=cam;
         const visible=base.visible;base.visible=false;
         const wall=terrainSystem.arenaWall,wasVisible=wall?.visible;
@@ -73,7 +79,7 @@ export function installLoopSystem({
         const apron=ground && (ground.aerialSkirt ??= terrainApron(g.THREE,ground));
         if(apron)apron.visible=true;
         if(wall)wall.visible=false;
-        try{g.renderer.render(g.scene,cam);}finally{if(apron)apron.visible=false;base.visible=visible;if(wall)wall.visible=wasVisible;}
+        try{g.renderer.render(g.scene,cam);}finally{if(f)f.root.visible=showCraft;if(apron)apron.visible=false;base.visible=visible;if(wall)wall.visible=wasVisible;}
         return;
       }
       const pose=devourerCameraPose(x,y,z,t.viewYaw,Math.max(.48,t.viewPitch));
