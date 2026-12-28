@@ -1,12 +1,12 @@
 import {
-  KILLSTREAK_SPECS,
+  KILLSTREAK_SPECS, NULLIFIER as N,
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.118';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.118';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.118';
+} from '../game-config.js?v=4.14.119';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.119';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.119';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -187,7 +187,7 @@ export function installRewardsSystem({
       movementSystem.keys.clear();touchSystem?.resetTouchInput?.();combatSystem.clearFireInput();
     }
     if(m.phase==='sense'){if(Array.isArray(m.levels)&&m.levels.length===12)t.senseTarget=m.levels.map(v=>Math.max(0,Math.min(1,Number(v)||0)));return;}
-    if(m.kind==='nullifier'){t.next=m.next||t.next||m.startedAt+1000;t.wy=m.y;}
+    if(m.kind==='nullifier'){t.readyAt=m.startedAt+N.arrival;t.next=m.next||t.next||t.readyAt;t.wy=m.y;}
     t.wx=Number(m.x)||0;t.wz=Number(m.z)||0;t.heading=Number(m.heading)||0;
     if(m.phase==='emerge'){t.pendingAttackUntil=0;}
     if(m.phase==='emerge'||m.phase==='move')t.attack=m.attack;
@@ -197,6 +197,7 @@ export function installRewardsSystem({
   }
   function lookDevourer(dx,dy){
     const t=rewardsSystem.killstreakTargeting;if(!t?.devourerId)return;
+    if(t.readyAt>matchSystem.serverNow())return;
     t.viewYaw=Math.atan2(Math.sin(t.viewYaw-dx),Math.cos(t.viewYaw-dx));
     t.viewPitch=Math.max(.18,Math.min(.95,t.viewPitch+dy));
   }
@@ -210,6 +211,7 @@ export function installRewardsSystem({
   function updateDevourerInput(dt=0){
     const t=rewardsSystem.killstreakTargeting;
     if(!t?.devourerId)return;
+    if(t.readyAt>matchSystem.serverNow())return;
     const now=performance.now(),controller=devicesSystem.controllerInputActive();
     if(controller){
       const delta=controllerSystem.controllerAimDelta(dt);
@@ -217,7 +219,7 @@ export function installRewardsSystem({
     }
     const {mx:x,mz:z}=movementSystem.movementInput({remoteControl:true});
     const h=t.viewYaw,co=Math.cos(h),si=Math.sin(h);
-    for(let i=0;i<12;i++)t.sense[i]+=(t.senseTarget[i]-t.sense[i])*Math.min(1,dt*8);
+    if(t.kind!=='nullifier')for(let i=0;i<12;i++)t.sense[i]+=(t.senseTarget[i]-t.sense[i])*Math.min(1,dt*8);
     if(now-lastWormSteer<80)return;
     lastWormSteer=now;
     connectionSystem.send({t:'devourerControl',id:t.devourerId,action:'steer',x:t.kind!=='nullifier'&&z>0?0:x*co+z*si,z:t.kind!=='nullifier'&&z>0?0:-x*si+z*co,heading:h});

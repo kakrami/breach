@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.118';
-import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.118';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.119';
+import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.119';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,

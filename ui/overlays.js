@@ -1,21 +1,21 @@
-import { NULLIFIER as N } from '../game-config.js?v=4.14.118';
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.118';
+import { NULLIFIER as N } from '../game-config.js?v=4.14.119';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.119';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.118';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.118';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.118';
+} from '../match-menu-ui.js?v=4.14.119';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.119';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.119';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.118';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.118';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.118';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.118';
+} from '../game-config.js?v=4.14.119';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.119';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.119';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.119';
 export function installOverlaysSystem({
   graphicsSystem,settingsSystem,
   avatarsSystem,
@@ -484,13 +484,30 @@ export function installOverlaysSystem({
     const shade=c.createRadialGradient(w*.5,h*.5,h*.27,w*.5,h*.5,Math.hypot(w,h)*.53);
     shade.addColorStop(0,'rgba(25,11,44,0)');shade.addColorStop(1,'rgba(13,7,23,.68)');
     c.fillStyle=shade;c.fillRect(0,0,w,h);
+    const remaining=t.readyAt-srv;
+    if(remaining>0||!cam){
+      const seconds=Math.ceil(remaining/1000),progress=Math.max(0,1-remaining/N.arrival);
+      c.fillStyle='#050811e6';c.fillRect(0,0,w,24);c.fillRect(0,h-60,w,60);
+      c.fillStyle='#eeeaff';c.textAlign='left';c.font='900 18px system-ui';
+      c.fillText('NULLIFIER',22,h-35);
+      c.font='bold 11px monospace';c.fillStyle='#cbb2ff';
+      c.fillText(remaining>2100?'SHADOW INBOUND':'LINKING VIEW',22,h-15);
+      c.textAlign='right';c.fillText(cam?'CONTROL IN  0'+seconds:'LINKING',w-22,h-26);
+      c.fillRect(0,h-61,cam?w*progress:0,2);
+      c.restore();return;
+    }
     shadowMarks(c,w,h,cam,true);
     const wait=Math.max(0,t.next-srv),sealed=rewardsSystem.veils.get(identitySystem.clientId)?.until-srv;
-    const left=w/2-104;
-    c.fillStyle='#0c0b16ca';c.fillRect(left,12,208,31);
-    c.fillStyle='#e3d5ff';c.font='800 13px system-ui';c.textAlign='left';c.fillText('NULLIFIER',left+10,27);
-    c.textAlign='right';c.fillText(cam?Math.max(0,Math.ceil((t.endsAt-srv)/1000))+' SEC':'INBOUND',left+197,27);
-    c.fillStyle='#b487ff';c.fillRect(left,42,208*Math.max(0,1-wait/N.interval),2);
+    c.shadowColor='#000';c.shadowBlur=3;c.font='bold 12px monospace';
+    c.fillStyle='#eefaff';c.textAlign='left';c.fillText('NULLIFIER   /   IR',26,30);
+    c.textAlign='right';c.fillText('00:'+String(Math.max(0,Math.ceil((t.endsAt-srv)/1000))).padStart(2,'0'),w-26,30);
+    for(const x of [16,w-16]){
+      const sign=x===16?1:-1;
+      c.fillRect(x,15,sign*25,2);c.fillRect(x,15,2,25);
+      c.fillRect(x,h-16,sign*25,2);c.fillRect(x,h-39,2,25);
+    }
+    c.fillStyle='#ffffff44';c.fillRect(w/2-49,26,98,3);
+    c.fillStyle='#d0aeff';c.fillRect(w/2-49,26,98*Math.max(0,1-wait/N.interval),3);
     if(cam){
       const p=cam.position.clone().set(t.wx,mapsSystem.terrainHeight(t.wx,t.wz),t.wz).project(cam);
       const x=(1+p.x)*w/2,y=(1-p.y)*h/2;
@@ -506,6 +523,7 @@ export function installOverlaysSystem({
     const wormState=rewardsSystem.killstreakTargeting;
     if(wormState.kind==='nullifier'){
       drawShadow(c,w,h,wormState);
+      if(!wormState.cam||wormState.readyAt>matchSystem.serverNow())return;
       if(devicesSystem.touchGameplayControlsVisible())reticleSystem.drawTouchControls(c,hudSystem.hudLayout||hudSystem.computeHudLayout(),performance.now(),'devourer');
       return;
     }

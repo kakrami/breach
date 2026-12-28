@@ -1,21 +1,21 @@
-import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.118';
-import {buildDevourerBoundaries} from './devourer-boundaries.js?v=4.14.118';
-import { mapDetails } from '../map-detail.js?v=4.14.118';
-import { buildMapDetails } from './map-detail-view.js?v=4.14.118';
-import { addTreeLine } from './field-art.js?v=4.14.118';
-import { addMeadow } from './finish.js?v=4.14.118';
-import { createLabelPicker } from '../presentation.js?v=4.14.118';
-import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.118';
-import { sunlight } from '../lighting.js?v=4.14.118';
-import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.118';
-import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.118';
-import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.118';
-import { createMoonSky } from '../mod-environment.js?v=4.14.118';
-import { gameModSpec } from '../game-config.js?v=4.14.118';
+import { baseGameplayQuality } from '../engine/adaptive-quality.js?v=4.14.119';
+import {buildDevourerBoundaries} from './devourer-boundaries.js?v=4.14.119';
+import { mapDetails } from '../map-detail.js?v=4.14.119';
+import { buildMapDetails } from './map-detail-view.js?v=4.14.119';
+import { addTreeLine } from './field-art.js?v=4.14.119';
+import { addMeadow } from './finish.js?v=4.14.119';
+import { createLabelPicker } from '../presentation.js?v=4.14.119';
+import { createEffects, indexSurfaces, surfaceLight } from '../environment-fx.js?v=4.14.119';
+import { sunlight } from '../lighting.js?v=4.14.119';
+import { bakeInteriorLight, interiorLight } from './interior-light.js?v=4.14.119';
+import { createSky, createGroundLight } from '../atmosphere.js?v=4.14.119';
+import { appendTerrainRoad, roadPolygon, subtractRoadPolygon } from '../road-path.js?v=4.14.119';
+import { createMoonSky } from '../mod-environment.js?v=4.14.119';
+import { gameModSpec } from '../game-config.js?v=4.14.119';
 import {
   authoredRoadSurfacePolicy,
   AUTHORED_ROAD_MARKING_POLICY,
-} from '../authored-world-geometry.js?v=4.14.118';
+} from '../authored-world-geometry.js?v=4.14.119';
 export function installScenerySystem({
   replaysSystem,
   widgetsSystem,
@@ -535,6 +535,16 @@ export function installScenerySystem({
           `);
       };
     }
+    // The procedural ground tint survives the ordinary thermal texture swap.
+    const infrared={value:0}, compile=mat.onBeforeCompile, key=mat.customProgramCacheKey();
+    mat.customProgramCacheKey=()=>key+'-aerial';
+    mat.onBeforeCompile=function(shader,...args){
+      compile.call(this,shader,...args);
+      shader.uniforms.aerialIR=infrared;
+      shader.fragmentShader='uniform float aerialIR;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+        'if(aerialIR>0.5) outgoingLight=vec3(dot(outgoingLight,vec3(.21,.72,.07))*2.1+.018);\n#include <opaque_fragment>');
+    };
+    ground.aerialIR=infrared;
     ground.receiveShadow = !identitySystem.isTouch;
     scenerySystem.terrain = ground;
     graphicsSystem.worldRoot.add(ground);

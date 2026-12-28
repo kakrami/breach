@@ -1,11 +1,11 @@
-import {shadowCraft,mist,shadowCloud,rollCloud} from '../shadow-craft.js?v=4.14.118';
-import {veilAllows} from '../game-config.js?v=4.14.118';
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.118';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.118';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.118';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.118';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.118';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.118';
+import {shadowCraft,mist,shadowCloud,rollCloud} from '../shadow-craft.js?v=4.14.119';
+import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.119';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.119';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.119';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.119';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.119';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.119';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.119';
 export function installRewardEffectsSystem({
   combatSystem,equipmentSystem,scenerySystem,replaysSystem,avatarsSystem,opticsSystem,lifecycleSystem,
   widgetsSystem,
@@ -1585,7 +1585,7 @@ export function installRewardEffectsSystem({
           feedbackSystem.announcerQueue=feedbackSystem.announcerQueue.filter(v=>v.title!=='NULLIFIER READY');
         }
         if(!mine)notify(rulesSystem.modeFriendly(m.ownerTeam)?'ALLIED NULLIFIER':'ENEMY NULLIFIER','SHADOW CLOUDS INBOUND');
-        if(!quietAudio())streakSound(f,'ksUfoInbound',125,.53,{playbackRate:.57,lowpassHz:850,maxDuration:2.6});
+        if(!quietAudio())f.audioHandles=[streakSound(f,'ksUfoInbound',125,.48,{playbackRate:.57,lowpassHz:850,maxDuration:3.2})];
       }
     }
     f.dest.set(m.x,m.y,m.z);f.heading=m.heading;
@@ -1594,11 +1594,21 @@ export function installRewardEffectsSystem({
   function animateShadow(f,srv,dt){
     const root=f.root,quiet=quietMotion();
     if(f.type==='nullifier'){
-      const intro=1-ramp((srv-f.start)/1050),out=ramp((srv-f.end)/950);
+      const elapsed=srv-f.start, remaining=N.arrival-elapsed;
+      const intro=1-ramp(elapsed/(N.arrival-1500)),out=ramp((srv-f.end)/950);
+      if(remaining<=2950&&!f.linkSound){
+        f.linkSound=true;
+        if(remaining>1200&&srv<f.end&&!quietAudio())
+          (f.audioHandles??=[]).push(streakSound(f,'supply_arrival',110,.36,{lowpassHz:1400,fitDuration:remaining/1000}));
+      }
       if(srv>=f.end&&rewardsSystem.killstreakTargeting?.devourerId===f.id)rewardsSystem.finishDevourerControl();
-      root.position.lerp(f.dest,1-Math.exp(-dt*15));
-      root.position.y=f.dest.y+(quiet?0:7*intro+18*out);
-      root.scale.setScalar(Math.max(.001,(1-intro)*(1-out)));
+      if(intro>0&&!quiet){
+        root.position.copy(f.dest);
+        root.position.x+=Math.sin(f.heading)*intro*26;
+        root.position.z+=Math.cos(f.heading)*intro*26;
+      }else root.position.lerp(f.dest,1-Math.exp(-dt*15));
+      root.position.y=f.dest.y+(quiet?0:10*intro+18*out);
+      root.scale.setScalar(Math.max(.001,ramp(elapsed/950)*(1-out)));
       root.rotation.y=f.heading;
       root.children[0].rotation.y=(srv-f.start)*(quiet?.001:.009);
       return srv>=f.exit;
