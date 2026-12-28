@@ -33,7 +33,7 @@ export function mist(G){
     node.scale.set(.37,.33,.48);node.rotation.y=a;node.updateMatrix();smoke.setMatrixAt(i,node.matrix);
   }
   root.add(smoke);
-  const halo=new G.Mesh(new G.TorusGeometry(.77,.026,4,26),new G.MeshBasicMaterial({color:0xbe98fa,transparent:true,depthWrite:false}));
+  const halo=new G.Mesh(new G.TorusGeometry(.77,.026,4,26),new G.MeshBasicMaterial({color:0xadaeb2,transparent:true,depthWrite:false}));
   mat.userData.thermalOpticSignature=halo.material.userData.thermalOpticSignature=true;
   halo.rotation.x=1.34;halo.position.y=.82;root.add(halo);
   return root;
@@ -77,11 +77,12 @@ export function shadowCloud(G,tree){
   }
   return root;
 }
+export const CLOUD_BLOOM_MS=310;
 export function rollCloud(f,now,quiet){
   const age=now-f.start;
   f.root.children.forEach((p,i)=>{
-    const a=i*2.4, flight=Math.min(1,Math.max(0,(age-i*12)/310));
-    const u=Math.max(0,Math.min(1,(age-310-i*12)/1080));
+    const a=i*2.4, flight=Math.min(1,Math.max(0,(age-i*12)/CLOUD_BLOOM_MS));
+    const u=Math.max(0,Math.min(1,(age-CLOUD_BLOOM_MS-i*12)/1080));
     const spread=(i%4)*.14+Math.sqrt(u)*(i?3+i%5:0);
     const drift=(1-flight)*(1-flight);
     p.position.set(Math.sin(a)*spread+f.dx*drift,1.8+drift*f.height+u*(1+i%4),Math.cos(a)*spread+f.dz*drift);

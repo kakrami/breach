@@ -1,5 +1,5 @@
-import * as world from './world-geometry.js?v=4.14.120';
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.120';
+import * as world from './world-geometry.js?v=4.14.121';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.121';
 export const {
   worldFootingHeight,
   resolveCeilingCollision,

@@ -1,11 +1,11 @@
-import {shadowCraft,mist,shadowCloud,rollCloud} from '../shadow-craft.js?v=4.14.120';
-import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.120';
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.120';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.120';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.120';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.120';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.120';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.120';
+import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.121';
+import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.121';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.121';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.121';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.121';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.121';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.121';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.121';
 export function installRewardEffectsSystem({
   combatSystem,equipmentSystem,scenerySystem,replaysSystem,avatarsSystem,opticsSystem,lifecycleSystem,
   widgetsSystem,
@@ -1546,15 +1546,19 @@ export function installRewardEffectsSystem({
     }
     if(m.phase==='cast'||m.phase==='restore'){
       if(m.until<=srv)return;
+      const status={...m,visibleAt:m.phase==='restore'?srv:srv+CLOUD_BLOOM_MS};
       for(const id of m.targets){
-        rewardsSystem.veils.set(id,m);
+        rewardsSystem.veils.set(id,status);
         if(id===identitySystem.clientId){
           combatSystem.clearFireInput();
           const held=combatSystem.combatAction?.kind;
           if(held&&!veilAllows(held))equipmentSystem.cancelEquipmentAction();
         }
         if(!effectsSystem.killstreakFx.some(v=>v.type==='veil'&&v.target===id))
-          addKillstreakVisual({type:'veil',root:mist(G),target:id});
+          {
+            const root=mist(G);root.visible=false;
+            addKillstreakVisual({type:'veil',root,target:id});
+          }
       }
       if(m.phase==='restore')return;
       const root=shadowCloud(G,widgetsSystem.tree),floor=mapsSystem.worldSupportHeight(m.x,m.z,1000,false);
@@ -1565,12 +1569,12 @@ export function installRewardEffectsSystem({
       rollCloud(pulse,srv,quietMotion());
       replaysSystem.recordReplayEvent({type:'shadow',x:m.x,y:root.position.y,z:m.z,at:m.at});
       if(!quietAudio())streakSound(pulse,'ksUfoBeam',55,.26,{playbackRate:.61,lowpassHz:1000,maxDuration:.8});
-      if(mine){const t=rewardsSystem.killstreakTargeting;if(t?.devourerId===m.id){t.next=m.next;t.castAt=srv;t.count=m.targets.length;}}
+      if(mine){const t=rewardsSystem.killstreakTargeting;if(t?.devourerId===m.id){t.next=m.next;t.castAt=status.visibleAt;t.count=m.targets.length;}}
       return;
     }
     let f=effectsSystem.killstreakFx.find(v=>v.type==='nullifier'&&v.id===m.id);
     if(m.phase==='end'){
-      if(f){f.end=srv;f.exit=srv+950;if(!quietAudio())streakSound(f,'departure',95,.51,{playbackRate:.73});}
+      if(f){stopKillstreakAudio(f);f.end=srv;f.exit=srv+950;if(!quietAudio())streakSound(f,'departure',95,.51,{playbackRate:.73});}
       if(mine)rewardsSystem.receiveDevourer(m);
       return;
     }
@@ -1585,7 +1589,10 @@ export function installRewardEffectsSystem({
           feedbackSystem.announcerQueue=feedbackSystem.announcerQueue.filter(v=>v.title!=='NULLIFIER READY');
         }
         if(!mine)notify(rulesSystem.modeFriendly(m.ownerTeam)?'ALLIED NULLIFIER':'ENEMY NULLIFIER','SHADOW CLOUDS INBOUND');
-        if(!quietAudio())f.audioHandles=[streakSound(f,'ksUfoInbound',125,.48,{playbackRate:.57,lowpassHz:850,maxDuration:3.2})];
+        if(!quietAudio()){
+          if(mine)soundSystem.radio?.('streak_ready',m.id);
+          f.audioHandles=[streakSound(f,'ksShadowRotor',125,.8,{maxDuration:N.arrival/1000})];
+        }
       }
     }
     f.dest.set(m.x,m.y,m.z);f.heading=m.heading;
@@ -1594,13 +1601,8 @@ export function installRewardEffectsSystem({
   function animateShadow(f,srv,dt){
     const root=f.root,quiet=quietMotion();
     if(f.type==='nullifier'){
-      const elapsed=srv-f.start, remaining=N.arrival-elapsed;
+      const elapsed=srv-f.start;
       const intro=1-ramp(elapsed/(N.arrival-1500)),out=ramp((srv-f.end)/950);
-      if(remaining<=2950&&!f.linkSound){
-        f.linkSound=true;
-        if(remaining>1200&&srv<f.end&&!quietAudio())
-          (f.audioHandles??=[]).push(streakSound(f,'supply_arrival',110,.36,{lowpassHz:1400,fitDuration:remaining/1000}));
-      }
       if(srv>=f.end&&rewardsSystem.killstreakTargeting?.devourerId===f.id)rewardsSystem.finishDevourerControl();
       if(intro>0&&!quiet){
         root.position.copy(f.dest);
@@ -1619,7 +1621,7 @@ export function installRewardEffectsSystem({
     }
     const v=rewardsSystem.veils.get(f.target),r=actorsSystem.remotes.get(f.target);
     if(!v||srv>=v.until){rewardsSystem.veils.delete(f.target);if(r)r.veil=null;return true;}
-    root.visible=!!r&&r.hp>0;
+    root.visible=srv>=v.visibleAt&&!!r&&r.hp>0;
     if(root.visible){
       r.veil=v;root.position.copy(r.group.position);root.rotation.y=srv*(quiet?.0004:.003);
       const wave=quiet?.42:.5+.5*Math.sin(srv*.013);

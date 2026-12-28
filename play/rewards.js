@@ -4,9 +4,9 @@ import {
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.120';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.120';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.120';
+} from '../game-config.js?v=4.14.121';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.121';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.121';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -31,6 +31,10 @@ export function installRewardsSystem({
   equipmentSystem,
 }) {
   rewardsSystem.veils=new Map();
+  rewardsSystem.visibleVeil=(id,now)=>{
+    const status=rewardsSystem.veils.get(id);
+    return status&&now>=status.visibleAt&&now<status.until?status:null;
+  };
   rewardsSystem.veiled=()=>matchSystem.serverNow()<(rewardsSystem.veils.get(identitySystem.clientId)?.until||0);
   rewardsSystem.killstreakSelected = '';
   rewardsSystem.killstreakTargeting = null;
@@ -182,7 +186,7 @@ export function installRewardsSystem({
     if(t?.devourerId!==m.id){
       if(m.phase!=='start')return;
       if(!t?.pendingWorm&&m.ownerId!==identitySystem.clientId)return;
-      t=rewardsSystem.killstreakTargeting={kind:m.kind,startedAt:m.startedAt,devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:m.kind==='nullifier'?.54:.46,endsAt:m.endsAt,swallowed:0,sense:Array(12).fill(0),senseTarget:Array(12).fill(0)};
+      t=rewardsSystem.killstreakTargeting={kind:m.kind,startedAt:m.startedAt,devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:m.kind==='nullifier' ? -.64 : .46,endsAt:m.endsAt,swallowed:0,sense:Array(12).fill(0),senseTarget:Array(12).fill(0)};
       lastWormSteer=-Infinity;controllerSystem.resetControllerAimMotion();
       movementSystem.keys.clear();touchSystem?.resetTouchInput?.();combatSystem.clearFireInput();
     }
@@ -199,9 +203,9 @@ export function installRewardsSystem({
     const t=rewardsSystem.killstreakTargeting;if(!t?.devourerId)return;
     if(t.kind==='nullifier'&&t.readyAt>matchSystem.serverNow())return;
     t.viewYaw=Math.atan2(Math.sin(t.viewYaw-dx),Math.cos(t.viewYaw-dx));
-    // Aerial tilt is measured away from vertical. Never orbit through the pole.
+    // Signed camera pitch, independent of terrain height and horizontal movement.
     t.viewPitch=t.kind==='nullifier'
-      ?Math.max(.16,Math.min(.99,t.viewPitch-dy))
+      ?Math.max(-Math.PI/2,Math.min(1.28,t.viewPitch-dy))
       :Math.max(.18,Math.min(.95,t.viewPitch+dy));
   }
   function attackDevourer(){

@@ -1,21 +1,20 @@
-import { NULLIFIER as N } from '../game-config.js?v=4.14.120';
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.120';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.121';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.120';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.120';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.120';
+} from '../match-menu-ui.js?v=4.14.121';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.121';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.121';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.120';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.120';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.120';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.120';
+} from '../game-config.js?v=4.14.121';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.121';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.121';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.121';
 export function installOverlaysSystem({
   graphicsSystem,settingsSystem,
   avatarsSystem,
@@ -453,7 +452,7 @@ export function installOverlaysSystem({
     c.save();
     for(const [id,r] of actorsSystem.remotes){
       if(r.hp<=0)continue;
-      const v=rewardsSystem.veils.get(id),ally=rulesSystem.modeFriendly(r.team);
+      const v=rewardsSystem.visibleVeil(id,now),ally=rulesSystem.modeFriendly(r.team);
       const tagged=!ally&&v?.until>now&&(v.ownerId===identitySystem.clientId||rulesSystem.modeFriendly(v.ownerTeam));
       if(!tagged&&!aerial)continue;
       const p=r.group.position;
@@ -464,7 +463,7 @@ export function installOverlaysSystem({
       c.save();c.translate(x,y);
       c.strokeStyle=ally?'#66bfff':'#ff625a';c.lineWidth=1.6;
       if(tagged){
-        c.scale(size/10,size/10);c.lineWidth=1.2;c.fillStyle='#ef5049ce';c.strokeStyle='#ffd5c6';
+        c.scale(size/10,size/10);c.lineWidth=1.2;c.fillStyle='#818389ed';c.strokeStyle='#ededed';
         c.beginPath();c.arc(0,-8,2.35,0,Math.PI*2);c.fill();c.stroke();
         c.beginPath();c.moveTo(-4,-4);c.lineTo(4,-4);c.lineTo(6,2);c.lineTo(4,3);c.lineTo(3,0);
         c.lineTo(3,10);c.lineTo(1,10);c.lineTo(0,4);c.lineTo(-1,10);c.lineTo(-3,10);
@@ -481,39 +480,13 @@ export function installOverlaysSystem({
   function drawShadow(c,w,h,t){
     const srv=matchSystem.serverNow(),cam=t.cam;
     c.save();c.textBaseline='middle';
-    const shade=c.createRadialGradient(w*.5,h*.5,h*.27,w*.5,h*.5,Math.hypot(w,h)*.53);
-    shade.addColorStop(0,'rgba(25,11,44,0)');shade.addColorStop(1,'rgba(13,7,23,.68)');
-    c.fillStyle=shade;c.fillRect(0,0,w,h);
-    const remaining=t.readyAt-srv;
-    if(remaining>0||!cam){
-      const seconds=Math.ceil(remaining/1000),progress=Math.max(0,1-remaining/N.arrival);
-      c.fillStyle='#050811e6';c.fillRect(0,0,w,24);c.fillRect(0,h-60,w,60);
-      c.fillStyle='#eeeaff';c.textAlign='left';c.font='900 18px system-ui';
-      c.fillText('NULLIFIER',22,h-35);
-      c.font='bold 11px monospace';c.fillStyle='#cbb2ff';
-      c.fillText(remaining>2100?'SHADOW INBOUND':'LINKING VIEW',22,h-15);
-      c.textAlign='right';c.fillText(cam?'CONTROL IN  0'+seconds:'LINKING',w-22,h-26);
-      c.fillRect(0,h-61,cam?w*progress:0,2);
-      c.restore();return;
-    }
+    if(!cam||srv<t.readyAt){c.restore();return;}
     shadowMarks(c,w,h,cam,true);
-    const wait=Math.max(0,t.next-srv),sealed=rewardsSystem.veils.get(identitySystem.clientId)?.until-srv;
     c.shadowColor='#000';c.shadowBlur=3;c.font='bold 12px monospace';
-    c.fillStyle='#eefaff';c.textAlign='left';c.fillText('NULLIFIER   /   IR',26,30);
-    c.textAlign='right';c.fillText('00:'+String(Math.max(0,Math.ceil((t.endsAt-srv)/1000))).padStart(2,'0'),w-26,30);
-    for(const x of [16,w-16]){
-      const sign=x===16?1:-1;
-      c.fillRect(x,15,sign*25,2);c.fillRect(x,15,2,25);
-      c.fillRect(x,h-16,sign*25,2);c.fillRect(x,h-39,2,25);
-    }
-    c.fillStyle='#ffffff44';c.fillRect(w/2-49,26,98,3);
-    c.fillStyle='#d0aeff';c.fillRect(w/2-49,26,98*Math.max(0,1-wait/N.interval),3);
-    if(cam){
-      const x=w*.5,y=h*.5;
-      c.fillStyle=wait?'#c79aff':'#fff';c.shadowColor='#130b21';c.shadowBlur=3;
-      for(const i of [-1,1]){c.fillRect(x+i*12-4,y-1,8,2);c.fillRect(x-1,y+i*12-4,2,8);}
-      c.textAlign='center';c.font='bold 11px system-ui';
-      if(sealed>0||t.count&&srv-t.castAt<850||!t.castAt)c.fillText(sealed>0?'NULLIFIED':t.count?t.count+' TAGGED':'CAST SHADOW',x,y+28);
+    c.fillStyle='#eefaff';c.textAlign='right';
+    c.fillText('00:'+String(Math.max(0,Math.ceil((t.endsAt-srv)/1000))).padStart(2,'0'),w-26,30);
+    if(t.count&&srv>=t.castAt&&srv-t.castAt<850){
+      c.textAlign='center';c.fillText(t.count+' TAGGED',w/2,32);
     }
     c.restore();
   }
@@ -642,6 +615,11 @@ export function installOverlaysSystem({
     if (replaysSystem.replayPresentation?.()) {
       replaysSystem.drawReplayPendingHud(c, w, h);
       hudSystem.hudTexture.needsUpdate = true;
+      return;
+    }
+    const arrival=rewardsSystem.killstreakTargeting;
+    if(arrival?.kind==='nullifier'&&(!arrival.cam||matchSystem.serverNow()<arrival.readyAt)){
+      hudSystem.hudTexture.needsUpdate=true;
       return;
     }
     rewardEffectsSystem.drawKillstreakEnvironmentOverlay(c, w, h, now);
@@ -821,7 +799,7 @@ export function installOverlaysSystem({
     }
     if (hitActive) reticleSystem.drawHitConfirm(c, w / 2, h / 2, now);
     if (rewardsSystem.killstreakTargeting) drawKillstreakTargeting(c, w, h);
-    if(rewardsSystem.veiled?.()&&playerSystem.hp>0&&!replaysSystem.replayPlayback){
+    if(rewardsSystem.visibleVeil?.(identitySystem.clientId,matchSystem.serverNow())&&playerSystem.hp>0&&!replaysSystem.replayPlayback){
       const left=rewardsSystem.veils.get(identitySystem.clientId).until-matchSystem.serverNow();
       c.save();c.fillStyle='#171225ee';c.fillRect(w/2-92,h*.21-12,184,24);
       c.textAlign='center';c.textBaseline='middle';c.fillStyle='#e5caff';c.font='bold 12px system-ui';
