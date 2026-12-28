@@ -1,21 +1,20 @@
-import { drawCastMist } from '../shadow-craft.js?v=4.14.122';
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.122';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.123';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.122';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.122';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.122';
+} from '../match-menu-ui.js?v=4.14.123';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.123';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.123';
 import {
   loadoutClassById,
-  KILLSTREAK_SPECS,
+  KILLSTREAK_SPECS, NULLIFIER,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.122';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.122';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.122';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.122';
+} from '../game-config.js?v=4.14.123';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.123';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.123';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.123';
 export function installOverlaysSystem({
   graphicsSystem,settingsSystem,
   avatarsSystem,
@@ -482,14 +481,29 @@ export function installOverlaysSystem({
     const srv=matchSystem.serverNow(),cam=t.cam;
     c.save();c.textBaseline='middle';
     if(!cam||srv<t.readyAt){c.restore();return;}
-    drawCastMist(c,w,h,cam,t,srv,avatarsSystem?.reduceMotion?.matches);
+    // Four short marks follow the shadow footprint on the map. Free look
+    // can leave it behind, so never pin them to the screen edge.
+    const x=t.wx,z=t.wz;
+    const y=mapsSystem.worldSupportHeight(x,z,1000,false);
+    const v=cam.position.clone().set(x,y,z).project(cam);
+    if(v.z>0&&v.z<1&&Math.abs(v.y)<1&&Math.abs(v.x)<1){
+      c.save();c.beginPath();
+      for(let i=0;i<4;i++){
+        const angle=i*Math.PI/2-t.viewYaw;
+        for(let j=-1;j<=1;j++){
+          const a=angle+j*.085;
+          v.set(x+NULLIFIER.radius*Math.cos(a),y,z+NULLIFIER.radius*Math.sin(a)).project(cam);
+          const px=w*(1+v.x)/2,py=h*(1-v.y)/2;
+          if(j===-1)c.moveTo(px,py);else c.lineTo(px,py);
+        }
+      }
+      c.strokeStyle='rgba(10,7,21,.76)';c.lineWidth=3;c.stroke();
+      c.strokeStyle=srv<t.next?'#aa97c8':'#ebe6ff';c.lineWidth=1.4;c.stroke();c.restore();
+    }
     shadowMarks(c,w,h,cam,true);
     c.shadowColor='#000';c.shadowBlur=3;c.font='bold 12px monospace';
     c.fillStyle='#eefaff';c.textAlign='right';
     c.fillText('00:'+String(Math.max(0,Math.ceil((t.endsAt-srv)/1000))).padStart(2,'0'),w-26,30);
-    if(t.count&&srv>=t.castAt&&srv-t.castAt<850){
-      c.textAlign='center';c.fillText(t.count+' TAGGED',w/2,32);
-    }
     c.restore();
   }
   function drawKillstreakTargeting(c, w, h) {

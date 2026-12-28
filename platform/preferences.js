@@ -1,4 +1,4 @@
-import { createSafeStorage } from '../browser-storage.js?v=4.14.122';
+import { createSafeStorage } from '../browser-storage.js?v=4.14.123';
 export function installPreferencesSystem({ preferencesSystem }) {
   function openStorage() {
     preferencesSystem.preferences = createSafeStorage('localStorage');

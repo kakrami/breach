@@ -1,11 +1,11 @@
-import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.122';
-import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.122';
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.122';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.122';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.122';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.122';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.122';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.122';
+import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.123';
+import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.123';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.123';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.123';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.123';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.123';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.123';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.123';
 export function installRewardEffectsSystem({
   combatSystem,equipmentSystem,scenerySystem,replaysSystem,avatarsSystem,opticsSystem,lifecycleSystem,
   widgetsSystem,
@@ -1582,7 +1582,7 @@ export function installRewardEffectsSystem({
         pulse.audioHandles.push(mine?soundSystem.playSoundCue('shadowCast',.68,{priority:3}):
           soundSystem.playSpatialCue('shadowCast',m.x,m.y,m.z,72,.43,{priority:1}));
       }
-      if(mine){const t=rewardsSystem.killstreakTargeting;if(t?.devourerId===m.id){t.next=m.next;t.castAt=status.visibleAt;t.castCloud=root.position.clone();t.count=m.targets.length;}}
+      if(mine){const t=rewardsSystem.killstreakTargeting;if(t?.devourerId===m.id){t.next=m.next;}}
       return;
     }
     let f=effectsSystem.killstreakFx.find(v=>v.type==='nullifier'&&v.id===m.id);

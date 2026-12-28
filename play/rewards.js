@@ -4,9 +4,9 @@ import {
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.122';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.122';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.122';
+} from '../game-config.js?v=4.14.123';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.123';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.123';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem,
@@ -186,7 +186,7 @@ export function installRewardsSystem({
     if(t?.devourerId!==m.id){
       if(m.phase!=='start')return;
       if(!t?.pendingWorm&&m.ownerId!==identitySystem.clientId)return;
-      t=rewardsSystem.killstreakTargeting={kind:m.kind,startedAt:m.startedAt,devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:m.kind==='nullifier' ? -.64 : .46,endsAt:m.endsAt,swallowed:0,sense:Array(12).fill(0),senseTarget:Array(12).fill(0)};
+      t=rewardsSystem.killstreakTargeting={kind:m.kind,startedAt:m.startedAt,devourerId:m.id,wx:Number(m.x)||0,wz:Number(m.z)||0,heading:Number(m.heading)||0,viewYaw:Number(m.heading)||0,viewPitch:m.kind==='nullifier' ? -Math.PI/2 : .46,endsAt:m.endsAt,swallowed:0,sense:Array(12).fill(0),senseTarget:Array(12).fill(0)};
       lastWormSteer=-Infinity;controllerSystem.resetControllerAimMotion();
       movementSystem.keys.clear();touchSystem?.resetTouchInput?.();combatSystem.clearFireInput();
     }

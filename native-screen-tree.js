@@ -1,14 +1,14 @@
-import chatComposer from './screens/chatComposer.js?v=4.14.122';
-import gameTextEditor from './screens/gameTextEditor.js?v=4.14.122';
-import menu from './screens/menu.js?v=4.14.122';
-import lobbyScreen from './screens/lobbyScreen.js?v=4.14.122';
-import lobbyQuitConfirm from './screens/lobbyQuitConfirm.js?v=4.14.122';
-import mapDeleteConfirm from './screens/mapDeleteConfirm.js?v=4.14.122';
-import pause from './screens/pause.js?v=4.14.122';
-import loadoutPanel from './screens/loadoutPanel.js?v=4.14.122';
-import settingsPanel from './screens/settingsPanel.js?v=4.14.122';
-import adminPanel from './screens/adminPanel.js?v=4.14.122';
-import { WEAPON_SPECS, WEAPON_ORDER, weaponFamily } from './game-config.js?v=4.14.122';
+import chatComposer from './screens/chatComposer.js?v=4.14.123';
+import gameTextEditor from './screens/gameTextEditor.js?v=4.14.123';
+import menu from './screens/menu.js?v=4.14.123';
+import lobbyScreen from './screens/lobbyScreen.js?v=4.14.123';
+import lobbyQuitConfirm from './screens/lobbyQuitConfirm.js?v=4.14.123';
+import mapDeleteConfirm from './screens/mapDeleteConfirm.js?v=4.14.123';
+import pause from './screens/pause.js?v=4.14.123';
+import loadoutPanel from './screens/loadoutPanel.js?v=4.14.123';
+import settingsPanel from './screens/settingsPanel.js?v=4.14.123';
+import adminPanel from './screens/adminPanel.js?v=4.14.123';
+import { WEAPON_SPECS, WEAPON_ORDER, weaponFamily } from './game-config.js?v=4.14.123';
 // Native semantic inventory. No browser DOM, markup parser, or CSS layout is used.
 // Geometry and visual hierarchy are owned by native-layout.js; classes/data are
 // stable behavioral hooks for the game client and are not a styling source.

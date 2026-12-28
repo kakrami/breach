@@ -1,5 +1,5 @@
-import { createBenchmark } from '../benchmark.js?v=4.14.122';
-import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.122';
+import { createBenchmark } from '../benchmark.js?v=4.14.123';
+import { APP_VERSION, BUILD_ID } from '../game-config.js?v=4.14.123';
 export function installBenchmarkSystem({
   widgetsSystem,
   preferencesSystem,
