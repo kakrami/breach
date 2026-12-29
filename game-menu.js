@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.131';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.131';
-import { durations, targets } from './benchmark.js?v=4.14.131';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.132';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.132';
+import { durations, targets } from './benchmark.js?v=4.14.132';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -27,13 +27,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.131';
-import { INFECTION } from './infection-rules.js?v=4.14.131';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.131';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.131';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.131';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.131';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.131';
+} from './game-config.js?v=4.14.132';
+import { INFECTION } from './infection-rules.js?v=4.14.132';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.132';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.132';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.132';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.132';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.132';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -76,7 +76,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     maps: 'official',
     rosterPages: {},
     matchPages: {},
-    streakSlot: 0,
+    streakDraft: null,
     railOffsets: {},
     railSelections: {},
     mapOffsets: {},
@@ -349,13 +349,14 @@ export function createGameMenu({ ui, adapter, preview }) {
       'tactical',
       'lethal',
       'melee',
-      ...(!S.inMatch && (!S.inLobby || S.mode !== 'infection') ? ['streaks'] : []),
+
     ];
   }
   function editSection(id) {
     if (id === 'classes') state.fromClasses = false;
     state.inspect = false;
     state.drawer = '';
+    state.streakDraft = null;
     state.edit = id;
     if (['primary', 'secondary', 'tactical', 'lethal', 'melee'].includes(id)) state.lastEdit = id;
     preview.reset(id === 'primary' || id === 'secondary' ? 'weapon' : id==='melee'?'melee':'equipment');
@@ -421,7 +422,7 @@ export function createGameMenu({ ui, adapter, preview }) {
           : slot === 'classes'
             ? 'class-' + (S.classId || S.currentClass)
             : slot === 'streaks'
-              ? 'streak-slot-' + state.streakSlot
+              ? 'streak-' + S.streaks[0]
               : 'item-' + (slot==='melee'?normalizeMelee(S.loadout.melee):gear ? S.loadout[slot] : weapon);
       return {
         scope: screen.id + ':kit-' + slot + '-' + (state.inspect ? 'inspect' : state.drawer || 'main'),
@@ -533,7 +534,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       return;
     }
     if (['lobbyScreen','adminPanel'].includes(screen.id) && !['players', 'loadout'].includes(state.page) && !state.pending) {
-      go('players');
+      if(state.returnKit&&state.page==='cheats'&&S.inLobby){state.returnKit=false;go('loadout');}
+      else go('players');
       return;
     }
     if (screen.id === 'loadoutPanel' || (screen.id === 'lobbyScreen' && state.page === 'loadout')) {
@@ -561,9 +563,6 @@ export function createGameMenu({ ui, adapter, preview }) {
         go('players');
         return;
       }
-    }
-    if(screen.id==='settingsPanel'&&state.settings==='Controls'&&state.device==='aim'&&offsets.get('aim')){
-      offsets.set('aim',0);return;
     }
     if(screen.id==='settingsPanel'&&['Benchmark','Diagnostics'].includes(state.settings))state.settings='Support';
     else if (screen.id === 'settingsPanel') adapter.closeSettings();
@@ -833,7 +832,34 @@ export function createGameMenu({ ui, adapter, preview }) {
     revision++;
     return target;
   }
+  let controllerList=null,rosterFocus=[];
   function moveRailFocus(dx, dy) {
+    if(dy&&!dx&&rosterFocus.length){
+      const id=ui.activeElement?.dataset?.integratedControl;
+      for(const {items,key,first,visible,maxScroll,botTeam} of rosterFocus){
+        const i=items.findIndex(row=>row.target===id);
+        const header=id==='bots-'+botTeam+'-plus'||id==='bots-'+botTeam+'-minus';
+        if(i<0&&!header)continue;
+        const next=items[i+Math.sign(dy)];
+        if(next&&(next.i<first||next.i>=first+visible)){
+          state.rosterPages[key]=clamp(next.i-(dy>0?visible-1:0),0,maxScroll);
+          const n=node(next.target,next.target,()=>{});
+          revision++;return n;
+        }
+        if(header&&dy<0&&first>0){state.rosterPages[key]=0;revision++;return ui.activeElement;}
+        if(header&&dy>0&&!items.length&&first<maxScroll){state.rosterPages[key]=first+1;revision++;return ui.activeElement;}
+      }
+    }
+    if(controllerList&&dy&&!dx){
+      const {nodes,pitch,height}=controllerList;
+      const i=nodes.indexOf(ui.activeElement),j=i+Math.sign(dy);
+      if(i>=0&&nodes[j]){
+        const y=j*pitch,offset=state.controlOffset;
+        state.controlOffset=Math.min(y,Math.max(offset,y+pitch-height));
+        revision++;
+        return nodes[j];
+      }
+    }
     const mapTarget = moveMapFocus(dx, dy);
     if (mapTarget) return mapTarget;
     const active = ui.activeElement,
@@ -941,8 +967,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       });
       n._slideBound = true;
     }
-    mark(n, physical(r(x, y, w, h)));
-    hit(n, physical(r(x, y, w, h)));
+    if(localClip&&(y<localClip.y-.01||y+h>localClip.bottom+.01))n.hidden=true;
+    else{mark(n,physical(r(x,y,w,h)));hit(n,physical(r(x,y,w,h)));}
     y += trackY;
     const place = (v) => x + w * clamp((v - min) / (max - min), 0, 1);
     const at = place(n._value),
@@ -1133,10 +1159,13 @@ export function createGameMenu({ ui, adapter, preview }) {
       const top=56, bottom=H-54, bodyH=bottom-top,
         compact=bodyH<246, gap=8,
         left=Math.floor(full*(compact?.43:.35)), right=pad+left+gap, rw=full-left-gap,
-        cols=compact?2:1, rows=Math.ceil(classes.length/cols),
+        cols=compact?2:1, capacity=Math.max(1,Math.floor(bodyH/49))*cols,
+        paged=classes.length>capacity,rows=Math.ceil(Math.min(capacity,classes.length)/cols),
         ch=Math.min(58,bodyH/rows), cw=(left+4)/cols;
       box(pad,top,left,bodyH,'#07111b9c');
-      classes.forEach((item,i)=>{
+      if(!offsets.has('pick'))offsets.set('pick',Math.floor(classes.indexOf(selected)/capacity));
+      const first=pages('pick',classes.length,capacity,pad+(loading?0:114),H-50);
+      classes.slice(first,first+capacity).forEach((item,i)=>{
         const x=pad+(i%cols)*cw,y=top+Math.floor(i/cols)*ch,w=cw-(cols>1?4:0),h=Math.max(48,ch-1),
           on=item.id===selected.id;
         const n=b(pref+item.id,'',x,y,w,()=>{
@@ -1172,10 +1201,10 @@ export function createGameMenu({ ui, adapter, preview }) {
       box(0,H-52,W,52,'#071019e8');line(0,H-52,W,H-52);
       const btnW=Math.min(194,rw), btnX=W-pad-btnW;
       if(!loading){
-        const editW=Math.min(144,Math.max(110,left));
+        const editW=paged?110:Math.min(144,Math.max(110,left));
         command('edit-selected-class','Edit class','',pad,H-50,editW,()=>editClass(selected.id),{typeSize:small?12:14});
-        text(starting?'Equip now':'Next spawn',pad+editW+8,H-34,small?11:13,muted,Math.max(0,btnX-pad-editW-16));
-      }else text('Select your starting class',pad,H-34,small?11:13,muted,btnX-pad-8);
+        if(!paged)text(starting?'Equip now':'Next spawn',pad+editW+8,H-34,small?11:13,muted,Math.max(0,btnX-pad-editW-16));
+      }else if(!paged)text('Select your starting class',pad,H-34,small?11:13,muted,btnX-pad-8);
       command(loading?'loading-equip-class':'equip-class',starting?'Equip class':'Equip next spawn','arrow',
         btnX,H-50,btnW,()=>choose(selected.id),{primary:true,typeSize:small?14:17});
       ctx.restore();
@@ -1979,29 +2008,34 @@ export function createGameMenu({ ui, adapter, preview }) {
       setup('difficulty','DIFFICULTY',cap(S.rules.difficulty),4,S.host&&!spec.cooperative?options('Bot difficulty',S.rules.difficulty,difficulty.map(v=>[v,cap(v)]),v=>adapter.rule('difficulty',v)):null);
       setup('minimap','MINIMAP',S.mode==='infection'?'Mode fixed':({standard:'Standard',all:'Always on',directional:'Directional'}[S.rules.minimap]||'Standard'),5,
         S.host&&S.mode!=='infection'?options('Minimap',S.rules.minimap||'standard',[['standard','Standard'],['all','Always on'],['directional','Directional']],v=>adapter.rule('minimap',v)):null);
-      const total = Math.max(...rows.map((list) => grouped?list.filter(p=>!p.self).length:list.length)),
-        quickBots = S.host && !spec.cooperative && (lobby||S.mode!=='infection'),
-        showCount = !spec.cooperative,
-        rosterHead = 48,
-        capacity = Math.max(1, Math.floor((avail - rosterHead) / 48)),
-        split = !grouped && cardW >= 338,
-        count = Math.max(1,(capacity - (grouped?1:0)) * (split ? 2 : 1)),
-        paged = (grouped ? MAX_BOTS_PER_TEAM + MAX_PLAYERS : MAX_MATCH_BOTS + MAX_PLAYERS) > count,
-        visible = capacity,
-        height = avail,
-        y = baseY,
-        pitch = Math.max(48,Math.min(56,(height - rosterHead) / visible)),
-        startW = small ? 114 : 162,
-        startX = W - margin - startW,
-        start = pages('roster', total, count, startX - 150, fy);
+      const quickBots=S.host&&!spec.cooperative&&(lobby||S.mode!=='infection'),
+        showCount=!spec.cooperative,rosterHead=48,
+        visible=Math.max(1,Math.floor((avail-rosterHead)/48)),height=avail,y=baseY,
+        pitch=Math.min(56,(height-rosterHead)/visible),
+        startW=small?114:162,startX=W-margin-startW;
       const actions=[];
-      if(S.host)actions.push(['tab-cheats','Advanced','gear',()=>go('cheats')]);
+      actions.push(['tab-cheats','Cheats '+(S.cheats?'ON':'OFF'),'gear',()=>adapter.toggleCheats(!S.cheats)]);
+
       if(lobby&&S.mode!=='infection')actions.push(['tab-loadout','Loadout','kit',()=>go('loadout')]);
       if(lobby&&S.lastResult)actions.push(['last-results','Results','players',openResults]);
       if(voice)actions.push(['voice',voice.state,'mic',openVoice]);
-      const actionWidth=Math.min(182,(startX-margin-(paged?154:6))/4);
+      if(S.host&&S.cheats)actions.push(['room-rules','Modifiers','gear',()=>go('cheats')]);
+      const actionWidth=Math.min(182,(startX-margin-6)/5);
       actions.forEach(([id, label, key, act], i) => {
         const x = margin + actionWidth * i;
+        if(id==='tab-cheats'){
+          box(x,fy+5,actionWidth-3,38,S.cheats?'#512674':'#251b35','#9454c5');
+          if(S.host)b(id,'',x,fy,actionWidth-2,act,{quiet:true,ariaLabel:label});
+          text('CHEATS',x+6,fy+9,11,'#e2baff',actionWidth-12);
+          text(S.cheats?'ON':'OFF',x+6,fy+26,11,'#fff',actionWidth-12);
+          return;
+        }
+        if(id==='room-rules'){
+          box(x,fy+5,actionWidth-3,38,'#342144','#8057a5');
+          b(id,'',x,fy,actionWidth-2,act,{quiet:true,ariaLabel:'Room modifiers'});
+          text('Modifiers',x+7,fy+17,12,'#e7caff',actionWidth-15);
+          return;
+        }
         if(id==='voice'){
           b(id,'',x,fy,actionWidth-2,act,{quiet:true,ariaLabel:'Room voice · '+voice.state});
           if(quickMic){
@@ -2051,26 +2085,49 @@ export function createGameMenu({ ui, adapter, preview }) {
           text(qty+' AI',x+w-aiW/2-12,y+18,11,tone,28);
         }else if(showCount)text(qty+' AI',x+w-aiW+5,y+17,13,tone,aiW-9);
         line(x+6,y+48,x+w-6,y+48,T.line);
-        const col = split ? w / 2 : w;
-        const own=grouped?rows[k].find(p=>p.self):null;
-        const others=own?rows[k].filter(p=>p!==own):rows[k];
-        const list=own?[own,...others.slice(start, start+count)]:others.slice(start,start+count);
-        list.forEach((p, i) => {
-          const px = x + Math.floor(i / visible) * col,
-            py = y + rosterHead + (i % visible) * pitch;
+        const col=w,people=rows[k], bots=S.roster.filter(p=>p.bot&&!p.zombie&&(!grouped||p.team===t));
+        const list=people.concat(Array.from({length:showCount?qty:0},(_,i)=>bots[i]||{bot:true,name:'Bot '+(i+1)}));
+        const key=S.mode+'-'+botTeam,maxScroll=Math.max(0,list.length-visible);
+        const first=clamp(Math.round(state.rosterPages[key]||0),0,maxScroll);
+        state.rosterPages[key]=first;
+        if(maxScroll){
+          const lane=visible*pitch;
+          if(!state.pending)registerScroll({node:roots.get(screen.id),rect:physical(r(x,y+rosterHead,w,lane)),max:maxScroll*pitch*scale,maxX:0,
+            get offset(){return (state.rosterPages[key]||0)*pitch*scale;},
+            set offset(value){state.rosterPages[key]=clamp(value/(pitch*scale),0,maxScroll);revision++;}});
+          box(x+w-3,y+rosterHead+first*lane/list.length,3,lane*visible/list.length,tone);
+        }
+        if(maxScroll&&S.inputMode==='controller'&&!state.pending){
+          const items=[];
+          list.forEach((p,i)=>{
+            const target=p.self&&grouped?'team-'+(t==='blue'?'red':'blue'):p.self&&S.host&&S.cheats?'self-god':S.host&&!p.bot&&!p.self&&(!p.owner||S.cheats)?'player-'+p.id:'';
+            if(target)items.push({i,target});
+          });
+          rosterFocus.push({items,key,first,visible,maxScroll,botTeam});
+        }
+        list.slice(first,first+visible).forEach((p,i)=>{
+          const px=x,py=y+rosterHead+i*pitch;
+          if(p.bot){
+            line(x+6,py,x+w-6,py,T.line);
+            box(x+8,py+pitch/2-10,26,20,'#263745');
+            text('AI',x+14,py+pitch/2-5,11,tone,18);
+            text(p.name,x+41,py+pitch/2-7,13,muted,w-48);
+            return;
+          }
           const role = p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : '', switchable=grouped&&p.self&&(lobby||S.canSwitchTeam), kickable=S.host;
           if (p.self) box(px, py, col, pitch, '#caff4514');
           line(px + 8, py, px + col - 8, py, '#ffffff20');
           const vs=voice?.participant(p.id,p.self);
-          if(vs)micIcon(px+16,py+pitch/2-(p.self&&S.host?7:0),vs);
+          if(p.self&&S.host&&col<185){}
+          else if(vs)micIcon(px+16,py+pitch/2-(p.self&&S.host?7:0),vs);
           else glyph('user', px + 16, py + pitch / 2-(p.self&&S.host?7:0), 14, tone);
           text(
             p.name,
-            px + 30,
+            px + (p.self&&S.host&&col<185?4:30),
             py + pitch / 2 - (p.self&&S.host?15:7),
             13,
             p.self ? accent : T.text,
-            p.self&&S.host?col-(switchable?82:34):Math.max(12,col - (switchable?(col>=190?122:78):kickable?(col>=190?108:72):role?79:36)),
+            p.self&&S.host?col-(switchable?48:0)-Math.min(74,Math.max(48,(col-(switchable?48:0))*.39))-(col<185?8:32):Math.max(12,col - (switchable?(col>=190?122:78):kickable?(col>=190?108:72):role?79:36)),
           );
           if(switchable){
             const dest=t==='blue'?'red':'blue';
@@ -2079,15 +2136,21 @@ export function createGameMenu({ ui, adapter, preview }) {
             glyph('swap',px+col-24,py+pitch/2,17,tone);
             if(col>=190&&!S.host)text(role,px+col-103,py+pitch/2-5,10,muted,37);
           }
-          if(S.host&&p.self){
-            const width=col-(switchable?48:0);
-            b('self-god','',px,py,width,()=>adapter.playerFlag(p,'godMode',!p.godMode),
+          if(S.host&&p.self&&S.cheats){
+            const width=col-(switchable?48:0),tw=Math.min(74,Math.max(48,width*.39)),tx=px+width-tw;
+            const god=b('self-god','',tx,py,tw,()=>adapter.playerFlag(p,'godMode',!p.godMode),
               {quiet:true,ariaLabel:'God mode for you · '+(p.godMode?'On':'Off')},pitch);
-            text((width>=135?role+' · ':'')+(width<91?'God ':'God mode ')+(p.godMode?'ON':'OFF'),px+(width<115?6:30),py+pitch/2+5,10,p.godMode?accent:blue,width-(width<115?8:31));
-          }else if(S.host){
+            god.setAttribute('role','switch');god.setAttribute('aria-checked',String(!!p.godMode));
+            const mid=tx+tw/2;
+            box(tx+1,py+2,tw-2,pitch-4,'#10233399',T.line);
+            text('GOD',mid-11,py+pitch/2-17,10,p.godMode?'#efcbff':'#cd95ff',30);
+            box(mid-15,py+pitch/2+1,30,14,p.godMode?'#578438':'#445466');
+            dot(mid+(p.godMode?8:-8),py+pitch/2+8,5,p.godMode?accent:T.text);
+            text(role,px+5,py+pitch/2+5,10,muted,width-tw-6);
+           }else if(S.host&&!p.self&&(!p.owner||S.cheats)){
             b('player-'+p.id,'',px,py,col-(switchable?48:0),()=>{
               const f=adapter.playerDraft(p);
-              const items=[['godMode', 'God mode · '+(f.godMode?'On':'Off'),()=>adapter.playerFlag(p,'godMode',!f.godMode)]];
+              const items=S.cheats?[['godMode', 'God mode · '+(f.godMode?'On':'Off'),()=>adapter.playerFlag(p,'godMode',!f.godMode)]]:[];
               if(!p.self&&!p.owner){
                 items.push(['admin',f.admin?'Revoke admin':'Grant admin',()=>adapter.playerFlag(p,'admin',!f.admin)]);
                 if(S.owner)items.push(['kick','Kick',()=>adapter.kickPlayer(p)]);
@@ -2117,32 +2180,47 @@ export function createGameMenu({ ui, adapter, preview }) {
       line(0, 48, W, 48);
       command('back', '', 'back', 0, 0, 48, back);
       if (classes) {
-        text('LOADOUT',60,17,17,T.text,W-190,'display');
-        if (sections.some(([id]) => id === 'streaks'))
+        text('LOADOUT',60,17,17,T.text,W-330,'display');
+        if(S.host&&S.cheats&&S.inLobby){
+          const x=W-pad-298;
+          box(x,5,140,38,'#392453','#ad75db');
+          b('room-items','',x,0,140,()=>{go('cheats','Weapons');state.returnKit=true;},{quiet:true,ariaLabel:'Room item overrides'});
+          text('ROOM OVERRIDES',x+10,17,12,'#e7caff',120);
+        }
+        if (!S.inMatch && (!S.inLobby || S.mode!=='infection'))
           command('edit-streaks','Killstreaks','arrow',W-pad-154,0,154,()=>editSection('streaks'),{glass:true,typeSize:15});
+      } else if(slot==='streaks'){
+        text('KILLSTREAKS',60,17,17,T.text,W-80,'display');
       } else {
         // Back is the parent; bumper navigation only traverses sibling sections.
         const labelW=Math.min(116,W*.17);
-        text(slot==='streaks'?'LOADOUT':String(S.className||'CLASS'),53,18,small?12:14,T.text,labelW-7,'display',700);
+        text(String(S.className||'CLASS'),53,18,small?12:14,T.text,labelW-7,'display',700);
         tabs(sections,slot,48+labelW,0,W-48-labelW,editSection,'edit-');
       }
       const end=H-6, space=end-top;
       if (classes) {
-        const cols=Math.min(3,Math.max(1,S.classes.length)),
-          rows=Math.max(1,Math.ceil(S.classes.length/cols)),cw=(full+6)/cols,
-          gridY=top+26,rh=Math.min(112,(end-gridY+6)/rows);
-        text('EDIT CLASSES',pad+5,top+4,13,muted,full,'display');
-        S.classes.forEach((item,i)=>{
-          const x=pad+(i%cols)*cw,y=gridY+Math.floor(i/cols)*rh,w=cw-6,h=rh-6,
+        const cards=S.classes.length<10?[...S.classes,{id:'add'}]:S.classes;
+        const cols=3,rows=2,cw=(full+6)/cols,gridY=top+26,rh=Math.min(135,(end-gridY+6)/rows);
+        const offset=pages('kits',cards.length,6,W-pad-144,0+48);
+        const delta=cards.length>6?24:0;
+        text('EDIT CLASSES',pad+5,top+4,13,muted,full-156,'display');
+        cards.slice(offset,offset+6).forEach((item,i)=>{
+          const x=pad+(i%cols)*cw,y=gridY+delta+Math.floor(i/cols)*(rh-delta/2),w=cw-6,h=rh-6-delta/2,
             mainW=w-48, nameSize=small?13:15;
-          box(x,y,w,h,'#16293564','#ffffff20');
+          if(item.id==='add'){
+            b('add-class','+   Add class',x,y,w,()=>{adapter.manageClass('add');offsets.set('kits',Math.floor((S.classes.length+1)/6));},{size:14},h);
+            return;
+          }
+          const current=item.id===(S.startingClass||S.currentClass);
+          box(x,y,w,h,current?'#293b3388':'#16293564',current?accent:'#ffffff20');
+          if(current)box(x,y,3,h,accent);
           const card=b('class-'+item.id,'',x,y,w,()=>editClass(item.id),{quiet:true,ariaLabel:'Edit '+item.name},h);
-          // Rename is a small nested target; the whole remaining card edits the class.
+          // Management and editing have separate controller anchors.
           // Give controller navigation an independent main-card focus anchor.
           mark(card,physical(r(x,y+Math.min(48,h/2),w,Math.max(1,h-Math.min(48,h/2)))));
           text(item.name,x+8,y+12,nameSize,T.text,mainW-16,'display',700);
           ctx.font=`700 ${Math.max(nameSize,10/scale)}px "Breach Display", "Arial Narrow", sans-serif`;
-          const penX=x+Math.min(w-48,ctx.measureText(item.name).width+10);
+          const penX=x+w-48;
           const primary=WEAPON_SPECS[item.primaryWeapon]?.short||item.primaryWeapon,
             secondary=WEAPON_SPECS[item.secondaryWeapon]?.short||item.secondaryWeapon;
           text(primary+' / '+secondary,x+8,y+32,11,muted,w-16);
@@ -2152,38 +2230,41 @@ export function createGameMenu({ ui, adapter, preview }) {
             for(const [j,part] of ['primary','secondary'].entries())
               img('weapon-'+item[part+'Weapon']+'.png',x+6+j*w*.53,y+56,w*(j?.47:.53)-12,artH,false);
           }
-          b('rename-'+item.id,'',penX,y,48,()=>adapter.rename(item.id),{quiet:true,ariaLabel:'Rename '+item.name},48);
-          glyph('pen',penX+9,y+19,13,muted);
+          b('rename-'+item.id,'',penX,y,48,()=>{
+            const items=[['rename','Rename']];
+            if(!current)items.push(['select','Start with this class']);
+            if(S.classes.length<10)items.push(['duplicate','Duplicate']);
+            if(S.classes.length>1)items.push(['delete','Delete']);
+            state.pending={personal:true,kind:'lobby-choice',title:item.name,items,apply:action=>{
+              if(action==='rename')return adapter.rename(item.id);
+              if(action==='delete'){state.pending={title:'Delete '+item.name+'?',detail:'This class will be removed from your loadouts.',label:'Delete',run:()=>adapter.manageClass(action,item.id)};return;}
+              adapter.manageClass(action,item.id);
+              if(action==='duplicate')offsets.set('kits',Math.floor(S.classes.length/6));
+            }};
+          },{quiet:true,ariaLabel:'Manage '+item.name},48);
+          text('•••',penX+12,y+12,13,blue,30);
         });
       } else if (slot === 'streaks') {
-        const equipped=S.streaks,selected=KILLSTREAK_SPECS[equipped[state.streakSlot]]||KILLSTREAK_SPECS[equipped[0]];
+        const key=S.streaks.join(',');
+        if(S.streakLocked||state.streakDraft?.key!==key)state.streakDraft=null;
+        const equipped=state.streakDraft?.items??S.streaks,selected=KILLSTREAK_SPECS[equipped[0]||S.streaks[0]];
         const focusId=S.inputMode==='controller'?String(ui.activeElement?.dataset?.integratedControl||''):'';
-        const focused=focusId.startsWith('streak-')&&!focusId.startsWith('streak-slot-')?focusId.slice(7):S.inputMode==='keyboard-mouse'?KILLSTREAK_ORDER.find(id=>controls.get(screen.id+':streak-'+id)?.dataset.hover==='true'):null;
+        const focused=focusId.startsWith('streak-')?focusId.slice(7):S.inputMode==='keyboard-mouse'?KILLSTREAK_ORDER.find(id=>controls.get(screen.id+':streak-'+id)?.dataset.hover==='true'):null;
         const detail=KILLSTREAK_SPECS[focused]||selected;
-        const compact=space<285,slotH=48,header=16,slotY=top+header;
-        const catalogY=slotY+slotH+(compact?7:20),detailH=compact?39:62,detailY=end-detailH-2;
+        const compact=space<285,header=24;
+        const catalogY=top+header,detailH=compact?39:62,detailY=end-detailH-2;
         const cols=Math.ceil(KILLSTREAK_ORDER.length/2),cardGap=5,cardW=(full-(cols-1)*cardGap)/cols;
         const cardH=Math.min(132,(detailY-catalogY-cardGap-4)/2);
-        const slotW=(full-2*cardGap)/3;
-        text(S.streakLocked?'KILLSTREAKS LOCKED':'EQUIPPED  ·  3 / 3',pad+4,top+3,11,muted,full*.55);
-        text('SELECT SLOT TO REPLACE',pad+full*.60,top+3,11,muted,full*.4);
-        equipped.forEach((id,i)=>{
-          const spec=KILLSTREAK_SPECS[id],active=state.streakSlot===i,x=pad+i*(slotW+cardGap);
-          box(x,slotY,slotW,slotH,active?'#294552da':'#101e27bc',active?blue:'#32434c');
-          if(active)box(x,slotY,3,slotH,blue);
-          b('streak-slot-'+i,'',x,slotY,slotW,()=>{state.streakSlot=i;},{active,quiet:true,ariaLabel:'Replace equipped '+spec.name},slotH);
-          thumb('streak',id,{},x+4,slotY+4,40,40);
-          text(spec.short,x+48,slotY+8,small?13:15,active?accent:T.text,slotW-54,'display',700);
-          text(spec.kills+' KILLS',x+48,slotY+27,10,muted,slotW-54);
-        });
-        if(!compact)text('AVAILABLE STREAKS',pad+4,catalogY-16,10,muted,full);
+        text(S.streakLocked?'KILLSTREAKS LOCKED':equipped.length+' / 3   ·   '+(state.streakDraft?'SELECT THREE TO SAVE':'DESELECT TO CHANGE'),pad+4,top+3,12,state.streakDraft?blue:muted,full);
         KILLSTREAK_ORDER.forEach((id,i)=>{
           const spec=KILLSTREAK_SPECS[id],owned=equipped.includes(id),active=focused===id,x=pad+(i%cols)*(cardW+cardGap),y=catalogY+Math.floor(i/cols)*(cardH+cardGap);
           box(x,y,cardW,cardH,owned?'#193522d0':'#101e27bc',active?blue:owned?'#92bd5577':'#32434c');
           b('streak-'+id,'',x,y,cardW,()=>{
-            if(owned){state.streakSlot=equipped.indexOf(id);return;}
-            if(adapter.streakReplace(state.streakSlot,id))state.streakSlot=Math.max(0,adapter.snapshot().streaks.indexOf(id));
-          },{quiet:true,active:owned,disabled:S.streakLocked&&!owned,ariaLabel:spec.name+', '+spec.kills+' kills'+(owned?', equipped':', replace '+selected.short)},cardH);
+            if(S.streakLocked||(!owned&&equipped.length===3))return;
+            const items=owned?equipped.filter(v=>v!==id):[...equipped,id];
+            if(items.length<3)state.streakDraft={key,items};
+            else if(adapter.saveStreaks(items))state.streakDraft=null;
+          },{quiet:true,active:owned,disabled:S.streakLocked,ariaLabel:spec.name+', '+spec.kills+' kills'+(owned?', selected':', unselected')},cardH);
           if(cardH>=76){
             thumb('streak',id,{},x+6,y+4,cardW-12,cardH-37);
             text(spec.short,x+7,y+cardH-31,small?13:15,owned?accent:T.text,cardW-14,'display',700);
@@ -2194,7 +2275,7 @@ export function createGameMenu({ ui, adapter, preview }) {
             const tx=x+Math.min(48,cardW*.39);
             text(spec.short,tx,y+8,12,owned?accent:T.text,x+cardW-tx-5,'display',700);
             text(spec.kills+' KILLS',tx,y+25,10,muted,x+cardW-tx-5);
-            if(owned)box(x,y,3,cardH,accent);
+            if(owned)glyph('check',x+cardW-10,y+cardH-10,13,accent);
           }
         });
         box(pad,detailY,full,detailH,'#0b151ddc','#32434c');
@@ -2316,8 +2397,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         const titleSize = small ? 24 : 33;
         const displayAvailable = parts.includes('display') && !state.inspect;
         const titleRight = state.inspect ? 165 : displayAvailable ? 154 : 68;
-        text(S.className.toUpperCase(), pad + 10, top + 2, 10, accent, sw - titleRight);
-        text(name, pad + 9, top + 15, titleSize, T.text, sw - titleRight, 'display', 700);
+        text(name, pad + 9, top + (48-titleSize)/2, titleSize, T.text, sw - titleRight, 'display', 700);
         if (state.inspect) previewTools(kind, pad + sw - 152, top, 152);
         else command('inspect', '', 'search', pad + sw - 48, top, 48, inspect);
         if (displayAvailable)
@@ -2350,10 +2430,13 @@ export function createGameMenu({ ui, adapter, preview }) {
             48,
             () => select(d),
           );
-        const maxTabs = Math.min(ids.length, Math.max(2, Math.floor(sw / 78)));
+        const overflow=ids.length>Math.max(2,Math.floor(sw/78)),sideGap=overflow?48:0;
+        const maxTabs=Math.min(ids.length,Math.max(1,Math.floor((sw-sideGap*2)/78)));
+        if(overflow)for(const dir of [-1,1])
+          b(dir<0?'rail-prev':'rail-next',dir<0?'‹':'›',dir<0?pad:pad+sw-48,end-48,48,()=>select(dir),{size:22});
         const specs = slot==='melee'?MELEE_SPECS:gear ? EQUIPMENT_SPECS : WEAPON_SPECS;
         selectionRail('arm-tabs-' + slot + '-' + maxTabs, ids.map(id => ({id})), id,
-          pad, end - 48, sw, 48, ({id:k}, x, y, w, h) => {
+          pad+sideGap, end - 48, sw-sideGap*2, 48, ({id:k}, x, y, w, h) => {
             const selected = k === id;
             const n = b('item-' + k, specs[k].short || specs[k].name, x, y, w,
               () => { if (!selected) select(ids.indexOf(k) - idx); },
@@ -2610,7 +2693,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     } else if(S.host && hostOptions){
       const titleW=small?112:176;
       command('back','','back',pad,0,48,back);
-      text(small?'TUNE':'ADVANCED',pad+51,small?15:7,small?16:17,T.text,titleW-53,'display');
+      text('CHEATS',pad+51,small?15:7,small?14:17,'#d49bff',titleW-53,'display');
       if(!small)text('Live for everyone',pad+51,28,11,T.blue,121);
       tabs(hostTabs(),state.hostSection,pad+titleW,0,full-titleW,openHost,'section-');
     } else if (settingsScreen) {
@@ -3119,14 +3202,8 @@ export function createGameMenu({ ui, adapter, preview }) {
             : adapter.hostFields(tab, state.weapon);
         const count = Math.floor(space / pitch + 0.0001),
           shown = Math.min(count, fields.length);
-        const sticks=controlsTab&&state.device==='aim'&&fields.length>count&&fields.length<=2*count&&
-          !(S.touchDevice&&S.inputMode==='keyboardMouse');
-        const start = sticks?(offsets.get('aim')?count:0):pages(controlsTab ? state.device : tab, fields.length, count, W - pad - 144, fy);
-        if(sticks){
-          b('controller-more',start?'Common controls':'Stick tuning',pad,top+96,side,
-            ()=>offsets.set('aim',start?0:1),{left:true,active:!!start});
-          glyph('next',pad+side-17,top+120,12,blue);
-        }
+        const scrolling=controlsTab&&state.device==='aim';
+        const start=scrolling?0:pages(controlsTab?state.device:tab,fields.length,count,W-pad-144,fy);
         const base = top,
           lx = pad + 8,
           sw = side - 10,
@@ -3147,7 +3224,7 @@ export function createGameMenu({ ui, adapter, preview }) {
               first + i * 48,
               side,
               () => {
-                state.device = id;
+                state.device = id;state.controlOffset=0;
                 offsets.set(id, 0);
               },
               { active: id === state.device, left: true, quiet: true },
@@ -3228,10 +3305,22 @@ export function createGameMenu({ ui, adapter, preview }) {
             2,
           );
         }
-        fields.slice(start, start + count).forEach((f, i) => {
+        const maxOffset=Math.max(0,fields.length*pitch-space);
+        if(scrolling){
+          state.controlOffset=clamp(state.controlOffset||0,0,maxOffset);
+          controllerList={nodes:[],pitch,height:space};
+          ctx.save();ctx.beginPath();ctx.rect(fieldX-3,top,fieldW+6,space);ctx.clip();
+          localClip=r(fieldX,top,fieldW,space);
+          if(maxOffset)registerScroll({
+            node:roots.get(screen.id),rect:physical(localClip),max:maxOffset*scale,maxX:0,
+            get offset(){return state.controlOffset*scale;},
+            set offset(v){state.controlOffset=clamp(v/scale,0,maxOffset);revision++;}
+          });
+        }
+        fields.slice(start,scrolling?fields.length:start+count).forEach((f, i) => {
           const w = audio?Math.min(full,650):fieldW,
             x = audio?(W-w)/2:fieldX,
-            yy = base + (audio?(space-shown*pitch)/2:0) + i * pitch + (pitch - 48) / 2;
+            yy = base - (scrolling?state.controlOffset:0) + (audio?(space-shown*pitch)/2:0) + i * pitch + (pitch - 48) / 2;
           line(x, yy + 48, x + w, yy + 48, '#b7d7e529');
           let label, key, min, max, step, v, display, commit, change, baseline;
           if (settingsScreen) {
@@ -3272,12 +3361,8 @@ export function createGameMenu({ ui, adapter, preview }) {
             font = small ? 11 : 13;
           const changed = Math.abs(v - baseline) > step * 0.01;
           ctx.font = '600 ' + font + 'px Inter, Arial, sans-serif';
-          if (changed && !small && !audio) {
-            const standard = settingsScreen
-              ? /Volume|Deadzone|Opacity/.test(key)
-                ? Math.round(baseline * 100) + '%'
-                : baseline.toFixed(2) + '×'
-              : baseline.toFixed(f.decimals || 0) + (f.unit || '');
+          if (changed && !small && !settingsScreen) {
+            const standard=baseline.toFixed(f.decimals||0)+(f.unit||'');
             const compare = 'Default ' + standard + '    /    ' + display;
             if (ctx.measureText(label + '    ' + compare).width < width) display = compare;
           }
@@ -3311,10 +3396,18 @@ export function createGameMenu({ ui, adapter, preview }) {
           }
           n.dataset.fieldRow = String(i);
         });
-        if (controlsTab && end - (base + shown * pitch) >= 20)
+        if(scrolling){
+          controllerList.nodes=fields.map(([,key])=>controls.get(screen.id+':'+(key==='controllerResponseCurve'||key==='controllerAimAssist'?'setting-':'slider-')+key));
+          localClip=null;ctx.restore();
+          if(maxOffset){
+            const h=space*space/(space+maxOffset);
+            box(W-pad+3,top,2,space,T.line);box(W-pad+3,top+state.controlOffset*(space-h)/maxOffset,2,h,blue);
+          }
+        }
+        if (controlsTab && !scrolling && end - (base + shown * pitch) >= 20)
           text(state.device === 'mouse' ? 'Slider tick = default' : 'ADS follows zoom · slider tick = default', fieldX + 8, base + shown * pitch + 5, 11, T.muted, fieldW - 16);
         
-        hints(!sticks&&fields.length>count);
+        hints(!scrolling&&fields.length>count);
         if (hostOptions) {
           const gun = state.weapon;
           const scopes = weapon
@@ -3403,6 +3496,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     mark = markNode;
     hit = hitNode;
     screen = root;
+    controllerList=null;rosterFocus=[];
     S = loadingState || adapter.snapshot();
     railInfo = null;
     mapGallery = null;
@@ -3414,6 +3508,9 @@ export function createGameMenu({ ui, adapter, preview }) {
     }
     for (const [key, n] of controls) if (key.startsWith(screen.id + ':')) n.hidden = true;
     if (currentScreen !== screen.id) {
+      state.returnKit=false;
+      state.rosterPages={};
+      offsets.delete('pick');
       if(state.pending?.kind==='voice')adapter.voice?.close();
       state.classPreview = null;
       state.hud = null;
@@ -3421,14 +3518,14 @@ export function createGameMenu({ ui, adapter, preview }) {
       if (screen.id === 'lobbyScreen') state.browse = false;
       state.pending = null;
 
-      if (screen.id === 'settingsPanel'){state.settings='Controls';offsets.set('aim',0);offsets.set(state.device,0);}
+      if (screen.id === 'settingsPanel'){state.settings='Controls';state.controlOffset=0;offsets.set(state.device,0);}
       if (screen.id === 'adminPanel' && currentScreen !== 'settingsPanel') {
         state.page='players';state.hostSection='Movement';
         adapter.hostBegin();
       }
       if (screen.id === 'lobbyScreen' && !['settingsPanel', 'loadoutPanel'].includes(currentScreen)) {
         state.page = 'players';
-        state.edit = 'classes';
+        state.streakDraft=null; state.edit = 'classes';
       }
       if (screen.id === 'loadoutPanel' && currentScreen !== 'settingsPanel') {
         state.fromClasses = false;
@@ -3444,6 +3541,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         state.resultsSessionId !== S.lastResult.sessionId)
     )
       closeResults();
+    if(state.page==='cheats'&&(!S.cheats||!S.host)){state.returnKit=false;go('players');}
     if(root.id==='adminPanel'){
       const m=adapter.takeEnd?.();
       if(!S.host||S.rosterOnly)state.pending=null;
@@ -3456,7 +3554,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     }else adapter.takeEnd?.();
 
     if (root.id === 'lobbyScreen') {
-      if(state.pending?.kind==='lobby-choice'&&!S.host)state.pending=null;
+      if(state.pending?.kind==='lobby-choice'&&!S.host&&!state.pending.personal)state.pending=null;
       if (
         (!S.host && ['cheats', 'match', 'map'].includes(state.page)) ||
         (state.page === 'loadout' && S.mode === 'infection')
@@ -3515,7 +3613,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       return true;
     }
     if (screen.id === 'loadoutPanel' || (screen.id === 'lobbyScreen' && state.page === 'loadout')) {
-      if (state.edit === 'classes') return true;
+      if (['classes','streaks'].includes(state.edit)) return true;
       const tabs = kitTabs();
       editSection(tabs[(tabs.indexOf(state.edit) + direction + tabs.length) % tabs.length]);
       return true;

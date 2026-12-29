@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.131';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.131';
+import { weaponFamily } from '../game-config.js?v=4.14.132';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.132';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.131';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.131';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.131';
+} from '../game-config.js?v=4.14.132';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.132';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.132';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -242,6 +242,7 @@ export function installMenuSystem({
           inLobby: lifecycleSystem.shell.inLobby,
           inMatch: lifecycleSystem.shell.inMatch,
           warmup: lifecycleSystem.shell.inMatch && matchSystem.matchState.status === 'warmup',
+          cheats:!!rulesSystem.worldSettings?.cheats,
           godMode: sessionSystem.godMode,
           mode: lifecycleSystem.shell.inMatch
             ? rulesSystem.currentGameMode()
@@ -427,6 +428,16 @@ export function installMenuSystem({
         if (lifecycleSystem.shell.inLobby) lobbySystem.setLobbyLoadoutDraft(patch);
         else loadoutSystem.setMatchLoadoutDraft(patch);
       },
+      manageClass(action,id){
+        if(action==='delete'){
+          for(const key of Object.keys(weaponSetups))if(key.startsWith(id+':'))delete weaponSetups[key];
+          try{localStorage.setItem('breach.weaponSetups.v1',JSON.stringify(weaponSetups));}catch{}
+        }
+        loadoutSystem.manageClass(action,id);
+      },
+      toggleCheats(enabled){
+        if(sessionSystem.isMatchAdmin)connectionSystem.send({t:'adminSettings',section:'cheats',enabled,rev:++hostRevision});
+      },
       rename(classId) {
         const surface = lifecycleSystem.shell.inLobby ? 'lobby' : 'match',
           target = widgetsSystem.tree.querySelector(`[data-loadout-class-name-edit="${surface}"]`);
@@ -450,16 +461,10 @@ export function installMenuSystem({
       effect(id, weapon) {
         return loadoutSystem.attachmentEffectTags(ATTACHMENTS[id], weapon);
       },
-      streakReplace(index, kind) {
+      saveStreaks(items) {
         if (lifecycleSystem.shell.inMatch || lobbySystem.lobbyKillstreakSyncPending) return false;
-        const id = normalizeKillstreak(kind),
-          next = [
-            ...(lifecycleSystem.shell.inLobby
-              ? lobbySystem.stableKillstreakDraft()
-              : gearSystem.killstreakSelection),
-          ];
-        if (!id || index < 0 || index >= KILLSTREAK_SELECTION_COUNT || next.includes(id)) return false;
-        next[index] = id;
+        const next=items.map(normalizeKillstreak);
+        if(next.length!==KILLSTREAK_SELECTION_COUNT||next.some(id=>!id)||new Set(next).size!==next.length)return false;
         if (lifecycleSystem.shell.inLobby) {
           if (!matchAllowsLobbyEdits(matchSystem.matchState)) return false;
           lobbySystem.lobbyKillstreakDraft = next;
@@ -519,7 +524,7 @@ export function installMenuSystem({
       hostAck(message) {
         if (message.by === identitySystem.clientId)
           for (const [id, p] of hostPending) if (p.rev <= Number(message.rev || 0)) hostPending.delete(id);
-        if (message.accepted === false) {
+        if (message.accepted === false || !message.settings?.cheats) {
           hostPending.clear();
           hostPreview.clear();
         }

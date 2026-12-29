@@ -1,4 +1,4 @@
-import { armoryStatRows } from '../armory-stats.js?v=4.14.131';
+import { armoryStatRows } from '../armory-stats.js?v=4.14.132';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
@@ -18,16 +18,16 @@ import {
   normalizeTactical,
   normalizeLethal,
   normalizeMelee,
-  normalizeLoadoutClassId,
+  LOADOUT_CLASS_IDS, defaultLoadoutClasses, normalizeLoadoutClassId,
   normalizeLoadoutClassName,
   normalizeLoadoutDefinition,
   normalizeLoadoutClasses,
   loadoutClassById,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.131';
-import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.131';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.131';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.131';
+} from '../game-config.js?v=4.14.132';
+import { normalizeTeam, teamKey } from '../team-model.js?v=4.14.132';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.132';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.132';
 export function installLoadoutSystem({
   replaysSystem,
   widgetsSystem,
@@ -867,6 +867,35 @@ export function installLoadoutSystem({
       ...start,
     });
   }
+  function manageClass(action,id){
+    if(!lifecycleSystem.shell.inLobby)return;
+    let classes=loadoutClassesForSurface('lobby');
+    const editor=loadoutSystem.loadoutEditClass.lobby;
+    if(lobbySystem.lobbyLoadoutDraft)classes=writeClassLoadout(classes,editor,lobbySystem.lobbyLoadoutDraft);
+    const item=classes.find(c=>c.id===id);
+    let selected=currentLobbyStartingClassId();
+    if(action==='delete'){
+      if(!item||classes.length===1)return;
+      classes=classes.filter(c=>c!==item);
+      if(selected===id)selected=classes[0].id;
+      if(editor===id){
+        loadoutSystem.loadoutEditClass.lobby=selected;
+        lobbySystem.lobbyLoadoutDraft=classLoadout(classes,selected);
+        preferencesSystem.preferences.setItem('breachEditorClass',selected);
+      }
+    }else if(action==='select'&&item)selected=id;
+    else{
+      const free=LOADOUT_CLASS_IDS.find(k=>!classes.some(c=>c.id===k));
+      if(!free)return;
+      const name=item?item.name.slice(0,10)+' COPY':'CLASS '+free.slice(5);
+      classes.push({...item||defaultLoadoutClasses()[0],id:free,name});
+    }
+    lobbySystem.lobbyStartingClassId=selected;
+    lobbySystem.lobbyClassDrafts=normalizeLoadoutClasses(classes);
+    rememberLoadoutClasses(classes,selected);
+    markLobbyLoadoutDirty();
+    syncLobbyClassesToServer();
+  }
   function renameLoadoutClass(surface, id, value) {
     const classId = normalizeLoadoutClassId(id);
     if (surface === 'lobby') {
@@ -1293,7 +1322,7 @@ export function installLoadoutSystem({
     effectiveWeaponSpec,
     weaponCapacity,
     rememberEquipment,
-    rememberLoadoutClasses,
+    manageClass, rememberLoadoutClasses,
     rememberKillstreakSelection,
     classLoadout,
     writeClassLoadout,

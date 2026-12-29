@@ -303,12 +303,12 @@ export function createSessionShell({
         failed = () => finish(false),
         cancel = () => finish(false);
       pending.add(cancel);
-      timer = setTimeout(failed, 1600);
+      timer = setTimeout(() => finish(ready()), 1600);
       for (const e of events) ownerDocument.addEventListener(e, changed);
       for (const e of errors) ownerDocument.addEventListener(e, failed);
       try {
         const result = invoke();
-        if (result?.then) result.then(() => finish(ready()), failed);
+        if (result?.then) result.then(changed, failed);
         changed();
       } catch {
         failed();
@@ -348,26 +348,36 @@ export function createSessionShell({
       ['fullscreenerror', 'webkitfullscreenerror'],
     );
   }
-  async function lockLandscape() {
-    if (!platform.touchControls || !eventTarget.screen?.orientation?.lock) return false;
+  // Orientation is optional. It must never own the fullscreen or resume latch.
+  let orientationRequest=null;
+  function lockLandscape() {
+    if (!platform.touchControls || !eventTarget.screen?.orientation?.lock || orientationLocked ||
+        orientationRequest || destroyed || !immersive()) return;
+    const token={};
+    orientationRequest=token;
+    const clear=()=>{
+      clearTimeout(token.timer);
+      if(orientationRequest===token)orientationRequest=null;
+    };
+    token.timer=setTimeout(()=>{if(orientationRequest===token)unlockLandscape();},1600);
     try {
-      await eventTarget.screen.orientation.lock('landscape');
-      orientationLocked = true;
-      if (!immersive() || destroyed) {
-        unlockLandscape();
-        return false;
-      }
-      return true;
-    } catch {
-      return false;
-    }
+      Promise.resolve(eventTarget.screen.orientation.lock('landscape')).then(()=>{
+        if(orientationRequest!==token){
+          if(!orientationRequest&&!orientationLocked)try{eventTarget.screen.orientation.unlock?.();}catch{}
+          return;
+        }
+        clear();
+        orientationLocked=true;
+        if(!immersive()||destroyed)unlockLandscape();
+      },clear);
+    }catch{clear();}
   }
   function unlockLandscape() {
-    if (!orientationLocked) return;
-    orientationLocked = false;
-    try {
-      eventTarget.screen?.orientation?.unlock?.();
-    } catch {}
+    if(!orientationLocked&&!orientationRequest)return;
+    clearTimeout(orientationRequest?.timer);
+    orientationRequest=null;
+    orientationLocked=false;
+    try{eventTarget.screen?.orientation?.unlock?.();}catch{}
   }
   async function requestPointerLock() {
     if (!pointerInputRequired() || pointerLocked()) return true;
@@ -393,12 +403,14 @@ export function createSessionShell({
     const epoch = revision;
     fullscreenPending = true;
     // Request synchronously from the real gesture, before any await.
-    const request = requestFullscreen();
-    syncViewport();
-    render('display-enter');
-    const ok = await request;
-    if (ok && !destroyed && epoch === revision && immersive()) await lockLandscape();
-    fullscreenPending = false;
+    let ok=false;
+    try{
+      const request=requestFullscreen();
+      syncViewport();
+      render('display-enter');
+      ok=await request;
+    }finally{fullscreenPending=false;}
+    if(ok&&!destroyed&&epoch===revision&&immersive())lockLandscape();
     if (destroyed) return false;
     if (epoch !== revision) {
       if (!immersive()) unlockLandscape();
@@ -418,18 +430,19 @@ export function createSessionShell({
     preferFullscreen = false;
     screenNotice = '';
     fullscreenPending = true;
+    let exited=false;
+    try {
     if (inMatch() && !connecting && !presentation() && !paused) {
       paused = true;
       pauseReason = 'fullscreen';
       clearPanels();
     }
-    if (pointerLocked())
-      (ownerDocument.exitPointerLock || ownerDocument.webkitExitPointerLock)?.call(ownerDocument);
+    if(pointerLocked())try{(ownerDocument.exitPointerLock||ownerDocument.webkitExitPointerLock)?.call(ownerDocument);}catch{}
     unlockLandscape();
     const request = exitFullscreen();
     render('display-exit');
-    const exited = await request;
-    fullscreenPending = false;
+    exited = await request;
+    }finally{fullscreenPending=false;}
     if (destroyed) return false;
     if (!exited && immersive()) {
       preferFullscreen = true;
@@ -507,7 +520,7 @@ export function createSessionShell({
     if (platform.touchControls) {
       // Invoke fullscreen before the first await, while the tap is still active.
       const epoch = revision;
-      if (immersive()) await lockLandscape();
+      if (immersive()) lockLandscape();
       else await preferFullscreenFromGesture();
       if (destroyed || epoch !== revision) {
         unlockLandscape();
@@ -566,7 +579,7 @@ export function createSessionShell({
     if (connecting || presentation() || !inMatch() || panel || ownerDocument.hidden || !focused || !gameplayAvailable()) return false;
     const epoch = revision;
     if (platform.touchControls) {
-      if (immersive()) await lockLandscape();
+      if (immersive()) lockLandscape();
       else await preferFullscreenFromGesture();
       syncViewport(true);
       if (requiresGameplayOrientation() && !landscapeReady()) {

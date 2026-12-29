@@ -1,6 +1,6 @@
-import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.131';
-import { otherTeam } from '../team-model.js?v=4.14.131';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.131';
+import { MAX_MATCH_BOTS, normalizeLoadoutClasses } from '../game-config.js?v=4.14.132';
+import { otherTeam } from '../team-model.js?v=4.14.132';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.132';
 export function installActionsSystem({
   widgetsSystem,
   builderSystem,
@@ -58,7 +58,13 @@ export function installActionsSystem({
     if (librarySystem.selectedLibraryMap?.id)
       builderSystem.openIntegratedMapBuilder(librarySystem.selectedLibraryMap.id);
   }
-  async function startMatch() {
+  let starting=false;
+  async function startMatch(){
+    if(starting)return;
+    starting=true;
+    try {await prepareStart();} finally {starting=false;}
+  }
+  async function prepareStart() {
     if (controlsSystem.$('lobbyStartBtn').disabled) return;
     if (
       !sessionSystem.isMatchAdmin ||
@@ -67,14 +73,14 @@ export function installActionsSystem({
     )
       return;
     infectionSystem.infectionStartProblem = '';
-    const setup = lobbySystem.collectLobbyStartSetup();
+    let setup = lobbySystem.collectLobbyStartSetup();
     if (!setup) {
       controlsSystem.$('lobbyStatus').textContent = `Maximum ${MAX_MATCH_BOTS} bots per match.`;
       return;
     }
     const socket=connectionSystem.socket, session=matchSystem.matchState.sessionId;
-    const key=lobbySystem.startSetupKey();
-    if(key===null)return;
+    const sequence=lobbySystem.setupSequence();
+    let key=lobbySystem.startSetupKey();
     const stillCurrent=()=>{
       if(socket!==connectionSystem.socket||socket.readyState!==WebSocket.OPEN||
          session!==matchSystem.matchState.sessionId||!lifecycleSystem.shell.inLobby||
@@ -89,7 +95,22 @@ export function installActionsSystem({
     controlsSystem.$('lobbyStatus').textContent = 'Preparing match…';
     // Validate first. Fullscreen/input capture happens only for a setup that can actually start.
     const input=await lifecycleSystem.shell.prepareInputFromGesture();
+    if(key===null){
+      const deadline=Date.now()+4000;
+      while(socket===connectionSystem.socket&&sequence===lobbySystem.setupSequence()&&
+            lobbySystem.startSetupKey()===null&&Date.now()<deadline)
+        await new Promise(resolve=>setTimeout(resolve,40));
+      if(socket!==connectionSystem.socket||!lifecycleSystem.shell.inLobby)return;
+      key=lobbySystem.startSetupKey();
+      if(key===null||sequence!==lobbySystem.setupSequence()||lobbySystem.setupFailed()){
+        lobbySystem.syncLobby();
+        controlsSystem.$('lobbyStatus').textContent='Check room settings and try Start again.';
+        return;
+      }
+    }
     if(!stillCurrent())return;
+    setup=lobbySystem.collectLobbyStartSetup();
+    if(!setup){lobbySystem.syncLobby();return;}
     if (!input) {
       button.disabled = false;
       controlsSystem.$('lobbyStatus').textContent = 'Game input was interrupted. Try Start again.';
