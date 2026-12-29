@@ -1,5 +1,5 @@
-import { createSafeStorage } from '../browser-storage.js?v=4.14.130';
-import { APP_VERSION } from '../game-config.js?v=4.14.130';
+import { createSafeStorage } from '../browser-storage.js?v=4.14.131';
+import { APP_VERSION } from '../game-config.js?v=4.14.131';
 
 export function installMetricsSystem({
   tuningSystem,

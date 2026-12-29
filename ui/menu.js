@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.130';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.130';
+import { weaponFamily } from '../game-config.js?v=4.14.131';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.131';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.130';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.130';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.130';
+} from '../game-config.js?v=4.14.131';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.131';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.131';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -360,7 +360,7 @@ export function installMenuSystem({
           return {
             code: room.code,
             image: ['highlands', 'yard', 'depot', 'rig', 'switchback', 'foundry', 'moon'].includes(room.mapId)
-              ? 'world-' + room.mapId + (room.mapId === 'foundry' ? '.svg' : '.jpg')
+              ? 'world-' + room.mapId + '.jpg'
               : 'cover.png',
             mode: mode.name,
             map:

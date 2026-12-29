@@ -1,13 +1,13 @@
-import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.130';
+import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.131';
 import {
   KILLSTREAK_SPECS, NULLIFIER as N,
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.130';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.130';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.130';
+} from '../game-config.js?v=4.14.131';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.131';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.131';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem, mapsSystem,
