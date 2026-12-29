@@ -2,9 +2,14 @@
 export function updateStreakClocks(clocks,m,owner){
   if(!m.id)return;
   if(m.phase==='end'||m.phase==='claimed'||m.phase==='destroyed'){clocks.delete(m.id);return;}
+  if(m.phase==='damage'&&m.kind==='ufo'){
+    const clock=clocks.get(m.id);
+    if(clock&&m.ownerId===owner&&Number.isFinite(m.health))clock.health=m.health;
+    return;
+  }
   if(m.phase!=='start'||m.ownerId!==owner||!Number.isFinite(m.endsAt))return;
   if(!['resupply','ufo','earthquake','lightning','asteroids','solarnuke'].includes(m.kind))return;
-  clocks.set(m.id,{kind:m.kind,endsAt:m.endsAt,blastAt:m.blastAt,landedAt:m.landedAt});
+  clocks.set(m.id,{kind:m.kind,health:m.health,endsAt:m.endsAt,blastAt:m.blastAt,landedAt:m.landedAt});
 }
 export function drawStreakMeter(c,right,y,label,ms,hp=null,width=122,tint='#cfefa3'){
   if(!(ms>0))return;

@@ -1,21 +1,21 @@
-import {drawStreakMeter} from '../streak-hud.js?v=4.14.127';
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.127';
+import {drawStreakMeter} from '../streak-hud.js?v=4.14.128';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.128';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.127';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.127';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.127';
+} from '../match-menu-ui.js?v=4.14.128';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.128';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.128';
 import {
   loadoutClassById,
-  KILLSTREAK_SPECS, NULLIFIER,
+  KILLSTREAK_SPECS, NULLIFIER, UFO,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.127';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.127';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.127';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.127';
+} from '../game-config.js?v=4.14.128';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.128';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.128';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.128';
 export function installOverlaysSystem({
   graphicsSystem,settingsSystem,
   avatarsSystem,
@@ -493,7 +493,7 @@ export function installOverlaysSystem({
     const clocks=rewardsSystem.streakClocks;
     if(!clocks?.size)return;
     const srv=matchSystem.serverNow();
-    let count=0;
+    let count=0,offset=0;
     for(const [id,f] of clocks){
       if(f.endsAt<=srv){clocks.delete(id);continue;}
       if(f.kind==='solarnuke'&&srv<f.blastAt&&rewardEffectsSystem.activeSolarNukeVisual?.())continue;
@@ -501,7 +501,10 @@ export function installOverlaysSystem({
       const label=f.kind==='solarnuke'?(srv<f.blastAt?'SOLAR NUKE':'AFTERGLOW'):
         f.kind==='resupply'&&srv>=f.landedAt?'CRATE':KILLSTREAK_SPECS[f.kind].short;
       const until=f.kind==='solarnuke'&&srv<f.blastAt?f.blastAt:f.endsAt;
-      drawStreakMeter(c,right,y+(down?count:-1-count)*20,label,until-srv,null,132);
+      const health=f.kind==='ufo'&&Number.isFinite(f.health)?f.health/UFO.health:null;
+      const height=health===null?20:27;
+      drawStreakMeter(c,right,y+(down?offset:-offset-height),label,until-srv,health,132);
+      offset+=height;
       count++;
     }
   }

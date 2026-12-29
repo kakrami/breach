@@ -1,12 +1,12 @@
-import {drawStreakMeter,updateStreakClocks} from '../streak-hud.js?v=4.14.127';
-import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.127';
-import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.127';
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.127';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.127';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.127';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.127';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.127';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.127';
+import {drawStreakMeter,updateStreakClocks} from '../streak-hud.js?v=4.14.128';
+import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.128';
+import {NULLIFIER as N,UFO,veilAllows} from '../game-config.js?v=4.14.128';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.128';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.128';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.128';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.128';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.128';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.128';
 export function installRewardEffectsSystem({
   combatSystem,equipmentSystem,scenerySystem,replaysSystem,avatarsSystem,opticsSystem,lifecycleSystem,
   widgetsSystem,
@@ -1415,10 +1415,10 @@ export function installRewardEffectsSystem({
     const smooth = playerSystem.smoothstep01,
       total = Math.max(1, f.killAt-f.start),
       p = Math.max(0,Math.min(1,(at-f.start)/total)),
-      approach = smooth(p/.28),
+      approach = smooth(p/UFO.approach),
       lift = 11.2*smooth((p-.12)/.88),
       charge = smooth((p-.84)/.16),
-      hoverY = f.targetY+13,
+      hoverY = f.targetY+UFO.lift,
       finishAt = f.resolvedAt || f.killAt,
       finished = at >= finishAt,
       post = Math.max(0, at-finishAt),
@@ -1940,14 +1940,19 @@ export function installRewardEffectsSystem({
       }
       return;
     }
+    if(kind==='ufo'&&(m.phase==='damage'||m.phase==='destroyed')){
+      for(const f of effectsSystem.killstreakFx)if(f.type==='ufoAbduct'&&f.id===m.id&&!f.result)
+        f.aperture.material.color.setHex(m.health<=UFO.health/3?0xff7059:0xffca68);
+      return;
+    }
     if (m.phase === 'ufoAbduct') {
       if (effectsSystem.killstreakFx.some(f=>f.type==='ufoAbduct' && f.id===String(m.id||'') && f.targetId===String(m.targetId||''))) return;
       if (!replayMuted) replaysSystem.recordReplayEvent({ ...m, type:'ufoVisual', at:Number(m.startAt)||matchSystem.serverNow() });
       addKillstreakVisual(buildUfoCapture(m, replayMuted));
       if(!replayMuted&&identitySystem.samePlayerId(m.targetId,identitySystem.clientId)){
-          soundSystem.playSoundCue('abduction',.43);
+          const intro=soundSystem.playSoundCue('abduction',.43);
           const alien=soundSystem.playSoundCue('alien',.96,{priority:7});
-          if(alien)effectsSystem.killstreakFx.find(f=>f.type==='ufoAbduct'&&f.id===String(m.id)&&f.targetId===String(m.targetId))?.audioHandles.push(alien);
+          effectsSystem.killstreakFx.find(f=>f.type==='ufoAbduct'&&f.id===String(m.id)&&f.targetId===String(m.targetId))?.audioHandles.push(intro,alien);
         }
       return;
     }
@@ -1959,7 +1964,11 @@ export function installRewardEffectsSystem({
         resolveUfoVisual(effect,m.phase,at);
         if(!replayMuted&&effect.result==='captured'&&identitySystem.samePlayerId(effect.targetId,identitySystem.clientId))
           soundSystem.playSoundCue('chuckle',.78);
-        if(!replayMuted)streakSound(effect,'departure',95,m.phase==='ufoCaptured'?.64:.34);
+        if(m.destroyed){
+          effect.end=at+600;
+          effect.aperture.material.color.setHex(0xff7059);
+          if(!replayMuted)streakSound(effect,'shadowPuff',95,.46);
+        }else if(!replayMuted)streakSound(effect,'departure',95,m.phase==='ufoCaptured'?.64:.34);
       }
       return;
     }
@@ -2587,6 +2596,13 @@ export function installRewardEffectsSystem({
     nearbySupply,
     updateSupplyHold,
     updateKillstreakFx,
+    restoreCaptures(rows){
+      const now=matchSystem.serverNow();
+      rewardsSystem.killstreakControlUntil=0;
+      for(const f of effectsSystem.killstreakFx)if(f.type==='ufoAbduct'&&!f.result&&
+        !rows.some(a=>a.id===f.id&&a.targetId===f.targetId))resolveUfoVisual(f,'ufoCancelled',now);
+      for(const m of rows)if(m.killAt>now)handleKillstreakFx(m);
+    },
     activeSolarNukeVisual,
     suspendAsh:()=>effectsSystem.solarBurnFx.forEach(field=>amber(field,23)),pauseDevourerAudio,releaseControlledStreak,
     clearKillstreakFx,

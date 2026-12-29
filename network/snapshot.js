@@ -1,5 +1,5 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.127';
-import {updateStreakClocks} from '../streak-hud.js?v=4.14.127';
+import { roleMovement } from '../actor-rules.js?v=4.14.128';
+import {updateStreakClocks} from '../streak-hud.js?v=4.14.128';
 export function clearPresentationPath(maps,from,x,y,z){
   if(!maps?.worldMoveBlockedAt)return false;
   const n=Math.max(1,Math.ceil(Math.hypot(x-from.x,z-from.z)/.22));
@@ -31,7 +31,7 @@ export function installSnapshotSystem({
   let humans,bots;
   snapshotSystem.pendingGameSnapshot = null;
   snapshotSystem.localDrive = null;
-  function gameSnapshot(self, players = [], bots = [], at = undefined, resupplyZones = undefined, shadows = [], timers = []) {
+  function gameSnapshot(self, players = [], bots = [], at = undefined, resupplyZones = undefined, shadows = [], timers = [], captures = []) {
     const streakClocks=new Map();
     for(const m of timers)updateStreakClocks(streakClocks,m,identitySystem.clientId);
     const stamp = Number(at),
@@ -46,7 +46,7 @@ export function installSnapshotSystem({
       session:matchSystem?.matchState?.sessionId,
       mapId:mapsSystem?.currentMapId, geometry:mapsSystem?.detailBaseGeometry,
       botRosterAt: Number.isFinite(stamp) ? stamp : -Infinity,
-      streakClocks,
+      streakClocks,captures,
       shadows: Array.isArray(shadows)?shadows.slice():[],
       self: mark(self) || null,
       players: Array.isArray(players) ? players.map(mark) : [],
@@ -87,6 +87,11 @@ export function installSnapshotSystem({
     if (m.t === 'killstreakState' && pending.self) {
       pending.self.killstreak = { ...m };
       return false;
+    }
+    if(m.t==='killstreakFx'&&m.kind==='ufo'&&pending.captures){
+      if(m.phase==='ufoAbduct'){pending.captures.push({...m,quiet:true});return true;}
+      if(['end','destroyed','ufoCaptured','ufoCancelled'].includes(m.phase))
+        pending.captures=pending.captures.filter(a=>a.id!==m.id||(m.targetId&&a.targetId!==m.targetId));
     }
     if(m.t==='killstreakFx'&&pending.streakClocks)updateStreakClocks(pending.streakClocks,m,identitySystem.clientId);
     if(m.t==='killstreakFx'&&m.kind==='nullifier'){
@@ -193,6 +198,7 @@ export function installSnapshotSystem({
         actorsSystem.upsertRemote(player, true);
     }
     for (const bot of snapshot.bots) actorsSystem.upsertRemote(bot, true);
+    if(snapshot.captures)rewardEffectsSystem.restoreCaptures?.(snapshot.captures);
     if(snapshot.streakClocks)rewardsSystem.streakClocks=snapshot.streakClocks;
     if(Array.isArray(snapshot.shadows)){
       rewardsSystem.veils.clear();

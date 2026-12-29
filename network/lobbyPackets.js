@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.127';
+import { mergeRoomResult } from '../match-results.js?v=4.14.128';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -10,10 +10,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.127';
-import { teamLabel } from '../team-model.js?v=4.14.127';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.127';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.127';
+} from '../game-config.js?v=4.14.128';
+import { teamLabel } from '../team-model.js?v=4.14.128';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.128';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.128';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -183,7 +183,7 @@ export function createLobbyPackets({
         m.bots || [],
         m.serverTime,
         m.resupplyZones || [],
-        m.shadows || [],m.streakClocks || [],
+        m.shadows || [],m.streakClocks || [],m.captures || [],
       );
       lobbySystem.replaceLobbyParticipants(m.players || [], m.bots || []);
       sessionSystem.syncRelationshipPresentation();
