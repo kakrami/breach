@@ -1,20 +1,20 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.124';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.125';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.124';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.124';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.124';
+} from '../match-menu-ui.js?v=4.14.125';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.125';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.125';
 import {
   loadoutClassById,
-  KILLSTREAK_SPECS,
+  KILLSTREAK_SPECS, NULLIFIER,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.124';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.124';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.124';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.124';
+} from '../game-config.js?v=4.14.125';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.125';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.125';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.125';
 export function installOverlaysSystem({
   graphicsSystem,settingsSystem,
   avatarsSystem,
@@ -463,11 +463,11 @@ export function installOverlaysSystem({
       c.save();c.translate(x,y);
       c.strokeStyle=ally?'#66bfff':'#ff625a';c.lineWidth=1.6;
       if(tagged){
-        c.scale(size/10,size/10);c.lineWidth=1.2;c.fillStyle=avatarsSystem?.reduceMotion?.matches||Math.sin(now*.013)>0?'#818389ed':'#292831ed';c.strokeStyle='#ededed';
-        c.beginPath();c.arc(0,-8,2.35,0,Math.PI*2);c.fill();c.stroke();
+        c.scale(size/10,size/10);c.lineWidth=1.2;c.fillStyle=avatarsSystem?.reduceMotion?.matches||Math.sin(now*.013)>0?'#818389ed':'#292831ed';
+        c.beginPath();c.arc(0,-8,2.35,0,Math.PI*2);c.fill();
         c.beginPath();c.moveTo(-4,-4);c.lineTo(4,-4);c.lineTo(6,2);c.lineTo(4,3);c.lineTo(3,0);
         c.lineTo(3,10);c.lineTo(1,10);c.lineTo(0,4);c.lineTo(-1,10);c.lineTo(-3,10);
-        c.lineTo(-3,0);c.lineTo(-4,3);c.lineTo(-6,2);c.closePath();c.fill();c.stroke();
+        c.lineTo(-3,0);c.lineTo(-4,3);c.lineTo(-6,2);c.closePath();c.fill();
       }else{
         for(const i of [-1,1])for(const j of [-1,1]){
           c.beginPath();c.moveTo(i*size*.45,j*size);c.lineTo(i*size,j*size);c.lineTo(i*size,j*size*.45);c.stroke();
@@ -487,7 +487,12 @@ export function installOverlaysSystem({
     shadowMarks(c,w,h,cam,true);
     c.shadowColor='#000';c.shadowBlur=3;c.font='bold 12px monospace';
     c.fillStyle='#eefaff';c.textAlign='right';
+    const health=Math.max(0,Math.min(1,(t.health??NULLIFIER.health)/NULLIFIER.health));
+    const tint=health<=.25?'#ff7362':health<=.5?'#ffcb67':'#cfefa3';
     c.fillText('00:'+String(Math.max(0,Math.ceil((t.endsAt-srv)/1000))).padStart(2,'0'),w-26,30);
+    c.fillStyle=tint;c.fillText(Math.ceil(health*100)+'%',w-78,30);
+    c.shadowBlur=0;c.fillStyle='rgba(10,12,16,.8)';c.fillRect(w-109,39,84,6);
+    c.fillStyle=tint;c.fillRect(w-108,40,82*health,4);
     c.restore();
   }
   function drawKillstreakTargeting(c, w, h) {
@@ -623,6 +628,14 @@ export function installOverlaysSystem({
       return;
     }
     rewardEffectsSystem.drawKillstreakEnvironmentOverlay(c, w, h, now);
+    const wear=arrival?.kind==='nullifier'?1-(arrival.health??NULLIFIER.health)/NULLIFIER.health:0;
+    if(wear>.25){
+      c.save();
+      const shade=c.createRadialGradient(w/2,h/2,h*.22,w/2,h/2,w*.53);
+      shade.addColorStop(0,'rgba(15,11,21,0)');
+      shade.addColorStop(1,'rgba(26,16,32,'+(.6*wear)+')');
+      c.fillStyle=shade;c.fillRect(0,0,w,h);c.restore();
+    }
     if (now < playerSystem.flashUntil) {
       const a =
         now < playerSystem.flashPeakUntil

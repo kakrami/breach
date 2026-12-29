@@ -1,12 +1,12 @@
-import {terrainApron} from '../world/terrain-apron.js?v=4.14.124';
-import {devourerCameraPose} from '../devourer-visual.js?v=4.14.124';
-import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.124';
-import { traversalPresentation } from '../traversal-presentation.js?v=4.14.124';
-import { movementClock } from '../character-motion.js?v=4.14.124';
-import { advanceDrive } from '../locomotion.js?v=4.14.124';
-import { CROUCH_HEIGHT, NULLIFIER as N } from '../game-config.js?v=4.14.124';
-import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.124';
-import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.124';
+import {terrainApron} from '../world/terrain-apron.js?v=4.14.125';
+import {devourerCameraPose} from '../devourer-visual.js?v=4.14.125';
+import { advanceSoccerLaunch } from '../soccer-launch.js?v=4.14.125';
+import { traversalPresentation } from '../traversal-presentation.js?v=4.14.125';
+import { movementClock } from '../character-motion.js?v=4.14.125';
+import { advanceDrive } from '../locomotion.js?v=4.14.125';
+import { CROUCH_HEIGHT, NULLIFIER as N } from '../game-config.js?v=4.14.125';
+import { MATCH_STATUS, matchAllowsMovement } from '../gameplay-phase.js?v=4.14.125';
+import { MAX_PLAYER_PHYSICS_STEP_SEC, traversalPose } from '../movement-model.js?v=4.14.125';
 export function installLoopSystem({
   terrainSystem,frameSystem,
   settingsSystem,
@@ -60,10 +60,10 @@ export function installLoopSystem({
     const fx=effectsSystem.killstreakFx.find(v=>v.type===t.kind&&v.id===t.devourerId);
     const pos=fx?.root.position,remaining=Math.max(0,t.readyAt-matchSystem.serverNow());
     const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const u=Math.min(1,remaining/2100),intro=reduced?Number(remaining>0):u*u*(3-2*u);
-    const yaw=t.viewYaw+intro*(reduced?.85:.32+1.26*remaining/N.arrival);
+    const u=Math.min(1,remaining/2100),intro=t.breakUntil?1:reduced?Number(remaining>0):u*u*(3-2*u);
+    const yaw=t.breakUntil?t.viewYaw+.75:t.viewYaw+intro*(reduced?.85:.32+1.26*remaining/N.arrival);
     const x=pos?.x??t.wx,z=pos?.z??t.wz,y=pos?.y??t.wy;
-    // Only the arrival camera travels around the craft. Once aboard,
+    // Arrival and breakup use exterior framing. Once aboard,
     // looking changes the orientation without moving the viewpoint.
     cam.aspect=g.camera.aspect;cam.updateProjectionMatrix();
     cam.position.set(x+Math.sin(yaw)*15.5*intro,y-1.2+8*intro,z+Math.cos(yaw)*15.5*intro);

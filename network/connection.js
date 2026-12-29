@@ -1,8 +1,9 @@
-import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.124';
-import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.124';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.124';
+import { createSessionNetworkOwner, createMovementWatch } from '../session-network.js?v=4.14.125';
+import { INFECTION_ROUND_INTENTS } from '../infection-rules.js?v=4.14.125';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.125';
 export function installConnectionSystem({
   widgetsSystem,
+  rewardEffectsSystem,
   builderSystem,
   rulesSystem,
   identitySystem,
@@ -88,6 +89,7 @@ export function installConnectionSystem({
     lifecycleSystem.shell.endConnection();
   }
   function beginRejoin(code, reason = 'close') {
+    rewardEffectsSystem?.releaseLocalShadow?.();
     metricsSystem.netDiag.lastConnectionReason=reason==='heartbeat_timeout'?'heartbeat timeout':'socket closed '+code;
     metricsSystem.netDiag.lastPongAt=null;
     metricsSystem.netDiagEvent('rejoin_started',{reason,code,offlineHint:navigator.onLine===false});

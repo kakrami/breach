@@ -1,5 +1,5 @@
-import { checkMic } from './check-mic.js?v=4.14.124';
-import { MAX_PLAYERS } from '../game-config.js?v=4.14.124';
+import { checkMic } from './check-mic.js?v=4.14.125';
+import { MAX_PLAYERS } from '../game-config.js?v=4.14.125';
 // One consent boundary per room. Media never goes through the room transport.
 export function installRoomVoice({connectionSystem:net,lifecycleSystem,sessionSystem,settingsSystem}){
   if(!globalThis.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return;

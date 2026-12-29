@@ -1,13 +1,13 @@
-import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.124';
+import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.125';
 import {
   KILLSTREAK_SPECS, NULLIFIER as N,
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.124';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.124';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.124';
+} from '../game-config.js?v=4.14.125';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.125';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.125';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem, mapsSystem,
@@ -181,7 +181,7 @@ export function installRewardsSystem({
     if(devicesSystem.mouseCaptureRequired?.()&&!lifecycleSystem.playerPointerLocked?.())feedbackSystem.showToast?.('CLICK GAME TO RESUME',{duration:1500,key:'worm-resume'});
   }
   function receiveDevourer(m){
-    if(m.phase==='end'){if(rewardsSystem.killstreakTargeting?.devourerId===m.id)finishDevourerControl();return;}
+    if(m.phase==='end'||m.phase==='destroyed'){if(rewardsSystem.killstreakTargeting?.devourerId===m.id)finishDevourerControl();return;}
     if(playerSystem.hp<=0)return;
     let t=rewardsSystem.killstreakTargeting;
     if(t?.devourerId!==m.id){
@@ -192,7 +192,7 @@ export function installRewardsSystem({
       movementSystem.keys.clear();touchSystem?.resetTouchInput?.();combatSystem.clearFireInput();
     }
     if(m.phase==='sense'){if(Array.isArray(m.levels)&&m.levels.length===12)t.senseTarget=m.levels.map(v=>Math.max(0,Math.min(1,Number(v)||0)));return;}
-    if(m.kind==='nullifier'){t.readyAt=m.startedAt+N.arrival;t.next=m.next||t.next||t.readyAt;t.wy=m.y;}
+    if(m.kind==='nullifier'){t.health=m.health??t.health??N.health;t.readyAt=m.startedAt+N.arrival;t.next=m.next||t.next||t.readyAt;t.wy=m.y;}
     t.wx=Number(m.x)||0;t.wz=Number(m.z)||0;t.heading=Number(m.heading)||0;
     if(m.phase==='emerge'){t.pendingAttackUntil=0;}
     if(m.phase==='emerge'||m.phase==='move')t.attack=m.attack;
