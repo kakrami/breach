@@ -1,6 +1,6 @@
-import { createRadio } from './radio.js?v=4.14.128';
-import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.128';
-import { createAudioEngine } from '../audio-engine.js?v=4.14.128';
+import { createRadio } from './radio.js?v=4.14.129';
+import { WEAPON_ORDER, WEAPON_VARIANTS, weaponFamily, attachmentSoundScale, weaponHasAttachment } from '../game-config.js?v=4.14.129';
+import { createAudioEngine } from '../audio-engine.js?v=4.14.129';
 // Camera uses Three.js YXZ, with -Z forward and +X on the listener's right.
 export function listenerMix(dx, dy, dz, yaw, range) {
   const distance = Math.hypot(dx, dy, dz);
@@ -154,6 +154,7 @@ export function installSoundSystem({
   function timedLoop(id,ms,gain,point=null){
     if(!(ms>0)||widgetsSystem.tree.hidden||replaysSystem?.replayPlayback||settingsSystem.masterMuted)return;
     const key=id; // Keep a single moving/attenuated bed per effect kind.
+    if(id==='uav_loop'&&loops.has(key)){loops.get(key).until=performance.now()+ms;return;}
     loops.get(key)?.handle?.stop();
     loops.set(key,{id,until:performance.now()+ms,gain,point});
     updateLoops(performance.now());

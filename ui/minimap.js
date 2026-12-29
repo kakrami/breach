@@ -1,6 +1,6 @@
-import {drawStreakMeter} from '../streak-hud.js?v=4.14.128';
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.128';
-import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.128';
+import {drawStreakMeter} from '../streak-hud.js?v=4.14.129';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.129';
+import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.129';
 export function installMinimapSystem({
   soundSystem, widgetsSystem, avatarsSystem,
   mapsSystem,
@@ -33,13 +33,13 @@ export function installMinimapSystem({
     return !!pulse && !!m?.sessionId && m.status === 'active' &&
       pulse.session === m.sessionId && Number(pulse.wave || 0) === Number(m.wave || 0) &&
       Number.isFinite(pulse.endsAt) && pulse.endsAt > matchSystem.serverNow() &&
-      (identitySystem.samePlayerId(pulse.ownerId, identitySystem.clientId) ||
-        (rulesSystem.currentModeSpec().teamBased && normalizeTeam(pulse.ownerTeam) === normalizeTeam(sessionSystem.myTeam)));
+      (rulesSystem.currentModeSpec().teamBased ? normalizeTeam(pulse.ownerTeam) === normalizeTeam(sessionSystem.myTeam)
+        : identitySystem.samePlayerId(pulse.ownerId, identitySystem.clientId));
   }
   function setReconPulse(pulse, { replace = false } = {}) {
     if (replace) reconPulse = null;
     if (!reconEligible(pulse)) return false;
-    if (reconEligible(reconPulse) && reconPulse.endsAt >= pulse.endsAt) return false;
+    if (reconEligible(reconPulse) && (reconPulse.endsAt>pulse.endsAt||(reconPulse.endsAt===pulse.endsAt&&(!pulse.advanced||reconPulse.advanced)))) return false;
     reconPulse = { ...pulse,received:matchSystem.serverNow()-(replace?1500:0) };
     hudSystem.invalidate();
     return true;
@@ -360,17 +360,20 @@ export function installMinimapSystem({
     const reconRemaining = reconRemainingMs(), reconActive = reconRemaining > 0;
     for (const rmt of actorsSystem.remotes.values()) {
       if (rmt.hp <= 0) continue;
+      const friendly=rulesSystem.modeFriendly(rmt.team);
+      const tagged=!friendly&&!replaysSystem.replayPlayback&&rmt.veil&&
+        (rulesSystem.currentModeSpec().teamBased?rulesSystem.modeFriendly(rmt.veil.ownerTeam):rmt.veil.ownerId===identitySystem.clientId);
+      const facing=tagged||(!friendly&&reconActive&&reconPulse.advanced);
       if (
         !matchSystem.matchState.minimapRevealAll &&
-        !reconActive && !(rmt.veil&&(rmt.veil.ownerId===identitySystem.clientId||rulesSystem.modeFriendly(rmt.veil.ownerTeam))) &&
-        !rulesSystem.modeFriendly(rmt.team) &&
+        !reconActive && !tagged && !friendly &&
         now >= rmt.revealedUntil
       )
         continue;
       const p = clampMinimapMarker(toMap(rmt.group.position.x, rmt.group.position.z)),
         humanTeammate = !rmt.bot && rulesSystem.modeFriendly(rmt.team),
         color = scoresSystem.minimapDotColor(rmt);
-      if (p.edge) {
+      if (p.edge && !facing && (friendly||!reconActive)) {
         c.save();
         c.translate(p.x, p.y);
         c.rotate(p.angle + Math.PI / 2);
@@ -390,8 +393,8 @@ export function installMinimapSystem({
         c.lineWidth = 1;
         c.stroke();
         c.restore();
-      } else if (matchSystem.matchState.minimapDirectional) {
-        const markerYaw = rmt.snapshots.at(-1)?.yaw ?? rmt.group.rotation.y,
+      } else if (facing||matchSystem.matchState.minimapDirectional) {
+        const markerYaw = rmt.snapshots?.at(-1)?.yaw ?? rmt.group.rotation?.y ?? 0,
           markerRotation = headingUp ? playerSystem.yaw - markerYaw : -markerYaw;
         c.save();
         c.translate(p.x, p.y);
@@ -546,7 +549,7 @@ export function installMinimapSystem({
         c.arc(cx,iy+ih/2,Math.min(iw,ih)*.48*scan,0,2*Math.PI);c.stroke();c.restore();
       }
       const width=Math.min(104,iw-4);
-      drawStreakMeter(c,cx+width/2,iy+ih-19,'RECON',reconRemaining,null,width,'#a5f5ff');
+      drawStreakMeter(c,cx+width/2,iy+ih-19,reconPulse.advanced?'ADV UAV':'UAV',reconRemaining,null,width,reconPulse.advanced?'#e0ff82':'#a5f5ff');
     }
     c.restore();
   }
@@ -633,5 +636,6 @@ export function installMinimapSystem({
     drawKillFeed,
     setReconPulse,
     reconRemainingMs,
+    advancedUav:()=>!!(reconEligible(reconPulse)&&reconPulse.advanced&&!replaysSystem.replayPlayback),
   });
 }

@@ -1,21 +1,21 @@
-import {drawStreakMeter} from '../streak-hud.js?v=4.14.128';
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.128';
+import {drawStreakMeter} from '../streak-hud.js?v=4.14.129';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.129';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.128';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.128';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.128';
+} from '../match-menu-ui.js?v=4.14.129';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.129';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.129';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS, NULLIFIER, UFO,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.128';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.128';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.128';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.128';
+} from '../game-config.js?v=4.14.129';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.129';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.129';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.129';
 export function installOverlaysSystem({
   graphicsSystem,settingsSystem,
   avatarsSystem,
@@ -337,7 +337,7 @@ export function installOverlaysSystem({
                 ? 'NUKE'
                 : kind === 'resupply'
                   ? 'SUP'
-                  : kind === 'recon' ? 'REC' : KILLSTREAK_SPECS[kind].short;
+                  : kind === 'recon' ? 'UAV' : KILLSTREAK_SPECS[kind].short;
       const x = slot.x + slot.w / 2,
         bottom = slot.y + slot.h;
       const spent = !ready && rewardsSystem.killstreakStatus.earned.includes(kind);
