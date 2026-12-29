@@ -1,8 +1,8 @@
-import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.129';
-import { resolveLadderAttachment, ladderPathClear, legacyLadderAttachment } from './movement-model.js?v=4.14.129';
-import { supportProfile as canonicalSupportProfile, supportWeight } from './terrain-support.js?v=4.14.129';
-import { roadSegments } from './road-path.js?v=4.14.129';
-import { resolveAsset, ARCHITECTURAL_PROP_MIN, exactArchitecturalBase, devourableProp, devourablePropId } from './object-catalog.js?v=4.14.129';
+import { createAuthoredWorldCollision } from './authored-world-collision.js?v=4.14.130';
+import { resolveLadderAttachment, ladderPathClear, legacyLadderAttachment } from './movement-model.js?v=4.14.130';
+import { supportProfile as canonicalSupportProfile, supportWeight } from './terrain-support.js?v=4.14.130';
+import { roadSegments } from './road-path.js?v=4.14.130';
+import { resolveAsset, ARCHITECTURAL_PROP_MIN, exactArchitecturalBase, devourableProp, devourablePropId } from './object-catalog.js?v=4.14.130';
 const finite = (v, f = 0) => (Number.isFinite(Number(v)) ? Number(v) : f);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clampNumber = (v, a, b, f) => clamp(finite(v, f), a, b);

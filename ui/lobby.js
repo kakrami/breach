@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.129';
+} from '../game-config.js?v=4.14.130';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.129';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.129';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.129';
+} from '../team-model.js?v=4.14.130';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.130';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.130';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -54,7 +54,7 @@ export function installLobbySystem({
   minimapSystem,
   lifecycleSystem,
 }) {
-  let lobbyHostControlsDocked;
+
   let setupSeq=0, setupRevision=-1, setupPending=new Map();
   function resetLobbySetupSync(revision=-1){setupRevision=Number(revision);setupPending.clear();lobbySystem.lobbyMatchDirty=false;lobbySystem.lobbyMapDirty=false;lobbySystem.lobbyMatchDraft=null;lobbySystem.lobbyMapDraft='';}
   function publishLobbySetup(keys) {
@@ -107,7 +107,7 @@ export function installLobbySystem({
   lobbySystem.lobbyKillstreakRevision = 0;
   lobbySystem.lobbyKillstreakAckRevision = 0;
   lobbySystem.lobbyKillstreakSyncPending = false;
-  lobbyHostControlsDocked = false;
+
   function normalizeLobbyParticipant(player) {
     if (!player?.id) return null;
     const bot = !!player.bot,
@@ -724,43 +724,9 @@ export function installLobbySystem({
         message.reason === 'locked' ? 'KILLSTREAKS LOCKED DURING MATCH' : 'KILLSTREAK SELECTION REJECTED',
       );
   }
-  function restoreAdminTuningNode(nodeId, anchorId) {
-    const node = controlsSystem.$(nodeId),
-      anchor = controlsSystem.$(anchorId);
-    if (node && anchor && node.previousElementSibling !== anchor) anchor.after(node);
-  }
   function syncLobbyHostControlPlacement() {
-    const dock = !!lifecycleSystem.shell.inLobby && !!sessionSystem.isMatchAdmin,
-      gameplay = controlsSystem.$('adminGameplay'),
-      weapons = controlsSystem.$('adminAdvanced');
-    controlsSystem.$('lobbyCheatsTab')?.classList.toggle('hide', !dock);
-    if (dock) {
-      if (!lobbyHostControlsDocked) {
-        controlsSystem.$('lobbyGameplayHostMount')?.append(gameplay);
-        controlsSystem.$('lobbyWeaponsHostMount')?.append(weapons);
-        gameplay?.classList.remove('hide');
-        weapons?.classList.remove('hide');
-        adminSystem.populateAdminGameplay(rulesSystem.worldSettings);
-        adminSystem.populateAdminWeapons(rulesSystem.worldSettings);
-        adminSystem.syncAdminWeaponEditor(adminSystem.currentAdminWeaponSelection());
-        lobbyHostControlsDocked = true;
-      }
-      controlsSystem.$('adminBotsCard')?.classList.add('hide');
-    } else if (lobbyHostControlsDocked) {
-      restoreAdminTuningNode('adminGameplay', 'adminGameplayHome');
-      restoreAdminTuningNode('adminAdvanced', 'adminAdvancedHome');
-      lobbyHostControlsDocked = false;
-      const liveBots = controlsSystem.$('adminBotsCard');
-      liveBots?.classList.toggle(
-        'hide',
-        adminSystem.adminRosterOnly ||
-          !sessionSystem.isMatchAdmin ||
-          !lifecycleSystem.shell.inMatch ||
-          !!rulesSystem.currentModeSpec().cooperative,
-      );
-      if (lifecycleSystem.shell.panel === SHELL_PANEL.ADMIN)
-        adminSystem.switchAdminTab(adminSystem.activeAdminTab);
-    }
+    const dock=lifecycleSystem.shell.inLobby&&sessionSystem.isMatchAdmin;
+    controlsSystem.$('lobbyCheatsTab')?.classList.toggle('hide',!dock);
     if (
       !dock &&
       widgetsSystem.tree.querySelector('[data-lobby-side-tab="cheats"]')?.classList.contains('active')

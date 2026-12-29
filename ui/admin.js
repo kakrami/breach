@@ -1,13 +1,12 @@
 import {
-  MAX_BOTS_PER_TEAM,
   MAX_MATCH_BOTS,
   WEAPON_ORDER,
   WEAPON_SPECS,
   normalizeWorldSettings,
-} from '../game-config.js?v=4.14.129';
-import { normalizeTeam, teamLabel, teamKey } from '../team-model.js?v=4.14.129';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.129';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.129';
+} from '../game-config.js?v=4.14.130';
+import { normalizeTeam, teamLabel, teamKey } from '../team-model.js?v=4.14.130';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.130';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.130';
 export function installAdminSystem({
   widgetsSystem,
   rulesSystem,
@@ -72,14 +71,6 @@ export function installAdminSystem({
           rulesSystem.currentModeSpec().cooperative ||
           rulesSystem.currentGameMode() === 'infection',
       );
-    const liveBots = controlsSystem.$('adminBotsCard');
-    liveBots?.classList.toggle(
-      'hide',
-      adminSystem.adminRosterOnly ||
-        !sessionSystem.isMatchAdmin ||
-        !lifecycleSystem.shell.inMatch ||
-        !!rulesSystem.currentModeSpec().cooperative,
-    );
   }
   function switchAdminTab(tab) {
     const tabs = availableAdminTabs(),
@@ -99,51 +90,8 @@ export function installAdminSystem({
     widgetsSystem.tree.querySelector('.admin-shell').dataset.page = adminSystem.activeAdminTab;
     if (players) {
       setAdminStatus('');
-      populateAdminBots(matchSystem.botConfig);
       renderAdminPlayers(true);
     }
-  }
-  function syncAdminBotDraftSummary() {
-    const cfg = matchSystem.normalizeBotConfig(matchSystem.botConfig),
-      total = Math.min(MAX_MATCH_BOTS, cfg.blueBots + cfg.redBots);
-    if (controlsSystem.$('adminBotSummary'))
-      controlsSystem.$('adminBotSummary').textContent = `${total}/${MAX_MATCH_BOTS} BOTS`;
-  }
-  function populateAdminBots(value = matchSystem.botConfig) {
-    const cfg = matchSystem.normalizeBotConfig(value);
-    if (controlsSystem.$('adminBotDifficulty')) controlsSystem.$('adminBotDifficulty').value = cfg.difficulty;
-    syncAdminBotDraftSummary();
-  }
-  function adjustAdminBotCount(team, delta) {
-    if (
-      !lifecycleSystem.shell.inMatch ||
-      !sessionSystem.isMatchAdmin ||
-      connectionSystem.socket?.readyState !== WebSocket.OPEN ||
-      !delta ||
-      rulesSystem.currentModeSpec().cooperative
-    )
-      return;
-    const cfg = matchSystem.normalizeBotConfig(matchSystem.botConfig),
-      diff = String(controlsSystem.$('adminBotDifficulty')?.value || cfg.difficulty || 'normal'),
-      ffa = !rulesSystem.currentModeSpec().teamBased;
-    let blue = cfg.blueBots,
-      red = cfg.redBots;
-    if (ffa) {
-      const total = Math.max(0, Math.min(MAX_MATCH_BOTS, blue + red + Math.sign(delta)));
-      blue = Math.ceil(total / 2);
-      red = Math.floor(total / 2);
-    } else {
-      const normalized = normalizeTeam(team);
-      if (normalized === 'red') red = Math.max(0, Math.min(MAX_BOTS_PER_TEAM, red + Math.sign(delta)));
-      else blue = Math.max(0, Math.min(MAX_BOTS_PER_TEAM, blue + Math.sign(delta)));
-    }
-    connectionSystem.send({
-      t: 'adminBots',
-      blueBots: blue,
-      redBots: red,
-      difficulty: diff,
-    });
-    setAdminStatus('UPDATING BOTS…');
   }
   function populateAdminGameplay(value) {
     const x = normalizeWorldSettings(value);
@@ -170,7 +118,6 @@ export function installAdminSystem({
   function populateAdminSettings(value) {
     populateAdminGameplay(value);
     populateAdminWeapons(value);
-    populateAdminBots(matchSystem.botConfig);
   }
   function collectAdminGameplayPatch() {
     return {
@@ -329,22 +276,6 @@ export function installAdminSystem({
       return row;
     };
     const section = (label, list, team = 'ffa', count = 0) => {
-      const controls = widgetsSystem.uiNode('div', '', 'admin-team-bot-control');
-      if (editable && !spec.cooperative) {
-        controls.append(widgetsSystem.uiNode('span', 'BOTS'));
-        for (const delta of [-1, 1]) {
-          const button = widgetsSystem.uiNode('button', delta < 0 ? '−' : '+', '', {
-            'data-admin-bot-step': team,
-            'data-bot-delta': delta,
-            'data-controller-key': `admin-bots:${team}:${delta < 0 ? 'down' : 'up'}`,
-          });
-          button.disabled =
-            delta < 0 ? count <= 0 : count >= (team === 'ffa' ? MAX_MATCH_BOTS : MAX_BOTS_PER_TEAM);
-          button.addEventListener('click', () => adjustAdminBotCount(team, delta));
-          if (delta > 0) controls.append(widgetsSystem.uiNode('b', count));
-          controls.append(button);
-        }
-      }
       return widgetsSystem.uiNode(
         'section',
         '',
@@ -362,7 +293,7 @@ export function installAdminSystem({
                 `${list.filter((x) => !x.bot && !x.zombie).length} PLAYERS · ${list.filter((x) => x.bot).length} BOTS`,
               ),
             ),
-            controls,
+
           ]),
           widgetsSystem.uiNode(
             'div',
@@ -479,9 +410,6 @@ export function installAdminSystem({
     setAdminStatus,
     availableAdminTabs,
     switchAdminTab,
-    syncAdminBotDraftSummary,
-    populateAdminBots,
-    adjustAdminBotCount,
     populateAdminGameplay,
     populateAdminWeapons,
     collectAdminGameplayPatch,

@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.129';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.129';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.129';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.130';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.130';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.130';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -242,7 +242,7 @@ export function installBindingsSystem({
     controlsSystem.$('teamSwitchBtn').addEventListener('click', actionsSystem.switchTeam);
     controlsSystem.$('adminBtn').addEventListener('click', actionsSystem.showHostOptions);
     controlsSystem.$('adminCancelBtn').addEventListener('click', adminSystem.closeAdminPanel);
-    controlsSystem.$('adminBotDifficulty')?.addEventListener('change', adminSystem.syncAdminBotDraftSummary);
+
     const adminTabs = [...widgetsSystem.tree.querySelectorAll('[data-admin-tab]')];
     for (const tab of adminTabs) {
       tab.addEventListener('click', () => adminSystem.switchAdminTab(tab.dataset.adminTab));

@@ -1,7 +1,7 @@
-import { compileInfectionWorld } from '../infection-world.js?v=4.14.129';
-import { createInfectionFieldPresentation } from '../infection-presentation.js?v=4.14.129';
-import { createInfectionVisuals } from '../infection-models.js?v=4.14.129';
-import { roleMovement } from '../actor-rules.js?v=4.14.129';
+import { compileInfectionWorld } from '../infection-world.js?v=4.14.130';
+import { createInfectionFieldPresentation } from '../infection-presentation.js?v=4.14.130';
+import { createInfectionVisuals } from '../infection-models.js?v=4.14.130';
+import { roleMovement } from '../actor-rules.js?v=4.14.130';
 import {
   isInfectionPrimaryWeapon,
   infectionClass,
@@ -9,14 +9,14 @@ import {
   infectionPurchaseAvailability,
   infectionShopItems,
   infectionPublicState,
-} from '../infection-rules.js?v=4.14.129';
+} from '../infection-rules.js?v=4.14.130';
 import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
   normalizeTactical,
   normalizeLethal,
-} from '../game-config.js?v=4.14.129';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.129';
+} from '../game-config.js?v=4.14.130';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.130';
 export function installInfectionSystem({
   replaysSystem,
   widgetsSystem,

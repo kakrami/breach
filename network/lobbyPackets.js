@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.129';
+import { mergeRoomResult } from '../match-results.js?v=4.14.130';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -10,10 +10,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.129';
-import { teamLabel } from '../team-model.js?v=4.14.129';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.129';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.129';
+} from '../game-config.js?v=4.14.130';
+import { teamLabel } from '../team-model.js?v=4.14.130';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.130';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.130';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -328,6 +328,18 @@ export function createLobbyPackets({
       lobbySystem.syncLobby();
     },
     lobbySetup(m) {
+      if(m.confirmEnd){
+        if(sessionSystem.isMatchAdmin&&m.session===matchSystem.matchState.sessionId)
+          frameSystem.integratedMenuAdapter.proposeEnd(m);
+        return;
+      }
+      if(m.match?.sessionId&&m.match.sessionId===matchSystem.matchState.sessionId&&lifecycleSystem.shell.inMatch){
+        if(m.accepted===false)return;
+        if(m.botConfig)matchSystem.botConfig=matchSystem.normalizeBotConfig(m.botConfig);
+        matchSystem.applyClientMatchState(m.match);
+        overlaysSystem.setMatchCustomization(m.custom);
+        return;
+      }
       if(!lobbySystem.acceptLobbySetup(m))return;
       if(m.customMapDefinition){
         try{mapsSystem.installCustomMapDefinition(m.customMapDefinition,{persist:false,source:'room',quiet:true});}
@@ -493,7 +505,7 @@ export function createLobbyPackets({
       if (lifecycleSystem.shell.inMatch && graphicsSystem.engineReady) matchSystem.syncBotRoster(m.bots || []);
       lobbySystem.syncLobby();
       if (lifecycleSystem.shell.panel === SHELL_PANEL.ADMIN) {
-        adminSystem.populateAdminBots(matchSystem.botConfig);
+
         adminSystem.renderAdminPlayers(true);
         adminSystem.setAdminStatus('');
       }

@@ -1,5 +1,5 @@
-import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.14.129';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.129';
+import { DEFAULT_MAP_ID, normalizeMapId } from '../game-config.js?v=4.14.130';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.130';
 export function installLibrarySystem({
   widgetsSystem,
   mapsSystem,
@@ -128,17 +128,18 @@ export function installLibrarySystem({
       host.appendChild(b);
     }
   }
-  async function selectLibraryMap(entry) {
+  async function selectLibraryMap(entry,onLive=null) {
     if (lobbySystem.lobbyDisplayMode() === 'moon') {
       feedbackSystem.showToast('SWITCH MODE TO CHOOSE A CUSTOM MAP');
       return;
     }
-    if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
+    if (!sessionSystem.isMatchAdmin || (!onLive && !matchAllowsLobbyEdits(matchSystem.matchState))) return;
     try {
       const data = await mapLibraryRequest('/maps/get', {
         mapId: entry.id,
         revision: Number(entry.publishedRevision) || 0,
       });
+      if(onLive)return onLive(data.definition);
       mapsSystem.installCustomMapDefinition(data.definition, {
         persist: true,
         source: 'library',

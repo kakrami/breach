@@ -1,4 +1,4 @@
-import { MAX_MATCH_BOTS } from '../game-config.js?v=4.14.129';
+import { MAX_MATCH_BOTS } from '../game-config.js?v=4.14.130';
 export default {
   type: 'section',
   id: 'adminPanel',
@@ -2751,59 +2751,6 @@ export default {
               classes: ['secondary-btn'],
               attrs: { type: 'button' },
               text: 'Change team',
-            },
-            {
-              type: 'div',
-              id: 'adminBotsCard',
-              classes: ['admin-player-toolbar'],
-              attrs: { 'aria-label': 'Live bot controls' },
-              children: [
-                {
-                  type: 'span',
-                  id: 'adminBotSummary',
-                  classes: ['admin-bot-summary'],
-                  children: [{ type: '#text', text: `0/${MAX_MATCH_BOTS} BOTS` }],
-                },
-                {
-                  type: 'label',
-                  children: [
-                    { type: 'span', children: [{ type: '#text', text: 'BOT DIFFICULTY' }] },
-                    {
-                      type: 'div',
-                      id: 'adminBotDifficulty',
-                      classes: ['game-control', 'game-cycle'],
-                      attrs: {
-                        'data-game-control': 'cycle',
-                        'data-options':
-                          '[{"value":"easy","label":"Easy"},{"value":"normal","label":"Normal"},{"value":"hard","label":"Hard"},{"value":"elite","label":"Elite"}]',
-                        'data-value': 'normal',
-                        role: 'combobox',
-                        tabindex: '0',
-                      },
-                      children: [
-                        {
-                          type: 'button',
-                          classes: ['game-control-arrow'],
-                          attrs: { 'data-control-step': '-1', tabindex: '-1', type: 'button' },
-                          children: [{ type: '#text', text: '‹' }],
-                        },
-                        {
-                          type: 'span',
-                          classes: ['game-control-value'],
-                          attrs: { 'data-control-value': '' },
-                          children: [{ type: '#text', text: 'Normal' }],
-                        },
-                        {
-                          type: 'button',
-                          classes: ['game-control-arrow'],
-                          attrs: { 'data-control-step': '1', tabindex: '-1', type: 'button' },
-                          children: [{ type: '#text', text: '›' }],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
             },
             { type: 'div', id: 'adminPlayerList', classes: ['admin-player-list'] },
           ],

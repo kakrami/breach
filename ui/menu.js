@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.129';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.129';
+import { weaponFamily } from '../game-config.js?v=4.14.130';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.130';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.129';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.129';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.129';
+} from '../game-config.js?v=4.14.130';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.130';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.130';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -180,7 +180,16 @@ export function installMenuSystem({
         ...edit,
       });
     };
+    let endProposal=null;
+    function liveEdit(patch,confirm='',session=matchSystem.matchState.sessionId){
+      if(!sessionSystem.isMatchAdmin||!lifecycleSystem.shell.inMatch||!session||
+          session!==matchSystem.matchState.sessionId||connectionSystem.socket?.readyState!==WebSocket.OPEN)return;
+      connectionSystem.send({t:'lobbySetup',session,patch,confirm});
+    }
     return {
+      liveEdit,
+      proposeEnd(m){endProposal=m;},
+      takeEnd(){const p=endProposal;endProposal=null;return p?.session===matchSystem.matchState.sessionId?p:null;},
       get voice(){return connectionSystem.voice;},
       snapshot() {
         const display = lifecycleSystem.shell.snapshot(),
@@ -191,8 +200,8 @@ export function installMenuSystem({
           classes = loadoutSystem.loadoutClassesForSurface(surface),
           id = loadoutSystem.loadoutEditClass[surface] || gearSystem.activeClassId,
           item = loadoutClassById(classes, id, loadoutSystem.selectedLoadout()),
-          rules = lobbySystem.lobbyMatchDraft || lobbySystem.committedLobbyMatchDraft(),
-          map = lobbySystem.lobbyMapDraft || mapsSystem.currentMapId;
+          rules = (lifecycleSystem.shell.inLobby && lobbySystem.lobbyMatchDraft) || lobbySystem.committedLobbyMatchDraft(),
+          map = (lifecycleSystem.shell.inLobby && lobbySystem.lobbyMapDraft) || mapsSystem.currentMapId;
         return {
           loadingClassChoice,
           loadingClasses: loadingClassChoice ? normalizeLoadoutClasses(gearSystem.loadoutClasses, loadoutSystem.selectedLoadout()) : [],
@@ -220,6 +229,7 @@ export function installMenuSystem({
           renderShadows: graphicsSystem.graphicsPresentation().shadows,
           defaults: settingsSystem.playerDefaults,
           lastResult: scoresSystem.roomLastResult,
+          session:matchSystem.matchState.sessionId,
           selfId: identitySystem.clientId,
           inputMode: devicesSystem.activeInputMode,
           name: sessionSystem.myName || widgetsSystem.nameInput.value || 'Operator',
@@ -236,9 +246,6 @@ export function installMenuSystem({
           mode: lifecycleSystem.shell.inMatch
             ? rulesSystem.currentGameMode()
             : lobbySystem.lobbyDisplayMode(),
-          botConfig: lifecycleSystem.shell.inMatch
-            ? matchSystem.normalizeBotConfig(matchSystem.botConfig)
-            : rules,
           rules,
           map,
           mapName: mapsSystem.displayMapSpec(map).name,
@@ -292,7 +299,7 @@ export function installMenuSystem({
           teamSwitchLabel: sessionSystem.pendingTeam
             ? 'Cancel switch to ' + teamLabel(sessionSystem.pendingTeam)
             : teamLabel(sessionSystem.myTeam) + ' → ' + teamLabel(otherTeam(sessionSystem.myTeam)),
-          adminTab: adminSystem.activeAdminTab,
+
           maps: librarySystem.mapLibraryMine,
           mapsLoading: librarySystem.mapLibraryLoading,
           selectedMap: librarySystem.selectedLibraryMap?.id,
@@ -320,18 +327,9 @@ export function installMenuSystem({
       page(name) {
         if (lifecycleSystem.shell.inLobby) lobbySystem.switchLobbySide(name);
       },
-      liveBots: adminSystem.adjustAdminBotCount,
-      bots: lobbySystem.adjustLobbyBotDraft,
-      botCount: lobbySystem.setLobbyBotDraft,
-      liveDifficulty(difficulty) {
-        if (
-          !lifecycleSystem.shell.inMatch ||
-          !sessionSystem.isMatchAdmin ||
-          connectionSystem.socket?.readyState !== WebSocket.OPEN
-        )
-          return;
-        const { blueBots, redBots } = matchSystem.normalizeBotConfig(matchSystem.botConfig);
-        connectionSystem.send({ t: 'adminBots', blueBots, redBots, difficulty });
+      botCount(team,value){
+        if(lifecycleSystem.shell.inLobby)return lobbySystem.setLobbyBotDraft(team,value);
+        liveEdit(team==='ffa'?{blueBots:Math.ceil(value/2),redBots:Math.floor(value/2)}:{[team+'Bots']:value});
       },
       team(team) {
         if (connectionSystem.socket?.readyState === WebSocket.OPEN)
@@ -342,14 +340,20 @@ export function installMenuSystem({
       },
       mode: lobbySystem.setLobbyModeDraft,
       map: lobbySystem.setLobbyMapDraft,
-      rule: lobbySystem.setLobbyRuleDraft,
+      rule(key,value){
+        if(lifecycleSystem.shell.inLobby)return lobbySystem.setLobbyRuleDraft(key,value);
+        liveEdit(key==='minimap'?{minimapDirectional:value==='directional',minimapRevealAll:value!=='standard'}:
+          key==='timeLimit'?{timeLimitMs:value*60000}:{[key]:value});
+      },
       refreshMaps() {
         librarySystem.mapGalleryTab = 'mine';
         void librarySystem.refreshMapLibrary({
           quiet: true,
         });
       },
-      savedMap: librarySystem.selectLibraryMap,
+      savedMap(entry,session){
+        return librarySystem.selectLibraryMap(entry,session?definition=>liveEdit({mapId:'custom-map',customMapDefinition:definition},'restart',session):null);
+      },
       liveRooms() {
         return roomsSystem.roomBrowser.snapshot().rows.map((room) => {
           const mode = gameModeSpec(normalizeGameMode(room.mode));
