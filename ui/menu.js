@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.132';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.132';
+import { weaponFamily } from '../game-config.js?v=4.14.133';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.133';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.132';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.132';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.132';
+} from '../game-config.js?v=4.14.133';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.133';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.133';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -92,6 +92,8 @@ export function installMenuSystem({
     const saveSetup = (id, slot, weapon, attachments) => {
       weaponSetups[setupKey(id, slot, weapon)] = normalizeWeaponAttachments(weapon, attachments);
     };
+    const canEditRoom=()=>sessionSystem.isMatchAdmin && rulesSystem.worldSettings.cheats &&
+      connectionSystem.socket?.readyState===WebSocket.OPEN;
     const hostBegin = () => {
       adminSystem.populateAdminGameplay(rulesSystem.worldSettings);
       adminSystem.populateAdminWeapons(rulesSystem.worldSettings);
@@ -106,13 +108,13 @@ export function installMenuSystem({
         ['setGravity', 'Gravity', ' m/s²', 1, 'gravity'],
       ],
       Health: [
-        ['setRegenDelay', 'Delay before healing', ' s', 1, 'regenDelayMs'],
+        ['setRegenDelay', 'Healing delay', ' s', 1, 'regenDelayMs'],
         ['setRegenRate', 'Healing rate', ' HP/s', 0, 'regenPerSecond'],
         ['setRespawnDelay', 'Respawn delay', ' s', 1, 'respawnMs'],
       ],
       Weapons: [
         ['Damage', 'Damage', '', 0, 'damage'],
-        ['Speed', 'Projectile speed', ' m/s', 0, 'speed'],
+        ['Speed', 'Velocity', ' m/s', 0, 'speed'],
         ['Cooldown', 'Fire rate', ' RPM', 0, 'cooldownMs'],
         ['Reload', 'Reload time', ' s', 2, 'reloadMs'],
         ['Recoil', 'Recoil', '%', 0, 'recoilScale'],
@@ -154,21 +156,13 @@ export function installMenuSystem({
           };
     };
     const hostChange = (id, value, commit = true) => {
-      if (!sessionSystem.isMatchAdmin) return;
+      if (!canEditRoom() || !fieldsById.has(id)) return;
       controlsSystem.setGameControlValue(controlsSystem.$(id), value);
       hostPreview.set(id, Number(controlsSystem.$(id).value));
       if (!commit) return;
       const edit = hostFieldPatch(id);
       hostPreview.delete(id);
       if (!edit) return;
-      if (connectionSystem.socket?.readyState !== WebSocket.OPEN) {
-        hostBegin();
-        feedbackSystem.showToast('CONNECTION UNAVAILABLE', {
-          priority: 3,
-          key: 'host-offline',
-        });
-        return;
-      }
       const rev = ++hostRevision;
       hostPending.set(id, {
         value: Number(controlsSystem.$(id).value),
@@ -436,7 +430,7 @@ export function installMenuSystem({
         loadoutSystem.manageClass(action,id);
       },
       toggleCheats(enabled){
-        if(sessionSystem.isMatchAdmin)connectionSystem.send({t:'adminSettings',section:'cheats',enabled,rev:++hostRevision});
+        if(sessionSystem.isMatchAdmin&&connectionSystem.socket?.readyState===WebSocket.OPEN)connectionSystem.send({t:'adminSettings',section:'cheats',enabled,rev:++hostRevision});
       },
       rename(classId) {
         const surface = lifecycleSystem.shell.inLobby ? 'lobby' : 'match',
@@ -530,8 +524,11 @@ export function installMenuSystem({
         }
         hostBegin();
       },
+      cancelHostPreview(id){
+        if(hostPreview.delete(id))hostBegin();
+      },
       hostReset(scope, weapon) {
-        if (!sessionSystem.isMatchAdmin || connectionSystem.socket?.readyState !== WebSocket.OPEN) {
+        if (!canEditRoom()) {
           feedbackSystem.showToast('Unable to reset. Check connection and host access.');
           return;
         }
@@ -546,28 +543,16 @@ export function installMenuSystem({
           }
           connectionSystem.send({ t: 'adminSettings', rev: ++hostRevision, section, patch });
         };
-        if (scope === 'Movement') reset('gameplay', { movement });
-        if (scope === 'Health') reset('gameplay', { combat });
+        if (scope === 'Rules') reset('gameplay', { movement, combat });
         if (scope === 'Weapon' && WEAPON_ORDER.includes(weapon))
           reset('advanced', { weapons: { [weapon]: weapons[weapon] } });
-        if (scope === 'All') reset('gameplay', { movement, combat });
-        if (scope === 'Weapons' || scope === 'All') reset('advanced', { weapons });
       },
       hostValue: hostChange,
-      hostStep(id, delta) {
-        const n = controlsSystem.$(id);
-        if (n) hostChange(id, Number(n.value) + delta * (Number(n.dataset.step) || 1));
-      },
-      playerDraft(p) {
-        return {
-          godMode: p.godMode,
-          admin: p.admin,
-        };
-      },
       kickPlayer(p){
         if(sessionSystem.matchOwnerId===identitySystem.clientId&&!p.self&&!p.bot&&!p.owner)connectionSystem.send({t:'adminPlayer',targetId:p.id,action:'kick'});
       },
       playerFlag(p, key, value) {
+        if(p.bot||p.zombie||(key==='godMode'&&!canEditRoom()))return;
         if (sessionSystem.isMatchAdmin && connectionSystem.socket?.readyState === WebSocket.OPEN)
           connectionSystem.send({
             t: 'adminPlayer',

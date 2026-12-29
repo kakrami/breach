@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.132';
-import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.132';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.133';
+import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.133';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -554,19 +554,17 @@ export function installControllerNavigationSystem({
         return true;
       }
     }
-    // The weapon preview owns the entire column even though only its caption
-    // is clickable. Enter the value list at its first row from the preview.
-    const weaponPicker = list.find((el) => el.dataset.integratedControl === 'weapon-picker');
-    const field = (el) => el.dataset?.fieldRow !== undefined;
-    const target =
-      dx > 0 && current === weaponPicker
-        ? list.find(field)
-        : dx < 0 && weaponPicker && field(current)
-          ? weaponPicker
-          : null;
-    if (target) {
-      setControllerUiFocus(target);
-      return true;
+    // The score and time steppers share one line. Their inner buttons can
+    // lose spatial navigation to the larger cards above and below.
+    if (dx && !dy) {
+      const order = ['scoreLimit-minus', 'scoreLimit-plus', 'timeLimit-minus', 'timeLimit-plus'];
+      const index = order.indexOf(current.dataset.integratedControl);
+      if (index >= 0) {
+        for (let i = index + dx; i >= 0 && i < order.length; i += dx) {
+          const next = list.find(el => el.dataset.integratedControl === order[i]);
+          if (next) return setControllerUiFocus(next);
+        }
+      }
     }
     const a = current.getBoundingClientRect(),
       group = controllerNavGroup(current),
@@ -591,9 +589,7 @@ export function installControllerNavigationSystem({
       if (
         dx &&
         (el.dataset.menuAdjust === 'true' ||
-          current.dataset.menuAdjust === 'true' ||
-          current.dataset.integratedControl === 'weapon-picker' ||
-          current.dataset.integratedControl?.startsWith('host-weapon-')) &&
+          current.dataset.menuAdjust === 'true') &&
         (rect.bottom <= a.top || rect.top >= a.bottom)
       )
         continue;

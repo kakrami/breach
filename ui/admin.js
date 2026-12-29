@@ -3,10 +3,10 @@ import {
   WEAPON_ORDER,
   WEAPON_SPECS,
   normalizeWorldSettings,
-} from '../game-config.js?v=4.14.132';
-import { normalizeTeam, teamLabel, teamKey } from '../team-model.js?v=4.14.132';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.132';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.132';
+} from '../game-config.js?v=4.14.133';
+import { normalizeTeam, teamLabel, teamKey } from '../team-model.js?v=4.14.133';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.133';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.133';
 export function installAdminSystem({
   widgetsSystem,
   rulesSystem,
@@ -229,7 +229,7 @@ export function installAdminSystem({
         ),
       ]);
       const actions = widgetsSystem.uiNode('div', '', 'admin-player-actions');
-      if (editable && !pl.bot) {
+      if (editable && rulesSystem.worldSettings.cheats && !pl.bot) {
         const god = widgetsSystem.uiNode(
           'button',
           `GOD MODE ${pl.godMode ? 'ON' : 'OFF'}`,
@@ -360,18 +360,7 @@ export function installAdminSystem({
     }
     if (lifecycleSystem.shell.inLobby) {
       lobbySystem.syncLobbyHostControlPlacement();
-      if (initialTab === 'players') {
-        lobbySystem.switchLobbySide('players');
-        return;
-      }
-      lobbySystem.switchLobbySide('cheats');
-      lobbySystem.switchSubTabs(
-        '[data-lobby-cheat-tab]',
-        '[data-lobby-cheat-page]',
-        'data-lobby-cheat-tab',
-        'data-lobby-cheat-page',
-        initialTab === 'advanced' ? 'weapons' : 'gameplay',
-      );
+      lobbySystem.switchLobbySide('players');
       return;
     }
     lobbySystem.syncLobbyHostControlPlacement();

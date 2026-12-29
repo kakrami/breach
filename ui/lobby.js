@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.132';
+} from '../game-config.js?v=4.14.133';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.132';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.132';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.132';
+} from '../team-model.js?v=4.14.133';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.133';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.133';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -734,13 +734,8 @@ export function installLobbySystem({
       );
   }
   function syncLobbyHostControlPlacement() {
-    const dock=lifecycleSystem.shell.inLobby&&sessionSystem.isMatchAdmin;
-    controlsSystem.$('lobbyCheatsTab')?.classList.toggle('hide',!dock);
-    if (
-      !dock &&
-      widgetsSystem.tree.querySelector('[data-lobby-side-tab="cheats"]')?.classList.contains('active')
-    )
-      switchLobbySide('players');
+    // Numeric backing controls stay mounted for the shared field adapter.
+    controlsSystem.$('lobbyCheatsTab')?.classList.add('hide');
   }
   function lobbyDisplayMode() {
     return sessionSystem.isMatchAdmin
@@ -903,13 +898,8 @@ export function installLobbySystem({
     controlsSystem.$('lobbyModeBadge').textContent = displaySpec.name;
     controlsSystem.$('lobbyHostSetup').classList.toggle('hide', !host);
     controlsSystem.$('lobbyGuestSetup').classList.toggle('hide', host);
-    controlsSystem.$('lobbyCheatsTab')?.classList.toggle('hide', !host);
-    const godToggle = controlsSystem.$('lobbyGodModeToggle');
-    if (godToggle) {
-      godToggle.classList.toggle('active', !!sessionSystem.godMode);
-      godToggle.setAttribute('aria-checked', String(!!sessionSystem.godMode));
-      godToggle.disabled = !host || connectionSystem.socket?.readyState !== WebSocket.OPEN;
-    }
+    const godToggle=controlsSystem.$('lobbyGodModeToggle');
+    if(godToggle){godToggle.hidden=true;godToggle.disabled=true;}
     const startBtn = controlsSystem.$('lobbyStartBtn');
     startBtn.classList.toggle('hide', !host);
     startBtn.disabled = !matchAllowsLobbyEdits(matchSystem.matchState);
@@ -1173,7 +1163,7 @@ export function installLobbySystem({
         : 'SWITCH TEAM';
   }
   function switchLobbySide(name = 'players') {
-    let next = ['players', 'match', 'map', 'loadout', 'killstreaks', 'cheats'].includes(name)
+    let next = ['players', 'match', 'map', 'loadout', 'killstreaks'].includes(name)
         ? name
         : 'players',
       current = widgetsSystem.tree.querySelector('[data-lobby-side-tab].active')?.dataset.lobbySideTab || '';
@@ -1189,7 +1179,6 @@ export function installLobbySystem({
     }
     if (lobbyDisplayMode() === 'infection' && next === 'killstreaks') next = 'players';
     if (next !== 'loadout') controlsSystem.$('lobbyScreen')?.classList.remove('loadout-focused');
-    if (next === 'cheats' && !sessionSystem.isMatchAdmin) next = 'players';
     widgetsSystem.lobbyScreen.dataset.page = next;
     for (const tab of widgetsSystem.lobbySideTabs) {
       const active = tab.dataset.lobbySideTab === next;

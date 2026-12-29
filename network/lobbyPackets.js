@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.132';
+import { mergeRoomResult } from '../match-results.js?v=4.14.133';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -10,10 +10,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.132';
-import { teamLabel } from '../team-model.js?v=4.14.132';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.132';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.132';
+} from '../game-config.js?v=4.14.133';
+import { teamLabel } from '../team-model.js?v=4.14.133';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.133';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.133';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -101,6 +101,7 @@ export function createLobbyPackets({
       sessionSystem.isMatchAdmin = !!m.isAdmin;
       sessionSystem.matchOwnerId = String(m.ownerClientId || '');
       rulesSystem.applyWorldSettings(m.settings || DEFAULT_WORLD_SETTINGS);
+      frameSystem.integratedMenuAdapter.hostBegin();
       matchSystem.botConfig = matchSystem.normalizeBotConfig(m.botConfig);
       matchSystem.matchState = matchSystem.normalizeClientMatch(m.match);
       diagnosticsSystem.beginDiagnosticsRound?.(matchSystem.matchState, m.code);
@@ -421,7 +422,11 @@ export function createLobbyPackets({
           rebuild: true,
         });
       mapsSystem.setMapDetailState?.({});
-      if (m.settings) rulesSystem.applyWorldSettings(m.settings);
+      if (m.settings) {
+        rulesSystem.applyWorldSettings(m.settings);
+        frameSystem.integratedMenuAdapter.hostClear();
+        frameSystem.integratedMenuAdapter.hostBegin();
+      }
       if (m.botConfig) matchSystem.botConfig = matchSystem.normalizeBotConfig(m.botConfig);
       lobbySystem.resetLobbySetupSync();
       lobbySystem.lobbyMatchDraft = null;

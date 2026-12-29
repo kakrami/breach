@@ -8,10 +8,10 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.132';
-import { menuGlyph } from './menu-art.js?v=4.14.132';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.132';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.132';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.133';
+import { menuGlyph } from './menu-art.js?v=4.14.133';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.133';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.133';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -1001,7 +1001,9 @@ export function createNativeRenderer({
     if (p.scroll && p.claimed && p.hit?.node?.dataset?.gameControl === 'slider' && p.type === 'touch') {
       if (!p.axis) return;
       if (p.axis === 'y') {
-        dispatch(p.hit.node, 'pointercancel', e);
+        // Yield only the slider. A pointercancel would also revoke the
+        // canvas contact that now owns this vertical scroll.
+        dispatch(p.hit.node, 'slidecancel', e);
         p.claimed = false;
       }
     }

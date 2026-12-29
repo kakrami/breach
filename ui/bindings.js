@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.132';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.132';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.132';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.133';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.133';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.133';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -68,13 +68,6 @@ export function installBindingsSystem({
       'data-settings-tab',
       'data-settings-page',
       'controls',
-    );
-    lobbySystem.bindSubTabs(
-      '[data-lobby-cheat-tab]',
-      '[data-lobby-cheat-page]',
-      'data-lobby-cheat-tab',
-      'data-lobby-cheat-page',
-      'gameplay',
     );
     controlsSystem.$('nativePlayTab')?.addEventListener('click', () => {
       setDeployMode('live');
@@ -269,13 +262,6 @@ export function installBindingsSystem({
     controlsSystem.$('lobbyCopyBtn').addEventListener('click', navigationSystem.copyInvite);
     for (const tab of widgetsSystem.lobbySideTabs)
       tab.addEventListener('click', () => lobbySystem.switchLobbySide(tab.dataset.lobbySideTab));
-    controlsSystem.$('lobbyGodModeToggle')?.addEventListener('click', () => {
-      if (sessionSystem.isMatchAdmin && connectionSystem.socket?.readyState === WebSocket.OPEN)
-        connectionSystem.send({
-          t: 'god',
-          enabled: !sessionSystem.godMode,
-        });
-    });
     lobbySystem.switchLobbySide('players');
     for (const btn of widgetsSystem.lobbyPrimaryButtons)
       btn.addEventListener('click', () =>
