@@ -1,11 +1,12 @@
-import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.126';
-import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.126';
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.126';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.126';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.126';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.126';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.126';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.126';
+import {drawStreakMeter,updateStreakClocks} from '../streak-hud.js?v=4.14.127';
+import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.127';
+import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.127';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.127';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.127';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.127';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.127';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.127';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.127';
 export function installRewardEffectsSystem({
   combatSystem,equipmentSystem,scenerySystem,replaysSystem,avatarsSystem,opticsSystem,lifecycleSystem,
   widgetsSystem,
@@ -1223,21 +1224,7 @@ export function installRewardEffectsSystem({
         c.fillRect(0, 0, w, h);
       }
     } else {
-      // Compact readable warning; does not consume aim area.
-      const remaining = Math.max(0, Math.ceil((solar.blastAt - srv)/1000)),
-        label = `SOLAR NUKE  ·  ${remaining}s`,
-        cy = Math.max(58, Math.min(96, h*.145));
-      c.save();
-      c.font = '800 12px system-ui';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      const bw = Math.max(124, c.measureText(label).width + 28);
-      c.fillStyle = 'rgba(26,12,5,.79)';
-      c.fillRect((w-bw)/2,cy-13,bw,26);
-      c.fillStyle = '#ffb052';
-      c.fillText(label,w/2,cy-1);
-      c.fillRect((w-bw)/2,cy+11,bw*pre,2);
-      c.restore();
+      drawStreakMeter(c,w/2+62,Math.max(49,Math.min(87,h*.145-9)),'SOLAR NUKE',solar.blastAt-srv,null,124,'#ffb052');
     }
   }
   function addKillstreakVisual(entry) {
@@ -1712,6 +1699,7 @@ export function installRewardEffectsSystem({
   }
   const starts=new Set();
   function handleKillstreakFx(m) {
+    if(rewardsSystem.streakClocks)updateStreakClocks(rewardsSystem.streakClocks,m,identitySystem.clientId);
     const kind = normalizeKillstreak(m.kind);
     if (!kind) return;
     if(m.phase==='start'&&m.id&&kind!=='resupply'&&kind!=='devourer'){
@@ -2463,9 +2451,11 @@ export function installRewardEffectsSystem({
     }
   }
   // Control belongs to the lost socket. Keep independent veils until the affected life ends.
-  function releaseLocalShadow(){
-    if(rewardsSystem.killstreakTargeting?.kind==='nullifier')rewardsSystem.finishDevourerControl();
-    for(const f of effectsSystem.killstreakFx)if(f.type==='nullifier'&&f.mine){
+  function releaseControlledStreak(){
+    const t=rewardsSystem.killstreakTargeting;
+    if(t?.devourerId||t?.pendingWorm)rewardsSystem.finishDevourerControl();
+    for(const f of effectsSystem.killstreakFx)if((f.type==='nullifier'&&f.mine)||
+        (f.type==='devourer'&&f.id===t?.devourerId)){
       stopKillstreakAudio(f);
       f.finished=true;f.end=f.exit=0;
     }
@@ -2474,7 +2464,7 @@ export function installRewardEffectsSystem({
     for(const f of effectsSystem.killstreakFx)if((f.type==='devourer'||f.type==='nullifier')&&f.motionSound){f.motionSound.stop?.();f.motionSound=null;f.nextMotionSound=0;}
   }
   function clearKillstreakFx() {
-    rewardsSystem.veils?.clear();starts.clear();shadowCasts.clear();
+    rewardsSystem.streakClocks?.clear();rewardsSystem.veils?.clear();starts.clear();shadowCasts.clear();
     weather.intro?.stop?.();weather.tail?.stop?.();
     weather.intro=weather.tail=weather.source=null;
     weather.start=weather.end=weather.nextThunder=weather.glow=weather.after=soundSystem.stormUntil=0;
@@ -2597,7 +2587,8 @@ export function installRewardEffectsSystem({
     nearbySupply,
     updateSupplyHold,
     updateKillstreakFx,
-    suspendAsh:()=>effectsSystem.solarBurnFx.forEach(field=>amber(field,23)),pauseDevourerAudio,releaseLocalShadow,
+    activeSolarNukeVisual,
+    suspendAsh:()=>effectsSystem.solarBurnFx.forEach(field=>amber(field,23)),pauseDevourerAudio,releaseControlledStreak,
     clearKillstreakFx,
     spawnDetonationFx,
     spawnSmokeCloud,

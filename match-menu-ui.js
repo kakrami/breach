@@ -1,8 +1,8 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
-import { DEVOURER_DURATION_MS } from './game-config.js?v=4.14.126';
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.126';
-import { matchResultStat } from './match-results.js?v=4.14.126';
+
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.127';
+import { matchResultStat } from './match-results.js?v=4.14.127';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -730,13 +730,8 @@ export function drawMatchTarget(c, options = {}) {
     c.save();
     drawDevourerSense(c,view,d.sense,d.viewYaw);
     label(c,'THE DEVOURER',p.x+4,p.y+17,{size:18,weight:800,fill:'#f1d098',width:p.w-8});
-    label(c,d.pending?'BURROWING…':d.remaining+'s  ·  '+d.swallowed+' DEVOURED',p.x+4,p.y+38,{size:14,fill:C.text,width:p.w-8});
-    if(!d.pending){
-      rr(c,{x:p.x+4,y:p.y+47,w:Math.min(160,p.w-8),h:4},'rgba(0,0,0,.6)',null,2);
-      rr(c,{x:p.x+4,y:p.y+47,w:Math.min(160,p.w-8)*clamp(d.remaining/(DEVOURER_DURATION_MS/1000),0,1),h:4},'#f1d098',null,2);
-    }
-
-    const action=options.controller?'RT':options.touch?'FIRE':'CLICK';
+    label(c,d.pending?'BURROWING…':d.swallowed+' DEVOURED',p.x+4,p.y+38,{size:14,fill:C.text,width:p.w-8});
+    const action=options.controller?'RT':options.touch?'TAP':'CLICK';
     label(c,d.pending?'BURROWING…':d.attack?'SURFACED  ·  '+action+' TO BURROW':'UNDERGROUND  ·  '+action+' TO SURFACE',view.x+view.w/2,view.y+view.h-12,{size:12,align:'center',fill:C.text,width:view.w*.65});
     c.restore();return l;
   }

@@ -1,5 +1,6 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.126';
-import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.126';
+import {drawStreakMeter} from '../streak-hud.js?v=4.14.127';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.127';
+import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.127';
 export function installMinimapSystem({
   soundSystem, widgetsSystem, avatarsSystem,
   mapsSystem,
@@ -544,18 +545,8 @@ export function installMinimapSystem({
         c.save();c.strokeStyle='#6ffff0';c.globalAlpha=1-scan;c.beginPath();
         c.arc(cx,iy+ih/2,Math.min(iw,ih)*.48*scan,0,2*Math.PI);c.stroke();c.restore();
       }
-      const tag = `RECON ${Math.ceil(reconRemaining / 1000)}s`;
-      c.font = '900 10px system-ui';
-      const labelW = Math.min(iw - 8, c.measureText(tag).width + 12);
-      const labelX = cx - labelW / 2, labelY = iy + ih - 17;
-      c.fillStyle = 'rgba(6,20,27,.92)';
-      c.beginPath();
-      c.roundRect(labelX, labelY, labelW, 15, 4);
-      c.fill();
-      c.fillStyle = '#a5f5ff';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(tag, cx, labelY + 7.5, labelW - 4);
+      const width=Math.min(104,iw-4);
+      drawStreakMeter(c,cx+width/2,iy+ih-19,'RECON',reconRemaining,null,width,'#a5f5ff');
     }
     c.restore();
   }

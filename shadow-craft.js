@@ -1,4 +1,4 @@
-import { NULLIFIER } from './game-config.js?v=4.14.126';
+import { NULLIFIER } from './game-config.js?v=4.14.127';
 // Floating obsidian facets with a luminous, broken halo.
 export function shadowCraft(G){
   const root=new G.Group(),rotor=new G.Group();

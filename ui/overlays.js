@@ -1,20 +1,21 @@
-import { drawBenchmarkHud } from '../benchmark.js?v=4.14.126';
+import {drawStreakMeter} from '../streak-hud.js?v=4.14.127';
+import { drawBenchmarkHud } from '../benchmark.js?v=4.14.127';
 import {
   drawMatchScoreboard,
   drawMatchDeath,
   drawMatchTarget,
   createMatchMenuController,
-} from '../match-menu-ui.js?v=4.14.126';
-import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.126';
-import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.126';
+} from '../match-menu-ui.js?v=4.14.127';
+import { matchScoreboardPresentation, matchSurvivalText } from '../match-results.js?v=4.14.127';
+import { INFECTION, infectionClass } from '../infection-rules.js?v=4.14.127';
 import {
   loadoutClassById,
   KILLSTREAK_SPECS, NULLIFIER,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.126';
-import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.126';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.126';
-import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.126';
+} from '../game-config.js?v=4.14.127';
+import { teamLabel, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.127';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.127';
+import { scoreboardButton, GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.127';
 export function installOverlaysSystem({
   graphicsSystem,settingsSystem,
   avatarsSystem,
@@ -300,6 +301,7 @@ export function installOverlaysSystem({
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
+    drawActiveClocks(c,r.x+r.w,r.y-(equipped.length>r.slots.length?44:0));
     const hp = Math.max(0, Math.min(100, Math.ceil(playerSystem.hp)));
     const tone = hp < 30 ? '#ff7769' : hp < 60 ? '#ffcb73' : tuningSystem.HUD_ACCENT;
     reticleSystem.roundRect(c, r.x, r.y + 2, r.w, r.h - 2, 6, 'rgba(9,16,22,.72)', 'rgba(240,245,255,.2)');
@@ -475,15 +477,33 @@ export function installOverlaysSystem({
     c.strokeStyle=srv<t.next?'#afa0bf':'#faf9ff';c.lineWidth=1.5;
     c.beginPath();for(let i=0;i<4;i++){c.moveTo(4,0);c.lineTo(9,0);c.rotate(Math.PI/2);}c.stroke();c.restore();
     shadowMarks(c,w,h,cam);
-    c.shadowColor='#000';c.shadowBlur=3;c.font='bold 12px monospace';
-    c.fillStyle='#eefaff';c.textAlign='right';
-    const health=Math.max(0,Math.min(1,(t.health??NULLIFIER.health)/NULLIFIER.health));
-    const tint=health<=.25?'#ff7362':health<=.5?'#ffcb67':'#cfefa3';
-    c.fillText('00:'+String(Math.max(0,Math.ceil((t.endsAt-srv)/1000))).padStart(2,'0'),w-26,30);
-    c.fillStyle=tint;c.fillText(Math.ceil(health*100)+'%',w-78,30);
-    c.shadowBlur=0;c.fillStyle='rgba(10,12,16,.8)';c.fillRect(w-109,39,84,6);
-    c.fillStyle=tint;c.fillRect(w-108,40,82*health,4);
+    drawControlledMeter(c,w,t);
     c.restore();
+  }
+  function drawControlledMeter(c,w,t){
+    const safe=hudSystem.hudLayout?.safe, right=w-(safe?.right||0)-12,y=(safe?.top||0)+12;
+    const craft=t.kind==='nullifier',srv=matchSystem.serverNow();
+    if(t.breakUntil||srv>=t.endsAt)return;
+    // Devourer ends with its owner. Its meter reports that life, never a synthetic worm HP pool.
+    drawStreakMeter(c,right,y,craft?'NULLIFIER':'PLAYER',t.endsAt-srv,
+      craft?(t.health??NULLIFIER.health)/NULLIFIER.health:playerSystem.hp/(infectionSystem.localMaxHp||100),152);
+    drawActiveClocks(c,right,y+27,true);
+  }
+  function drawActiveClocks(c,right,y,down=false){
+    const clocks=rewardsSystem.streakClocks;
+    if(!clocks?.size)return;
+    const srv=matchSystem.serverNow();
+    let count=0;
+    for(const [id,f] of clocks){
+      if(f.endsAt<=srv){clocks.delete(id);continue;}
+      if(f.kind==='solarnuke'&&srv<f.blastAt&&rewardEffectsSystem.activeSolarNukeVisual?.())continue;
+      if(count>=3)continue;
+      const label=f.kind==='solarnuke'?(srv<f.blastAt?'SOLAR NUKE':'AFTERGLOW'):
+        f.kind==='resupply'&&srv>=f.landedAt?'CRATE':KILLSTREAK_SPECS[f.kind].short;
+      const until=f.kind==='solarnuke'&&srv<f.blastAt?f.blastAt:f.endsAt;
+      drawStreakMeter(c,right,y+(down?count:-1-count)*20,label,until-srv,null,132);
+      count++;
+    }
   }
   function drawKillstreakTargeting(c, w, h) {
     if (!rewardsSystem.killstreakTargeting) return;
@@ -505,8 +525,9 @@ export function installOverlaysSystem({
         c.fillStyle=haze;c.fillRect(0,0,w,h);c.restore();
       }
       const layout=drawMatchTarget(c,{...matchCanvasOptions(),devourer:{
-        pending:wormState.pendingWorm,remaining:Math.max(0,Math.ceil((wormState.endsAt-matchSystem.serverNow())/1000))||0,
+        pending:wormState.pendingWorm,
         swallowed:wormState.swallowed||0,attack:wormState.attack,sense:wormState.sense,viewYaw:wormState.senseYaw??wormState.viewYaw}});
+      if(wormState.devourerId)drawControlledMeter(c,w,wormState);
       if(devicesSystem.touchGameplayControlsVisible()){c.save();c.globalAlpha*=settingsSystem.playerSettings.touchOpacity??1;reticleSystem.drawTouchControls(c,hudSystem.hudLayout||hudSystem.computeHudLayout(),performance.now(),'devourer');c.restore();}
       rewardsSystem.killstreakTargetRect=rewardsSystem.killstreakTargetConfirmRect=null;
       rewardsSystem.killstreakTargetCancelRect=layout.cancel;

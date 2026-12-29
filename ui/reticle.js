@@ -1,8 +1,8 @@
-import { weaponFamily, veilAllows } from '../game-config.js?v=4.14.126';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.126';
-import { markerShape } from '../game-feel.js?v=4.14.126';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.126';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.126';
+import { weaponFamily, veilAllows } from '../game-config.js?v=4.14.127';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.127';
+import { markerShape } from '../game-feel.js?v=4.14.127';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.127';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.127';
 export function installReticleSystem({
   graphicsSystem,
   identitySystem,
@@ -447,9 +447,10 @@ export function installReticleSystem({
     c.restore();
     if (movementOnly === 'devourer') {
       const t=rewardsSystem.killstreakTargeting;
-      const locked=!t?.devourerId;
-      drawRoundControl(c,L.leftFire,now<devicesSystem.touchVisual.leftFireUntil,'fire',locked);
-      drawRoundControl(c,L.fire,now<devicesSystem.touchVisual.fireUntil,'fire',locked);
+      const locked=!t?.devourerId||!!rewardsSystem.veiled?.();
+      const action=t?.kind==='nullifier'?'CAST':t?.attack?'BURROW':'RISE';
+      drawRoundControl(c,L.leftFire,now<devicesSystem.touchVisual.leftFireUntil,'fire',locked,action);
+      drawRoundControl(c,L.fire,now<devicesSystem.touchVisual.fireUntil,'fire',locked,action);
       return;
     }
     if (movementOnly === 'fly') return;
@@ -538,12 +539,13 @@ export function installReticleSystem({
         weaponLocked || opticsSystem.sniperBreathExhausted,
       );
   }
-  function drawRoundControl(c, b, active, type, disabled = false) {
+  function drawRoundControl(c, b, active, type, disabled = false,action='') {
     c.save();
     const hot = type === 'fire',
       toggle = type === 'mode',
       ammo = type === 'reload';
-    const caption =
+    if(hot&&!action)action=infectionSystem.localInfected?'CLAWS':playerSystem.currentWeapon==='soccerBall'?'KICK':'';
+    const caption = !!action ||
       ['flash', 'sticky', 'steady', 'mode','melee'].includes(type) ||
       (type === 'aim' && (weaponFamily(playerSystem.currentWeapon) === 'sniper' || opticsSystem.thermalOpticMode())) ||
       (type === 'jump' && (traversalSystem.ladderState || traversalSystem.traversal)) ||
@@ -599,13 +601,13 @@ export function installReticleSystem({
       }
     }
     const ink = active && !toggle ? '#0d161c' : '#fff';
-    drawControlIcon(c, 0, caption ? -b.r * 0.17 : 0, b.r * (caption ? 1 : 1.26), type, active, ink);
+    drawControlIcon(c, 0, caption ? -b.r * 0.17 : 0, b.r * (caption ? 1 : 1.26), action||type, active, ink);
     if (!caption) {
       c.restore();
       return;
     }
     let label = '';
-    if (type === 'fire') label = 'CLAWS';
+    if (type === 'fire') label = action;
     else if(type==='melee')label='MELEE';
     else if (type === 'mode') label = playerSystem.assaultFireMode.toUpperCase();
     else if (type === 'aim') label = opticsSystem.adsWanted ? 'EXIT' : opticsSystem.activeScopeZoomLabel();
@@ -643,7 +645,28 @@ export function installReticleSystem({
     c.lineWidth = Math.max(1.6, r * 0.052);
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    if (type === 'fire') {
+    if(type==='CAST'){
+      c.translate(x,y);
+      c.beginPath();c.moveTo(-q*.47,q*.32);
+      c.bezierCurveTo(-q,q*.27,-q,-q*.38,-q*.45,-q*.37);
+      c.bezierCurveTo(-q*.32,-q*.96,q*.45,-q*.92,q*.5,-q*.3);
+      c.bezierCurveTo(q*.98,-q*.3,q*.98,q*.32,q*.48,q*.32);
+      c.closePath();c.fillStyle=active?'#523267':'#30243e';c.fill();c.stroke();
+      c.beginPath();c.moveTo(-q*.5,q*.58);c.lineTo(q*.12,q*.58);
+      c.quadraticCurveTo(q*.48,q*.58,q*.18,q*.79);c.stroke();
+    }else if(type==='RISE'||type==='BURROW'){
+      c.translate(x,y);if(type==='BURROW')c.rotate(Math.PI);
+      c.beginPath();c.moveTo(-q*.73,q*.62);c.lineTo(q*.73,q*.62);c.stroke();
+      c.beginPath();c.moveTo(-q*.41,q*.58);c.quadraticCurveTo(-q*.6,-q*.4,-q*.09,-q*.47);
+      c.moveTo(q*.27,q*.58);c.quadraticCurveTo(q*.09,q*.15,q*.48,-q*.09);c.stroke();
+      c.beginPath();c.ellipse(q*.2,-q*.35,q*.47,q*.31,.43,0,Math.PI*2);c.stroke();
+      for(const a of [-.21,0,.21]){c.beginPath();c.moveTo(q*(.22+a),q*(-.62+a*.4));c.lineTo(q*(.16+a),q*(-.4+a*.4));c.stroke();}
+    }else if(type==='CLAWS'){
+      for(const i of [-1,0,1]){c.beginPath();c.moveTo(x+q*(i*.38+.18),y-q*.63);c.quadraticCurveTo(x+i*q*.38,y,x+q*(i*.38-.25),y+q*.58);c.stroke();}
+    }else if(type==='KICK'){
+      c.beginPath();c.arc(x,y,q*.69,0,2*Math.PI);c.stroke();
+      c.beginPath();for(let i=0;i<5;i++){const a=i*Math.PI*.4;c.lineTo(x+q*.33*Math.sin(a),y-q*.33*Math.cos(a));}c.closePath();c.fill();
+    }else if (type === 'fire') {
       c.translate(x, y);
       c.rotate(0.64);
       for (const i of [-1, 0, 1]) {

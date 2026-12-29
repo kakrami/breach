@@ -1,4 +1,5 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.126';
+import { roleMovement } from '../actor-rules.js?v=4.14.127';
+import {updateStreakClocks} from '../streak-hud.js?v=4.14.127';
 export function clearPresentationPath(maps,from,x,y,z){
   if(!maps?.worldMoveBlockedAt)return false;
   const n=Math.max(1,Math.ceil(Math.hypot(x-from.x,z-from.z)/.22));
@@ -30,7 +31,9 @@ export function installSnapshotSystem({
   let humans,bots;
   snapshotSystem.pendingGameSnapshot = null;
   snapshotSystem.localDrive = null;
-  function gameSnapshot(self, players = [], bots = [], at = undefined, resupplyZones = undefined, shadows = []) {
+  function gameSnapshot(self, players = [], bots = [], at = undefined, resupplyZones = undefined, shadows = [], timers = []) {
+    const streakClocks=new Map();
+    for(const m of timers)updateStreakClocks(streakClocks,m,identitySystem.clientId);
     const stamp = Number(at),
       mark = (p) =>
         p && Number.isFinite(stamp) && !Number.isFinite(Number(p.at))
@@ -43,6 +46,7 @@ export function installSnapshotSystem({
       session:matchSystem?.matchState?.sessionId,
       mapId:mapsSystem?.currentMapId, geometry:mapsSystem?.detailBaseGeometry,
       botRosterAt: Number.isFinite(stamp) ? stamp : -Infinity,
+      streakClocks,
       shadows: Array.isArray(shadows)?shadows.slice():[],
       self: mark(self) || null,
       players: Array.isArray(players) ? players.map(mark) : [],
@@ -84,6 +88,7 @@ export function installSnapshotSystem({
       pending.self.killstreak = { ...m };
       return false;
     }
+    if(m.t==='killstreakFx'&&pending.streakClocks)updateStreakClocks(pending.streakClocks,m,identitySystem.clientId);
     if(m.t==='killstreakFx'&&m.kind==='nullifier'){
       const states=pending.shadows ||= [];
       if(m.phase==='clear'){
@@ -188,6 +193,7 @@ export function installSnapshotSystem({
         actorsSystem.upsertRemote(player, true);
     }
     for (const bot of snapshot.bots) actorsSystem.upsertRemote(bot, true);
+    if(snapshot.streakClocks)rewardsSystem.streakClocks=snapshot.streakClocks;
     if(Array.isArray(snapshot.shadows)){
       rewardsSystem.veils.clear();
       for(const m of snapshot.shadows)rewardEffectsSystem.handleKillstreakFx(m);
