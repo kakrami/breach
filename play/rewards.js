@@ -1,13 +1,13 @@
-import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.125';
+import {createAuthoredServerCollision} from '../authored-server-collision.js?v=4.14.126';
 import {
   KILLSTREAK_SPECS, NULLIFIER as N,
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
   displayedKillstreaks,
-} from '../game-config.js?v=4.14.125';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.125';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.125';
+} from '../game-config.js?v=4.14.126';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.126';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.126';
 export function installRewardsSystem({
   widgetsSystem,
   graphicsSystem, mapsSystem,
@@ -34,9 +34,9 @@ export function installRewardsSystem({
   rewardsSystem.veils=new Map();
   rewardsSystem.visibleVeil=(id,now)=>{
     const status=rewardsSystem.veils.get(id);
-    return status&&now>=status.visibleAt&&now<status.until?status:null;
+    return status&&now>=status.visibleAt?status:null;
   };
-  rewardsSystem.veiled=()=>matchSystem.serverNow()<(rewardsSystem.veils.get(identitySystem.clientId)?.until||0);
+  rewardsSystem.veiled=()=>rewardsSystem.veils.has(identitySystem.clientId);
   rewardsSystem.killstreakSelected = '';
   rewardsSystem.killstreakTargeting = null;
   rewardsSystem.killstreakTargetRect = null;

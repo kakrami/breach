@@ -1,5 +1,5 @@
-import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.125';
-import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.125';
+import { WEAPON_SPECS, EQUIPMENT_SPECS, normalizeMapId, KILLSTREAK_SPECS } from '../game-config.js?v=4.14.126';
+import { RELATIONSHIP, normalizeTeam, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.126';
 export function installMinimapSystem({
   soundSystem, widgetsSystem, avatarsSystem,
   mapsSystem,
@@ -361,7 +361,7 @@ export function installMinimapSystem({
       if (rmt.hp <= 0) continue;
       if (
         !matchSystem.matchState.minimapRevealAll &&
-        !reconActive && !(rmt.veil?.until>matchSystem.serverNow()&&(rmt.veil.ownerId===identitySystem.clientId||rulesSystem.modeFriendly(rmt.veil.ownerTeam))) &&
+        !reconActive && !(rmt.veil&&(rmt.veil.ownerId===identitySystem.clientId||rulesSystem.modeFriendly(rmt.veil.ownerTeam))) &&
         !rulesSystem.modeFriendly(rmt.team) &&
         now >= rmt.revealedUntil
       )

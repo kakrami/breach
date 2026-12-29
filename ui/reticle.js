@@ -1,10 +1,12 @@
-import { weaponFamily, veilAllows } from '../game-config.js?v=4.14.125';
-import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.125';
-import { markerShape } from '../game-feel.js?v=4.14.125';
-import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.125';
-import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.125';
+import { weaponFamily, veilAllows } from '../game-config.js?v=4.14.126';
+import { drawReticleDisplay, reticleDisplay } from '../reticle-display.js?v=4.14.126';
+import { markerShape } from '../game-feel.js?v=4.14.126';
+import { infectionAbilityActive, infectionClass } from '../infection-rules.js?v=4.14.126';
+import { matchAllowsCombat } from '../gameplay-phase.js?v=4.14.126';
 export function installReticleSystem({
   graphicsSystem,
+  identitySystem,
+  replaysSystem,
   loadoutSystem,
   tuningSystem,
   rulesSystem,
@@ -234,18 +236,34 @@ export function installReticleSystem({
     c.stroke();
     c.restore();
   }
-  function setRemoteThermalSignature(r, mode) {
+  function setRemoteThermalSignature(r, mode, shadow=false) {
     if (!r.rig.thermal) {
       r.rig.thermal = new graphicsSystem.THREE.MeshBasicMaterial({
         toneMapped: false,
       });
       r.rig.thermal.userData.thermalOpticSignature = true;
     }
+    const mesh=r.rig.mesh,mat=r.rig.thermal;
+    if(shadow&&!r.shadowPass){
+      r.shadowPass={order:mesh.renderOrder};
+      mesh.renderOrder=900;
+      mat.depthTest=mat.depthWrite=mat.fog=false;
+      mat.needsUpdate=true;
+    }else if(!shadow)restoreShadowPass(r);
     r.rig.thermal.color.set(mode === 'blue' ? 0x348bff : mode === 'red' ? 0xff2828 : mode === 'white' ? 0xf4f7ff : 0xff8e24);
     r.rig.mesh.material = r.rig.thermal;
     r.thermalActive = true;
   }
+  function restoreShadowPass(r){
+    if(!r.shadowPass)return;
+    r.rig.mesh.renderOrder=r.shadowPass.order;
+    r.shadowPass=null;
+    const mat=r.rig.thermal;
+    mat.depthTest=mat.depthWrite=mat.fog=true;
+    mat.needsUpdate=true;
+  }
   function restoreRemoteThermalSignature(r, dispose = false) {
+    restoreShadowPass(r);
     r.rig.mesh.material = r.rig.material;
     r.thermalActive = false;
     if (dispose) {
@@ -262,9 +280,10 @@ export function installReticleSystem({
       active = creature || (!!mode && opticsSystem.thermalOpticScopeAmount() > 0.9 && playerSystem.hp > 0);
     const now=rewardsSystem?.veils?.size?matchSystem.serverNow():0,quiet=reducedShadowMotion?.matches;
     for (const [id,r] of actorsSystem.remotes) {
-      if(r.hp>0&&now&&rewardsSystem.visibleVeil?.(id,now)){
-        setRemoteThermalSignature(r,'white');
-        r.rig.thermal.color.setScalar(quiet?.15:.12+.11*Math.sin(now*.013));
+      const v=r.hp>0&&now&&!replaysSystem?.replayPlayback&&rewardsSystem.visibleVeil?.(id,now);
+      if(v&&!rulesSystem.modeFriendly(r.team)&&(v.ownerId===identitySystem.clientId||rulesSystem.modeFriendly(v.ownerTeam))){
+        setRemoteThermalSignature(r,'white',true);
+        r.rig.thermal.color.setScalar(quiet?.19:.004+.32*(.5+.5*Math.sin(now*.011)));
         continue;
       }
       const visibleHeat = active && r.hp > 0 && (creature || !rulesSystem.modeFriendly(r.team));

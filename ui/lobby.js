@@ -21,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.125';
+} from '../game-config.js?v=4.14.126';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.125';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.125';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.125';
+} from '../team-model.js?v=4.14.126';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.126';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.126';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,

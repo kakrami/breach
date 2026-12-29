@@ -1,4 +1,4 @@
-import { NULLIFIER } from './game-config.js?v=4.14.125';
+import { NULLIFIER } from './game-config.js?v=4.14.126';
 // Floating obsidian facets with a luminous, broken halo.
 export function shadowCraft(G){
   const root=new G.Group(),rotor=new G.Group();
@@ -39,7 +39,7 @@ export function mist(G){
   wisps.children.forEach((w,i)=>{
     const a=i*2.4;
     w.position.set(Math.sin(a)*.75,.25+i*.12,Math.cos(a)*.75);
-    w.scale.setScalar(.85+i%3*.15);w.material.opacity=.8;
+    w.scale.setScalar(.46+i%3*.11);w.material.opacity=.27;
   });
   root.add(halo,wisps);
   mat.userData.thermalOpticSignature=halo.material.userData.thermalOpticSignature=true;

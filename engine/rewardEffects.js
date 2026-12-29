@@ -1,11 +1,11 @@
-import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.125';
-import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.125';
-import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.125';
-import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.125';
-import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.125';
-import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.125';
-import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.125';
-import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.125';
+import {shadowCraft,mist,shadowCloud,rollCloud,CLOUD_BLOOM_MS} from '../shadow-craft.js?v=4.14.126';
+import {NULLIFIER as N,veilAllows} from '../game-config.js?v=4.14.126';
+import {SOLAR_PRESENTATION_MS,SOLAR_AFTERGLOW_MS} from '../game-config.js?v=4.14.126';
+import {createDevourerVisual,poseDevourer} from '../devourer-visual.js?v=4.14.126';
+import {solarVisualScale,solarVisualApproach,solarSurfacePatch,solarParticleVisible} from '../solar-cinematic.js?v=4.14.126';
+import { baseGameplayQuality } from './adaptive-quality.js?v=4.14.126';
+import { earthquakeAimOffset } from '../earthquake-motion.js?v=4.14.126';
+import { SMOKE_DURATION_MS, KILLSTREAK_SPECS, normalizeKillstreak, SUPPLY_FLIGHT_MS, SUPPLY_CLAIM_RADIUS } from '../game-config.js?v=4.14.126';
 export function installRewardEffectsSystem({
   combatSystem,equipmentSystem,scenerySystem,replaysSystem,avatarsSystem,opticsSystem,lifecycleSystem,
   widgetsSystem,
@@ -1541,12 +1541,13 @@ export function installRewardEffectsSystem({
     const G=graphicsSystem.THREE,srv=matchSystem.serverNow(),mine=m.ownerId===identitySystem.clientId;
     const notify=(title,sub)=>{if(!replaysSystem.replayPlayback&&!lifecycleSystem.shell.connecting)scoresSystem.queueAnnouncer(title,sub,1350,2);};
     if(m.phase==='clear'){
-      rewardsSystem.veils.delete(m.target);
+      if(rewardsSystem.veils.delete(m.target)&&m.target===identitySystem.clientId&&!quietAudio())
+        soundSystem.playSoundCue('shadowRelease',.32,{priority:2});
       if(m.assist&&mine)notify('NULLIFIER ASSIST','ALLY ELIMINATION');
       return;
     }
     if(m.phase==='cast'||m.phase==='bloom'||m.phase==='restore'){
-      if(m.until<=srv)return;
+
       if(m.phase!=='restore'){
         const key=m.id+':'+m.phase+':'+m.at;
         if(shadowCasts.has(key))return;
@@ -1693,12 +1694,8 @@ export function installRewardEffectsSystem({
       return srv>=f.end;
     }
     const v=rewardsSystem.veils.get(f.target),r=actorsSystem.remotes.get(f.target);
-    if(!v||srv>=v.until){
-      if(v&&f.target===identitySystem.clientId&&srv-v.until<400&&playerSystem.hp>0&&!quietAudio())
-        soundSystem.playSoundCue('shadowRelease',.5,{priority:2});
-      rewardsSystem.veils.delete(f.target);if(r)r.veil=null;return true;
-    }
-    if(f.target===identitySystem.clientId&&!f.heard&&srv>=v.visibleAt){
+    if(!v){if(r)r.veil=null;return true;}
+    if(f.target===identitySystem.clientId&&!f.heard&&v.phase!=='restore'&&srv>=v.visibleAt){
       f.heard=true;
       if(v.phase!=='restore'&&srv-v.visibleAt<400&&!quietAudio())
         f.audioHandles=[soundSystem.playSoundCue('shadowVeil',.72,{priority:4})];
@@ -1708,8 +1705,8 @@ export function installRewardEffectsSystem({
       r.veil=v;root.position.copy(r.group.position);root.rotation.y=srv*(quiet?.0004:.003);
       const wave=quiet?.42:.5+.5*Math.sin(srv*.013);
       root.children[0].material.color.setScalar(.012+.09*wave);
-      root.children[0].material.opacity=.48+.21*wave;
-      root.children[1].material.opacity=.5+.45*wave;
+      root.children[0].material.opacity=.09+.09*wave;
+      root.children[1].material.opacity=.08+.12*wave;
     }
     return false;
   }
@@ -2465,7 +2462,7 @@ export function installRewardEffectsSystem({
       rewardsSystem.earthquakeControlStrength = 0;
     }
   }
-  // Control belongs to the lost socket. Keep independent veils until their own expiry.
+  // Control belongs to the lost socket. Keep independent veils until the affected life ends.
   function releaseLocalShadow(){
     if(rewardsSystem.killstreakTargeting?.kind==='nullifier')rewardsSystem.finishDevourerControl();
     for(const f of effectsSystem.killstreakFx)if(f.type==='nullifier'&&f.mine){

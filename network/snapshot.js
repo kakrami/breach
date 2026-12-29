@@ -1,4 +1,4 @@
-import { roleMovement } from '../actor-rules.js?v=4.14.125';
+import { roleMovement } from '../actor-rules.js?v=4.14.126';
 export function clearPresentationPath(maps,from,x,y,z){
   if(!maps?.worldMoveBlockedAt)return false;
   const n=Math.max(1,Math.ceil(Math.hypot(x-from.x,z-from.z)/.22));
@@ -30,7 +30,7 @@ export function installSnapshotSystem({
   let humans,bots;
   snapshotSystem.pendingGameSnapshot = null;
   snapshotSystem.localDrive = null;
-  function gameSnapshot(self, players = [], bots = [], at = undefined, resupplyZones = undefined) {
+  function gameSnapshot(self, players = [], bots = [], at = undefined, resupplyZones = undefined, shadows = []) {
     const stamp = Number(at),
       mark = (p) =>
         p && Number.isFinite(stamp) && !Number.isFinite(Number(p.at))
@@ -43,6 +43,7 @@ export function installSnapshotSystem({
       session:matchSystem?.matchState?.sessionId,
       mapId:mapsSystem?.currentMapId, geometry:mapsSystem?.detailBaseGeometry,
       botRosterAt: Number.isFinite(stamp) ? stamp : -Infinity,
+      shadows: Array.isArray(shadows)?shadows.slice():[],
       self: mark(self) || null,
       players: Array.isArray(players) ? players.map(mark) : [],
       bots: Array.isArray(bots) ? bots.map(mark) : [],
@@ -82,6 +83,18 @@ export function installSnapshotSystem({
     if (m.t === 'killstreakState' && pending.self) {
       pending.self.killstreak = { ...m };
       return false;
+    }
+    if(m.t==='killstreakFx'&&m.kind==='nullifier'){
+      const states=pending.shadows ||= [];
+      if(m.phase==='clear'){
+        pending.shadows=states.filter(v=>!v.targets?.includes(m.target));
+        return true;
+      }
+      if(m.phase==='bloom'){
+        for(const target of m.targets)states.push({kind:m.kind,phase:'restore',ownerId:m.ownerId,ownerTeam:m.ownerTeam,targets:[target]});
+        return true;
+      }
+      if(m.phase==='end'||m.phase==='destroyed')pending.shadows=states.filter(v=>v.id!==m.id);
     }
     if (m.t === 'killstreakFx' && m.kind === 'resupply') {
       const zones = pending.resupplyZones ||= [];
