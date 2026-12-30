@@ -6,8 +6,8 @@ import {
   gameModeSpec,
   normalizeWorldSettings,
   modMovement,
-} from '../game-config.js?v=4.14.133';
-import { RELATIONSHIP, factionUniform, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.133';
+} from '../game-config.js?v=4.14.134';
+import { RELATIONSHIP, factionUniform, relationshipFor, relationshipColor } from '../team-model.js?v=4.14.134';
 export function installRulesSystem({
   tuningSystem,
   rulesSystem,

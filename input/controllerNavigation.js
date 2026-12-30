@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.133';
-import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.133';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.134';
+import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.134';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -533,7 +533,7 @@ export function installControllerNavigationSystem({
     // so that a raised optic or a low magazine can never be skipped.
     if (dx && controllerFocusScope.includes(':kit-')) {
       const row = list
-        .filter((el) => /^(part-|prev-item|next-item)/.test(el.dataset.integratedControl))
+        .filter((el) => /^part-/.test(el.dataset.integratedControl))
         .sort((a, b) => a.visualRect.x - b.visualRect.x);
       const i = row.indexOf(current);
       if (i >= 0 && row[i + dx]) {
@@ -918,6 +918,7 @@ export function installControllerNavigationSystem({
       clearControllerUiEditing();
       if (cycleControllerTabs(1)) return true;
     }
+    if(focus?.dataset.inlineValue && pressed[GAMEPAD_BUTTON.A])return frameSystem.integratedMenu.back();
     if (pressed[GAMEPAD_BUTTON.A] && focus) {
       finishControllerUiAdjustment();
       if (controllerEditableField(focus)) {
@@ -938,6 +939,7 @@ export function installControllerNavigationSystem({
     }
     const nav = controllerUiDirection(pressed);
     if (nav) {
+      if(focus?.dataset.inlineValue && nav.dx)return stepControllerField(focus,nav.dx);
       if (controllerUiEditing === focus && controllerEditableField(focus)) {
         if (nav.dx) { stepControllerField(focus, nav.dx); return true; }
         clearControllerUiEditing(); // vertical input always exits adjustment and moves focus

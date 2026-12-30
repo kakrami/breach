@@ -1,8 +1,8 @@
-import { weaponFamily } from '../game-config.js?v=4.14.133';
-import { TACTICAL_PULSES } from '../tactical-pulses.js?v=4.14.133';
-import { traversalGrip, traversalPresentation } from '../traversal-presentation.js?v=4.14.133';
-import { handTransfer } from '../carry.js?v=4.14.133';
-import { createHands, createEquipmentToken } from '../operator.js?v=4.14.133';
+import { weaponFamily } from '../game-config.js?v=4.14.134';
+import { TACTICAL_PULSES } from '../tactical-pulses.js?v=4.14.134';
+import { traversalGrip, traversalPresentation } from '../traversal-presentation.js?v=4.14.134';
+import { handTransfer } from '../carry.js?v=4.14.134';
+import { createHands, createEquipmentToken } from '../operator.js?v=4.14.134';
 export function installHandsSystem({
   replaysSystem,
   graphicsSystem,
