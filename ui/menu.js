@@ -1,5 +1,5 @@
-import { weaponFamily } from '../game-config.js?v=4.14.134';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.134';
+import { weaponFamily } from '../game-config.js?v=4.14.135';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.135';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +13,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.134';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.134';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.134';
+} from '../game-config.js?v=4.14.135';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.135';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.135';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -450,7 +450,16 @@ export function installMenuSystem({
         return weaponPerformance(weapon, attachments, rulesSystem.worldSettings);
       },
       statRows(weapon, attachments, slot) {
-        return armoryStatRows(weapon, attachments, rulesSystem.worldSettings, slot);
+        const settings=rulesSystem.worldSettings;
+        if(!canEditRoom()||(!hostPreview.size&&!hostPending.size))return armoryStatRows(weapon,attachments,settings,slot);
+        // Preview the adjusted values in the actual stat rows, without
+        // mutating the authoritative room or the player's attachments.
+        const values={...settings.weapons[weapon]};
+        for(const f of hostFields('Weapons',weapon)){
+          const v=hostPreview.get(f.id)??hostPending.get(f.id)?.value;
+          if(v!=null)values[f.key]=f.key==='cooldownMs'?60000/Math.max(24,v):f.key.endsWith('Ms')?v*1000:v;
+        }
+        return armoryStatRows(weapon,attachments,{weapons:{[weapon]:values}},slot);
       },
       effect(id, weapon) {
         return loadoutSystem.attachmentEffectTags(ATTACHMENTS[id], weapon);

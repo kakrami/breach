@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.134';
-import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.134';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
+import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.135';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -918,7 +918,6 @@ export function installControllerNavigationSystem({
       clearControllerUiEditing();
       if (cycleControllerTabs(1)) return true;
     }
-    if(focus?.dataset.inlineValue && pressed[GAMEPAD_BUTTON.A])return frameSystem.integratedMenu.back();
     if (pressed[GAMEPAD_BUTTON.A] && focus) {
       finishControllerUiAdjustment();
       if (controllerEditableField(focus)) {
@@ -939,7 +938,6 @@ export function installControllerNavigationSystem({
     }
     const nav = controllerUiDirection(pressed);
     if (nav) {
-      if(focus?.dataset.inlineValue && nav.dx)return stepControllerField(focus,nav.dx);
       if (controllerUiEditing === focus && controllerEditableField(focus)) {
         if (nav.dx) { stepControllerField(focus, nav.dx); return true; }
         clearControllerUiEditing(); // vertical input always exits adjustment and moves focus

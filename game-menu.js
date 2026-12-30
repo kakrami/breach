@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.134';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.134';
-import { durations, targets } from './benchmark.js?v=4.14.134';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.135';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.135';
+import { durations, targets } from './benchmark.js?v=4.14.135';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -27,13 +27,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.134';
-import { INFECTION } from './infection-rules.js?v=4.14.134';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.134';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.134';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.134';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.134';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.134';
+} from './game-config.js?v=4.14.135';
+import { INFECTION } from './infection-rules.js?v=4.14.135';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.135';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.135';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.135';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.135';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.135';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -70,7 +70,6 @@ export function createGameMenu({ ui, adapter, preview }) {
     browse: false,
     settings: 'Controls',
     device: 'aim',
-    roomEdit: null,
     homePage: 0,
     maps: 'official',
     rosterPages: {},
@@ -126,7 +125,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     n.dataset.actionContext = [
       screen.id,
       state.page,
-      S.host, S.cheats, state.roomEdit?.field.id,
+      S.host, S.cheats, S.room, S.session,
       state.pending?.title,
       state.edit,
       state.drawer,
@@ -174,6 +173,18 @@ export function createGameMenu({ ui, adapter, preview }) {
       str = str ? str + '…' : '';
     }
     ctx.fillText(str, x, y);
+    return str;
+  }
+  function hasRoomFields(id) {
+    return S.host && S.cheats && (S.inLobby || S.inMatch) && (
+      ['tab-loadout','pause-loadout','pause-cheats','edit-selected-class','edit-primary','edit-secondary'].includes(id) ||
+      (id.startsWith('class-') && state.edit==='classes' && !S.inMatch && screen.id==='lobbyScreen'));
+  }
+  // Use the actual drawn label (including truncation), in its own font.
+  function menuLabel(id,label,x,y,size,color,width,font,weight){
+    const hint=hasRoomFields(id);
+    const drawn=text(label,x,y,size,color,width-(hint?13:0),font,weight);
+    if(hint)dot(x+ctx.measureText(drawn).width+8,y+size*.5,3.1,purple);
   }
   function wrap(value, x, y, w, size = 12, color = T.muted, lines = 3) {
     const words = String(value || '').split(' ');
@@ -287,19 +298,11 @@ export function createGameMenu({ ui, adapter, preview }) {
     const c = danger ? T.red : primary ? T.bg : active ? '#bef0ff' : tab ? T.muted : T.text;
     if (size > 0) size = Math.max(size, 10 / scale);
     ctx.font = `600 ${size}px Inter, Arial, sans-serif`;
-    const tx = left ? x + 10 : x + Math.max(2, (w - ctx.measureText(label).width) / 2);
-    if (['✎', '⚙', '↺'].includes(label)) controlIcon(label, x + w / 2, y + h / 2, c);
-    else if (size > 0) text(label, tx, y + (h - size) / 2, size, c, w - (tx - x) - 2);
-    // Route hints live inside existing controls and never change their bounds.
-    const hint=S.host && S.cheats && (S.inLobby||S.inMatch) && (
-      ['tab-loadout','pause-loadout','pause-cheats','edit-selected-class','edit-primary','edit-secondary'].includes(id) ||
-      (id.startsWith('class-') && state.edit==='classes' && !S.inMatch && screen.id==='lobbyScreen'));
-    if(hint){
-      const cx=x+w-(id.startsWith('class-')?54:11);
-      dot(cx,y+10,5,'#141827');
-      dot(cx,y+10,3.5,purple);
-      n.dataset.roomHint='true';
-    }else delete n.dataset.roomHint;
+    const hint=hasRoomFields(id);
+    const tx = left ? x + 10 : x + Math.max(2, (w - ctx.measureText(label).width - (hint?12:0)) / 2);
+    if (['✎','⚙','↺'].includes(label)) controlIcon(label,x+w/2,y+h/2,c);
+    else if (size > 0 && label) menuLabel(id,label,tx,y+(h-size)/2,size,c,w-(tx-x)-2);
+    if(hint)n.dataset.roomHint='true';else delete n.dataset.roomHint;
     if (n.dataset.hover === 'true' && !disabled && S.inputMode === 'keyboardMouse')
       box(x, paintY, w, paintH, primary ? '#ffffff39' : '#d9edff16');
     if (ui.activeElement === n && S.inputMode !== 'touch') {
@@ -343,10 +346,14 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
     } else {
       ctx.beginPath();
-      ctx.arc(x, y, 8, -Math.PI * 0.8, Math.PI * 0.85);
+      // A single counter-clockwise return stroke, tangent at the arrowhead.
+      ctx.lineJoin='round';
+      ctx.arc(x,y,8.5,Math.PI*.74,-Math.PI*.82,true);
+      ctx.lineTo(x-8,y-3.2);
+      ctx.moveTo(x-8,y-9.5);
+      ctx.lineTo(x-8,y-3.2);
+      ctx.lineTo(x-1.7,y-3.2);
       ctx.stroke();
-      line(x - 7, y - 6, x - 7, y - 12, color, 1.8);
-      line(x - 7, y - 6, x - 1, y - 6, color, 1.8);
     }
     ctx.restore();
   }
@@ -361,7 +368,6 @@ export function createGameMenu({ ui, adapter, preview }) {
     ];
   }
   function editSection(id) {
-    state.roomEdit = null;
     if (id === 'classes') state.fromClasses = false;
     state.inspect = false;
     state.drawer = '';
@@ -410,8 +416,6 @@ export function createGameMenu({ ui, adapter, preview }) {
       ? {scope:'connection:starting-class',preferred:'loading-class-' + (state.classPreview || S.loadingActiveClass)} : null;
     if (screen.id === 'loadoutPanel' && S.inMatch && state.edit === 'classes')
       return {scope:'match:choose-class',preferred:'class-' + (state.classPreview || S.playClass)};
-    const edit=state.roomEdit;
-    if(edit)return {scope:screen.id+':value-'+edit.field.id,preferred:'slider-host-'+edit.field.id,modal:true};
     let page;
     if (state.pending)
       page =
@@ -502,7 +506,6 @@ export function createGameMenu({ ui, adapter, preview }) {
     return true;
   }
   function back() {
-    if(state.roomEdit){state.roomEdit=null;revision++;return;}
     if (screen?.id === 'connectionOverlay' && S.loadingClassChoice) {
       adapter.chooseLoadingClass();
       return true;
@@ -703,96 +706,52 @@ export function createGameMenu({ ui, adapter, preview }) {
   function stockLabel(w, slot) {
     return slot === 'display' ? 'STANDARD' : slot === 'optic' ? 'IRON SIGHTS' : ['muzzle', 'underbarrel'].includes(slot) ? 'NONE' : 'FACTORY';
   }
-  function selectionRail(key, items, selected, x, y, w, h, drawItem, limitCols = 0, { gap = limitCols ? 6 : 7, showProgress = !limitCols } = {}) {
-    const columns = limitCols || Math.min(w < 445 ? 2 : 3, Math.max(1, items.length)),
-      cardW = (w - gap * (columns - 1)) / columns,
-      pitch = cardW + gap,
-      max = Math.max(0, items.length * pitch - gap - w);
-    if (state.railOffsets[key] === undefined) {
-      const i = Math.max(
-        0,
-        items.findIndex((item) => item.id === selected),
-      );
-      state.railOffsets[key] = clamp((i - 1) * pitch, 0, max);
+  // A pinned selection and one sliding window over the remaining items.
+  // Browsing by gesture, arrow or wheel never changes the personal loadout.
+  function selectionRail(key,items,selected,x,y,w,columns,drawItem){
+    const index=Math.max(0,items.indexOf(selected)),max=items.length-columns;
+    const gap=max>0?48:0,pitch=(w-gap*2)/columns;
+    if(state.railSelections[key]!==selected){
+      state.railOffsets[key]=clamp(index-1,0,max);
+      state.railSelections[key]=selected;
     }
-    // A new selection must be visible, but browsing the rail must not snap back
-    // to the selected item on every redraw.
-    const i = Math.max(0, items.findIndex(item => item.id === selected));
-    if (state.railSelections[key] !== selected) {
-      let current = state.railOffsets[key];
-      if (i * pitch < current) current = i * pitch;
-      if (i * pitch + cardW > current + w) current = i * pitch + cardW - w;
-      state.railOffsets[key] = current;
-      state.railSelections[key] = selected;
-    }
-    const offset = (state.railOffsets[key] = clamp(state.railOffsets[key], 0, max));
-    railInfo = { key, items, pitch, cardW, max, x, y, w, h, nodes: [] };
-    const clipBefore = localClip;
-    localClip = r(x, y, w, h);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-    items.forEach((item, i) => {
-      const left = x + i * pitch - offset,
-        n = drawItem(item, left, y, cardW, h);
-      n.dataset.menuRail = 'true';
-      n._rail = { key, i, pitch, max, x, w };
-      railInfo.nodes.push(n);
-      if (!n._railBound) {
-        let drag = null;
-        n.addEventListener('pointerdown', (e) => {
-          drag = { x: e.clientX, y: e.clientY, offset: state.railOffsets[n._rail.key] || 0, moved: false, axis: null };
-        });
-        n.addEventListener('pointermove', (e) => {
-          if (!drag) return;
-          const d = (e.clientX - drag.x) / scale;
-          const dy = e.clientY - drag.y;
-          if (!drag.axis && Math.hypot(e.clientX - drag.x, dy) > 7)
-            drag.axis = Math.abs(e.clientX - drag.x) >= Math.abs(dy) ? 'x' : 'y';
-          if (drag.axis === 'x') {
-            drag.moved = true;
-            state.railOffsets[n._rail.key] = clamp(drag.offset - d, 0, n._rail.max);
-            revision++;
-            e.preventDefault();
-          }
-        });
-        n.addEventListener('pointerup', (e) => {
-          if (drag?.moved) {
-            e.preventDefault();
-            {
-              const a = n._rail;
-              let next = Math.round(state.railOffsets[a.key] / a.pitch) * a.pitch;
-              if (Math.abs(next - drag.offset) < 1)
-                next = drag.offset + (e.clientX < drag.x ? a.pitch : -a.pitch);
-              state.railOffsets[a.key] = clamp(next, 0, a.max);
-              revision++;
-            }
-          }
-          drag = null;
-        });
-        n.addEventListener('pointercancel', () => {
-          drag = null;
-        });
-        n.addEventListener('wheel', (e) => {
-          state.railOffsets[n._rail.key] = clamp(
-            (state.railOffsets[n._rail.key] || 0) + (Math.sign(e.deltaX || e.deltaY) * n._rail.pitch),
-            0,
-            n._rail.max,
-          );
-          revision++;
+    const first=clamp(state.railOffsets[key]||0,0,max);
+    const browse=delta=>{
+      state.railOffsets[key]=clamp(first+delta,0,max);
+      revision++;
+    };
+    const visible=items.filter(id=>id!==selected).slice(first,first+columns-1);
+    visible.splice(clamp(index-first,0,columns-1),0,selected);
+    const nodes=visible.map((item,i)=>{
+      const n=drawItem(item,x+gap+i*pitch,y,pitch,48);
+      n.dataset.menuRail='true';
+      n._rail={key,i,pitch,first,max,browse};
+      if(!n._railBound){
+        let drag=null;
+        n.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,info:n._rail};});
+        n.addEventListener('pointermove',e=>{
+          if(!drag)return;
+          const dx=drag.x-e.clientX;
+          if(!drag.active && Math.abs(dx)>Math.max(7,Math.abs(drag.y-e.clientY)))drag.active=true;
+          if(!drag.active)return;
+          const delta=dx/(drag.info.pitch*scale);
+          drag.info.browse(Math.sign(delta)*Math.max(1,Math.round(Math.abs(delta))));
           e.preventDefault();
         });
-        n._railBound = true;
+        n.addEventListener('pointerup',e=>{if(drag?.active)e.preventDefault();drag=null;});
+        n.addEventListener('pointercancel',()=>{drag=null;});
+        n.addEventListener('wheel',e=>{n._rail.browse(Math.sign(e.deltaX||e.deltaY));e.preventDefault();});
+        n._railBound=true;
       }
+      return n;
     });
-    ctx.restore();
-    localClip = clipBefore;
-    if (max > 0 && showProgress) {
-      const width = (w * w) / (w + max);
-      box(x, y + h + 3, w, 2, T.line);
-      box(x + (offset / (w + max)) * w, y + h + 3, width, 2, T.accent);
+    for(const dir of [-1,1]){
+      if(dir<0?first===0:first===max)continue;
+      const key=dir<0?'rail-prev':'rail-next';
+      button(key,dir<0?'‹':'›',dir<0?x:x+w-48,y,48,48,()=>browse(dir),
+        {size:22,ariaLabel:dir<0?'Previous items':'More items'});
     }
+    railInfo={key,nodes};
   }
   function moveMapFocus(dx, dy) {
     const a = ui.activeElement, info = mapGallery;
@@ -827,7 +786,6 @@ export function createGameMenu({ ui, adapter, preview }) {
   const purple='#d3a6ff';
   let controllerList=null,rosterFocus=[];
   function moveRailFocus(dx, dy) {
-    if(state.roomEdit)return false;
     if(dy&&!dx&&rosterFocus.length){
       const id=ui.activeElement?.dataset?.integratedControl;
       for(const {items,key,first,visible,maxScroll,botTeam} of rosterFocus){
@@ -861,23 +819,10 @@ export function createGameMenu({ ui, adapter, preview }) {
       a = active?._rail,
       info = railInfo;
     if (!dx || dy || !info || a?.key !== info.key || !visible()) return false;
-    const i = a.i + Math.sign(dx);
-    // At either end, allow focus to move onto the visible navigation
-    // arrow. Rails without arrows keep their original boundary behavior.
-    if(i<0 || i>=info.nodes.length){
-      const edge=controls.get(screen.id+':'+(i<0?'rail-prev':'rail-next'));
-      return info.key.startsWith('arm-tabs-') && edge && !edge.hidden ? edge : active;
-    }
-    const left = i * info.pitch,
-      right = left + info.cardW;
-    let offset = state.railOffsets[info.key] || 0;
-    if (left < offset) offset = left;
-    if (right > offset + info.w) offset = right - info.w;
-    state.railOffsets[info.key] = clamp(offset, 0, info.max);
-    const target = info.nodes[i];
-    target.hidden = false;
-    revision++;
-    return target;
+    const next=info.nodes[a.i+Math.sign(dx)];
+    if(next)return next;
+    const edge=controls.get(screen.id+':'+(dx<0?'rail-prev':'rail-next'));
+    return edge && !edge.hidden ? edge : false;
   }
   function slider(
     key,
@@ -894,9 +839,10 @@ export function createGameMenu({ ui, adapter, preview }) {
     trackY = 0,
     baseline,
     tint = T.blue,
+    row = null,
   ) {
     const originalHeight = h;
-    h = Math.max(h, 44 / scale);
+    if(!row)h = Math.max(h, 44 / scale);
     y -= Math.max(0, h - originalHeight) / 2;
     const n = node('slider-' + key, key + ' slider', () => {});
     n.dataset.menuAdjust = 'true';
@@ -911,7 +857,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     n.setAttribute('aria-valuemin', String(min));
     n.setAttribute('aria-valuemax', String(max));
     n.setAttribute('aria-valuenow', String(n._value));
-    n._slide = { rect: physical(r(x, y, w, h)), min, max, step, change, commit };
+    n._slide = {rect:physical(row ? r(x+5,y,w-10,h) : r(x,y,w,h)),min,max,step,change,commit,cancel:row?.cancel};
     if (!n._slideBound) {
       n.addEventListener('keydown', (e) => {
         if (n.disabled) return;
@@ -939,18 +885,20 @@ export function createGameMenu({ ui, adapter, preview }) {
       };
       n.addEventListener('pointerdown', (e) => {
         n._startValue = Number(n._value);
+        n._context = n.dataset.actionContext;
         n._sliding = true;
         n._defer = e.pointerType === 'touch';
         if (!n._defer) update(e);
         else e.preventDefault();
       });
       n.addEventListener('pointermove', (e) => {
-        if (n._sliding) {
+        if (n._sliding && !n.hidden && n._context===n.dataset.actionContext) {
           n._defer = false;
           update(e);
         }
       });
       n.addEventListener('pointerup', (e) => {
+        if(n.hidden || n._context!==n.dataset.actionContext)return cancelSlide(e);
         if (n._sliding) {
           if (n._defer) update(e);
           n._slide.commit(n._value);
@@ -959,7 +907,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         e.preventDefault();
       });
       const cancelSlide = (e) => {
-        if (n._sliding && n._value !== n._startValue) {
+        if (n._sliding && (n._slide.cancel || n._value !== n._startValue)) {
           n._value = n._startValue;
           if(n._slide.cancel)n._slide.cancel();else n._slide.change(n._startValue);
         }
@@ -974,6 +922,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     n.visualRect=physical(r(x,y,w,h));
     if(localClip&&(y<localClip.y-.01||y+h>localClip.bottom+.01))n.hidden=true;
     else{mark(n,physical(r(x,y,w,h)));hit(n,physical(r(x,y,w,h)));}
+    if(row)return n;
     y += trackY;
     const place = (v) => x + w * clamp((v - min) / (max - min), 0, 1);
     const at = place(n._value),
@@ -1431,7 +1380,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       else if (key) glyph(key, primary ? x + w - 24 : x + (label ? 21 : w / 2), mid, small ? 18 : 21, col);
       const dx = primary ? 13 : key ? 42 : 12;
       if (label)
-        text(
+        menuLabel(id,
           label.toUpperCase(),
           x + dx,
           mid - size / 2 + 1,
@@ -1938,51 +1887,34 @@ export function createGameMenu({ ui, adapter, preview }) {
       ctx.restore();
       dot(cx+(on?8:-8),cy,6,on?'#f1deff':wide?'#b7c4cb':'#c2a2d9');
     }
-    // The layout always paints the same stats and rows. Only the selected
-    // room value borrows the footer, so there is one active editor at most.
-    function fieldValue(field){
+    // All room adjustments share the settings slider's gesture, keyboard,
+    // cancellation and controller behavior. Only the track is styled to fit.
+    function roomDial(field,label,x,y,w,h,readout){
       const el=ui.getElementById(field.id);
-      const value=Number(el.value);
-      return {value,min:+el.dataset.min,max:+el.dataset.max,step:+el.dataset.step||1,
-        display:value.toFixed(field.decimals||0)+(field.unit||'')};
-    }
-    function editMark(x,y){
-      ctx.save();ctx.translate(x,y);ctx.scale(.62,.62);
-      controlIcon('✎',0,0,purple);
-      ctx.restore();
-    }
-    function editableValue(field,item,x,y,w,h){
-      const key='value-'+field.id;
-      const n=b(key,'',x,y,w,()=>{
-        state.roomEdit={field,item,room:S.room,session:S.session};
-      },{quiet:true,row:true,ariaLabel:'Edit room '+field.label+' · '+fieldValue(field).display},h);
+      const value=Number(el.value),min=+el.dataset.min,max=+el.dataset.max;
+      const display=readout??(value.toFixed(field.decimals||0)+(field.unit||''));
+      const n=slider('host-'+field.id,x,y,w,h,value,min,max,+el.dataset.step||1,
+        v=>adapter.hostValue(field.id,v,false),v=>adapter.hostValue(field.id,v,true),
+        0,field.baseline,purple,{cancel:()=>adapter.cancelHostPreview(field.id)});
       n.dataset.roomField=field.id;
-      if(state.roomEdit?.field.id===field.id)box(x,y,w,h,'#be8cf525');
-    }
-    function roomEditor(){
-      const {field}=state.roomEdit;
-      const {value,min,max,step,display}=fieldValue(field);
-      const key='host-'+field.id;
-      const y=H-51,x=pad,w=full;
-      const doneW=small?64:92,resetW=48,labelW=Math.min(w*.28,192);
-      const left=x+labelW,right=x+w-doneW-resetW;
-      const commit=v=>adapter.hostValue(field.id,v,true);
-      box(0,y-3,W,54,'#09141ffb');
-      line(x,y-3,x+w,y-3,'#9772b1',1.5);
-      text('ROOM  /  '+field.label.toUpperCase(),x+3,y+7,11,purple,labelW-5);
-      text(display,x+3,y+23,16,T.text,labelW-5);
-      for(const d of [-1,1])b(key+(d<0?'-':'+'),d<0?'−':'+',d<0?left:right-48,y,48,
-        ()=>commit(clamp(value+d*step,min,max)),{quiet:true,size:21,disabled:d<0?value<=min:value>=max,
-          ariaLabel:(d<0?'Decrease ':'Increase ')+field.label});
-      const n=slider(key,left+48,y,right-left-96,48,value,min,max,step,
-        v=>adapter.hostValue(field.id,v,false),commit,0,field.baseline,purple);
-      n._slide.cancel=()=>adapter.cancelHostPreview(field.id);
-      n.dataset.inlineValue='true';
       n.setAttribute('aria-label',field.label+' for room');
-      n.setAttribute('aria-valuetext',display);
-      b('reset-value','↺',right,y,resetW,()=>commit(field.baseline),{quiet:true,ariaLabel:'Restore '+field.label});
-      const done=b('value-done','Done',x+w-doneW,y,doneW,back,{active:true});
-      registerDialog(physical(r(x,y-3,w,54)),done,back);
+      n.setAttribute('aria-valuetext',String(value)+(field.unit||''));
+      const editing=n._sliding||n.classList.contains('controller-editing');
+      const focused=ui.activeElement===n&&S.inputMode!=='touch';
+      const size=h<26||w<130?11:h<31?13:14;
+      const cy=y+(h-6)/2;
+      if(editing||n.dataset.hover==='true'&&S.inputMode==='keyboardMouse')box(x,y,w,h,'#b899e21d');
+      ctx.font='700 '+size+'px Inter, Arial, sans-serif';
+      const vw=Math.ceil(ctx.measureText(display).width)+1;
+      text(label,x+4,cy-(h<31?5:6),h<31?10:11,muted,w-vw-11);
+      text(display,x+w-vw-4,cy-size/2,size,purple,vw,'sans',700);
+      const left=x+5,mid=y+h-5,len=w-10;
+      const fill=len*clamp((Number(n._value)-min)/(max-min||1),0,1);
+      box(left,mid-1.5,len,3,'#ffffff25');
+      box(left,mid-1.5,fill,3,'#ba89e9');
+      dot(left+fill,mid,4.6,'#101823');
+      dot(left+fill,mid,3.4,editing?'#fff':purple);
+      if(focused)focusRing(x,y,w,h,editing);
     }
     function staging() {
       const spec = gameModeSpec(S.mode),
@@ -2025,18 +1957,11 @@ export function createGameMenu({ ui, adapter, preview }) {
       const avail=Math.min(300,Math.max(144,space-12)),
         baseY=top+Math.max(0,(space-avail)/2),
         editing=S.host&&S.cheats,
-        cardH=Math.min(66,Math.floor((avail-48)/3),Math.floor(avail/4)),
-        rowY=baseY+avail-48,
+        cardH=editing?Math.floor(avail*.155):Math.min(66,Math.floor((avail-48)/3),Math.floor(avail/4)),
+        rowY=baseY+cardH*3,
         cw=(left-4)/2,
         limited=['team','player'].includes(spec.scoreType);
-      if(notice){
-        const wideGap=rowY-(baseY+cardH*3)>=14;
-        if(!editing||wideGap)text(notice,margin,editing?rowY-14:fy-15,10,S.spawnProblem?T.red:accent,editing?left:totalW);
-        else {
-          box(margin,fy-4,totalW,14,'#071019');
-          text(notice,margin,fy-3,10,S.spawnProblem?T.red:accent,totalW);
-        }
-      }
+      if(notice)text(notice,margin,editing?fy-11:fy-15,10,S.spawnProblem?T.red:accent,totalW);
       const options=(title,selected,items,apply)=>()=>{state.pending={
         kind:'lobby-choice',title,selected,items,apply};};
       const rulesY=baseY;
@@ -2051,8 +1976,8 @@ export function createGameMenu({ ui, adapter, preview }) {
             {quiet:true,row:true,size:20,disabled:v<min||v>max,ariaLabel:(d<0?'Decrease ':'Increase ')+title+' · '+value+unit},cardH-2);
         }
         ctx.save();ctx.textAlign='center';
-        ctx.fillStyle=muted;ctx.font='bold 10px sans-serif';ctx.textBaseline='top';ctx.fillText(title,center,yy+Math.min(7,cardH-30),cw-28);
-        ctx.fillStyle=T.text;ctx.font='bold 16px sans-serif';ctx.fillText(value+unit,center,yy+Math.min(24,cardH-19),cw-60);
+        ctx.fillStyle=muted;ctx.font='bold 10px sans-serif';ctx.textBaseline='top';ctx.fillText(title,center,yy+Math.max(1,Math.min(7,cardH-30)),cw-28);
+        ctx.fillStyle=T.text;ctx.font='bold '+(cardH<34?12:16)+'px sans-serif';ctx.fillText(value+unit,center,yy+Math.max(12,Math.min(24,cardH-19)),cw-60);
         ctx.restore();
       }
       const modeOptions=['tdm','ffa','infection','zombies','moon','sandbox'].map(id=>{const m=GAME_MODES[id];return [id,m.name,m.short];});
@@ -2062,8 +1987,8 @@ export function createGameMenu({ ui, adapter, preview }) {
         const x=margin+(i%2)*(cw+4),y=rulesY+Math.floor(i/2)*cardH,w=cw;
         box(x,y,w,cardH-2,'#091824ee','#ffffff15');
         if(action)b(id,'',x,y,w,action,{quiet:true,row:true,size:0,ariaLabel:title+': '+value},cardH);
-        text(title,x+8,y+Math.min(6,cardH-30),10,muted,w-16);
-        text(String(value).toUpperCase(),x+8,y+Math.min(24,cardH-19),w<135?12:16,T.text,w-(action?23:16),'display',700);
+        text(title,x+8,y+Math.max(1,Math.min(6,cardH-30)),10,muted,w-16);
+        text(String(value).toUpperCase(),x+8,y+Math.max(12,Math.min(24,cardH-19)),w<135||cardH<34?12:16,T.text,w-(action?23:16),'display',700);
         if(action)glyph('next',x+w-10,y+cardH-16,11,T.blue);
       }
       setup('tab-match','MODE',cw<170?spec.short:spec.name,0,S.host?options('Game mode',S.mode,modeOptions,v=>{if(v!==S.mode)lobby?adapter.mode(v):restart(GAME_MODES[v].name,{mode:v});}):null);
@@ -2080,25 +2005,24 @@ export function createGameMenu({ ui, adapter, preview }) {
         S.host&&S.mode!=='infection'?options('Minimap',S.rules.minimap||'standard',[['standard','Standard'],['all','Always on'],['directional','Directional']],v=>adapter.rule('minimap',v)):null);
       if(editing){
         const fields=[...adapter.hostFields('Movement'),...adapter.hostFields('Health')];
-        const step=(totalW-48)/fields.length;
-        box(margin,rowY,totalW,48,'#0c1924f5');
-        const short=['Run','Walk','Jump','Gravity','Heal delay','Heal rate','Respawn'];
-        fields.forEach((f,i)=>{
-          const x=margin+i*step, label=step<78&&i===4?'Delay':step<92?short[i]:f.label;
-          if(i)line(x,rowY+6,x,rowY+42,i===4?'#8e749d':T.line);
-          editableValue(f,null,x,rowY,step,48);
-          text(label.toUpperCase(),x+6,rowY+7,10,muted,step-9);
-          text(fieldValue(f).display,x+6,rowY+23,step<80?12:14,purple,step-9);
-          if(step>88)editMark(x+step-14,rowY+29);
+        const dy=(avail-3*cardH)/4;
+        const compact=cw<152;
+        const names=['RUN','WALK','JUMP',cw<120?'GRAV.':'GRAVITY','DELAY','HEAL','RESPAWN'];
+        fields.forEach((field,i)=>{
+          const x=margin+(i%2)*(cw+4),y=rowY+Math.floor(i/2)*dy;
+          box(x,y,cw,dy-2,'#091824ee','#ffffff15');
+          const label=compact?names[i]:field.label.toUpperCase();
+          roomDial(field,label,x+2,y,cw-4,dy-2);
         });
-        b('reset-rules','↺',margin+totalW-48,rowY,48,()=>adapter.hostReset('Rules'),
-          {quiet:true,ariaLabel:'Reset movement and health'});
+        box(margin+cw+4,rowY+dy*3,cw,dy-2,'#091824ee','#ffffff15');
+        b('reset-rules','↺',margin+cw+4,rowY+dy*3,cw,()=>adapter.hostReset('Rules'),
+          {quiet:true,row:true,ariaLabel:'Reset movement and health'},dy-2);
       }
       const quickBots=S.host&&!spec.cooperative&&(lobby||S.mode!=='infection'),
         showCount=!spec.cooperative,rosterHead=48,
-        height=editing?avail-48:avail,y=baseY,
+        height=avail,y=baseY,
         visible=Math.max(1,Math.floor((height-rosterHead)/48)),
-        pitch=Math.min(56,(avail-rosterHead)/(visible+(editing?1:0))),
+        pitch=Math.min(56,(avail-rosterHead)/visible),
         startW=small?114:162,startX=W-margin-startW;
       const actions=[];
       actions.push(['tab-cheats','Cheats '+(S.cheats?'ON':'OFF'),'gear',()=>adapter.toggleCheats(!S.cheats)]);
@@ -2171,7 +2095,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         state.rosterPages[key]=first;
         if(maxScroll){
           const lane=visible*pitch;
-          if(!state.pending&&!state.roomEdit)registerScroll({node:roots.get(screen.id),rect:physical(r(x,y+rosterHead,w,lane)),max:maxScroll*pitch*scale,maxX:0,
+          if(!state.pending)registerScroll({node:roots.get(screen.id),rect:physical(r(x,y+rosterHead,w,lane)),max:maxScroll*pitch*scale,maxX:0,
             get offset(){return (state.rosterPages[key]||0)*pitch*scale;},
             set offset(value){state.rosterPages[key]=clamp(value/(pitch*scale),0,maxScroll);revision++;}});
           box(x+w-3,y+rosterHead+first*lane/list.length,3,lane*visible/list.length,tone);
@@ -2253,7 +2177,13 @@ export function createGameMenu({ ui, adapter, preview }) {
         // Back is the parent; bumper navigation only traverses sibling sections.
         const labelW=Math.min(116,W*.17);
         text(String(S.className||'CLASS'),53,18,small?12:14,T.text,labelW-7,'display',700);
-        tabs(sections,slot,48+labelW,0,W-48-labelW,editSection,'edit-');
+        const reset=!gear&&S.host&&S.cheats&&(S.inLobby||S.inMatch);
+        tabs(sections,slot,48+labelW,0,W-48-labelW-(reset?48:0),editSection,'edit-');
+        if(reset){
+          const item=S.loadout[slot+'Weapon'];
+          b('reset-item-'+item,'↺',W-48,0,48,()=>adapter.hostReset('Weapon',item),
+            {quiet:true,ariaLabel:'Reset item for room'});
+        }
       }
       const end=H-6, space=end-top;
       if (classes) {
@@ -2276,7 +2206,7 @@ export function createGameMenu({ ui, adapter, preview }) {
           // Management and editing have separate controller anchors.
           // Give controller navigation an independent main-card focus anchor.
           mark(card,physical(r(x,y+Math.min(48,h/2),w,Math.max(1,h-Math.min(48,h/2)))));
-          text(item.name,x+8,y+12,nameSize,T.text,mainW-16,'display',700);
+          menuLabel('class-'+item.id,item.name,x+8,y+12,nameSize,T.text,mainW-16,'display',700);
           ctx.font=`700 ${Math.max(nameSize,10/scale)}px "Breach Display", "Arial Narrow", sans-serif`;
           const penX=x+w-48;
           const primary=WEAPON_SPECS[item.primaryWeapon]?.short||item.primaryWeapon,
@@ -2395,39 +2325,30 @@ export function createGameMenu({ ui, adapter, preview }) {
             if(field)remaining.delete(field.key);
             return {stat,field};
           });
-          const pitch=(space-12-(editable?48:0))/Math.max(8,entries.length);
+          // Preserve every displayed comparison. Insert only fields without
+          // a matching row (e.g. Speed when an attachment shows Cover Pass).
+          for(const field of remaining.values())entries.push({field});
+          const pitch=(space-4)/Math.max(8,entries.length);
           entries.forEach(({stat:s,field},i)=>{
-            const yy=top+4+i*pitch,ty=yy+pitch*.43,by=yy+pitch-5;
-            const fs=small?12:15,c=s.changed?(s.better?accent:T.red):field?purple:T.text;
-            ctx.font='700 '+fs+'px Inter, Arial, sans-serif';
-            const valueW=Math.ceil(ctx.measureText(s.display).width)+3;
+            const yy=top+i*pitch;
             if(field){
-              editableValue(field,id,sx,yy,statsW,pitch);
-              editMark(sx+7,ty);
+              const label=({speed:'SPEED',cooldownMs:'RATE'})[field.key]||s?.label||field.label.toUpperCase();
+              roomDial(field,label,sx,yy,statsW,pitch,s?.display);
+              return;
             }
-            const lead=field?18:0;
-            text(s.label,sx+lead,ty-(small?5:6),small?10:12,muted,statsW-valueW-lead-4);
-            text(s.display,sx+statsW-valueW,ty-fs/2,fs,c,valueW,'sans',700);
-            box(sx,by,statsW,3,'#ffffff22');
+            const fs=small||pitch<27?12:15,c=s.changed?(s.better?accent:T.red):T.text;
+            const cy=yy+(pitch-6)/2;
+            ctx.font='700 '+fs+'px Inter, Arial, sans-serif';
+            const vw=Math.ceil(ctx.measureText(s.display).width)+2;
+            text(s.label,sx+4,cy-(small||pitch<31?5:6),small||pitch<31?10:11,muted,statsW-vw-11);
+            text(s.display,sx+statsW-vw-4,cy-fs/2,fs,c,vw,'sans',700);
+            const by=yy+pitch-6.5,len=statsW-10;
+            box(sx+5,by,len,3,'#ffffff22');
             if(!s.unavailable){
-              box(sx,by,statsW*s.solid,3,'#ccdadc');
-              if(s.changed)box(sx+statsW*s.changeStart,by,statsW*s.changeWidth,3,c);
+              box(sx+5,by,len*s.solid,3,'#ccdadc');
+              if(s.changed)box(sx+5+len*s.changeStart,by,len*s.changeWidth,3,c);
             }
           });
-          if(editable){
-            const missing=[...remaining.values()];
-            const width=(statsW-48)/Math.max(1,missing.length);
-            missing.forEach((field,i)=>{
-              const x=sx+i*width,y=end-48;
-              editableValue(field,id,x,y,width,48);
-              const name=width<80?({cooldownMs:'Rate',reloadMs:'Reload',speed:'Speed'}[field.key]||field.label):field.label;
-              text(name.toUpperCase(),x+2,y+6,10,muted,width-4);
-              text(fieldValue(field).display,x+2,y+23,width<80?11:13,purple,width-4);
-              if(width>90)editMark(x+width-14,y+24);
-            });
-            b('reset-item-'+id,'↺',sx+statsW-48,end-48,48,()=>adapter.hostReset('Weapon',id),
-              {quiet:true,ariaLabel:'Reset item for room'});
-          }
         }
         if (part) {
           const choices = [...(part==='foot'?[]:[{ id: '', name: stockLabel(id, part) }]), ...attachmentOptionsForWeapon(id, part)];
@@ -2505,20 +2426,17 @@ export function createGameMenu({ ui, adapter, preview }) {
         }
         if (gear && (slot==='melee'?MELEE_SPECS[id]:EQUIPMENT_SPECS[id])?.description)
           wrap((slot==='melee'?MELEE_SPECS[id]:EQUIPMENT_SPECS[id]).description, pad + 10, end - 89, sw - 20, small ? 11 : 13, muted, 2);
-        const overflow=ids.length>Math.max(2,Math.floor(sw/78)),sideGap=overflow?48:0;
-        const maxTabs=Math.min(ids.length,Math.max(1,Math.floor((sw-sideGap*2)/78)));
-        if(overflow)for(const dir of [-1,1])
-          b(dir<0?'rail-prev':'rail-next',dir<0?'‹':'›',dir<0?pad:pad+sw-48,end-48,48,()=>select(dir),{size:22});
+        const overflow=ids.length>Math.floor(sw/78);
+        const maxTabs=overflow?Math.max(2,Math.floor((sw-96)/78)):ids.length;
         const specs = slot==='melee'?MELEE_SPECS:gear ? EQUIPMENT_SPECS : WEAPON_SPECS;
-        selectionRail('arm-tabs-' + slot + '-' + maxTabs, ids.map(id => ({id})), id,
-          pad+sideGap, end - 48, sw-sideGap*2, 48, ({id:k}, x, y, w, h) => {
+        selectionRail('arm-tabs-'+slot,ids,id,pad,end-48,sw,maxTabs,(k,x,y,w,h)=>{
             const selected = k === id;
             const n = b('item-' + k, specs[k].short || specs[k].name, x, y, w,
               () => { if (!selected) select(ids.indexOf(k) - idx); },
               { size: small ? 11 : 13, active: selected, quiet: !selected, tab: true, ariaLabel: specs[k].name }, h);
-            if (selected) box(x + 3, y + h - 3, w - 6, 3, accent);
+            if (selected) box(x, y+h-3, w, 3, accent);
             return n;
-          }, maxTabs, { gap: 0, showProgress: false });
+          });
         // Snap projected anchors apart only where touch targets would collide.
         const fallback = {
           foot: [0.50,0.48],
@@ -2628,17 +2546,6 @@ export function createGameMenu({ ui, adapter, preview }) {
     }
     const reveal = clamp((now - state.revealAt) / 145, 0, 1);
     if (reveal < 1 && !pauseScreen) ctx.globalAlpha = 1 - 0.28 * (1 - reveal) ** 2;
-    if(state.roomEdit){
-      // Leave the page visible and its controls stationary. The editing strip
-      // exclusively owns input until Done, Back, or a tap outside it.
-      const realHit=hit,realMark=mark;
-      hit=mark=()=>{};
-      try{if(arm)armScreen();else staging();}finally{hit=realHit;mark=realMark;}
-      for(const [key,n] of controls)if(key.startsWith(screen.id+':'))n.hidden=true;
-      roomEditor();
-      ctx.restore();
-      return true;
-    }
     if (state.pending) {
       const pending = state.pending;
       // Preserve the actual lobby behind a small modal; suppress all of its
@@ -3446,9 +3353,6 @@ export function createGameMenu({ ui, adapter, preview }) {
     screen = root;
     controllerList=null;rosterFocus=[];
     S = loadingState || adapter.snapshot();
-    if(!S.host || !S.cheats || currentScreen!==screen.id || state.pending || state.resultsOpen ||
-       (state.roomEdit && (state.roomEdit.session!==S.session || state.roomEdit.room!==S.room ||
-        state.roomEdit.item && S.loadout?.[state.edit+'Weapon']!==state.roomEdit.item)))state.roomEdit=null;
     railInfo = null;
     mapGallery = null;
     if (!roots.has(screen.id)) {
@@ -3541,7 +3445,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     );
   }
   function cycle(direction) {
-    if (!visible() || state.hud || state.pending || state.roomEdit) return false;
+    if (!visible() || state.hud || state.pending) return false;
     if (state.resultsOpen) {
       state.resultsPage = clamp(state.resultsPage + direction, 0, state.resultsPages - 1);
       revision++;
@@ -3567,7 +3471,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     return false;
   }
   function controllerPreview(frame, dt) {
-    if (state.resultsOpen || state.roomEdit || !state.inspect) return false;
+    if (state.resultsOpen || !state.inspect) return false;
     if (
       !visible() ||
       !['primary', 'secondary', 'tactical', 'lethal', 'melee'].includes(state.edit) ||
@@ -3586,7 +3490,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       if (!['loadoutPanel','pause','adminPanel','settingsPanel','connectionOverlay'].includes(currentScreen)) return;
       currentScreen = '';
       screen = null;
-      state.roomEdit = state.pending = state.classPreview = state.hud = null;
+      state.pending = state.classPreview = state.hud = null;
       state.inspect = false;
       state.drawer = '';
       revision++;
