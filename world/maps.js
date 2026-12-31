@@ -1,27 +1,27 @@
-import * as HighlandsGeometry from '../world-geometry.js?v=4.14.136';
-import * as DepotGeometry from '../world-geometry-depot.js?v=4.14.136';
-import * as YardGeometry from '../world-geometry-yard.js?v=4.14.136';
-import * as MoonGeometry from '../world-geometry-moon.js?v=4.14.136';
-import * as MoonWorldCollision from '../world-collision-moon.js?v=4.14.136';
-import * as RigGeometry from '../world-geometry-rig.js?v=4.14.136';
-import * as HighlandsWorldCollision from '../world-collision.js?v=4.14.136';
-import * as DepotWorldCollision from '../world-collision-depot.js?v=4.14.136';
-import * as YardWorldCollision from '../world-collision-yard.js?v=4.14.136';
-import * as RigWorldCollision from '../world-collision-rig.js?v=4.14.136';
-import { DEFAULT_MAP_ID, normalizeMapId, mapSpec } from '../game-config.js?v=4.14.136';
-import { createProjectileCollisionGrid } from '../collision-grid.js?v=4.14.136';
-import { CUSTOM_MAP_DEFINITION } from '../authored-map-custom.js?v=4.14.136';
-import { createAuthoredWorldGeometry } from '../authored-world-geometry.js?v=4.14.136';
-import { createAuthoredWorldCollision } from '../authored-world-collision.js?v=4.14.136';
+import * as HighlandsGeometry from '../world-geometry.js?v=4.14.135';
+import * as DepotGeometry from '../world-geometry-depot.js?v=4.14.135';
+import * as YardGeometry from '../world-geometry-yard.js?v=4.14.135';
+import * as MoonGeometry from '../world-geometry-moon.js?v=4.14.135';
+import * as MoonWorldCollision from '../world-collision-moon.js?v=4.14.135';
+import * as RigGeometry from '../world-geometry-rig.js?v=4.14.135';
+import * as HighlandsWorldCollision from '../world-collision.js?v=4.14.135';
+import * as DepotWorldCollision from '../world-collision-depot.js?v=4.14.135';
+import * as YardWorldCollision from '../world-collision-yard.js?v=4.14.135';
+import * as RigWorldCollision from '../world-collision-rig.js?v=4.14.135';
+import { DEFAULT_MAP_ID, normalizeMapId, mapSpec } from '../game-config.js?v=4.14.135';
+import { createProjectileCollisionGrid } from '../collision-grid.js?v=4.14.135';
+import { CUSTOM_MAP_DEFINITION } from '../authored-map-custom.js?v=4.14.135';
+import { createAuthoredWorldGeometry } from '../authored-world-geometry.js?v=4.14.135';
+import { createAuthoredWorldCollision } from '../authored-world-collision.js?v=4.14.135';
 import {
   sanitizeUploadedMapDefinition,
   customMapSummary,
   customMapFingerprint,
-} from '../uploaded-map.js?v=4.14.136';
-import { geometryWithBrokenCover, isSolidDetailId } from '../map-detail.js?v=4.14.136';
-import { compileInfectionWorld } from '../infection-world.js?v=4.14.136';
-import { SWITCHBACK_MAP } from '../authored-map-switchback.js?v=4.14.136';
-import { FOUNDRY_MAP } from '../authored-map-foundry.js?v=4.14.136';
+} from '../uploaded-map.js?v=4.14.135';
+import { geometryWithBrokenCover, isSolidDetailId } from '../map-detail.js?v=4.14.135';
+import { compileInfectionWorld } from '../infection-world.js?v=4.14.135';
+import { SWITCHBACK_MAP } from '../authored-map-switchback.js?v=4.14.135';
+import { FOUNDRY_MAP } from '../authored-map-foundry.js?v=4.14.135';
 export function installMapsSystem({
   builderSystem,
   preferencesSystem,

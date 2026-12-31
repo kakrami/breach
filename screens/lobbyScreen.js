@@ -1,4 +1,4 @@
-import { MAX_MATCH_BOTS, MAX_PLAYERS } from '../game-config.js?v=4.14.136';
+import { MAX_MATCH_BOTS, MAX_PLAYERS } from '../game-config.js?v=4.14.135';
 export default {
   type: 'section',
   id: 'lobbyScreen',
@@ -141,6 +141,18 @@ export default {
                         type: 'button',
                       },
                       text: 'Loadout',
+                    },
+                    {
+                      type: 'button',
+                      id: 'lobbyCheatsTab',
+                      classes: ['lobby-side-tab', 'hide'],
+                      attrs: {
+                        'aria-selected': 'false',
+                        'data-lobby-side-tab': 'cheats',
+                        role: 'tab',
+                        type: 'button',
+                      },
+                      children: [{ type: '#text', text: 'HOST OPTIONS' }],
                     },
                   ],
                 },
@@ -1171,6 +1183,121 @@ export default {
                           id: 'lobbyKillstreakChoices',
                           classes: ['killstreak-choice-grid'],
                           attrs: { 'aria-label': 'Available killstreaks' },
+                        },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  type: 'div',
+                  classes: ['lobby-side-view', 'lobby-cheats-view'],
+                  attrs: { 'data-lobby-side-view': 'cheats', hidden: '' },
+                  children: [
+                    {
+                      type: 'section',
+                      classes: ['lobby-cheats-panel'],
+                      children: [
+                        {
+                          type: 'div',
+                          classes: ['lobby-cheats-toolbar'],
+                          children: [
+                            {
+                              type: 'div',
+                              classes: ['lobby-cheat-tabs'],
+                              attrs: { 'aria-label': 'Host option categories', role: 'tablist' },
+                              children: [
+                                {
+                                  type: 'button',
+                                  classes: ['lobby-cheat-tab', 'active'],
+                                  attrs: {
+                                    'aria-selected': 'true',
+                                    'data-lobby-cheat-tab': 'gameplay',
+                                    role: 'tab',
+                                    type: 'button',
+                                  },
+                                  children: [{ type: '#text', text: 'GAMEPLAY' }],
+                                },
+                                {
+                                  type: 'button',
+                                  classes: ['lobby-cheat-tab'],
+                                  attrs: {
+                                    'aria-selected': 'false',
+                                    'data-lobby-cheat-tab': 'weapons',
+                                    role: 'tab',
+                                    type: 'button',
+                                  },
+                                  children: [{ type: '#text', text: 'WEAPONS' }],
+                                },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'div',
+                          classes: ['lobby-cheat-pages'],
+                          children: [
+                            {
+                              type: 'div',
+                              classes: ['lobby-cheat-page', 'lobby-gameplay-view', 'active'],
+                              attrs: { 'data-lobby-cheat-page': 'gameplay' },
+                              children: [
+                                {
+                                  type: 'section',
+                                  classes: ['lobby-tuning-panel'],
+                                  children: [
+                                    {
+                                      type: 'div',
+                                      classes: ['lobby-god-control'],
+                                      children: [
+                                        {
+                                          type: 'div',
+                                          classes: ['semantic-title'],
+                                          children: [
+                                            { type: 'strong', children: [{ type: '#text', text: 'GOD MODE' }] },
+                                          ],
+                                        },
+                                        {
+                                          type: 'button',
+                                          id: 'lobbyGodModeToggle',
+                                          classes: ['switch-toggle'],
+                                          attrs: {
+                                            'aria-checked': 'false',
+                                            'aria-label': 'God Mode',
+                                            role: 'switch',
+                                            type: 'button',
+                                          },
+                                          children: [{ type: 'span' }],
+                                        },
+                                      ],
+                                    },
+                                    {
+                                      type: 'div',
+                                      id: 'lobbyGameplayHostMount',
+                                      classes: ['lobby-host-control-mount', 'lobby-gameplay-mount'],
+                                    },
+                                  ],
+                                },
+                              ],
+                            },
+                            {
+                              type: 'div',
+                              classes: ['lobby-cheat-page', 'lobby-weapons-view'],
+                              attrs: { 'data-lobby-cheat-page': 'weapons', hidden: '', inert: '' },
+                              children: [
+                                {
+                                  type: 'section',
+                                  classes: ['lobby-weapons-panel'],
+                                  children: [
+                                    {
+                                      type: 'div',
+                                      id: 'lobbyWeaponsHostMount',
+                                      classes: ['lobby-host-control-mount', 'lobby-weapons-mount'],
+                                    },
+                                  ],
+                                },
+                              ],
+                            },
+                          ],
                         },
                       ],
                     },

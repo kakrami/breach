@@ -3,10 +3,10 @@ import {
   WEAPON_ORDER,
   WEAPON_SPECS,
   normalizeWorldSettings,
-} from '../game-config.js?v=4.14.136';
-import { normalizeTeam, teamLabel, teamKey } from '../team-model.js?v=4.14.136';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.136';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.136';
+} from '../game-config.js?v=4.14.135';
+import { normalizeTeam, teamLabel, teamKey } from '../team-model.js?v=4.14.135';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.135';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
 export function installAdminSystem({
   widgetsSystem,
   rulesSystem,
@@ -163,7 +163,6 @@ export function installAdminSystem({
         zombie: !!r.zombie,
         godMode: !!r.godMode,
         admin: !!r.admin,
-        lobbyReady:!!r.lobbyReady,
         self: !!r.self,
       }));
     return [

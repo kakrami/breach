@@ -1,4 +1,3 @@
-import {roomRules} from '../match-model.js?v=4.14.136';
 import {
   MAX_PLAYERS,
   MAX_BOTS_PER_TEAM,
@@ -22,7 +21,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.136';
+} from '../game-config.js?v=4.14.135';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -31,9 +30,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.136';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.136';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.136';
+} from '../team-model.js?v=4.14.135';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.135';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -62,15 +61,11 @@ export function installLobbySystem({
   function publishLobbySetup(keys) {
     if(!sessionSystem.isMatchAdmin||connectionSystem.socket?.readyState!==WebSocket.OPEN)return;
     const setup=collectLobbyStartSetup();if(!setup)return;
-    const source={...roomRules(setup.rules),mode:setup.mode,mapId:setup.mapId,customMapDefinition:setup.customMapDefinition,
+    const source={mode:setup.mode,mapId:setup.mapId,customMapDefinition:setup.customMapDefinition,
       scoreLimit:setup.rules.scoreLimit,timeLimitMs:setup.rules.timeLimitMs,
       blueBots:setup.bots.blueBots,redBots:setup.bots.redBots,difficulty:setup.bots.difficulty,
       minimapRevealAll:setup.minimap.revealAll,minimapDirectional:setup.minimap.directional};
     const patch=Object.fromEntries(keys.filter(k=>source[k]!==undefined).map(k=>[k,source[k]]));
-    sendRoomPatch(patch);
-  }
-  function sendRoomPatch(patch){
-    if(!sessionSystem.isMatchAdmin||connectionSystem.socket?.readyState!==WebSocket.OPEN)return;
     const rev=++setupSeq;setupPending.set(rev,patch);
     connectionSystem.send({t:'lobbySetup',rev,patch});
     if(setupPending.size===1){
@@ -96,7 +91,7 @@ export function installLobbySystem({
     lobbySystem.lobbyMatchDraft=committedLobbyMatchDraft();lobbySystem.lobbyMapDraft=mapsSystem.currentMapId;
     for(const patch of setupPending.values()){
       const d=lobbySystem.lobbyMatchDraft;
-      for(const k of ['mode','blueBots','redBots','difficulty','scoreLimit','teamLimit','loopStreaks','keepStreaks'])if(k in patch)d[k]=patch[k];
+      for(const k of ['mode','blueBots','redBots','difficulty','scoreLimit'])if(k in patch)d[k]=patch[k];
       if('mode' in patch)d.mod=patch.mode==='moon'?'moon':'normal';
       if('blueBots' in patch||'redBots' in patch)d.ffaBots=d.blueBots+d.redBots;
       if('timeLimitMs' in patch)d.timeLimit=Math.max(2,Math.round(patch.timeLimitMs/60000));
@@ -140,7 +135,6 @@ export function installLobbySystem({
       bot,
       godMode: !!player.godMode,
       admin: !!player.admin,
-      lobbyReady:!!player.lobbyReady,
       primaryWeapon,
       secondaryWeapon: SECONDARY_WEAPONS.includes(player.secondaryWeapon) ? player.secondaryWeapon : 'pistol',
       tactical: normalizeTactical(player.tactical),
@@ -162,7 +156,6 @@ export function installLobbySystem({
     for(const [id,p] of lobbySystem.lobbyParticipants)if(!p.bot&&!ids.has(id)){lobbySystem.lobbyParticipants.delete(id);changed=true;}
     for(const p of players){
       const next=normalizeLobbyParticipant(p);
-      if(next?.id===identitySystem.clientId)sessionSystem.lobbyReady=next.lobbyReady;
       if(!next||next.id===identitySystem.clientId)continue;
       const prev=lobbySystem.lobbyParticipants.get(next.id);
       if(!prev||JSON.stringify(prev)!==JSON.stringify(next)){lobbySystem.lobbyParticipants.set(next.id,next);changed=true;}
@@ -200,7 +193,6 @@ export function installLobbySystem({
           bot: false,
           godMode: sessionSystem.godMode,
           admin: sessionSystem.isMatchAdmin,
-          lobbyReady:!!sessionSystem.lobbyReady,
           ...selfLoadout,
           kills: scoresSystem.myStats.kills || 0,
           deaths: scoresSystem.myStats.deaths || 0,
@@ -534,7 +526,6 @@ export function installLobbySystem({
       total = lobbyBotTotal();
     return {
       mode,
-      ...roomRules(matchSystem.matchState),
       mod: rulesSystem.worldSettings.mod,
       blueBots: Math.max(0, Number(matchSystem.botConfig.blueBots) || 0),
       redBots: Math.max(0, Number(matchSystem.botConfig.redBots) || 0),
@@ -556,7 +547,6 @@ export function installLobbySystem({
       a.difficulty === b.difficulty &&
       Number(a.scoreLimit) === Number(b.scoreLimit) &&
       Number(a.timeLimit) === Number(b.timeLimit) &&
-      a.teamLimit===b.teamLimit && a.loopStreaks===b.loopStreaks && a.keepStreaks===b.keepStreaks &&
       a.minimap === b.minimap
     );
   }
@@ -745,6 +735,7 @@ export function installLobbySystem({
   }
   function syncLobbyHostControlPlacement() {
     // Numeric backing controls stay mounted for the shared field adapter.
+    controlsSystem.$('lobbyCheatsTab')?.classList.add('hide');
   }
   function lobbyDisplayMode() {
     return sessionSystem.isMatchAdmin
@@ -797,7 +788,6 @@ export function installLobbySystem({
           ? mapsSystem.customMapDefinition
           : undefined,
       rules: {
-        ...roomRules(draft),
         scoreLimit,
         timeLimitMs: spec.scoreType === 'none' || spec.cooperative ? 0 : timeLimit * 60000,
       },
@@ -908,6 +898,8 @@ export function installLobbySystem({
     controlsSystem.$('lobbyModeBadge').textContent = displaySpec.name;
     controlsSystem.$('lobbyHostSetup').classList.toggle('hide', !host);
     controlsSystem.$('lobbyGuestSetup').classList.toggle('hide', host);
+    const godToggle=controlsSystem.$('lobbyGodModeToggle');
+    if(godToggle){godToggle.hidden=true;godToggle.disabled=true;}
     const startBtn = controlsSystem.$('lobbyStartBtn');
     startBtn.classList.toggle('hide', !host);
     startBtn.disabled = !matchAllowsLobbyEdits(matchSystem.matchState);
@@ -1011,26 +1003,20 @@ export function installLobbySystem({
     setLobbyActionState();
     publishLobbySetup(['blueBots','redBots','difficulty','scoreLimit','timeLimitMs','minimapRevealAll','minimapDirectional']);
   }
-  function setLobbyRuleDraft(key,value,fit) {
+  function setLobbyRuleDraft(key,value) {
     if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
     refreshLobbyDraftOwnership();
     const draft=lobbySystem.lobbyMatchDraft, spec=gameModeSpec(draft.mode),
       limited=spec.scoreType==='team'||spec.scoreType==='player';
     if(key==='difficulty' && ['easy','normal','hard','elite'].includes(value)) {}
     else if(key==='minimap' && draft.mode!=='infection' && ['standard','all','directional'].includes(value)) {}
-    else if(key==='teamLimit')value=roomRules({teamLimit:value}).teamLimit;
-    else if(key==='loopStreaks'||key==='keepStreaks')value=!!value;
     else if(key==='scoreLimit' && limited) value=Math.max(5,Math.min(100,Math.round(Number(value)||spec.scoreLimit)));
     else if(key==='timeLimit' && limited) value=Math.max(2,Math.min(30,Math.round(Number(value)||spec.timeLimitMs/60000)));
     else return;
     lobbySystem.lobbyMatchDraft={...draft,[key]:value};
-    if(key==='teamLimit'&&fit){
-      const {blueBots,redBots}=fit;
-      Object.assign(lobbySystem.lobbyMatchDraft,{blueBots,redBots,ffaBots:blueBots+redBots});
-    }
     lobbySystem.lobbyMatchDirty=!sameLobbyMatchDraft(lobbySystem.lobbyMatchDraft,committedLobbyMatchDraft());
     syncLobby();
-    publishLobbySetup(key==='teamLimit'&&fit?['teamLimit','blueBots','redBots']:key==='minimap'?['minimapRevealAll','minimapDirectional']:key==='timeLimit'?['timeLimitMs']:[key]);
+    publishLobbySetup(key==='minimap'?['minimapRevealAll','minimapDirectional']:key==='timeLimit'?['timeLimitMs']:[key]);
   }
   function setLobbyModeDraft(mode, preset = null) {
     if (!sessionSystem.isMatchAdmin || !matchAllowsLobbyEdits(matchSystem.matchState)) return;
@@ -1292,15 +1278,9 @@ export function installLobbySystem({
     syncLobbyHostControlPlacement,
     lobbyDisplayMode,
     setLobbyActionState,
-    collectLobbyStartSetup, sendRoomPatch, setupBusy:()=>setupPending.size>0,
+    collectLobbyStartSetup,
     setupSequence:()=>setupSeq,
     setupFailed:()=>failedSetup,
-    noteSetupRevision(rev){if(Number.isSafeInteger(rev))setupRevision=Math.max(setupRevision,rev);},
-    setReady(ready){
-      if(!sessionSystem.isMatchAdmin&&lifecycleSystem.shell.inLobby)connectionSystem.send({
-        t:'lobbyReady',ready,session:matchSystem.matchState.sessionId||'',revision:Math.max(0,setupRevision)
-      });
-    },
     startSetupKey:()=>setupPending.size ? null : [setupSeq,setupRevision,mapsSystem.currentMapId,mapsSystem.activeCustomMapFingerprint].join(':'),
     resetLobbySetupSync,acceptLobbySetup,reconcileLobbySetup,publishLobbySetup,
     renderLobbySetupControls,
