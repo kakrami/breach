@@ -1,6 +1,6 @@
-import { displayedKillstreaks } from '../game-config.js?v=4.14.135';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.135';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
+import { displayedKillstreaks } from '../game-config.js?v=4.14.136';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.136';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.136';
 export function installBindingsSystem({
   replaysSystem,
   widgetsSystem,
@@ -450,6 +450,10 @@ export function installBindingsSystem({
         return;
       }
       if (overlaysSystem.matchCanvasHandleKey(e) || owner === 'results') return;
+      if(e.code==='KeyX'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!chatSystem.chatOpen&&
+          !chatSystem.isEditableTarget?.(e.target)&&frameSystem.integratedMenu?.quickTeam?.()){
+        e.preventDefault();return;
+      }
       if (
         lifecycleSystem.shell.canPlay &&
         rulesSystem.currentGameMode() === 'infection' &&

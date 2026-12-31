@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.135';
+import { mergeRoomResult } from '../match-results.js?v=4.14.136';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -10,10 +10,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.135';
-import { teamLabel } from '../team-model.js?v=4.14.135';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.135';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
+} from '../game-config.js?v=4.14.136';
+import { teamLabel } from '../team-model.js?v=4.14.136';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.136';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.136';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -112,6 +112,7 @@ export function createLobbyPackets({
         refresh: false,
       });
       minimapSystem.setReconPulse(m.reconPulse, { replace: true });
+      sessionSystem.lobbyReady=!!m.self.lobbyReady;
       sessionSystem.godMode = !!m.self.godMode;
       playerSystem.verticalVelocity = Number.isFinite(Number(m.self.verticalVelocity))
         ? Number(m.self.verticalVelocity)
@@ -252,6 +253,15 @@ export function createLobbyPackets({
             : 'NAME CHANGE NOT ACCEPTED',
       );
     },
+    lobbyReady(m) {
+      if(!lifecycleSystem.shell.inLobby)return;
+      if(m.id===identitySystem.clientId)sessionSystem.lobbyReady=!!m.ready;
+      else {
+        const row=lobbySystem.lobbyParticipants.get(m.id);
+        if(row)row.lobbyReady=!!m.ready;
+      }
+      lobbySystem.syncLobby();
+    },
     lobbyPlayer(m) {
       const p = m.player;
       if (!p?.id) return;
@@ -261,6 +271,7 @@ export function createLobbyPackets({
         // to a newer local selection. Never let an older broadcast repaint it.
         if (!(lifecycleSystem.shell.inLobby && rev && rev < lobbySystem.lobbyLoadoutRevision)) {
           sessionSystem.pendingTeam = p.pendingTeam || '';
+          sessionSystem.lobbyReady=!!p.lobbyReady;
           sessionSystem.godMode = !!p.godMode;
           sessionSystem.setLocalTeam(p.team || sessionSystem.myTeam, {
             source: 'lobby_player',
@@ -335,7 +346,7 @@ export function createLobbyPackets({
         return;
       }
       if(m.match?.sessionId&&m.match.sessionId===matchSystem.matchState.sessionId&&lifecycleSystem.shell.inMatch){
-        if(m.accepted===false)return;
+        if(m.accepted===false){feedbackSystem.showToast(m.reason||'ROOM SETTINGS NOT SAVED');return;}
         if(m.botConfig)matchSystem.botConfig=matchSystem.normalizeBotConfig(m.botConfig);
         matchSystem.applyClientMatchState(m.match);
         overlaysSystem.setMatchCustomization(m.custom);
@@ -351,13 +362,14 @@ export function createLobbyPackets({
       if(m.botConfig)matchSystem.botConfig=matchSystem.normalizeBotConfig(m.botConfig);
       matchSystem.applyClientMatchState(m.match);
       overlaysSystem.setMatchCustomization(m.custom);
-      if(sessionSystem.isMatchAdmin)frameSystem.integratedMenuAdapter.hostBegin();
+      frameSystem.integratedMenuAdapter.hostBegin();
       lobbySystem.reconcileLobbySetup();
       lobbySystem.syncLobby();
-      if(m.accepted===false)feedbackSystem.showToast('LOBBY SETTINGS NOT SAVED',{priority:3,key:'host-rejected'});
+      if(m.accepted===false)feedbackSystem.showToast(m.reason||'LOBBY SETTINGS NOT SAVED',{priority:3,key:'host-rejected'});
     },
     adminRole(m) {
       if (m.id === identitySystem.clientId) {
+        sessionSystem.lobbyReady=false;
         sessionSystem.isMatchAdmin = !!m.enabled;
         frameSystem.integratedMenuAdapter.hostClear();
         frameSystem.integratedMenuAdapter.hostBegin();
@@ -369,7 +381,7 @@ export function createLobbyPackets({
         );
       } else {
         const row = lobbySystem.lobbyParticipants.get(String(m.id || ''));
-        if (row) row.admin = !!m.enabled;
+        if (row) {row.admin = !!m.enabled;row.lobbyReady=false;}
         const r = actorsSystem.remotes.get(m.id);
         if (r) r.admin = !!m.enabled;
       }
@@ -388,7 +400,7 @@ export function createLobbyPackets({
         lobbySystem.syncLobby();
       }
     },
-    matchLobby: (m) => {mapsSystem.setMapDetailState?.({});return matchSystem.handleMatchLobby(m);},
+    matchLobby: (m) => {sessionSystem.lobbyReady=false;lobbySystem.resetLobbySetupSync(m.lobbySetupRevision||0);mapsSystem.setMapDetailState?.({});return matchSystem.handleMatchLobby(m);},
     match(m) {
       matchSystem.applyClientMatchState(m.match);
       overlaysSystem.setMatchCustomization(m.custom);
@@ -428,6 +440,7 @@ export function createLobbyPackets({
         frameSystem.integratedMenuAdapter.hostBegin();
       }
       if (m.botConfig) matchSystem.botConfig = matchSystem.normalizeBotConfig(m.botConfig);
+      sessionSystem.lobbyReady=false;
       lobbySystem.resetLobbySetupSync();
       lobbySystem.lobbyMatchDraft = null;
       lobbySystem.lobbyMatchDirty = false;
@@ -493,6 +506,7 @@ export function createLobbyPackets({
         if(!snapshotSystem.applyGameSnapshot(snapshotSystem.pendingGameSnapshot,{resetRound:true}))navigationSystem.leaveMatch();
     },
     settings(m) {
+      if(lifecycleSystem.shell.inLobby)lobbySystem.noteSetupRevision(m.lobbySetupRevision);
       if (!frameSystem.integratedMenuAdapter.hostAccept(m)) return;
       rulesSystem.applyWorldSettings(m.settings || DEFAULT_WORLD_SETTINGS);
       if (typeof m.custom === 'boolean') overlaysSystem.setMatchCustomization(m.custom);

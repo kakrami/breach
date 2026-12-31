@@ -1,5 +1,7 @@
-import { weaponFamily } from '../game-config.js?v=4.14.135';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.135';
+import {roomRules,limitedTeams} from '../match-model.js?v=4.14.136';
+import { presetStore, roomConfig } from '../room-presets.js?v=4.14.136';
+import { weaponFamily } from '../game-config.js?v=4.14.136';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.136';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +15,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.135';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.135';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.135';
+} from '../game-config.js?v=4.14.136';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.136';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.136';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -92,7 +94,7 @@ export function installMenuSystem({
     const saveSetup = (id, slot, weapon, attachments) => {
       weaponSetups[setupKey(id, slot, weapon)] = normalizeWeaponAttachments(weapon, attachments);
     };
-    const canEditRoom=()=>sessionSystem.isMatchAdmin && rulesSystem.worldSettings.cheats &&
+    const canEditRoom=()=>sessionSystem.isMatchAdmin && !connectionSystem.rejoin &&
       connectionSystem.socket?.readyState===WebSocket.OPEN;
     const hostBegin = () => {
       adminSystem.populateAdminGameplay(rulesSystem.worldSettings);
@@ -155,17 +157,19 @@ export function installMenuSystem({
             patch: { [group]: { [key]: adminSystem.collectAdminGameplayPatch()[group][key] } },
           };
     };
-    const hostChange = (id, value, commit = true) => {
+    const hostChange = async (id, value, commit = true) => {
       if (!canEditRoom() || !fieldsById.has(id)) return;
       controlsSystem.setGameControlValue(controlsSystem.$(id), value);
       hostPreview.set(id, Number(controlsSystem.$(id).value));
       if (!commit) return;
+      const requested = hostPreview.get(id);
       const edit = hostFieldPatch(id);
       hostPreview.delete(id);
       if (!edit) return;
+      if(!await editable()){hostBegin();return;}
       const rev = ++hostRevision;
       hostPending.set(id, {
-        value: Number(controlsSystem.$(id).value),
+        value: requested,
         rev,
       });
       connectionSystem.send({
@@ -174,6 +178,48 @@ export function installMenuSystem({
         ...edit,
       });
     };
+    const notify=message=>feedbackSystem.showToast(message);
+    const presets=presetStore(notify);
+    // Protocol 135 retains a room customization gate. Request it on the first
+    // deliberate change only. Never change defaults just by viewing a room.
+    const responses=new Map();
+    function acknowledge(rev,ok){
+      const finish=responses.get(rev);
+      if(finish){responses.delete(rev);finish(ok);}
+    }
+    function submit(section,patch){
+      const rev=++hostRevision;
+      return new Promise(resolve=>{
+        const timer=setTimeout(()=>acknowledge(rev,false),6000);
+        responses.set(rev,ok=>{clearTimeout(timer);resolve(ok);});
+        if(!connectionSystem.send({t:'adminSettings',rev,section,patch,enabled:true}))acknowledge(rev,false);
+      });
+    }
+    let opening=null, restoring=false;
+    async function editable(){
+      if(!canEditRoom())return false;
+      if(rulesSystem.worldSettings.cheats)return true;
+      if(!opening)opening=submit('cheats',{}).finally(()=>{opening=null;});
+      return await opening && canEditRoom() && rulesSystem.worldSettings.cheats;
+    }
+    function currentRoom(){
+      const live=lifecycleSystem.shell.inMatch, setup=live?null:lobbySystem.collectLobbyStartSetup();
+      const m=live?matchSystem.matchState:setup?.rules,b=live?matchSystem.botConfig:setup?.bots;
+      const mapId=live?mapsSystem.currentMapId:setup?.mapId;
+      if(!m||!b||!mapId)return null;
+      return roomConfig({mode:live?rulesSystem.currentGameMode():setup.mode,mapId,
+        customMapDefinition:mapsSystem.customMapDefinition,settings:rulesSystem.worldSettings,
+        blueBots:b.blueBots,redBots:b.redBots,difficulty:b.difficulty,
+        ...roomRules(m),scoreLimit:m.scoreLimit,timeLimitMs:m.timeLimitMs,
+        minimapRevealAll:live?m.minimapRevealAll:setup.minimap.revealAll,
+        minimapDirectional:live?m.minimapDirectional:setup.minimap.directional});
+    }
+    function capture(){
+      if(!canEditRoom()||hostPending.size||hostPreview.size||responses.size||restoring||lobbySystem.setupBusy()){
+        notify('Waiting for room settings');return null;
+      }
+      try{return currentRoom();}catch{notify('Room setup is incomplete');return null;}
+    }
     let endProposal=null;
     function liveEdit(patch,confirm='',session=matchSystem.matchState.sessionId){
       if(!sessionSystem.isMatchAdmin||!lifecycleSystem.shell.inMatch||!session||
@@ -181,7 +227,63 @@ export function installMenuSystem({
       connectionSystem.send({t:'lobbySetup',session,patch,confirm});
     }
     return {
-      liveEdit,
+      liveEdit, presets,currentRoom,setReady:ready=>lobbySystem.setReady(ready),
+      get applying(){return restoring;},
+      namePreset(row){
+        const config=row?null:capture();
+        if(!row&&!config)return;
+        const field=new EventTarget();
+        field.dataset={textMode:'preset',placeholder:'Name this preset',maxlength:'24'};
+        field.value=row?.name||'';
+        field.addEventListener('change',()=>{
+          if(canEditRoom()&&presets.write(field.value,config,row?.id))notify(row?'Preset renamed':'Preset saved on device');
+        },{once:true});
+        chatSystem.openGameTextEditor(field);
+      },
+      updatePreset(row){
+        const config=capture();
+        if(config&&presets.write(row.name,config,row.id))notify('Preset updated');
+      },
+      async applyPreset(row,confirmation='',fit=null){
+        const restart=confirmation==='restart';
+        const old=capture();if(!old)return false;
+        const {settings,...patch}=roomConfig(row.config);
+        if(fit){patch.blueBots=fit.blueBots;patch.redBots=fit.redBots;}
+        if(limitedTeams(patch.mode)){
+          const people=adminSystem.adminPlayerSnapshot().filter(p=>!p.bot&&!p.zombie);
+          if(['blue','red'].some(t=>people.filter(p=>p.team===t).length+patch[t+'Bots']>patch.teamLimit)){
+            notify('Preset exceeds team capacity');return false;
+          }
+        }
+        const live=lifecycleSystem.shell.inMatch, session=matchSystem.matchState.sessionId;
+        const same=()=>canEditRoom()&&live===lifecycleSystem.shell.inMatch&&session===matchSystem.matchState.sessionId;
+        if(live&&!restart&&patch.mode==='infection'&&(old.blueBots!==patch.blueBots||old.redBots!==patch.redBots)){
+          notify('Change the Infection roster in the lobby');return false;
+        }
+        restoring=true;
+        try{
+          const {movement,combat,weapons}=settings;
+          const differs=k=>JSON.stringify(settings[k])!==JSON.stringify(old.settings[k]);
+          if(differs('movement')||differs('combat')||differs('weapons')){
+            if(!await editable()||!same())throw Error();
+            if((differs('movement')||differs('combat'))&&!await submit('gameplay',{movement,combat}))throw Error();
+            if(!same()||(differs('weapons')&&!await submit('advanced',{weapons})))throw Error();
+          }
+          if(!same())throw Error();
+          // The existing restart action carries current difficulty forward.
+          if(restart&&patch.difficulty!==old.difficulty){
+            liveEdit({difficulty:patch.difficulty});
+            for(let i=0;i<100&&same()&&matchSystem.botConfig.difficulty!==patch.difficulty;i++)
+              await new Promise(r=>setTimeout(r,50));
+            if(!same()||matchSystem.botConfig.difficulty!==patch.difficulty)throw Error();
+          }
+          if(live)liveEdit(patch,confirmation,session);
+          else lobbySystem.sendRoomPatch(patch);
+          presets.select(row.id);
+          return true;
+        }catch{notify('Preset incomplete · Check room settings');return false;}
+        finally{restoring=false;}
+      },
       proposeEnd(m){endProposal=m;},
       takeEnd(){const p=endProposal;endProposal=null;return p?.session===matchSystem.matchState.sessionId?p:null;},
       get voice(){return connectionSystem.voice;},
@@ -232,11 +334,11 @@ export function installMenuSystem({
           lobbyStatus: controlsSystem.$('lobbyStatus')?.textContent || '',
           room: sessionSystem.currentRoom,
           host: sessionSystem.isMatchAdmin,
+          lobbyReady:!!sessionSystem.lobbyReady,
           owner: sessionSystem.matchOwnerId===identitySystem.clientId,
           inLobby: lifecycleSystem.shell.inLobby,
           inMatch: lifecycleSystem.shell.inMatch,
           warmup: lifecycleSystem.shell.inMatch && matchSystem.matchState.status === 'warmup',
-          cheats:!!rulesSystem.worldSettings?.cheats,
           godMode: sessionSystem.godMode,
           mode: lifecycleSystem.shell.inMatch
             ? rulesSystem.currentGameMode()
@@ -251,7 +353,7 @@ export function installMenuSystem({
           })),
           rolesAssigned: !lifecycleSystem.shell.inLobby,
           spawnProblem: infectionSystem.infectionStartProblem,
-          canStart: sessionSystem.isMatchAdmin && !controlsSystem.$('lobbyStartBtn').disabled,
+          canStart: !restoring && !responses.size && sessionSystem.isMatchAdmin && !controlsSystem.$('lobbyStartBtn').disabled,
           classes,
           classId: id,
           className: item.name,
@@ -269,7 +371,7 @@ export function installMenuSystem({
                   loadoutSystem.selectedLoadout(),
                 ).name
               : '',
-          startingClass: loadoutSystem.currentLobbyStartingClassId(),
+          startingClass: lifecycleSystem.shell.inLobby?loadoutSystem.currentLobbyStartingClassId():gearSystem.activeClassId,
           playClass: gearSystem.pendingClassId || gearSystem.activeClassId,
           pendingClass: !!gearSystem.pendingClassId,
           loadout: loadoutSystem.loadoutDraftForSurface(surface),
@@ -335,8 +437,9 @@ export function installMenuSystem({
       },
       mode: lobbySystem.setLobbyModeDraft,
       map: lobbySystem.setLobbyMapDraft,
-      rule(key,value){
-        if(lifecycleSystem.shell.inLobby)return lobbySystem.setLobbyRuleDraft(key,value);
+      rule(key,value,fit=null){
+        if(lifecycleSystem.shell.inLobby)return lobbySystem.setLobbyRuleDraft(key,value,fit);
+        if(key==='teamLimit'&&fit)return liveEdit({teamLimit:value,blueBots:fit.blueBots,redBots:fit.redBots});
         liveEdit(key==='minimap'?{minimapDirectional:value==='directional',minimapRevealAll:value!=='standard'}:
           key==='timeLimit'?{timeLimitMs:value*60000}:{[key]:value});
       },
@@ -429,9 +532,6 @@ export function installMenuSystem({
         }
         loadoutSystem.manageClass(action,id);
       },
-      toggleCheats(enabled){
-        if(sessionSystem.isMatchAdmin&&connectionSystem.socket?.readyState===WebSocket.OPEN)connectionSystem.send({t:'adminSettings',section:'cheats',enabled,rev:++hostRevision});
-      },
       rename(classId) {
         const surface = lifecycleSystem.shell.inLobby ? 'lobby' : 'match',
           target = widgetsSystem.tree.querySelector(`[data-loadout-class-name-edit="${surface}"]`);
@@ -450,16 +550,7 @@ export function installMenuSystem({
         return weaponPerformance(weapon, attachments, rulesSystem.worldSettings);
       },
       statRows(weapon, attachments, slot) {
-        const settings=rulesSystem.worldSettings;
-        if(!canEditRoom()||(!hostPreview.size&&!hostPending.size))return armoryStatRows(weapon,attachments,settings,slot);
-        // Preview the adjusted values in the actual stat rows, without
-        // mutating the authoritative room or the player's attachments.
-        const values={...settings.weapons[weapon]};
-        for(const f of hostFields('Weapons',weapon)){
-          const v=hostPreview.get(f.id)??hostPending.get(f.id)?.value;
-          if(v!=null)values[f.key]=f.key==='cooldownMs'?60000/Math.max(24,v):f.key.endsWith('Ms')?v*1000:v;
-        }
-        return armoryStatRows(weapon,attachments,{weapons:{[weapon]:values}},slot);
+        return armoryStatRows(weapon,attachments,rulesSystem.worldSettings,slot);
       },
       effect(id, weapon) {
         return loadoutSystem.attachmentEffectTags(ATTACHMENTS[id], weapon);
@@ -513,6 +604,8 @@ export function installMenuSystem({
       hostBegin,
       hostFields,
       hostClear() {
+        for(const rev of responses.keys())acknowledge(rev,false);
+        presets.select('');
         hostPending.clear();
         hostPreview.clear();
         hostAcceptedRevision = 0;
@@ -525,9 +618,10 @@ export function installMenuSystem({
         return true;
       },
       hostAck(message) {
+        if(message.by===identitySystem.clientId)acknowledge(Number(message.rev),message.accepted!==false);
         if (message.by === identitySystem.clientId)
           for (const [id, p] of hostPending) if (p.rev <= Number(message.rev || 0)) hostPending.delete(id);
-        if (message.accepted === false || !message.settings?.cheats) {
+        if (message.accepted === false) {
           hostPending.clear();
           hostPreview.clear();
         }
@@ -536,8 +630,8 @@ export function installMenuSystem({
       cancelHostPreview(id){
         if(hostPreview.delete(id))hostBegin();
       },
-      hostReset(scope, weapon) {
-        if (!canEditRoom()) {
+      async hostReset(scope, weapon) {
+        if (!await editable()) {
           feedbackSystem.showToast('Unable to reset. Check connection and host access.');
           return;
         }
@@ -560,8 +654,8 @@ export function installMenuSystem({
       kickPlayer(p){
         if(sessionSystem.matchOwnerId===identitySystem.clientId&&!p.self&&!p.bot&&!p.owner)connectionSystem.send({t:'adminPlayer',targetId:p.id,action:'kick'});
       },
-      playerFlag(p, key, value) {
-        if(p.bot||p.zombie||(key==='godMode'&&!canEditRoom()))return;
+      async playerFlag(p, key, value) {
+        if(p.bot||p.zombie||(key==='godMode'&&!await editable()))return;
         if (sessionSystem.isMatchAdmin && connectionSystem.socket?.readyState === WebSocket.OPEN)
           connectionSystem.send({
             t: 'adminPlayer',

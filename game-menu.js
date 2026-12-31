@@ -1,6 +1,7 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.135';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.135';
-import { durations, targets } from './benchmark.js?v=4.14.135';
+import {roomRules,limitedTeams,humanSeats} from './match-model.js?v=4.14.136';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.136';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.136';
+import { durations, targets } from './benchmark.js?v=4.14.136';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -15,7 +16,6 @@ import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
   MAX_MATCH_BOTS,
-  MAX_PLAYERS,
   MAX_BOTS_PER_TEAM,
   attachmentOptionsForWeapon,
   ATTACHMENT_SLOTS,
@@ -27,13 +27,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.135';
-import { INFECTION } from './infection-rules.js?v=4.14.135';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.135';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.135';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.135';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.135';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.135';
+} from './game-config.js?v=4.14.136';
+import { INFECTION } from './infection-rules.js?v=4.14.136';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.136';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.136';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.136';
+import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.136';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.136';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -80,6 +80,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     mapOffsets: {},
     pending: null,
   };
+  let presetCheck = {row:null};
   const roots = new Map(),
     controls = new Map(),
     images = new Map();
@@ -125,7 +126,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     n.dataset.actionContext = [
       screen.id,
       state.page,
-      S.host, S.cheats, S.room, S.session,
+      S.host, S.owner, S.room, S.session,
       state.pending?.title,
       state.edit,
       state.drawer,
@@ -175,16 +176,8 @@ export function createGameMenu({ ui, adapter, preview }) {
     ctx.fillText(str, x, y);
     return str;
   }
-  function hasRoomFields(id) {
-    return S.host && S.cheats && (S.inLobby || S.inMatch) && (
-      ['tab-loadout','pause-loadout','pause-cheats','edit-selected-class','edit-primary','edit-secondary'].includes(id) ||
-      (id.startsWith('class-') && state.edit==='classes' && !S.inMatch && screen.id==='lobbyScreen'));
-  }
-  // Use the actual drawn label (including truncation), in its own font.
   function menuLabel(id,label,x,y,size,color,width,font,weight){
-    const hint=hasRoomFields(id);
-    const drawn=text(label,x,y,size,color,width-(hint?13:0),font,weight);
-    if(hint)dot(x+ctx.measureText(drawn).width+8,y+size*.5,3.1,purple);
+    text(label,x,y,size,color,width,font,weight);
   }
   function wrap(value, x, y, w, size = 12, color = T.muted, lines = 3) {
     const words = String(value || '').split(' ');
@@ -247,7 +240,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     } = {},
   ) {
     const originalHeight = h;
-    w = Math.max(w, 48);
+    w = Math.max(w, row?30:48);
     if(!row)h = Math.max(h, 48);
     const n = node(id, ariaLabel, action, disabled),
       b = r(x, y, w, h),
@@ -270,7 +263,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         )
       : b;
     mark(n, physical(clipped));
-    if (clipped.width >= 47.9 && clipped.height >= (row?h-.1:47.9)) hit(n, physical(clipped));
+    if (clipped.width >= (row?Math.min(w,48)-.1:47.9) && clipped.height >= (row?h-.1:47.9)) hit(n, physical(clipped));
     else n.hidden = true;
     ctx.save();
     if (disabled) ctx.globalAlpha = active ? 0.9 : 0.35;
@@ -298,11 +291,9 @@ export function createGameMenu({ ui, adapter, preview }) {
     const c = danger ? T.red : primary ? T.bg : active ? '#bef0ff' : tab ? T.muted : T.text;
     if (size > 0) size = Math.max(size, 10 / scale);
     ctx.font = `600 ${size}px Inter, Arial, sans-serif`;
-    const hint=hasRoomFields(id);
-    const tx = left ? x + 10 : x + Math.max(2, (w - ctx.measureText(label).width - (hint?12:0)) / 2);
+    const tx = left ? x + 10 : x + Math.max(2, (w - ctx.measureText(label).width) / 2);
     if (['✎','⚙','↺'].includes(label)) controlIcon(label,x+w/2,y+h/2,c);
     else if (size > 0 && label) menuLabel(id,label,tx,y+(h-size)/2,size,c,w-(tx-x)-2);
-    if(hint)n.dataset.roomHint='true';else delete n.dataset.roomHint;
     if (n.dataset.hover === 'true' && !disabled && S.inputMode === 'keyboardMouse')
       box(x, paintY, w, paintH, primary ? '#ffffff39' : '#d9edff16');
     if (ui.activeElement === n && S.inputMode !== 'touch') {
@@ -414,6 +405,8 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (!screen || surface !== screen || !S) return null;
     if (screen.id === 'connectionOverlay') return S.loadingClassChoice
       ? {scope:'connection:starting-class',preferred:'loading-class-' + (state.classPreview || S.loadingActiveClass)} : null;
+    if (screen.id === 'lobbyScreen' && state.page==='starting')
+      return {scope:'lobby:starting-class',preferred:'starting-class-'+(state.classPreview || S.startingClass)};
     if (screen.id === 'loadoutPanel' && S.inMatch && state.edit === 'classes')
       return {scope:'match:choose-class',preferred:'class-' + (state.classPreview || S.playClass)};
     let page;
@@ -422,7 +415,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         state.pending.kind==='voice'?'voice':state.pending.kind==='lobby-choice' ? state.pending.kind : state.pending.kind === 'scope' ? 'scope' : 'confirm';
     else if (state.resultsOpen) page = 'results';
     else if (screen.id === 'settingsPanel') page = state.hud ? 'hud' : 'settings-' + state.settings;
-    else if (screen.id === 'adminPanel') page = S.rosterOnly ? 'roster' : state.page;
+    else if (screen.id === 'adminPanel') page = state.page;
     else if (screen.id === 'lobbyScreen') page = state.page;
     else if (screen.id === 'menu') page = state.browse ? 'rooms' : 'home';
     else page = screen.id;
@@ -435,7 +428,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         : state.drawer
           ? 'option-' + slot + '-' + (S.loadout[slot + 'Attachments']?.[state.drawer] || 'default')
           : slot === 'classes'
-            ? 'class-' + (S.classId || S.currentClass)
+            ? 'class-' + (S.startingClass || S.currentClass)
             : slot === 'streaks'
               ? 'streak-' + S.streaks[0]
               : 'item-' + (slot==='melee'?normalizeMelee(S.loadout.melee):gear ? S.loadout[slot] : weapon);
@@ -447,7 +440,8 @@ export function createGameMenu({ ui, adapter, preview }) {
     const preferred = {
       home: 'create',
       pause: 'pause-resume',
-      players: S.host ? (S.inMatch?'tab-match':'start') : S.mode === 'infection' ? 'invite' : 'tab-loadout',
+      rules:S.host?'tab-match':'room-items',presets:'preset-save',items:'category-primary',
+      players: S.host ? (S.inMatch?'game-settings':'start') : S.inMatch?'game-settings':'guest-ready',
       hud: 'hud-' + state.hud?.id,
       rooms: page === 'rooms' ? state.firstRoom || 'refresh' : null,
       scope: 'reset-current',
@@ -476,7 +470,13 @@ export function createGameMenu({ ui, adapter, preview }) {
   }
   function go(page) {
     state.pending = null;
+    if(['map','presets'].includes(page))state.parent=state.page==='rules'?'rules':'players';
     state.page = page === 'match' ? 'players' : page;
+    if(page==='starting'){
+      state.classPreview=S.startingClass;
+      offsets.delete('pick');
+    }
+    if(page==='rules'||page==='items')adapter.hostBegin();
     state.fromClasses = false;
     editSection(page === 'loadout' ? 'classes' : state.lastEdit);
     adapter.page(state.page);
@@ -530,7 +530,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       return;
     }
     if (['lobbyScreen','adminPanel'].includes(screen.id) && !['players', 'loadout'].includes(state.page) && !state.pending) {
-      go('players');
+      go(state.page==='items'?'rules':['presets','map'].includes(state.page)?state.parent||'players':'players');
       return;
     }
     if (screen.id === 'loadoutPanel' || (screen.id === 'lobbyScreen' && state.page === 'loadout')) {
@@ -568,37 +568,6 @@ export function createGameMenu({ ui, adapter, preview }) {
     }
     else if (screen.id === 'pause') adapter.actions.resumeFromGesture();
     else adapter.actions.openLobbyQuitConfirm();
-  }
-  function colorRow(p, x, y, w, pitch = 25) {
-    const waiting = S.inLobby && S.mode === 'infection',
-      rowH = pitch - 1,
-      color = relationshipColor(
-        relationshipFor({
-          self: p.self,
-          bot: p.bot,
-          viewerTeam: S.team,
-          actorTeam: waiting ? S.team : p.team,
-          teamBased: waiting || gameModeSpec(S.mode).teamBased,
-        }),
-      );
-    box(x, y, w, rowH, p.self ? '#24392f' : '#142029');
-    box(x, y, 2, rowH, color);
-    text(
-      p.bot ? String(p.name).replace(/^(ALPHA|BRAVO) /, '') : p.name,
-      x + 8,
-      y + (rowH - 14) / 2,
-      13,
-      color,
-      w - 85,
-    );
-    text(
-      (p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : p.bot ? 'BOT' : 'PLAYER')+(S.cheats&&p.godMode?' · GOD':''),
-      x + w - 78,
-      y + (rowH - 8) / 2,
-      8,
-      T.muted,
-      72,
-    );
   }
   function editClass(id) {
     adapter.class(id);
@@ -708,7 +677,7 @@ export function createGameMenu({ ui, adapter, preview }) {
   }
   // A pinned selection and one sliding window over the remaining items.
   // Browsing by gesture, arrow or wheel never changes the personal loadout.
-  function selectionRail(key,items,selected,x,y,w,columns,drawItem){
+  function selectionRail(key,items,selected,x,y,w,columns,drawItem,height=48){
     const index=Math.max(0,items.indexOf(selected)),max=items.length-columns;
     const gap=max>0?48:0,pitch=(w-gap*2)/columns;
     if(state.railSelections[key]!==selected){
@@ -723,7 +692,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     const visible=items.filter(id=>id!==selected).slice(first,first+columns-1);
     visible.splice(clamp(index-first,0,columns-1),0,selected);
     const nodes=visible.map((item,i)=>{
-      const n=drawItem(item,x+gap+i*pitch,y,pitch,48);
+      const n=drawItem(item,x+gap+i*pitch,y,pitch,height);
       n.dataset.menuRail='true';
       n._rail={key,i,pitch,first,max,browse};
       if(!n._railBound){
@@ -748,7 +717,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     for(const dir of [-1,1]){
       if(dir<0?first===0:first===max)continue;
       const key=dir<0?'rail-prev':'rail-next';
-      button(key,dir<0?'‹':'›',dir<0?x:x+w-48,y,48,48,()=>browse(dir),
+      button(key,dir<0?'‹':'›',dir<0?x:x+w-48,y+(height-48)/2,48,48,()=>browse(dir),
         {size:22,ariaLabel:dir<0?'Previous items':'More items'});
     }
     railInfo={key,nodes};
@@ -783,19 +752,19 @@ export function createGameMenu({ ui, adapter, preview }) {
     revision++;
     return target;
   }
-  const purple='#d3a6ff';
+
   let controllerList=null,rosterFocus=[];
   function moveRailFocus(dx, dy) {
     if(dy&&!dx&&rosterFocus.length){
       const id=ui.activeElement?.dataset?.integratedControl;
       for(const {items,key,first,visible,maxScroll,botTeam} of rosterFocus){
-        const i=items.findIndex(row=>row.target===id||row.god===id);
+        const i=items.findIndex(row=>row.target===id||row.god===id||row.kick===id);
         const header=id==='bots-'+botTeam+'-plus'||id==='bots-'+botTeam+'-minus';
         if(i<0&&!header)continue;
         const next=items[i+Math.sign(dy)];
         if(next&&(next.i<first||next.i>=first+visible)){
           state.rosterPages[key]=clamp(next.i-(dy>0?visible-1:0),0,maxScroll);
-          const dest=next.god&&items[i]?.god===id?next.god:next.target;
+          const dest=next.kick&&items[i]?.kick===id?next.kick:next.god&&items[i]?.god===id?next.god:next.target;
           const n=node(dest,dest,()=>{});
           revision++;return n;
         }
@@ -1064,14 +1033,11 @@ export function createGameMenu({ ui, adapter, preview }) {
       homeScreen = screen.id === 'menu',
       pauseScreen = screen.id === 'pause',
       settingsScreen = screen.id === 'settingsPanel',
-      liveRoster = screen.id === 'adminPanel' && S.rosterOnly,
       page = lobby
         ? state.page
         : screen.id === 'loadoutPanel'
           ? 'loadout'
-          : liveRoster
-            ? 'players'
-            : screen.id === 'adminPanel'
+          : screen.id === 'adminPanel'
               ? state.page
               : screen.id,
       arm = page === 'loadout',
@@ -1084,14 +1050,19 @@ export function createGameMenu({ ui, adapter, preview }) {
     const b = (id, label, x, y, w, action, opts = {}, h = 48) =>
       button(id, label, x, y, w, h, action, { size: small ? 12 : 13, ...opts });
     const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
-    if (screen.id === 'connectionOverlay' || (screen.id === 'loadoutPanel' && S.inMatch && state.edit === 'classes')) {
+    // In the lobby this is a personal choice only. The host owns round start.
+    const planning=lobby&&page==='starting';
+    if (planning || screen.id === 'connectionOverlay' || (screen.id === 'loadoutPanel' && S.inMatch && state.edit === 'classes')) {
       const loading = screen.id === 'connectionOverlay',
-        starting = loading || S.warmup,
+        starting = planning || loading || S.warmup,
         classes = loading ? S.loadingClasses : S.classes,
         equipped = loading ? S.loadingActiveClass : S.currentClass,
-        active = loading ? equipped : S.playClass,
-        pref = loading ? 'loading-class-' : 'class-',
-        choose = loading ? adapter.chooseLoadingClass : adapter.chooseClass;
+        active = planning ? S.startingClass : loading ? equipped : S.playClass,
+        pref = planning ? 'starting-class-' : loading ? 'loading-class-' : 'class-',
+        choose = planning ? id=>{
+          if(!S.host && S.inLobby && id!==S.startingClass)adapter.manageClass('select',id);
+          go('players');
+        } : loading ? adapter.chooseLoadingClass : adapter.chooseClass;
       // Selection is a separate read-only screen. Previewing never edits a class.
       const focused = S.inputMode === 'controller' ? String(ui.activeElement?.dataset?.integratedControl || '') : '';
       const focusedClass = focused.startsWith(pref) ? classes.find(c => c.id === focused.slice(pref.length)) : null;
@@ -1108,7 +1079,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       box(0,0,W,48,'#07111beb');line(0,48,W,48);
       command('back','','back',pad,0,48,back);
       text(starting?'CHOOSE STARTING CLASS':'CHANGE CLASS',pad+56,15,small?16:21,T.text,full-150,'display',700);
-      if(starting) text(loading?(S.loadingCountdown||'Loading…'):(S.clock||'Warmup'),W-pad-90,17,12,accent,90);
+      if(planning) text('In lobby',W-pad-60,17,12,accent,60);
+      else if(starting) text(loading?(S.loadingCountdown||'Loading…'):(S.clock||'Warmup'),W-pad-90,17,12,accent,90);
       const top=56, bottom=H-54, bodyH=bottom-top,
         compact=bodyH<246, gap=8,
         left=Math.floor(full*(compact?.43:.35)), right=pad+left+gap, rw=full-left-gap,
@@ -1117,7 +1089,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         ch=Math.min(58,bodyH/rows), cw=(left+4)/cols;
       box(pad,top,left,bodyH,'#07111b9c');
       if(!offsets.has('pick'))offsets.set('pick',Math.floor(classes.indexOf(selected)/capacity));
-      const first=pages('pick',classes.length,capacity,pad+(loading?0:114),H-50);
+      const first=pages('pick',classes.length,capacity,pad+(loading||planning?0:114),H-50);
       classes.slice(first,first+capacity).forEach((item,i)=>{
         const x=pad+(i%cols)*cw,y=top+Math.floor(i/cols)*ch,w=cw-(cols>1?4:0),h=Math.max(48,ch-1),
           on=item.id===selected.id;
@@ -1153,12 +1125,15 @@ export function createGameMenu({ ui, adapter, preview }) {
       }
       box(0,H-52,W,52,'#071019e8');line(0,H-52,W,H-52);
       const btnW=Math.min(194,rw), btnX=W-pad-btnW;
-      if(!loading){
+      if(planning){
+        const leftX=pad+(paged?150:0);
+        text('Host starts the round',leftX,H-34,small?11:13,muted,btnX-leftX-4);
+      }else if(!loading){
         const editW=paged?110:Math.min(144,Math.max(110,left));
         command('edit-selected-class','Edit class','',pad,H-50,editW,()=>editClass(selected.id),{typeSize:small?12:14});
         if(!paged)text(starting?'Equip now':'Next spawn',pad+editW+8,H-34,small?11:13,muted,Math.max(0,btnX-pad-editW-16));
       }else if(!paged)text('Select your starting class',pad,H-34,small?11:13,muted,btnX-pad-8);
-      command(loading?'loading-equip-class':'equip-class',starting?'Equip class':'Equip next spawn','arrow',
+      command(planning?'set-starting-class':loading?'loading-equip-class':'equip-class',planning?'Set class':starting?'Equip class':'Equip next spawn','arrow',
         btnX,H-50,btnW,()=>choose(selected.id),{primary:true,typeSize:small?14:17});
       ctx.restore();
       return true;
@@ -1820,7 +1795,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       ];
       if(voice)personal.push(['voice','Voice'+(voice.joined?'  ·  '+voice.state:''),'mic',openVoice]);
       const room = [
-        S.host?['pause-cheats','Match & players','gear',()=>adapter.actions.showHostOptions()]:[
+        S.host?['pause-room','Match & players','gear',()=>adapter.actions.showHostOptions()]:[
           'pause-players',
           S.canSwitchTeam ? 'Players & teams' : 'Players',
           'players',
@@ -1875,27 +1850,20 @@ export function createGameMenu({ ui, adapter, preview }) {
         detail:'Switch to '+label+' and reset scores for everyone. Players stay in this room.',
         run:()=>entry?adapter.savedMap(entry,session):adapter.liveEdit(patch,'restart',session)};
     }
-    function roomSwitch(id,label,aria,x,y,w,h,on,act){
-      const control=b(id,'',x,y,w,act,{quiet:true,ariaLabel:aria},h);
-      control.setAttribute('role','switch');
-      control.setAttribute('aria-checked',String(!!on));
-      control.removeAttribute('aria-pressed');
-      const wide=label!=='GOD',cx=wide?x+w-24:x+w/2,cy=y+h/2+(wide?0:8);
-      text(label,wide?x+8:cx-11,y+h/2-(wide?6:17),wide?(w<104?11:13):10,purple,wide?w-49:w-4);
-      ctx.save();ctx.lineCap='round';
-      line(cx-8,cy,cx+8,cy,on?'#9158c4':wide?'#394b5a':'#493758',16);
-      ctx.restore();
-      dot(cx+(on?8:-8),cy,6,on?'#f1deff':wide?'#b7c4cb':'#c2a2d9');
-    }
     // All room adjustments share the settings slider's gesture, keyboard,
     // cancellation and controller behavior. Only the track is styled to fit.
     function roomDial(field,label,x,y,w,h,readout){
       const el=ui.getElementById(field.id);
       const value=Number(el.value),min=+el.dataset.min,max=+el.dataset.max;
       const display=readout??(value.toFixed(field.decimals||0)+(field.unit||''));
+      if(!S.host){
+        text(label,x+5,y+h/2-14,11,muted,w-9);
+        text(display,x+5,y+h/2+1,14,T.text,w-9);
+        return;
+      }
       const n=slider('host-'+field.id,x,y,w,h,value,min,max,+el.dataset.step||1,
         v=>adapter.hostValue(field.id,v,false),v=>adapter.hostValue(field.id,v,true),
-        0,field.baseline,purple,{cancel:()=>adapter.cancelHostPreview(field.id)});
+        0,field.baseline,blue,{cancel:()=>adapter.cancelHostPreview(field.id)});
       n.dataset.roomField=field.id;
       n.setAttribute('aria-label',field.label+' for room');
       n.setAttribute('aria-valuetext',String(value)+(field.unit||''));
@@ -1903,22 +1871,186 @@ export function createGameMenu({ ui, adapter, preview }) {
       const focused=ui.activeElement===n&&S.inputMode!=='touch';
       const size=h<26||w<130?11:h<31?13:14;
       const cy=y+(h-6)/2;
-      if(editing||n.dataset.hover==='true'&&S.inputMode==='keyboardMouse')box(x,y,w,h,'#b899e21d');
+      if(editing||n.dataset.hover==='true'&&S.inputMode==='keyboardMouse')box(x,y,w,h,'#9ad6ef1d');
       ctx.font='700 '+size+'px Inter, Arial, sans-serif';
       const vw=Math.ceil(ctx.measureText(display).width)+1;
       text(label,x+4,cy-(h<31?5:6),h<31?10:11,muted,w-vw-11);
-      text(display,x+w-vw-4,cy-size/2,size,purple,vw,'sans',700);
+      text(display,x+w-vw-4,cy-size/2,size,blue,vw,'sans',700);
       const left=x+5,mid=y+h-5,len=w-10;
       const fill=len*clamp((Number(n._value)-min)/(max-min||1),0,1);
       box(left,mid-1.5,len,3,'#ffffff25');
-      box(left,mid-1.5,fill,3,'#ba89e9');
+      box(left,mid-1.5,fill,3,'#80c9ef');
       dot(left+fill,mid,4.6,'#101823');
-      dot(left+fill,mid,3.4,editing?'#fff':purple);
+      dot(left+fill,mid,3.4,editing?'#fff':blue);
       if(focused)focusRing(x,y,w,h,editing);
+    }
+    function presetStatus(){
+      const row=adapter.presets?.current;
+      if(!row)return '';
+      const now=performance.now();
+      if(presetCheck.row!==row||now>=presetCheck.until){
+        let modified=true;
+        try{modified=JSON.stringify(row.config)!==JSON.stringify(adapter.currentRoom());}catch{}
+        presetCheck={row,until:now+250,modified};
+      }
+      return row.name+(presetCheck.modified?' · Modified':'');
+    }
+    function presetEntry(x,y,w){
+      const status=presetStatus();
+      b('game-presets',status?'':'Presets',x,y,w,()=>go('presets'),{
+        quiet:lobby&&state.page==='players',ariaLabel:'Game presets'+(status?' · '+status:'')});
+      if(status){
+        text('PRESETS',x+7,y+6,13,T.text,w-14,'display');
+        text(status,x+7,y+26,11,presetCheck.modified?blue:accent,w-14);
+      }
+    }
+    function roomPage(){
+      backdrop();box(0,0,W,49,'#07121ac9');box(0,fy-2,W,52,'#060f17ba');
+      const room=page==='rules';
+      heading(room?'GAME SETTINGS':page==='items'?'ITEM CONFIGURATION':'GAME PRESETS',Math.min(312,full*.58));
+      const confirm=(title,detail,label,run)=>state.pending={title,detail,label,run};
+      // Never displace a person. Show the proposed AI reduction before applying it.
+      const humans=t=>S.roster.filter(p=>!p.bot&&!p.zombie&&p.team===t).length;
+      function fitBots(cfg){
+        if(!limitedTeams(cfg.mode))return null;
+        const cap=roomRules(cfg).teamLimit;
+        const blueBots=Math.max(0,Math.min(cfg.blueBots,cap-humans('blue')));
+        const redBots=Math.max(0,Math.min(cfg.redBots,cap-humans('red')));
+        return blueBots<cfg.blueBots||redBots<cfg.redBots?{blueBots,redBots}:null;
+      }
+      if(page==='presets'){
+        const store=adapter.presets,rows=store.rows;
+        const qty=Math.max(1,Math.floor(space/64)), start=pages('saved',rows.length,qty,W-pad-144,0);
+        const busy=adapter.applying;
+        if(!rows.length){
+          text(store.unavailable?'Device storage unavailable':'No presets saved',pad+12,top+29,18,T.text,full-24,'display');
+          wrap('Save this room’s map, mode, bots, rules and item settings on this device. Personal choices and player permissions stay separate.',pad+12,top+64,full-28,14,muted,4);
+        }
+        rows.slice(start,start+qty).forEach((row,i)=>{
+          const yy=top+i*64, w=Math.min(105,Math.floor(full*.17)), left=full-w*3-4;
+          const cfg=row.config, current=store.current===row;
+          const fit=fitBots(cfg);
+          const fitNote=fit?' Fit AI to open slots ('+fit.blueBots+' Alpha, '+fit.redBots+' Bravo).':'';
+          const load=async (confirmation='')=>{
+            const origin=screen;
+            if(await adapter.applyPreset(row,confirmation,fit)&&origin===screen&&state.page==='presets')back();
+          };
+          box(pad,yy,left,61,current?'#26382f':'#142533',current?accent:T.line);
+          b('preset-load-'+i,'',pad,yy,left,()=>{
+            if(S.inMatch){
+              const restart=cfg.mode!==S.mode||cfg.mapId!==S.map||!!cfg.customMapDefinition;
+              const lower=cfg.timeLimitMs<S.rules.timeLimit*60000||cfg.scoreLimit<S.rules.scoreLimit;
+              const detail=restart?'Use '+row.name+' and reset scores for everyone. Players stay in the room.':
+                'Apply '+row.name+' to everyone?'+(lower?' If a new limit is already met, this ends the round immediately.':'');
+              confirm(restart?'Restart round?':'Apply preset?',detail+fitNote,restart?'Restart':'Apply',()=>load(restart?'restart':lower?'end':''));
+            }else if(fit)confirm('Load '+row.name+'?',fitNote.trim(),'Load preset',()=>load());
+            else load();
+          },{quiet:true,disabled:busy,ariaLabel:'Load '+row.name},61);
+          const thumb=left>330?84:0, tx=pad+thumb+9, tw=left-thumb-61;
+          if(thumb)img(cfg.customMapDefinition?'cover.png':'world-'+cfg.mapId+'.jpg',pad+3,yy+3,thumb,55,true,.93);
+          const mode=GAME_MODES[cfg.mode];
+          text(current?presetStatus():row.name,tx,yy+5,15,current?accent:T.text,tw,'display');
+          text(mode.short+'  /  '+(cfg.customMapDefinition?.name||mapSpec(cfg.mapId).name),tx,yy+25,11,muted,tw);
+          const limits=['team','player'].includes(mode.scoreType)?cfg.scoreLimit+' pts  /  '+cfg.timeLimitMs/60000+' min  /  ':'';
+          text(limits+(cfg.blueBots+cfg.redBots)+' AI · '+cfg.difficulty+(limitedTeams(cfg.mode)?' · '+cfg.teamLimit+' per team':''),tx,yy+42,11,muted,tw);
+          text('Load',pad+left-43,yy+24,12,blue,42);
+          const acts=[['Rename',()=>adapter.namePreset(row)],['Update',()=>confirm('Update preset?','Replace '+row.name+' with the current room setup on this device.','Update',()=>adapter.updatePreset(row))],
+            ['Delete',()=>confirm('Delete preset?','Remove '+row.name+' from this device. Room settings stay unchanged.','Delete',()=>store.remove(row.id))]];
+          acts.forEach(([name,fn],k)=>b('preset-'+name.toLowerCase()+'-'+i,name,pad+left+4+k*w,yy,w-2,fn,{row:true,danger:k===2,disabled:busy,size:small?11:13,ariaLabel:name+' '+row.name},61));
+        });
+        b('preset-save','+  Save as new',pad,fy,160,()=>{offsets.set('saved',0);adapter.namePreset();},{primary:true,disabled:busy||store.unavailable});
+        text(busy?'Applying room settings…':'On this device only',pad+174,fy+17,12,muted,full-182);
+      }else if(page==='items'){
+        const category=state.category||'primary',ids=category==='primary'?PRIMARY_WEAPONS:SECONDARY_WEAPONS;
+        const item=ids.includes(state.configItem)?state.configItem:ids[0];
+        const tabW=Math.min(full*.42,320);
+        tabs([['primary','Primary'],['secondary','Secondary']],category,W-pad-tabW,0,tabW,v=>state.category=v,'category-');
+        const area=space-52, left=full*.38, x=pad+left+5, w=full-left-5;
+        box(pad,top,left,area,'#10212dcb');
+        img('weapon-'+item+'.png',pad+9,top+4,left-18,area-41,false);
+        text(WEAPON_SPECS[item].name,pad+10,top+area-30,16,T.text,left-19,'display');
+        const fields=adapter.hostFields('Weapons',item);
+        fields.forEach((field,i)=>{
+          const xx=x+(i%2)*(w/2),yy=top+Math.floor(i/2)*(area/3);
+          box(xx,yy,w/2-3,area/3-3,'#10212dee');
+          roomDial(field,field.label,xx+4,yy,w/2-11,area/3-6);
+        });
+        if(S.host)b('reset-item','↺',x+w/2,top+area*2/3,w/2-3,()=>confirm('Restore item?',WEAPON_SPECS[item].name+' will use room defaults.','Reset',()=>adapter.hostReset('Weapon',item)),
+          {row:true,ariaLabel:'Reset selected room item'},area/3-3);
+        selectionRail('config-'+category,ids,item,pad,fy,full,Math.min(ids.length,Math.max(3,Math.floor((full-96)/113))),
+          (id,xx,yy,width)=>b('config-'+id,WEAPON_SPECS[id].short||id,xx,yy,width-3,()=>{state.configItem=id;},{active:id===item,size:12}));
+        text(S.host?'Room-wide settings  /  Personal Loadout stays separate':'Room-wide settings  /  View only',pad+4,top+area+17,12,muted,full-8);
+      }else{
+        if(S.host)presetEntry(W-pad-166,0,166);
+        else text('VIEW ONLY',W-pad-90,17,12,muted,90);
+        const w=(full-12)/3,h=(space-24)/5,dy=top+24;
+        const spec=gameModeSpec(S.mode);
+        ['MATCH RULES','MOVEMENT','RECOVERY'].forEach((label,i)=>{
+          const x=pad+i*(w+6);
+          box(x,top,w,space,'#0b1926f2');box(x,top,w,2,blue);
+          text(label,x+8,top+6,13,blue,w-16,'display');
+          line(x,dy-1,x+w,dy-1);
+        });
+        const options=(id,key,label,value,choices,apply,i,allowed=true)=>{
+          const yy=dy+h*i;
+          if(S.host&&allowed)b(id,'',pad,yy,w,()=>{state.pending={kind:'lobby-choice',title:label,selected:key,items:choices,apply};},
+            {quiet:true,row:true,ariaLabel:label+' · '+value},h);
+          text(label,pad+8,yy+h*.5-14,10,muted,w-24);
+          text(value,pad+8,yy+h*.5,13,T.text,w-26);
+          if(S.host&&allowed)glyph('next',pad+w-13,yy+h/2,12,blue);
+        };
+        options('tab-match',S.mode,'Game mode',spec.name,['tdm','ffa','infection','zombies','moon','sandbox'].map(k=>[k,GAME_MODES[k].name]),v=>{if(v!==S.mode)lobby?adapter.mode(v):restart(GAME_MODES[v].name,{mode:v});},0);
+        const limited=['team','player'].includes(spec.scoreType);
+        for(const [i,key,title,step,min,max,unit] of [[1,'scoreLimit','Score',5,5,100,''],[2,'timeLimit','Time',1,2,30,'m'],[4,'teamLimit','Per team',1,2,16,'']]){
+          const capacity=key==='teamLimit',enabled=capacity?limitedTeams(S.mode):limited;
+          const y=dy+i*h,v=capacity?roomRules(S.rules).teamLimit:S.rules[key];
+          const floor=capacity?Math.max(min,humans('blue'),humans('red')):min;
+          const change=next=>{
+            const fit=capacity?fitBots({...S.rules,mode:S.mode,teamLimit:next}):null;
+            if(!fit)return adapter.rule(key,next);
+            const lost=S.rules.blueBots+S.rules.redBots-fit.blueBots-fit.redBots;
+            confirm('Reduce team size?',lost+' AI player'+(lost===1?'':'s')+' will leave to fit the new limit.',
+              'Apply limit',()=>adapter.rule(key,next,fit));
+          };
+          if(S.host&&enabled)for(const d of [-1,1])b(key+(d<0?'-minus':'-plus'),d<0?'−':'+',d<0?pad:pad+w-48,y,48,()=>change(v+d*step),
+            {quiet:true,row:true,size:19,disabled:v+d*step<floor||v+d*step>max,ariaLabel:(d<0?'Decrease ':'Increase ')+title+' · '+v+unit},h);
+          const label=title+'  '+(enabled?v+unit:'Mode fixed');
+          ctx.font='600 12px Inter, Arial, sans-serif';
+          text(label,pad+Math.max(6,(w-ctx.measureText(label).width)/2),y+h/2-6,12,T.text,w-12);
+        }
+        options('minimap',S.rules.minimap,'Minimap',S.mode==='infection'?'Mode fixed':({standard:'Standard',all:'Always on',directional:'Directional'}[S.rules.minimap]||'Standard'),
+          [['standard','Standard'],['all','Always on'],['directional','Directional']],v=>adapter.rule('minimap',v),3,S.mode!=='infection');
+        for(const [idx,name] of ['Movement','Health'].entries()){
+          const x=pad+(idx+1)*(w+6);
+          adapter.hostFields(name).forEach((field,i)=>roomDial(field,field.label,x+4,dy+i*h,w-8,h-1));
+        }
+        const x=pad+2*(w+6),yy=dy+3*h;
+        optionsDifficulty(x,yy,w,h);
+        for(const [col,key,title] of [[1,'loopStreaks','Loop streaks'],[2,'keepStreaks','Keep streaks on death']]){
+          const xx=pad+col*(w+6),y=dy+4*h,on=roomRules(S.rules)[key],fixed=S.mode==='infection';
+          const value=fixed?'Unavailable':on?'On':'Off';
+          if(S.host&&!fixed){
+            const node=b(key,'',xx,y,w,()=>adapter.rule(key,!on),{quiet:true,row:true,ariaLabel:title},h);
+            node.setAttribute('aria-pressed',String(on));
+          }
+          line(xx+5,y,xx+w-5,y,T.line);
+          text(title,xx+8,y+h/2-7,12,T.text,w-(fixed?83:48));
+          text(value,xx+w-(fixed?78:34),y+h/2-7,12,on&&!fixed?accent:muted,fixed?74:30);
+        }
+        b('room-items','Item configuration',pad,fy,Math.min(226,full*.42),()=>go('items'),{primary:true});
+        if(S.host)b('reset-rules','Reset movement & recovery',W-pad-Math.min(238,full*.49),fy,Math.min(238,full*.49),()=>confirm('Restore defaults?','Reset movement and recovery for this room.','Reset',()=>adapter.hostReset('Rules')),{quiet:true});
+      }
+    }
+    function optionsDifficulty(x,y,w,h){
+      const d=S.rules.difficulty, allowed=S.host&&!gameModeSpec(S.mode).cooperative;
+      if(allowed)b('difficulty','',x,y,w,()=>{state.pending={kind:'lobby-choice',title:'Bot difficulty',selected:d,items:['easy','normal','hard','elite'].map(k=>[k,cap(k)]),apply:v=>adapter.rule('difficulty',v)};},{quiet:true,row:true,ariaLabel:'Bot difficulty · '+d},h);
+      text('Bot difficulty',x+8,y+h/2-14,10,muted,w-22);
+      text(gameModeSpec(S.mode).cooperative?'Mode fixed':cap(d),x+8,y+h/2,13,T.text,w-22);
+      if(allowed)glyph('next',x+w-13,y+h/2,12,blue);
     }
     function staging() {
       const spec = gameModeSpec(S.mode),
-        grouped = spec.teamBased && !spec.cooperative && S.mode !== 'infection',
+        grouped = limitedTeams(S.mode),
         teams = grouped ? ['blue', 'red'] : ['ffa'],
         rows = teams.map((t) => S.roster.filter((p) => !p.bot && !p.zombie && (!grouped || p.team === t)));
       artBackground(S.map === 'custom-map' ? 'cover.png' : 'world-' + S.map + '.jpg', [
@@ -1928,7 +2060,13 @@ export function createGameMenu({ ui, adapter, preview }) {
       ]);
       box(0, 0, W, 49, '#08121bef');
       box(0, fy - 3, W, 53, '#08121bef');
-      heading(lobby?'LOBBY':'MATCH',138);
+      if(lobby){
+        command('back','','back',pad,0,48,back);
+        text('LOBBY',pad+55,6,17,T.text,82,'display',700);
+        const humans=rows.reduce((sum,team)=>sum+team.length,0);
+        const places=humanSeats({...S.rules,mode:S.mode},S.rules.blueBots,S.rules.redBots);
+        text(humans+' / '+places+' players',pad+55,27,10,muted,82);
+      }else heading('MATCH',138);
       const inviteW = small ? 104 : 178,
         inviteX = W - pad - (displaySlot ? 96 : 48) - inviteW,
         nameW = Math.min(178, inviteX - pad - 142-(quickMic?48:0));
@@ -1950,74 +2088,37 @@ export function createGameMenu({ ui, adapter, preview }) {
       const margin = small ? pad : inset,
         gap = small ? 8 : 14,
         totalW = W - margin*2,
-        left = Math.floor(totalW * (grouped ? .42 : .46)),
+        left = Math.floor(totalW * (grouped ? .30 : .41)),
         rightW = totalW-left-gap,
         panelX=margin+left+gap,
         cardW=grouped?(rightW-6)/2:rightW;
       const avail=Math.min(300,Math.max(144,space-12)),
         baseY=top+Math.max(0,(space-avail)/2),
-        editing=S.host&&S.cheats,
-        cardH=editing?Math.floor(avail*.155):Math.min(66,Math.floor((avail-48)/3),Math.floor(avail/4)),
-        rowY=baseY+cardH*3,
-        cw=(left-4)/2,
-        limited=['team','player'].includes(spec.scoreType);
-      if(notice)text(notice,margin,editing?fy-11:fy-15,10,S.spawnProblem?T.red:accent,totalW);
+        cardH=Math.min(60,Math.floor(avail/4));
+      if(notice)text(notice,margin,fy-14,10,S.spawnProblem?T.red:accent,totalW);
       const options=(title,selected,items,apply)=>()=>{state.pending={
         kind:'lobby-choice',title,selected,items,apply};};
-      const rulesY=baseY;
-      function stepper(key,title,i,step,min,max,unit){
-        const value=S.rules[key], x=margin+i%2*(cw+4), yy=rulesY+Math.floor(i/2)*cardH;
-        if(!S.host)return setup(key,title,value+unit,i,null);
-        box(x,yy,cw,cardH-2,'#091824ee','#ffffff15');
-        const side=48, center=x+cw/2;
-        for(const d of [-1,1]){
-          const v=value+step*d;
-          b(key+(d<0?'-minus':'-plus'),d<0?'−':'+',d<0?x:x+cw-side,yy,side,()=>adapter.rule(key,v),
-            {quiet:true,row:true,size:20,disabled:v<min||v>max,ariaLabel:(d<0?'Decrease ':'Increase ')+title+' · '+value+unit},cardH-2);
-        }
-        ctx.save();ctx.textAlign='center';
-        ctx.fillStyle=muted;ctx.font='bold 10px sans-serif';ctx.textBaseline='top';ctx.fillText(title,center,yy+Math.max(1,Math.min(7,cardH-30)),cw-28);
-        ctx.fillStyle=T.text;ctx.font='bold '+(cardH<34?12:16)+'px sans-serif';ctx.fillText(value+unit,center,yy+Math.max(12,Math.min(24,cardH-19)),cw-60);
-        ctx.restore();
-      }
       const modeOptions=['tdm','ffa','infection','zombies','moon','sandbox'].map(id=>{const m=GAME_MODES[id];return [id,m.name,m.short];});
-      const difficulty=['easy','normal','hard','elite'];
       const mapsEnabled=S.mode!=='moon';
-      function setup(id,title,value,i,action){
-        const x=margin+(i%2)*(cw+4),y=rulesY+Math.floor(i/2)*cardH,w=cw;
-        box(x,y,w,cardH-2,'#091824ee','#ffffff15');
-        if(action)b(id,'',x,y,w,action,{quiet:true,row:true,size:0,ariaLabel:title+': '+value},cardH);
-        text(title,x+8,y+Math.max(1,Math.min(6,cardH-30)),10,muted,w-16);
-        text(String(value).toUpperCase(),x+8,y+Math.max(12,Math.min(24,cardH-19)),w<135||cardH<34?12:16,T.text,w-(action?23:16),'display',700);
-        if(action)glyph('next',x+w-10,y+cardH-16,11,T.blue);
+      const mapH=avail-cardH*2;
+      box(margin,baseY,left,avail,'#091824ee');
+      img(S.map==='custom-map'?'cover.png':'world-'+S.map+'.jpg',margin,baseY,left,mapH,true,.94);
+      fillFade(margin,baseY,left,mapH,'#071321dc','#07132122');
+      if(S.host&&mapsEnabled)b('tab-map','',margin,baseY,left,()=>go('map'),{quiet:true,row:true,ariaLabel:'Map · '+S.mapName},mapH);
+      if(mapH>=74&&['team','player'].includes(spec.scoreType)){
+        box(margin+6,baseY+6,Math.min(left-12,115),21,'#061019dc');
+        text(S.rules.scoreLimit+' pts  /  '+S.rules.timeLimit+' min',margin+12,baseY+11,11,T.text,left-22);
       }
-      setup('tab-match','MODE',cw<170?spec.short:spec.name,0,S.host?options('Game mode',S.mode,modeOptions,v=>{if(v!==S.mode)lobby?adapter.mode(v):restart(GAME_MODES[v].name,{mode:v});}):null);
-      setup('tab-map',mapsEnabled?'MAP':'FIXED MAP',S.mapName,1,S.host&&mapsEnabled?()=>go('map'):null);
-      if(limited){
-        stepper('scoreLimit','SCORE LIMIT',2,5,5,100,'');
-        stepper('timeLimit','TIME LIMIT',3,1,2,30,'m');
-      }else{
-        setup('mode-rules','RULES',S.mode==='infection'?INFECTION.rounds+' rounds':spec.cooperative?'Co-op survival':'No limits',2,null);
-        setup('mode-duration','FORMAT',S.mode==='infection'?'Survive / infect':spec.cooperative?'Waves':'Open play',3,null);
-      }
-      setup('difficulty','DIFFICULTY',cap(S.rules.difficulty),4,S.host&&!spec.cooperative?options('Bot difficulty',S.rules.difficulty,difficulty.map(v=>[v,cap(v)]),v=>adapter.rule('difficulty',v)):null);
-      setup('minimap','MINIMAP',S.mode==='infection'?'Mode fixed':({standard:'Standard',all:'Always on',directional:'Directional'}[S.rules.minimap]||'Standard'),5,
-        S.host&&S.mode!=='infection'?options('Minimap',S.rules.minimap||'standard',[['standard','Standard'],['all','Always on'],['directional','Directional']],v=>adapter.rule('minimap',v)):null);
-      if(editing){
-        const fields=[...adapter.hostFields('Movement'),...adapter.hostFields('Health')];
-        const dy=(avail-3*cardH)/4;
-        const compact=cw<152;
-        const names=['RUN','WALK','JUMP',cw<120?'GRAV.':'GRAVITY','DELAY','HEAL','RESPAWN'];
-        fields.forEach((field,i)=>{
-          const x=margin+(i%2)*(cw+4),y=rowY+Math.floor(i/2)*dy;
-          box(x,y,cw,dy-2,'#091824ee','#ffffff15');
-          const label=compact?names[i]:field.label.toUpperCase();
-          roomDial(field,label,x+2,y,cw-4,dy-2);
-        });
-        box(margin+cw+4,rowY+dy*3,cw,dy-2,'#091824ee','#ffffff15');
-        b('reset-rules','↺',margin+cw+4,rowY+dy*3,cw,()=>adapter.hostReset('Rules'),
-          {quiet:true,row:true,ariaLabel:'Reset movement and health'},dy-2);
-      }
+      text(mapsEnabled?'MAP':'FIXED MAP',margin+9,baseY+mapH-44,11,blue,left-20);
+      text(S.mapName,margin+9,baseY+mapH-28,small?14:18,T.text,left-26,'display');
+      if(S.host&&mapsEnabled)glyph('next',margin+left-13,baseY+mapH-20,12,blue);
+      const yy=baseY+mapH;
+      if(S.host)b('tab-match','',margin,yy,left,options('Game mode',S.mode,modeOptions,v=>{if(v!==S.mode)lobby?adapter.mode(v):restart(GAME_MODES[v].name,{mode:v});}),{quiet:true,row:true,ariaLabel:'Mode · '+spec.name},cardH);
+      text('Game mode',margin+8,yy+cardH/2-15,10,muted,left-22);
+      text(left<171?spec.short:spec.name,margin+8,yy+cardH/2,13,T.text,left-22);
+      if(S.host)glyph('next',margin+left-13,yy+cardH/2,12,blue);
+      line(margin+8,yy+cardH,margin+left-8,yy+cardH);
+      optionsDifficulty(margin,yy+cardH,left,cardH);
       const quickBots=S.host&&!spec.cooperative&&(lobby||S.mode!=='infection'),
         showCount=!spec.cooperative,rosterHead=48,
         height=avail,y=baseY,
@@ -2025,20 +2126,23 @@ export function createGameMenu({ ui, adapter, preview }) {
         pitch=Math.min(56,(avail-rosterHead)/visible),
         startW=small?114:162,startX=W-margin-startW;
       const actions=[];
-      actions.push(['tab-cheats','Cheats '+(S.cheats?'ON':'OFF'),'gear',()=>adapter.toggleCheats(!S.cheats)]);
+      actions.push(['game-settings','Game Settings','gear',()=>go('rules')]);
+      if(S.host)actions.push(['game-presets','Presets','room',()=>go('presets')]);
 
       if(lobby&&S.mode!=='infection')actions.push(['tab-loadout','Loadout','kit',()=>go('loadout')]);
       if(lobby&&S.lastResult)actions.push(['last-results','Results','players',openResults]);
       if(voice)actions.push(['voice',voice.state,'mic',openVoice]);
-      const actionWidth=Math.min(182,(startX-margin-6)/4);
+      if(lobby&&!S.host&&S.mode!=='infection'&&S.classes?.length)actions.push(['guest-class','Starting class','kit',()=>go('starting')]);
+      const actionWidth=Math.min(182,(startX-margin-6)/actions.length);
       actions.forEach(([id, label, key, act], i) => {
         const x = margin + actionWidth * i;
-        if(id==='tab-cheats'){
-          if(S.host)roomSwitch(id,'Cheats',label,x,fy,actionWidth-3,48,S.cheats,act);
-          else text(label,x+5,fy+17,12,S.cheats?purple:muted,actionWidth-9);
-          return;
-        }
-        if(id==='voice'){
+        if(id==='game-presets'&&adapter.presets?.current)presetEntry(x,fy,actionWidth-2);
+        else if(id==='guest-class'){
+          const selected=S.classes.find(c=>c.id===S.startingClass)?.name||S.currentClassName;
+          b(id,'',x,fy,actionWidth-2,act,{quiet:true,ariaLabel:'Choose starting class · '+selected});
+          text('Starting class',x+7,fy+7,11,blue,actionWidth-14);
+          text(selected,x+7,fy+23,14,T.text,actionWidth-14,'display');
+        }else if(id==='voice'){
           b(id,'',x,fy,actionWidth-2,act,{quiet:true,ariaLabel:'Room voice · '+voice.state});
           if(quickMic){
             text('Voice',x+7,fy+17,12,T.text,actionWidth-18);
@@ -2063,10 +2167,8 @@ export function createGameMenu({ ui, adapter, preview }) {
           primary: true,
           disabled: !S.canStart,
         });
-      else {
-        text('Waiting for host', startX, fy + 10, 12, accent, startW);
-        text('Setup may change', startX, fy + 27, 10, muted, startW);
-      }
+      else b('guest-ready',S.lobbyReady?'Unready':'Ready',startX,fy,startW,()=>adapter.setReady(!S.lobbyReady),
+        {primary:!S.lobbyReady,active:S.lobbyReady,ariaLabel:S.lobbyReady?'Withdraw ready status':'Tell host you are ready'});
       teams.forEach((t, k) => {
         const x = panelX + k * (cardW + 6),
           w = cardW,
@@ -2076,16 +2178,20 @@ export function createGameMenu({ ui, adapter, preview }) {
         box(x, y, w, 3, tone);
         const botTeam=grouped?t:'ffa',
           qty=Number(grouped?S.rules[t+'Bots']:S.rules.ffaBots)||0,
-          max=grouped?MAX_BOTS_PER_TEAM:MAX_MATCH_BOTS,
+          max=grouped?Math.min(MAX_BOTS_PER_TEAM,Math.max(0,roomRules(S.rules).teamLimit-rows[k].length)):MAX_MATCH_BOTS,
           aiW=showCount?(quickBots?Math.min(122,Math.max(104,w*.72)):52):0;
-        const compact=w-aiW<65;
-        text(w-aiW<41?name[0]:name,x+6,y+16,compact?12:small?15:19,tone,w-aiW-5,'display');
+        const roomForTitle=w-aiW-7, total=rows[k].length+(showCount?qty:0);
+        const title=roomForTitle<42?name[0]:name;
+        text(title,x+6,y+6,roomForTitle<68?12:small?14:16,tone,roomForTitle,'display');
+        text(grouped?total+'/'+roomRules(S.rules).teamLimit:total+(roomForTitle<43?'':' total'),x+6,y+27,10,muted,roomForTitle);
         if(quickBots){
           const side=48;
           for(const d of [-1,1])b('bots-'+botTeam+(d<0?'-minus':'-plus'),d<0?'−':'+',
             x+w-(d<0?aiW:side),y,side,()=>adapter.botCount(botTeam,qty+d),
             {quiet:true,size:18,disabled:qty+d<0||qty+d>max,ariaLabel:(d<0?'Remove ':'Add ')+name+' bot · '+qty});
-          text(qty+' AI',x+w-aiW/2-12,y+18,11,tone,28);
+          const center=x+w-aiW/2;
+          text(qty+' AI',center-13,y+10,11,tone,32);
+          text('of '+max,center-13,y+27,10,muted,31);
         }else if(showCount)text(qty+' AI',x+w-aiW+5,y+17,13,tone,aiW-9);
         line(x+6,y+48,x+w-6,y+48,T.line);
         const col=w,people=rows[k], bots=S.roster.filter(p=>p.bot&&!p.zombie&&(!grouped||p.team===t));
@@ -2103,10 +2209,10 @@ export function createGameMenu({ ui, adapter, preview }) {
         if(maxScroll&&S.inputMode==='controller'&&!state.pending){
           const items=[];
           list.forEach((p,i)=>{
-            const god=editing&&!p.bot?(p.self?'self-god':'god-'+p.id):'';
+            const god=S.host&&!p.bot?(p.self?'self-god':'god-'+p.id):'';
             const target=p.self&&grouped&&(lobby||S.canSwitchTeam)?'team-'+(t==='blue'?'red':'blue'):
-              S.host&&!p.bot&&!p.self&&!p.owner?'player-'+p.id:god;
-            if(target)items.push({i,target,god});
+              S.owner&&!p.bot&&!p.self&&!p.owner?'admin-'+p.id:god;
+            if(target)items.push({i,target,god,kick:S.owner&&!p.self&&!p.bot?'kick-'+p.id:''});
           });
           rosterFocus.push({items,key,first,visible,maxScroll,botTeam});
         }
@@ -2121,34 +2227,52 @@ export function createGameMenu({ ui, adapter, preview }) {
           }
           const role=p.owner?'HOST':p.admin?'ADMIN':p.self?'YOU':'';
           const switchable=grouped&&p.self&&(lobby||S.canSwitchTeam);
-          const manage=S.host&&!p.self&&!p.owner;
-          const godW=editing?48:0,nameW=col-godW-(switchable?48:0);
-          const mid=py+pitch/2,vs=voice?.participant(p.id,p.self);
+          const mid=py+pitch/2,vs=voice?.participant(p.id,p.self),actions=[];
+          const manage=S.owner&&!p.self&&!p.owner;
+          if(switchable){
+            const dest=t==='blue'?'red':'blue';
+            actions.push(['team-'+dest,'swap','Switch to '+(dest==='blue'?'Alpha':'Bravo'),null,()=>lobby?adapter.team(dest):adapter.actions.switchTeam()]);
+          }
+          if(manage)actions.push(['admin-'+p.id,'star',(p.admin?'Revoke':'Grant')+' admin for '+p.name,!!p.admin,()=>adapter.playerFlag(p,'admin',!p.admin)]);
+          if(S.host)actions.push([p.self?'self-god':'god-'+p.id,'shield','God mode for '+p.name,!!p.godMode,()=>adapter.playerFlag(p,'godMode',!p.godMode)]);
+          if(manage)actions.push(['kick-'+p.id,'remove','Kick '+p.name,null,()=>{
+            state.pending={id:'kick-confirm',title:'Remove player?',detail:'Remove '+p.name+' from this room?',label:'Kick',run:()=>adapter.kickPlayer(p)};
+          }]);
+          const actionW=clamp((col-63)/3,35,48), nameW=col-actionW*actions.length,iconW=nameW>=91?26:vs?18:6;
           if(p.self)box(px,py,col,pitch,'#caff4514');
           line(px+6,py,px+col-6,py,'#ffffff20');
-          if(manage){
-            b('player-'+p.id,'',px,py,nameW,()=>{
-              const items=[['admin',p.admin?'Revoke admin':'Grant admin',()=>adapter.playerFlag(p,'admin',!p.admin)]];
-              if(S.owner)items.push(['kick','Kick',()=>adapter.kickPlayer(p)]);
-              state.pending={kind:'lobby-choice',title:p.name,items,apply:id=>items.find(v=>v[0]===id)?.[2]()};
-            },{quiet:true,ariaLabel:'Manage '+p.name},pitch);
-          }
-          const iconW=col>=202?28:18;
           if(vs)micIcon(px+iconW/2,mid,vs);
-          else glyph('user',px+iconW/2,mid,14,tone);
-          const tag=[role,!S.host&&S.cheats&&p.godMode?'GOD':''].filter(Boolean).join(' · ');
-          const nameSpace=nameW-iconW-(manage?21:1);
-          text(p.name,px+iconW,mid-(tag?15:7),col<180?11:13,p.self?accent:T.text,nameSpace);
-          if(tag)text(tag,px+iconW,mid+3,10,muted,nameW-iconW-1);
-          if(manage)text('•••',px+nameW-21,mid-6,11,muted,21);
-          if(switchable){
-            const dest=t==='blue'?'red':'blue',tx=px+col-48;
-            b('team-'+dest,'',tx,py,48,()=>lobby?adapter.team(dest):adapter.actions.switchTeam(),
-              {quiet:true,ariaLabel:'Switch to '+(dest==='blue'?'Alpha':'Bravo')},pitch);
-            glyph('swap',tx+24,mid,17,tone);
-          }
-          if(editing)roomSwitch(p.self?'self-god':'god-'+p.id,'GOD','God mode for '+p.name,
-            px+nameW,py,godW,pitch,p.godMode,()=>adapter.playerFlag(p,'godMode',!p.godMode));
+          else if(iconW>10)glyph('user',px+iconW/2,mid,14,tone);
+          const ready=lobby&&!p.admin&&!p.owner&&p.lobbyReady;
+          const tag=[ready?'READY':role,!S.host&&p.godMode?'GOD':''].filter(Boolean).join(' · ');
+          text(p.name,px+iconW,mid-(tag?15:7),col<190?11:13,p.self?accent:T.text,nameW-iconW-1);
+          if(tag)text(tag,px+iconW,mid+3,10,ready?accent:muted,nameW-iconW-1);
+          actions.forEach(([id,kind,title,on,act],j)=>{
+            const x=px+nameW+j*actionW,cx=x+actionW/2;
+            const n=b(id,'',x,py,actionW,act,{quiet:true,row:true,ariaLabel:title},pitch);
+            if(on!==null)n.setAttribute('aria-pressed',String(on));
+            const c=on?accent:kind==='remove'?T.red:kind==='swap'?blue:muted;
+            if(on)box(x+3,mid-15,actionW-6,30,'#caff451b');
+            if(kind==='swap')return glyph('swap',cx,mid,17,c);
+            ctx.save();ctx.strokeStyle=c;ctx.lineWidth=1.65;ctx.lineJoin='round';ctx.lineCap='round';
+            ctx.beginPath();
+            if(kind==='star'){
+              for(let k=0;k<10;k++){
+                const a=k*Math.PI/5-Math.PI/2,d=k%2?4.2:9;
+                ctx.lineTo(cx+d*Math.cos(a),mid+d*Math.sin(a));
+              }
+              ctx.closePath();
+            }else if(kind==='shield'){
+              for(const [a,d] of [[0,-9],[7,-6],[6,3],[0,9],[-6,3],[-7,-6]])ctx.lineTo(cx+a,mid+d);
+              ctx.closePath();
+            }else{
+              ctx.arc(cx-3,mid-4,3.2,0,Math.PI*2);
+              ctx.moveTo(cx-9,mid+7);ctx.lineTo(cx-9,mid+5);ctx.lineTo(cx-6,mid+2);ctx.lineTo(cx,mid+2);ctx.lineTo(cx+2,mid+5);ctx.lineTo(cx+2,mid+7);
+              ctx.moveTo(cx+4,mid-1);ctx.lineTo(cx+10,mid-1);
+            }
+            if(on){ctx.fillStyle=c;ctx.fill();}
+            ctx.stroke();ctx.restore();
+          });
         });
       });
     }
@@ -2172,66 +2296,56 @@ export function createGameMenu({ ui, adapter, preview }) {
         if (!S.inMatch && (!S.inLobby || S.mode!=='infection'))
           command('edit-streaks','Killstreaks','arrow',W-pad-154,0,154,()=>editSection('streaks'),{glass:true,typeSize:15});
       } else if(slot==='streaks'){
-        text('KILLSTREAKS',60,17,17,T.text,W-80,'display');
+        text('KILLSTREAKS',60,17,17,T.text,138,'display');
+        const ruleW=Math.min(340,W-pad-204);
+        const policy=roomRules(S.rules);
+        text(policy.loopStreaks?'Cycle repeats after the final reward':'Each reward once per life',W-pad-ruleW,7,12,blue,ruleW);
+        text(policy.keepStreaks?'Unused rewards carry over. Progress resets on death.':'Unused rewards and progress reset on death.',W-pad-ruleW,25,11,muted,ruleW);
       } else {
         // Back is the parent; bumper navigation only traverses sibling sections.
         const labelW=Math.min(116,W*.17);
         text(String(S.className||'CLASS'),53,18,small?12:14,T.text,labelW-7,'display',700);
-        const reset=!gear&&S.host&&S.cheats&&(S.inLobby||S.inMatch);
-        tabs(sections,slot,48+labelW,0,W-48-labelW-(reset?48:0),editSection,'edit-');
-        if(reset){
-          const item=S.loadout[slot+'Weapon'];
-          b('reset-item-'+item,'↺',W-48,0,48,()=>adapter.hostReset('Weapon',item),
-            {quiet:true,ariaLabel:'Reset item for room'});
-        }
+        tabs(sections,slot,48+labelW,0,W-48-labelW,editSection,'edit-');
       }
       const end=H-6, space=end-top;
       if (classes) {
-        const cards=S.classes.length<10?[...S.classes,{id:'add'}]:S.classes;
-        const cols=3,rows=2,cw=(full+6)/cols,gridY=top+26,rh=Math.min(135,(end-gridY+6)/rows);
-        const offset=pages('kits',cards.length,6,W-pad-144,0+48);
-        const delta=cards.length>6?24:0;
-        text('EDIT CLASSES',pad+5,top+4,13,muted,full-156,'display');
-        cards.slice(offset,offset+6).forEach((item,i)=>{
-          const x=pad+(i%cols)*cw,y=gridY+delta+Math.floor(i/cols)*(rh-delta/2),w=cw-6,h=rh-6-delta/2,
-            mainW=w-48, nameSize=small?13:15;
-          if(item.id==='add'){
-            b('add-class','+   Add class',x,y,w,()=>{adapter.manageClass('add');offsets.set('kits',Math.floor((S.classes.length+1)/6));},{size:14},h);
-            return;
+        const cards=S.classes.map(c=>c.id);
+        if(cards.length<10)cards.push('add');
+        const selected=cards.includes(S.startingClass)?S.startingClass:cards[0];
+        const cols=Math.min(cards.length,Math.max(3,Math.floor((full-96)/148)));
+        const height=Math.min(280,space),y=top+(space-height)/2;
+        selectionRail('classes',cards,selected,pad,y,full,cols,(id,x,yy,pitch,h)=>{
+          const w=pitch-5;
+          if(id==='add')return b('add-class','+  Add class',x,y,w,()=>{adapter.manageClass('add');state.railOffsets.classes=S.classes.length+1-cols;},{size:13},h);
+          const item=S.classes.find(c=>c.id===id),current=id===selected;
+          box(x,y,w,h,current?'#253831cc':'#142935cc',current?accent:'#ffffff20');
+          if(current)box(x,y,w,3,accent);
+          const card=b('class-'+id,'',x,y,w,()=>adapter.manageClass('select',id),{quiet:true,ariaLabel:'Select '+item.name},h-50);
+          card.setAttribute('aria-pressed',String(current));
+          text(item.name,x+7,y+12,small?13:16,current?accent:T.text,w-30,'display');
+          if(current)text('✓',x+w-21,y+11,14,accent,18);
+          const artH=h-108;
+          for(const [j,part] of ['primary','secondary'].entries()){
+            const itemId=item[part+'Weapon'];
+            img('weapon-'+itemId+'.png',x+9,y+32+j*artH*.54,w-18,artH*(j?.43:.54),false);
           }
-          const current=item.id===(S.startingClass||S.currentClass);
-          box(x,y,w,h,current?'#293b3388':'#16293564',current?accent:'#ffffff20');
-          if(current)box(x,y,3,h,accent);
-          const card=b('class-'+item.id,'',x,y,w,()=>editClass(item.id),{quiet:true,ariaLabel:'Edit '+item.name},h);
-          // Management and editing have separate controller anchors.
-          // Give controller navigation an independent main-card focus anchor.
-          mark(card,physical(r(x,y+Math.min(48,h/2),w,Math.max(1,h-Math.min(48,h/2)))));
-          menuLabel('class-'+item.id,item.name,x+8,y+12,nameSize,T.text,mainW-16,'display',700);
-          ctx.font=`700 ${Math.max(nameSize,10/scale)}px "Breach Display", "Arial Narrow", sans-serif`;
-          const penX=x+w-48;
-          const primary=WEAPON_SPECS[item.primaryWeapon]?.short||item.primaryWeapon,
-            secondary=WEAPON_SPECS[item.secondaryWeapon]?.short||item.secondaryWeapon;
-          text(primary+' / '+secondary,x+8,y+32,11,muted,w-16);
-          text(MELEE_SPECS[normalizeMelee(item.melee)].short,x+8,y+46,10,muted,w-16);
-          if(h>=73){
-            const artH=h-59;
-            for(const [j,part] of ['primary','secondary'].entries())
-              img('weapon-'+item[part+'Weapon']+'.png',x+6+j*w*.53,y+56,w*(j?.47:.53)-12,artH,false);
-          }
-          b('rename-'+item.id,'',penX,y,48,()=>{
+          text([item.primaryWeapon,item.secondaryWeapon].map(k=>WEAPON_SPECS[k]?.short||k).join(' / '),x+7,y+h-71,11,muted,w-13);
+          b('edit-class-'+id,'Edit',x,y+h-48,w-49,()=>editClass(id),{size:13,ariaLabel:'Edit '+item.name});
+          b('rename-'+id,'•••',x+w-48,y+h-48,48,()=>{
             const items=[['rename','Rename']];
-            if(!current)items.push(['select','Start with this class']);
             if(S.classes.length<10)items.push(['duplicate','Duplicate']);
             if(S.classes.length>1)items.push(['delete','Delete']);
             state.pending={personal:true,kind:'lobby-choice',title:item.name,items,apply:action=>{
               if(action==='rename')return adapter.rename(item.id);
               if(action==='delete'){state.pending={title:'Delete '+item.name+'?',detail:'This class will be removed from your loadouts.',label:'Delete',run:()=>adapter.manageClass(action,item.id)};return;}
               adapter.manageClass(action,item.id);
-              if(action==='duplicate')offsets.set('kits',Math.floor(S.classes.length/6));
+              if(action==='duplicate')state.railOffsets.classes=S.classes.length+1-cols;
             }};
-          },{quiet:true,ariaLabel:'Manage '+item.name},48);
-          text('•••',penX+12,y+12,13,blue,30);
-        });
+          },{ariaLabel:'Manage '+item.name});
+          return card;
+        },height);
+        text('Selected   /   '+(S.classes.find(c=>c.id===selected)?.name||selected),pad+5,fy+17,13,accent,full-120);
+        text(S.classes.length+' / 10 classes',W-pad-100,fy+17,12,muted,100);
       } else if (slot === 'streaks') {
         const key=S.streaks.join(',');
         if(S.streakLocked||state.streakDraft?.key!==key)state.streakDraft=null;
@@ -2290,7 +2404,6 @@ export function createGameMenu({ ui, adapter, preview }) {
         const part = parts.includes(state.drawer) ? state.drawer : '',
           idx = ids.indexOf(id),
           name = (slot==='melee'?MELEE_SPECS:gear ? EQUIPMENT_SPECS : WEAPON_SPECS)[id].name;
-        const editable=!gear&&S.host&&S.cheats&&(S.inLobby||S.inMatch);
         const statsW = gear ? 0 : Math.max(192, full * 0.255),
           sw = full - statsW - (gear ? 0 : 14),
           sx = pad + full - statsW;
@@ -2314,28 +2427,9 @@ export function createGameMenu({ ui, adapter, preview }) {
         if (!gear) {
           const stats = adapter.statRows(id, a, part);
           state.statRows = stats;
-          // Bind existing rows by meaning, preserving the attachment-adjusted
-          // readout and bars. Some attachments substitute different metrics.
-          const fields=editable?adapter.hostFields('Weapons',id):[];
-          const sources={damage:'damage',bulletSpeed:'speed',reloadMs:'reloadMs',
-            recoilPitch:'recoilScale',recoilYaw:'recoilScale',bracedRecoil:'recoilScale',soccerRecovery:'cooldownMs'};
-          const remaining=new Map(fields.map(f=>[f.key,f]));
-          const entries=stats.map(stat=>{
-            const field=remaining.get(sources[stat.key]);
-            if(field)remaining.delete(field.key);
-            return {stat,field};
-          });
-          // Preserve every displayed comparison. Insert only fields without
-          // a matching row (e.g. Speed when an attachment shows Cover Pass).
-          for(const field of remaining.values())entries.push({field});
-          const pitch=(space-4)/Math.max(8,entries.length);
-          entries.forEach(({stat:s,field},i)=>{
+          const pitch=(space-4)/Math.max(8,stats.length);
+          stats.forEach((s,i)=>{
             const yy=top+i*pitch;
-            if(field){
-              const label=({speed:'SPEED',cooldownMs:'RATE'})[field.key]||s?.label||field.label.toUpperCase();
-              roomDial(field,label,sx,yy,statsW,pitch,s?.display);
-              return;
-            }
             const fs=small||pitch<27?12:15,c=s.changed?(s.better?accent:T.red):T.text;
             const cy=yy+(pitch-6)/2;
             ctx.font='700 '+fs+'px Inter, Arial, sans-serif';
@@ -2550,7 +2644,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       const pending = state.pending;
       // Preserve the actual lobby behind a small modal; suppress all of its
       // hit targets while the overlay is active. No separate menu page.
-      if (!liveRoster && page==='players' && ['voice','lobby-choice'].includes(pending.kind)) {
+      if (page==='players' && ['voice','lobby-choice'].includes(pending.kind)) {
         const realHit=hit, realMark=mark;
         hit=()=>{};mark=()=>{};
         try { staging(); } finally { hit=realHit;mark=realMark; }
@@ -2645,13 +2739,14 @@ export function createGameMenu({ ui, adapter, preview }) {
       ctx.restore();
       return true;
     }
-    if (homeScreen || pauseScreen || arm || (!liveRoster && page === 'players')) {
+    if (homeScreen || pauseScreen || arm || ['players','rules','items','presets'].includes(page)) {
       if (homeScreen) {
         if (state.browse) roomList();
         else landing();
       } else if (pauseScreen) matchPause();
       else if (arm) armScreen();
-      else staging();
+      else if(page==='players')staging();
+      else roomPage();
       ctx.restore();
       return true;
     }
@@ -2677,71 +2772,8 @@ export function createGameMenu({ ui, adapter, preview }) {
         (v) => (state.settings = v),
         'section-',
       );
-    } else if (liveRoster) {
-      heading('PLAYERS', 200);
-      text(S.mapName + '   /   ' + S.room, pad + 204, 18, 12, muted, full - (S.cheats?292:204));
-      if(S.cheats)text('CHEATS ON',W-pad-82,18,12,purple,82);
     }
-    if (page === 'players') {
-      const spec = gameModeSpec(S.mode),
-        infection = S.mode === 'infection',
-        grouped = spec.teamBased && !spec.cooperative;
-      const teams = grouped ? ['blue', 'red'] : ['all'];
-      const lists = teams.map((t) => S.roster.filter((p) => !grouped || p.team === t));
-      const cw = (full - 6) / 2,
-        capacity = Math.max(1, Math.floor((space - 52) / 24)),
-        pitch = (space - 52) / capacity;
-      const total = grouped ? Math.max(...lists.map((v) => v.length)) : lists[0].length,
-        count = capacity * (grouped ? 1 : 2);
-      const pager = total > count ? 148 : 0;
-      const start = pages('live-roster', total, count, pad + free - 144, fy);
-      teams.forEach((t, k) => {
-        const rows = lists[k],
-          x = pad + k * (cw + 6),
-          wide = grouped ? cw : full,
-          name = grouped
-            ? infection
-              ? t === 'blue'
-                ? 'Survivors'
-                : 'Infected'
-              : t === 'blue'
-                ? 'Alpha'
-                : 'Bravo'
-            : spec.cooperative
-              ? 'Operators'
-              : 'Players';
-        const tw = wide - 44;
-        const tone = grouped ? (k ? '#ff9979' : '#82d6ff') : accent;
-        box(x, top, wide, space, '#101b24');
-        box(x, top, wide, 2, tone);
-        text(name.toUpperCase(), x + 8, top + 15, 18, tone, tw - 10, 'display');
-        text(rows.length, x + wide - 39, top + 15, 18, tone, 34, 'display');
-        rows
-          .slice(start, start + count)
-          .forEach((p, i) =>
-            colorRow(
-              p,
-              x + Math.floor(i / capacity) * (cw + 6),
-              top + 52 + (i % capacity) * pitch,
-              cw,
-              pitch,
-            ),
-          );
-        if (!rows.length) text('Open team', x + 8, top + 62, 13, muted, wide - 12);
-      });
-      if (S.canSwitchTeam) {
-        const w = Math.min(218, free - pager);
-        b('roster-team', S.teamSwitchLabel, pad, fy, w, () => adapter.actions.switchTeam());
-        text(
-          S.godMode ? 'Switches immediately' : 'Takes effect at respawn',
-          pad + w + 10,
-          fy + 17,
-          12,
-          muted,
-          free - pager - w - 12,
-        );
-      }
-    } else if (page === 'map') {
+    if (page === 'map') {
       const mine = state.maps === 'mine';
       tabs(
         [
@@ -3396,9 +3428,13 @@ export function createGameMenu({ ui, adapter, preview }) {
         state.resultsSessionId !== S.lastResult.sessionId)
     )
       closeResults();
+    if(['adminPanel','lobbyScreen'].includes(root.id)&&!S.host){
+      if(['map','presets'].includes(state.page))go('players');
+      if(state.pending&&!state.pending.personal&&state.pending.kind!=='voice')state.pending=null;
+    }
     if(root.id==='adminPanel'){
       const m=adapter.takeEnd?.();
-      if(!S.host||S.rosterOnly)state.pending=null;
+      if(!S.host&&state.pending?.kind!=='voice')state.pending=null;
       else if(m){
         const limit=m.confirmEnd.timeLimitMs?m.confirmEnd.timeLimitMs/60000+' minutes':m.confirmEnd.scoreLimit+' kills';
         state.pending={id:'end-limit',title:'End this round?',label:'End round',
@@ -3411,7 +3447,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       if(state.pending?.kind==='lobby-choice'&&!S.host&&!state.pending.personal)state.pending=null;
       if (
         (!S.host && ['match', 'map'].includes(state.page)) ||
-        (state.page === 'loadout' && S.mode === 'infection')
+        (state.page === 'loadout' && S.mode === 'infection') ||
+        (state.page==='starting' && (S.host||S.mode==='infection'||!S.classes?.length))
       )
         go('players');
       else if (
@@ -3450,6 +3487,9 @@ export function createGameMenu({ ui, adapter, preview }) {
       state.resultsPage = clamp(state.resultsPage + direction, 0, state.resultsPages - 1);
       revision++;
       return true;
+    }
+    if(['lobbyScreen','adminPanel'].includes(screen.id)&&state.page==='items'){
+      state.category=state.category==='secondary'?'primary':'secondary';revision++;return true;
     }
     if(['lobbyScreen','adminPanel'].includes(screen.id)&&state.page==='map'){
       state.maps=state.maps==='mine'?'official':'mine';
@@ -3507,6 +3547,12 @@ export function createGameMenu({ ui, adapter, preview }) {
       return true;
     },
     controllerView,
+    quickTeam(){
+      if(!visible()||!['lobbyScreen','adminPanel'].includes(screen?.id)||state.page!=='players'||state.pending||state.resultsOpen)return false;
+      const n=controls.get(screen.id+':team-'+(S.team==='blue'?'red':'blue'));
+      if(!n||n.hidden||n.disabled)return false;
+      n._action();revision++;return true;
+    },
     get revision() {
       return revision;
     },

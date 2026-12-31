@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
-import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.135';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.136';
+import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.136';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -42,7 +42,7 @@ export function installControllerNavigationSystem({
   controllerUiFocusMemory = new Map();
   controllerUiAdjusting = null;
   CONTROLLER_NAV_GROUP_SELECTOR =
-    '.settings-grid,.weapon-fields,.loadout-choice-grid,.attachment-editor,.gunsmith-attachment-options,.loadout-class-list,.class-detail-grid,.gunsmith-callout-overlay,.gunsmith-inspector,.loadout-view-nav,.lobby-mode-picker,.lobby-setup-row,.lobby-team-picker,.lobby-side-tabs,.lobby-header-actions,.lobby-footer-actions,.lobby-player-actions,.admin-bot-controls,.pause-actions,.pause-actions-player,.pause-actions-system,.join-controls,.lobby-map-choice-grid,.killstreak-choice-grid,.lobby-cheat-tabs,.chat-key-row,.game-text-key-row';
+    '.settings-grid,.weapon-fields,.loadout-choice-grid,.attachment-editor,.gunsmith-attachment-options,.loadout-class-list,.class-detail-grid,.gunsmith-callout-overlay,.gunsmith-inspector,.loadout-view-nav,.lobby-mode-picker,.lobby-setup-row,.lobby-team-picker,.lobby-side-tabs,.lobby-header-actions,.lobby-footer-actions,.lobby-player-actions,.admin-bot-controls,.pause-actions,.pause-actions-player,.pause-actions-system,.join-controls,.lobby-map-choice-grid,.killstreak-choice-grid,.chat-key-row,.game-text-key-row';
   function finishControllerUiAdjustment() {
     const state = controllerUiAdjusting;
     if (!state) return;
@@ -67,7 +67,6 @@ export function installControllerNavigationSystem({
     const stableData = [
       'deployTab',
       'lobbySideTab',
-      'lobbyCheatTab',
       'lobbyAdminGod',
       'lobbyAdminRole',
       'adminGod',
@@ -768,6 +767,8 @@ export function installControllerNavigationSystem({
         return true;
       }
     }
+    if (pressed[GAMEPAD_BUTTON.X] && !chatSystem.gameTextEditorTarget && !chatSystem.chatOpen &&
+        frameSystem.integratedMenu?.quickTeam?.()) return true;
     if (pressed[GAMEPAD_BUTTON.B]) {
       if (librarySystem.mapDeletePromptOpen()) {
         librarySystem.closeMapDeleteConfirm();
