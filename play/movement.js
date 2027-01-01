@@ -1,12 +1,12 @@
-import { weaponFamily } from '../game-config.js?v=4.14.135';
-import { motionSpace, stepCharacter, SLIDE, CROUCH, BRAKE } from '../character-motion.js?v=4.14.135';
-import { touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=4.14.135';
-import { actorDimensions } from '../actor-rules.js?v=4.14.135';
-import { infectionAbilityActive } from '../infection-rules.js?v=4.14.135';
-import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER } from '../game-config.js?v=4.14.135';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.135';
-import { createTraversalPlan, traversalPose } from '../movement-model.js?v=4.14.135';
-import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.135';
+import { weaponFamily } from '../game-config.js?v=4.14.139';
+import { motionSpace, stepCharacter, SLIDE, CROUCH, BRAKE } from '../character-motion.js?v=4.14.139';
+import { touchSprint, gaitStep, crossedStep, followHeight, landingStrength } from '../game-feel.js?v=4.14.139';
+import { actorDimensions } from '../actor-rules.js?v=4.14.139';
+import { infectionAbilityActive } from '../infection-rules.js?v=4.14.139';
+import { CROUCH_HEIGHT, CROUCH_SPEED_MULTIPLIER } from '../game-config.js?v=4.14.139';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.139';
+import { createTraversalPlan, traversalPose } from '../movement-model.js?v=4.14.139';
+import { GAMEPAD_BUTTON } from '../gamepad-input.js?v=4.14.139';
 export function installMovementSystem({
   builderSystem,
   mapsSystem,

@@ -1,3 +1,4 @@
+import { roomRules } from '../match-model.js?v=4.14.139';
 import {
   MAX_PLAYERS,
   MAX_BOTS_PER_TEAM,
@@ -21,7 +22,7 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.135';
+} from '../game-config.js?v=4.14.139';
 import {
   RELATIONSHIP,
   RELATIONSHIP_COLORS,
@@ -30,9 +31,9 @@ import {
   teamKey,
   relationshipFor,
   relationshipColor,
-} from '../team-model.js?v=4.14.135';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.135';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
+} from '../team-model.js?v=4.14.139';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.139';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.139';
 export function installLobbySystem({
   widgetsSystem,
   mapsSystem,
@@ -57,15 +58,15 @@ export function installLobbySystem({
 
   let warningTimer, slowSetup=false, failedSetup=false;
   let setupSeq=0, setupRevision=-1, setupPending=new Map();
-  function resetLobbySetupSync(revision=-1){setupRevision=Number(revision);setupPending.clear();clearTimeout(warningTimer);slowSetup=failedSetup=false;lobbySystem.lobbyMatchDirty=false;lobbySystem.lobbyMapDirty=false;lobbySystem.lobbyMatchDraft=null;lobbySystem.lobbyMapDraft='';}
-  function publishLobbySetup(keys) {
+  function resetLobbySetupSync(revision=-1){lobbySystem.readyIds=[];setupRevision=Number(revision);setupPending.clear();clearTimeout(warningTimer);slowSetup=failedSetup=false;lobbySystem.lobbyMatchDirty=false;lobbySystem.lobbyMapDirty=false;lobbySystem.lobbyMatchDraft=null;lobbySystem.lobbyMapDraft='';}
+  function publishLobbySetup(keys, preset) {
     if(!sessionSystem.isMatchAdmin||connectionSystem.socket?.readyState!==WebSocket.OPEN)return;
     const setup=collectLobbyStartSetup();if(!setup)return;
-    const source={mode:setup.mode,mapId:setup.mapId,customMapDefinition:setup.customMapDefinition,
+    const source={...roomRules(setup.rules),mode:setup.mode,mapId:setup.mapId,customMapDefinition:setup.customMapDefinition,
       scoreLimit:setup.rules.scoreLimit,timeLimitMs:setup.rules.timeLimitMs,
       blueBots:setup.bots.blueBots,redBots:setup.bots.redBots,difficulty:setup.bots.difficulty,
       minimapRevealAll:setup.minimap.revealAll,minimapDirectional:setup.minimap.directional};
-    const patch=Object.fromEntries(keys.filter(k=>source[k]!==undefined).map(k=>[k,source[k]]));
+    const patch=preset||Object.fromEntries(keys.filter(k=>source[k]!==undefined).map(k=>[k,source[k]]));
     const rev=++setupSeq;setupPending.set(rev,patch);
     connectionSystem.send({t:'lobbySetup',rev,patch});
     if(setupPending.size===1){
@@ -91,7 +92,7 @@ export function installLobbySystem({
     lobbySystem.lobbyMatchDraft=committedLobbyMatchDraft();lobbySystem.lobbyMapDraft=mapsSystem.currentMapId;
     for(const patch of setupPending.values()){
       const d=lobbySystem.lobbyMatchDraft;
-      for(const k of ['mode','blueBots','redBots','difficulty','scoreLimit'])if(k in patch)d[k]=patch[k];
+      for(const k of ['mode','blueBots','redBots','difficulty','scoreLimit','teamLimit','loopStreaks','keepStreaks'])if(k in patch)d[k]=patch[k];
       if('mode' in patch)d.mod=patch.mode==='moon'?'moon':'normal';
       if('blueBots' in patch||'redBots' in patch)d.ffaBots=d.blueBots+d.redBots;
       if('timeLimitMs' in patch)d.timeLimit=Math.max(2,Math.round(patch.timeLimitMs/60000));
@@ -526,6 +527,7 @@ export function installLobbySystem({
       total = lobbyBotTotal();
     return {
       mode,
+      ...roomRules(matchSystem.matchState),
       mod: rulesSystem.worldSettings.mod,
       blueBots: Math.max(0, Number(matchSystem.botConfig.blueBots) || 0),
       redBots: Math.max(0, Number(matchSystem.botConfig.redBots) || 0),
@@ -539,7 +541,7 @@ export function installLobbySystem({
   function sameLobbyMatchDraft(a, b) {
     if (!a || !b) return false;
     return (
-      a.mode === b.mode &&
+      a.mode === b.mode && a.teamLimit===b.teamLimit && a.keepStreaks===b.keepStreaks && a.loopStreaks===b.loopStreaks &&
       a.mod === b.mod &&
       Number(a.blueBots) === Number(b.blueBots) &&
       Number(a.redBots) === Number(b.redBots) &&
@@ -569,7 +571,7 @@ export function installLobbySystem({
     if (!lobbySystem.lobbyClassDrafts) {
       lobbySystem.lobbyClassDrafts = normalizeLoadoutClasses(gearSystem.loadoutClasses, committedLoadout);
       lobbySystem.lobbyStartingClassId = normalizeLoadoutClassId(gearSystem.activeClassId);
-      loadoutSystem.loadoutEditClass.lobby = normalizeLoadoutClassId(gearSystem.activeClassId);
+      loadoutSystem.loadoutEditClass.lobby = loadoutSystem.savedEditorClass(lobbySystem.lobbyClassDrafts);
       lobbySystem.lobbyLoadoutDraft = loadoutSystem.classLoadout(
         lobbySystem.lobbyClassDrafts,
         loadoutSystem.loadoutEditClass.lobby,
@@ -733,10 +735,6 @@ export function installLobbySystem({
         message.reason === 'locked' ? 'KILLSTREAKS LOCKED DURING MATCH' : 'KILLSTREAK SELECTION REJECTED',
       );
   }
-  function syncLobbyHostControlPlacement() {
-    // Numeric backing controls stay mounted for the shared field adapter.
-    controlsSystem.$('lobbyCheatsTab')?.classList.add('hide');
-  }
   function lobbyDisplayMode() {
     return sessionSystem.isMatchAdmin
       ? lobbySystem.lobbyMatchDraft?.mode || rulesSystem.currentGameMode()
@@ -788,6 +786,7 @@ export function installLobbySystem({
           ? mapsSystem.customMapDefinition
           : undefined,
       rules: {
+        ...roomRules(draft),
         scoreLimit,
         timeLimitMs: spec.scoreType === 'none' || spec.cooperative ? 0 : timeLimit * 60000,
       },
@@ -884,7 +883,6 @@ export function installLobbySystem({
   function renderLobbyShell() {
     if (!lifecycleSystem.shell.inLobby) return;
     refreshLobbyDraftOwnership();
-    syncLobbyHostControlPlacement();
     const host = !!sessionSystem.isMatchAdmin,
       displayMode = lobbyDisplayMode(),
       displaySpec = gameModeSpec(displayMode),
@@ -898,8 +896,6 @@ export function installLobbySystem({
     controlsSystem.$('lobbyModeBadge').textContent = displaySpec.name;
     controlsSystem.$('lobbyHostSetup').classList.toggle('hide', !host);
     controlsSystem.$('lobbyGuestSetup').classList.toggle('hide', host);
-    const godToggle=controlsSystem.$('lobbyGodModeToggle');
-    if(godToggle){godToggle.hidden=true;godToggle.disabled=true;}
     const startBtn = controlsSystem.$('lobbyStartBtn');
     startBtn.classList.toggle('hide', !host);
     startBtn.disabled = !matchAllowsLobbyEdits(matchSystem.matchState);
@@ -1009,6 +1005,8 @@ export function installLobbySystem({
     const draft=lobbySystem.lobbyMatchDraft, spec=gameModeSpec(draft.mode),
       limited=spec.scoreType==='team'||spec.scoreType==='player';
     if(key==='difficulty' && ['easy','normal','hard','elite'].includes(value)) {}
+    else if(key==='teamLimit') value=roomRules({teamLimit:value}).teamLimit;
+    else if(['keepStreaks','loopStreaks'].includes(key))value=!!value;
     else if(key==='minimap' && draft.mode!=='infection' && ['standard','all','directional'].includes(value)) {}
     else if(key==='scoreLimit' && limited) value=Math.max(5,Math.min(100,Math.round(Number(value)||spec.scoreLimit)));
     else if(key==='timeLimit' && limited) value=Math.max(2,Math.min(30,Math.round(Number(value)||spec.timeLimitMs/60000)));
@@ -1115,7 +1113,6 @@ export function installLobbySystem({
     controlsSystem
       .$('pauseLoadoutBtn')
       ?.classList.toggle('hide', rulesSystem.currentGameMode() === 'infection');
-    if (lifecycleSystem.shell.inMatch) syncLobbyHostControlPlacement();
     const spec = rulesSystem.currentModeSpec(),
       badge = controlsSystem.$('pauseTeamBadge');
     if (badge) {
@@ -1275,7 +1272,6 @@ export function installLobbySystem({
     renderLobbyKillstreakSetup,
     commitLobbyKillstreakSelection,
     applyKillstreakLoadoutAck,
-    syncLobbyHostControlPlacement,
     lobbyDisplayMode,
     setLobbyActionState,
     collectLobbyStartSetup,

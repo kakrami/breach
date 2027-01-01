@@ -1,4 +1,4 @@
-import { mergeRoomResult } from '../match-results.js?v=4.14.135';
+import { mergeRoomResult } from '../match-results.js?v=4.14.139';
 import {
   APP_VERSION,
   BUILD_ID,
@@ -10,10 +10,10 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   DEFAULT_WORLD_SETTINGS,
-} from '../game-config.js?v=4.14.135';
-import { teamLabel } from '../team-model.js?v=4.14.135';
-import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.135';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
+} from '../game-config.js?v=4.14.139';
+import { teamLabel } from '../team-model.js?v=4.14.139';
+import { MATCH_STATUS, matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.139';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.139';
 export function createLobbyPackets({
   combatSystem,
   replaysSystem,
@@ -97,6 +97,7 @@ export function createLobbyPackets({
       mapsSystem.setMapDetailState?.(m.detailState);
       sessionSystem.currentRoom = m.code;
       lobbySystem.resetLobbySetupSync(m.lobbySetupRevision||0);
+      lobbySystem.readyIds=m.readyIds||[];
       frameSystem.integratedMenuAdapter.hostClear();
       sessionSystem.isMatchAdmin = !!m.isAdmin;
       sessionSystem.matchOwnerId = String(m.ownerClientId || '');
@@ -329,6 +330,7 @@ export function createLobbyPackets({
       lobbySystem.syncLobby();
     },
     lobbySetup(m) {
+      if(m.readyOnly){lobbySystem.readyIds=m.readyIds||[];return;}
       if(m.confirmEnd){
         if(sessionSystem.isMatchAdmin&&m.session===matchSystem.matchState.sessionId)
           frameSystem.integratedMenuAdapter.proposeEnd(m);
@@ -342,6 +344,7 @@ export function createLobbyPackets({
         return;
       }
       if(!lobbySystem.acceptLobbySetup(m))return;
+      lobbySystem.readyIds=m.readyIds||[];
       if(m.customMapDefinition){
         try{mapsSystem.installCustomMapDefinition(m.customMapDefinition,{persist:false,source:'room',quiet:true});}
         catch(error){feedbackSystem.showToast('CUSTOM MAP SYNC FAILED',{priority:3,key:'map-sync'});}
@@ -357,6 +360,7 @@ export function createLobbyPackets({
       if(m.accepted===false)feedbackSystem.showToast('LOBBY SETTINGS NOT SAVED',{priority:3,key:'host-rejected'});
     },
     adminRole(m) {
+      if(m.owner&&m.enabled)sessionSystem.matchOwnerId=m.id;
       if (m.id === identitySystem.clientId) {
         sessionSystem.isMatchAdmin = !!m.enabled;
         frameSystem.integratedMenuAdapter.hostClear();
@@ -365,7 +369,7 @@ export function createLobbyPackets({
         if (!sessionSystem.isMatchAdmin && lifecycleSystem.shell.panel === SHELL_PANEL.ADMIN)
           adminSystem.closeAdminPanel();
         feedbackSystem.showToast(
-          sessionSystem.isMatchAdmin ? 'ADMIN PRIVILEGES GRANTED' : 'ADMIN PRIVILEGES REMOVED',
+          sessionSystem.isMatchAdmin ? (m.owner?'YOU ARE NOW HOST':'ADMIN PRIVILEGES GRANTED') : 'ADMIN PRIVILEGES REMOVED',
         );
       } else {
         const row = lobbySystem.lobbyParticipants.get(String(m.id || ''));

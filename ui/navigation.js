@@ -4,8 +4,8 @@ import {
   loadoutClassById,
   DEFAULT_WORLD_SETTINGS,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.135';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.135';
+} from '../game-config.js?v=4.14.139';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.139';
 export function installNavigationSystem({
   replaysSystem,
   widgetsSystem,
@@ -200,7 +200,13 @@ export function installNavigationSystem({
     lobbyQuitReturnFocusKey = '';
     if (leaveConfirmAction === 'return' && lifecycleSystem.shell.inMatch && sessionSystem.isMatchAdmin)
       returnToLobby();
-    else leaveMatch();
+    else {
+      // Only a deliberate departure transfers ownership. A dropped socket
+      // or a page refresh must keep the host's seat during recovery.
+      if (sessionSystem.matchOwnerId===identitySystem.clientId && connectionSystem.socket?.readyState===WebSocket.OPEN)
+        connectionSystem.send({t:'handoff'});
+      leaveMatch();
+    }
   }
   function leaveMatch() {
     connectionSystem.voice?.leave();
@@ -210,6 +216,7 @@ export function installNavigationSystem({
     connectionSystem.reconnectAttempt = 0;
     scoresSystem.roomLastResult = null;
     frameSystem.integratedMenu.closeResults?.();
+    frameSystem.integratedMenuAdapter?.presets?.clear();
     if (widgetsSystem.lobbyQuitConfirm) widgetsSystem.lobbyQuitConfirm.classList.add('hide');
     if (widgetsSystem.mapDeleteConfirm) widgetsSystem.mapDeleteConfirm.classList.add('hide');
     librarySystem.pendingMapDelete = null;
@@ -251,7 +258,6 @@ export function installNavigationSystem({
     lobbySystem.lobbyLoadoutDirty = false;
     lobbySystem.lobbyLoadoutRevision = 0;
     lobbySystem.lobbyLoadoutAckRevision = 0;
-    lobbySystem.syncLobbyHostControlPlacement();
     rulesSystem.applyWorldSettings(DEFAULT_WORLD_SETTINGS);
     infectionSystem.infectionVisuals.clear();
     infectionSystem.infectionActorStates.clear();

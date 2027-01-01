@@ -1,6 +1,6 @@
-import { drawReticleDisplay } from './reticle-display.js?v=4.14.135';
-import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.135';
-import { durations, targets } from './benchmark.js?v=4.14.135';
+import { drawReticleDisplay } from './reticle-display.js?v=4.14.139';
+import { fitButtons, placeButton, touchLabels } from './touch-layout.js?v=4.14.139';
+import { durations, targets } from './benchmark.js?v=4.14.139';
 /* Canvas-native production menu. Only presentation state lives here.
  * Authoritative players, classes, settings and host rights come from the adapter.
  * Compact menus use safe viewport pixels. The same layout scales up for larger screens.
@@ -27,13 +27,13 @@ import {
   KILLSTREAK_SPECS,
   GAME_MODES,
   gameModeSpec,
-} from './game-config.js?v=4.14.135';
-import { INFECTION } from './infection-rules.js?v=4.14.135';
-import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.135';
-import { retainedMatchPresentation } from './match-results.js?v=4.14.135';
-import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.135';
-import { drawBrand, menuGlyph, T } from './menu-art.js?v=4.14.135';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.135';
+} from './game-config.js?v=4.14.139';
+import { INFECTION } from './infection-rules.js?v=4.14.139';
+import { drawMatchScoreboard } from './match-menu-ui.js?v=4.14.139';
+import { retainedMatchPresentation } from './match-results.js?v=4.14.139';
+import { relationshipFor, relationshipColor, teamLabel } from './team-model.js?v=4.14.139';
+import { drawBrand, menuGlyph, menuBand, menuSurface, menuFrame, menuRail, T } from './menu-art.js?v=4.14.139';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.139';
 const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase()),
   clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const r = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
@@ -125,7 +125,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     n.dataset.actionContext = [
       screen.id,
       state.page,
-      S.host, S.cheats, S.room, S.session,
+      S.host, S.owner, S.room, S.session,
       state.pending?.title,
       state.edit,
       state.drawer,
@@ -175,16 +175,8 @@ export function createGameMenu({ ui, adapter, preview }) {
     ctx.fillText(str, x, y);
     return str;
   }
-  function hasRoomFields(id) {
-    return S.host && S.cheats && (S.inLobby || S.inMatch) && (
-      ['tab-loadout','pause-loadout','pause-cheats','edit-selected-class','edit-primary','edit-secondary'].includes(id) ||
-      (id.startsWith('class-') && state.edit==='classes' && !S.inMatch && screen.id==='lobbyScreen'));
-  }
-  // Use the actual drawn label (including truncation), in its own font.
   function menuLabel(id,label,x,y,size,color,width,font,weight){
-    const hint=hasRoomFields(id);
-    const drawn=text(label,x,y,size,color,width-(hint?13:0),font,weight);
-    if(hint)dot(x+ctx.measureText(drawn).width+8,y+size*.5,3.1,purple);
+    text(label,x,y,size,color,width,font,weight);
   }
   function wrap(value, x, y, w, size = 12, color = T.muted, lines = 3) {
     const words = String(value || '').split(' ');
@@ -242,12 +234,13 @@ export function createGameMenu({ ui, adapter, preview }) {
       tab = false,
       ariaLabel = label,
       compactVisual = false,
+      inline = false,
       row = false,
       danger = false,
     } = {},
   ) {
     const originalHeight = h;
-    w = Math.max(w, 48);
+    w = Math.max(w, inline?34:48);
     if(!row)h = Math.max(h, 48);
     const n = node(id, ariaLabel, action, disabled),
       b = r(x, y, w, h),
@@ -270,7 +263,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         )
       : b;
     mark(n, physical(clipped));
-    if (clipped.width >= 47.9 && clipped.height >= (row?h-.1:47.9)) hit(n, physical(clipped));
+    if (clipped.width >= (inline?w-.1:47.9) && clipped.height >= (row?h-.1:47.9)) hit(n, physical(clipped));
     else n.hidden = true;
     ctx.save();
     if (disabled) ctx.globalAlpha = active ? 0.9 : 0.35;
@@ -282,8 +275,8 @@ export function createGameMenu({ ui, adapter, preview }) {
           paintY,
           w,
           paintH,
-          active ? '#2e5567c9' : '#24384496',
-          active ? '#193744ad' : '#16293564',
+          danger?'#41262a':active ? '#2e5567c9' : '#24384496',
+          danger?'#382326':active ? '#193744ad' : '#16293564',
         );
         line(
           x,
@@ -298,11 +291,9 @@ export function createGameMenu({ ui, adapter, preview }) {
     const c = danger ? T.red : primary ? T.bg : active ? '#bef0ff' : tab ? T.muted : T.text;
     if (size > 0) size = Math.max(size, 10 / scale);
     ctx.font = `600 ${size}px Inter, Arial, sans-serif`;
-    const hint=hasRoomFields(id);
-    const tx = left ? x + 10 : x + Math.max(2, (w - ctx.measureText(label).width - (hint?12:0)) / 2);
+    const tx = left ? x + 10 : x + Math.max(2, (w - ctx.measureText(label).width) / 2);
     if (['✎','⚙','↺'].includes(label)) controlIcon(label,x+w/2,y+h/2,c);
     else if (size > 0 && label) menuLabel(id,label,tx,y+(h-size)/2,size,c,w-(tx-x)-2);
-    if(hint)n.dataset.roomHint='true';else delete n.dataset.roomHint;
     if (n.dataset.hover === 'true' && !disabled && S.inputMode === 'keyboardMouse')
       box(x, paintY, w, paintH, primary ? '#ffffff39' : '#d9edff16');
     if (ui.activeElement === n && S.inputMode !== 'touch') {
@@ -373,7 +364,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     state.drawer = '';
     state.streakDraft = null;
     state.edit = id;
-    if (['primary', 'secondary', 'tactical', 'lethal', 'melee'].includes(id)) state.lastEdit = id;
+    if (state.page!=='items' && ['primary', 'secondary', 'tactical', 'lethal', 'melee'].includes(id)) state.lastEdit = id;
     preview.reset(id === 'primary' || id === 'secondary' ? 'weapon' : id==='melee'?'melee':'equipment');
   }
   function link(id, label, x, y, w, h, action, opts = {}) {
@@ -399,6 +390,17 @@ export function createGameMenu({ ui, adapter, preview }) {
     ctx.drawImage(im, x + (w - im.width * z) / 2, y + (h - im.height * z) / 2, im.width * z, im.height * z);
     ctx.restore();
   }
+  function stockTick(x,y){
+    if(Number.isFinite(x))line(x,y-6,x,y+6,'#ebf5fa',1.5);
+  }
+  function mapArt(id,x,y,w,h,selected=false,compact=false){
+    img(id==='custom-map'?'cover.png':'world-'+id+'.jpg',x,y,w,h);
+    const fade=ctx.createLinearGradient(x,y,compact?x+w:x,compact?y:y+h);
+    fade.addColorStop(0,compact?'#060b10ed':'#080c1100');
+    fade.addColorStop(.52,compact?'#060b1085':'#080c1110');
+    fade.addColorStop(1,compact?'#060b101c':'#060b10ff');
+    box(x,y,w,h,fade,selected?T.accent:T.line);
+  }
   function thumb(kind, id, atts, x, y, w, h, slot = '') {
     const canvas = preview.thumb(kind, id, atts, slot);
     if (canvas) {
@@ -422,10 +424,15 @@ export function createGameMenu({ ui, adapter, preview }) {
         state.pending.kind==='voice'?'voice':state.pending.kind==='lobby-choice' ? state.pending.kind : state.pending.kind === 'scope' ? 'scope' : 'confirm';
     else if (state.resultsOpen) page = 'results';
     else if (screen.id === 'settingsPanel') page = state.hud ? 'hud' : 'settings-' + state.settings;
-    else if (screen.id === 'adminPanel') page = S.rosterOnly ? 'roster' : state.page;
+    else if (screen.id === 'adminPanel') page = state.page;
     else if (screen.id === 'lobbyScreen') page = state.page;
     else if (screen.id === 'menu') page = state.browse ? 'rooms' : 'home';
     else page = screen.id;
+    if ((page==='loadout'||page==='loadoutPanel')&&state.edit==='classes'&&state.kitFocus){
+      const preferred='class-'+state.kitFocus;
+      if(ui.activeElement?.dataset?.integratedControl!==preferred||S.inputMode!=='controller')state.kitFocus=null;
+      else return {scope:screen.id+':kit-classes-main',preferred,forceFocus:true};
+    }
     if (page === 'loadout' || page === 'loadoutPanel') {
       const slot = state.edit,
         gear = slot === 'lethal' || slot === 'tactical' || slot === 'melee';
@@ -447,7 +454,9 @@ export function createGameMenu({ ui, adapter, preview }) {
     const preferred = {
       home: 'create',
       pause: 'pause-resume',
-      players: S.host ? (S.inMatch?'tab-match':'start') : S.mode === 'infection' ? 'invite' : 'tab-loadout',
+      rules:S.host?'room-cap-plus':'back',movement:'slider-host-setRunSpeed',presets:'save-preset',
+      items:'item-'+state.roomItems?.[state.edit],
+      players: S.host ? (S.inMatch?'tab-match':'start') : S.inMatch?'done': 'guest-ready',
       hud: 'hud-' + state.hud?.id,
       rooms: page === 'rooms' ? state.firstRoom || 'refresh' : null,
       scope: 'reset-current',
@@ -475,11 +484,19 @@ export function createGameMenu({ ui, adapter, preview }) {
     };
   }
   function go(page) {
+    if(page!==state.page)state.controlOffset=0;
     state.pending = null;
+    if(page==='loadout')offsets.delete('kits');
     state.page = page === 'match' ? 'players' : page;
     state.fromClasses = false;
     editSection(page === 'loadout' ? 'classes' : state.lastEdit);
-    adapter.page(state.page);
+    if(roomTabs.some(([id])=>id===page)){
+      if(S.host)adapter.hostBegin();
+      if(page==='items'){
+        state.roomItems??={primary:PRIMARY_WEAPONS[0],secondary:SECONDARY_WEAPONS[0]};
+        editSection(state.roomSlot||'primary');
+      }
+    } else adapter.page(state.page);
     if (page === 'map') {
       state.maps = S.map === 'custom-map' ? 'mine' : 'official';
       state.mapOffsets = {};
@@ -530,6 +547,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       return;
     }
     if (['lobbyScreen','adminPanel'].includes(screen.id) && !['players', 'loadout'].includes(state.page) && !state.pending) {
+      if(state.page==='items' && state.inspect){state.inspect=false;preview.reset('weapon');return;}
+      if(['items','movement','presets'].includes(state.page)){go('rules');return;}
       go('players');
       return;
     }
@@ -592,7 +611,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       w - 85,
     );
     text(
-      (p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : p.bot ? 'BOT' : 'PLAYER')+(S.cheats&&p.godMode?' · GOD':''),
+      (p.owner ? 'HOST' : p.admin ? 'ADMIN' : p.self ? 'YOU' : p.bot ? 'BOT' : 'PLAYER')+(p.godMode?' · GOD':''),
       x + w - 78,
       y + (rowH - 8) / 2,
       8,
@@ -601,6 +620,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     );
   }
   function editClass(id) {
+    state.lastKit=null;
     adapter.class(id);
     state.classPreview=id;
     state.fromClasses = true;
@@ -783,31 +803,49 @@ export function createGameMenu({ ui, adapter, preview }) {
     revision++;
     return target;
   }
-  const purple='#d3a6ff';
-  let controllerList=null,rosterFocus=[];
+  const roomTabs=[['rules','Rules'],['movement','Player rules'],['items','Room items'],['presets','Presets']];
+  let controllerList=null,rosterFocus=[],classGrid=null;
   function moveRailFocus(dx, dy) {
+    if(classGrid&&dy&&!dx){
+      const {key,classes,cols,rows,prefix,first}=classGrid;
+      const id=ui.activeElement?.dataset?.integratedControl||'',manage=id.startsWith('rename-');
+      const i=classes.findIndex(c=>(manage?'rename-':prefix)+c.id===id);
+      const to=Math.floor(i/cols)+Math.sign(dy);
+      if(i>=0&&to>=0&&to*cols<classes.length){
+        const next=classes[Math.min(classes.length-1,to*cols+i%cols)];
+        offsets.set(key,clamp(first,to-rows+1,to));revision++;
+        return node((manage?'rename-':prefix)+next.id,next.name,()=>{});
+      }
+    }
     if(dy&&!dx&&rosterFocus.length){
       const id=ui.activeElement?.dataset?.integratedControl;
       for(const {items,key,first,visible,maxScroll,botTeam} of rosterFocus){
-        const i=items.findIndex(row=>row.target===id||row.god===id);
+        const i=items.findIndex(row=>row.ids.includes(id));
         const header=id==='bots-'+botTeam+'-plus'||id==='bots-'+botTeam+'-minus';
         if(i<0&&!header)continue;
         const next=items[i+Math.sign(dy)];
-        if(next&&(next.i<first||next.i>=first+visible)){
+        if(next&&!(header&&first>0&&dy>0)&&(next.i<first||next.i>=first+visible)){
           state.rosterPages[key]=clamp(next.i-(dy>0?visible-1:0),0,maxScroll);
-          const dest=next.god&&items[i]?.god===id?next.god:next.target;
+          const dest=next.ids[items[i]?.ids.indexOf(id)]||next.target;
           const n=node(dest,dest,()=>{});
           revision++;return n;
         }
         if(header&&dy<0&&first>0){state.rosterPages[key]=0;revision++;return ui.activeElement;}
-        if(header&&dy>0&&!items.length&&first<maxScroll){state.rosterPages[key]=first+1;revision++;return ui.activeElement;}
+        // Non-interactive AI rows still need to be browsable with the D-pad.
+        if(dy>0&&first<maxScroll&&(!items.length||i===items.length-1||header&&first>items[items.length-1].i)){
+          const anchor=header?ui.activeElement:controls.get(screen.id+':bots-'+botTeam+'-minus');
+          if(anchor&&!anchor.disabled){
+            state.rosterPages[key]=first+1;revision++;
+            return !header&&items[i].i>first?ui.activeElement:anchor;
+          }
+        }
       }
     }
     if(controllerList&&dy&&!dx){
       const {nodes,pitch,height}=controllerList;
       const i=nodes.indexOf(ui.activeElement),j=i+Math.sign(dy);
-      if(i>=0&&nodes[j]){
-        const y=j*pitch,offset=state.controlOffset;
+      if(i>=0&&nodes[j]&&!nodes[j].disabled){
+        const y=j*pitch,offset=state.controlOffset||0;
         state.controlOffset=Math.min(y,Math.max(offset,y+pitch-height));
         revision++;
         return nodes[j];
@@ -932,7 +970,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     box(x, mid - 1.5, at - x, 3, editing ? T.accent : tint);
     if (Number.isFinite(baseline)) {
       const tick = place(baseline);
-      line(tick, mid - 6, tick, mid + 6, '#ebf5fa', 1.5);
+      stockTick(tick,mid);
     }
     dot(at, mid, 7, '#07151e');
     dot(at, mid, 5.5, editing ? T.accent : '#f6fbff');
@@ -1055,8 +1093,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     scale = Math.min(Math.max(1, Math.min(aw / 940, ah / 434)), aw / 520, ah / 284);
     const W = aw / scale,
       H = ah / scale,
-      pad = W < 650 ? 8 : 14,
-      full = W - 2 * pad,
+      {pad,gap,full,top,fy,end,space,side,fieldX,fieldW}=menuFrame(W,H),
       small = W < 690;
     ox = vp.safe.left;
     oy = vp.safe.top;
@@ -1064,25 +1101,33 @@ export function createGameMenu({ ui, adapter, preview }) {
       homeScreen = screen.id === 'menu',
       pauseScreen = screen.id === 'pause',
       settingsScreen = screen.id === 'settingsPanel',
-      liveRoster = screen.id === 'adminPanel' && S.rosterOnly,
       page = lobby
         ? state.page
         : screen.id === 'loadoutPanel'
           ? 'loadout'
-          : liveRoster
-            ? 'players'
-            : screen.id === 'adminPanel'
+          : screen.id === 'adminPanel'
               ? state.page
               : screen.id,
       arm = page === 'loadout',
       muted = T.muted,
       accent = T.accent;
-    const top = 54,
-      fy = H - 50,
-      end = fy - 6,
-      space = end - top;
     const b = (id, label, x, y, w, action, opts = {}, h = 48) =>
       button(id, label, x, y, w, h, action, { size: small ? 12 : 13, ...opts });
+    // Scroll whole rows, keeping previews and management hit areas aligned.
+    function classWindow(key,classes,cols,rows,prefix,selected,x,y,w,h,reset=false){
+      const total=Math.ceil(classes.length/cols),limit=Math.max(0,total-rows),pitch=h/rows;
+      if(reset||!offsets.has(key))offsets.set(key,Math.floor(selected/cols)-rows+1);
+      const value=clamp(offsets.get(key),0,limit),first=Math.round(value);
+      offsets.set(key,value);
+      classGrid={key,classes,cols,rows,prefix,first};
+      if(limit){
+        registerScroll({node:roots.get(screen.id),rect:physical(r(x,y,w,h)),max:limit*pitch*scale,maxX:0,
+          get offset(){return offsets.get(key)*pitch*scale;},
+          set offset(v){offsets.set(key,clamp(v/(pitch*scale),0,limit));revision++;}});
+        box(x+w+2,y,3,h,T.line);box(x+w+2,y+first*h/total,3,rows*h/total,T.blue);
+      }
+      return first*cols;
+    }
     const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
     if (screen.id === 'connectionOverlay' || (screen.id === 'loadoutPanel' && S.inMatch && state.edit === 'classes')) {
       const loading = screen.id === 'connectionOverlay',
@@ -1105,7 +1150,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       const bg = ctx.createLinearGradient(0,0,W,H);
       bg.addColorStop(0,'#263c4c');bg.addColorStop(0.52,'#101c27');bg.addColorStop(1,'#080e15');
       box(0,0,W,H,bg);
-      box(0,0,W,48,'#07111beb');line(0,48,W,48);
+      menuBand(ctx,0,0,W,52);
       command('back','','back',pad,0,48,back);
       text(starting?'CHOOSE STARTING CLASS':'CHANGE CLASS',pad+56,15,small?16:21,T.text,full-150,'display',700);
       if(starting) text(loading?(S.loadingCountdown||'Loading…'):(S.clock||'Warmup'),W-pad-90,17,12,accent,90);
@@ -1116,8 +1161,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         paged=classes.length>capacity,rows=Math.ceil(Math.min(capacity,classes.length)/cols),
         ch=Math.min(58,bodyH/rows), cw=(left+4)/cols;
       box(pad,top,left,bodyH,'#07111b9c');
-      if(!offsets.has('pick'))offsets.set('pick',Math.floor(classes.indexOf(selected)/capacity));
-      const first=pages('pick',classes.length,capacity,pad+(loading?0:114),H-50);
+      const first=classWindow('pick',classes,cols,rows,pref,classes.indexOf(selected),pad,top,left,rows*ch);
       classes.slice(first,first+capacity).forEach((item,i)=>{
         const x=pad+(i%cols)*cw,y=top+Math.floor(i/cols)*ch,w=cw-(cols>1?4:0),h=Math.max(48,ch-1),
           on=item.id===selected.id;
@@ -1148,10 +1192,12 @@ export function createGameMenu({ ui, adapter, preview }) {
       for(const [i,slot] of ['tactical','lethal','melee'].entries()){
         const x=right+i*(gw+4), id=slot==='melee'?normalizeMelee(selected.melee):selected[slot], spec=slot==='melee'?MELEE_SPECS[id]:EQUIPMENT_SPECS[id];
         box(x,gy,gw,40,'#0a1824bc');
-        text(slot.toUpperCase(),x+7,gy+4,10,muted,gw-14);
-        text(spec?.short||id,x+7,gy+19,small?11:14,T.text,gw-14,'display',700);
+        const iconW=Math.min(62,gw*.42);
+        thumb(slot==='melee'?'melee':'equipment',id,{},x+gw-iconW,gy+2,iconW,36);
+        text(slot.toUpperCase(),x+7,gy+4,10,muted,gw-iconW-5);
+        text(spec?.short||id,x+7,gy+19,small?11:14,T.text,gw-iconW-4,'display',700);
       }
-      box(0,H-52,W,52,'#071019e8');line(0,H-52,W,H-52);
+      menuBand(ctx,0,H-52,W,52,true);
       const btnW=Math.min(194,rw), btnX=W-pad-btnW;
       if(!loading){
         const editW=paged?110:Math.min(144,Math.max(110,left));
@@ -1180,13 +1226,9 @@ export function createGameMenu({ ui, adapter, preview }) {
       });
     }
     // Physical targets stay at least 48 units tall even for compact visuals.
-    const blue = '#92dcf8',
-      gap = small ? 14 : 28,
-      side = Math.min(360, Math.round(full * 0.365)),
-      fieldX = pad + side + gap,
-      fieldW = full - side - gap,
+    const blue = T.blue,
       pitch = clamp(space / 5, 48, 60),
-      choiceWidth = Math.max(212, Math.min(345, Math.round(full * 0.4))),
+      choiceWidth = state.settings==='Display'?Math.max(208,fieldW*.46):Math.max(212, Math.min(345, Math.round(full * 0.4))),
       choicePitch = Math.min(78, space / 3),
       choiceY = top;
     function backdrop() {
@@ -1198,29 +1240,75 @@ export function createGameMenu({ ui, adapter, preview }) {
       glow.addColorStop(1, '#10233000');
       box(0, 0, W, H, glow);
     }
+    function rail(entries,selected,select,prefix){
+      const h=Math.min(58,space/entries.length);
+      entries.forEach(([id,name,icon],i)=>{
+        const y=top+i*h,on=id===selected;
+        menuRail(ctx,pad,y,side,h,on);
+        b(prefix+id,'',pad,y,side,()=>select(id),{row:true,quiet:true,active:on,ariaLabel:name},h);
+        glyph(icon,pad+19,y+h/2,18,on?T.text:muted);
+        text(name.toUpperCase(),pad+36,y+h/2-7,small?14:16,T.text,side-54,'display');
+        if(on)glyph('next',pad+side-13,y+h/2,12,T.text);
+      });
+    }
+    function list(fields,draw,start=top){
+      const height=end-start;
+      const pitch=Math.min(60,height/Math.min(fields.length,Math.max(1,Math.floor(height/48))));
+      const max=Math.max(0,fields.length*pitch-height);
+      state.controlOffset=clamp(state.controlOffset||0,0,max);
+      controllerList={nodes:[],pitch,height};
+      ctx.save();ctx.beginPath();ctx.rect(fieldX-2,start,fieldW+4,height);ctx.clip();
+      localClip=r(fieldX,start,fieldW,height);
+      if(max)registerScroll({
+        node:roots.get(screen.id),rect:physical(localClip),max:max*scale,maxX:0,
+        get offset(){return state.controlOffset*scale;},
+        set offset(v){state.controlOffset=clamp(v/scale,0,max);revision++;}
+      });
+      fields.forEach((f,i)=>{
+        const y=start-state.controlOffset+i*pitch;
+        menuRail(ctx,fieldX,y,fieldW,pitch);
+        const n=draw(f,i,fieldX,y+pitch/2-24,fieldW);
+        if(n)n.dataset.fieldRow=String(i);
+        controllerList.nodes.push(n);
+      });
+      localClip=null;ctx.restore();
+      if(max){
+        const h=height*height/(height+max);
+        box(W-pad+3,start,2,height,T.line);box(W-pad+3,start+state.controlOffset*(height-h)/max,2,h,blue);
+      }
+    }
+    function actionRow(id,title,value,act,x,y,w,disabled=false){
+      const n=b(id,'',x,y,w,act,{quiet:true,disabled,ariaLabel:title+' · '+value});
+      text(title,x+12,y+17,14,T.text,w-166);
+      text(value,x+w-143,y+17,13,disabled?muted:T.text,110);
+      if(!disabled)glyph('next',x+w-20,y+24,15,T.text);
+      return n;
+    }
     function toggle(id, label, x, y, w, on, act, aria = label, disabled = false) {
       const n = b(id, '', x, y, w, act, { quiet: true, active: on, ariaLabel: aria, disabled });
       n.setAttribute('role', 'switch');
       n.setAttribute('aria-checked', String(on));
       n.removeAttribute('aria-pressed');
       const cx = label ? x + w - 44 : x + w / 2 + 8;
-      if (label) text(label, x + 12, y + 17, 13, T.text, w - 116);
+      if (label) text(label, x + 12, y + 17, 14, T.text, w - 116);
       text(on ? 'On' : 'Off', cx - 44, y + 17, 12, on ? blue : muted, 31);
       ctx.save();
       ctx.lineCap = 'round';
       line(cx - 8, y + 24, cx + 8, y + 24, on ? '#5088a1' : '#334550', 18);
       ctx.restore();
       dot(cx + (on ? 8 : -8), y + 24, 7, on ? '#c2efff' : '#a5b9c4');
+      return n;
     }
     function choice(row, id, title, values, selected, set, format = String, disabled = false) {
+      const x=state.settings==='Display'?fieldX:pad;
       const y = choiceY + row * choicePitch,
         d = (choiceWidth + 4) / values.length;
-      text(title, pad + 3, y + Math.max(0, choicePitch - 62), 11, T.blue, choiceWidth);
+      text(title, x + 3, y + Math.max(0, choicePitch - 62), 11, T.blue, choiceWidth);
       values.forEach((v, i) =>
         b(
           id + v,
           format(v),
-          pad + i * d,
+          x + i * d,
           y + choicePitch - 48,
           d - 4,
           () => set(v),
@@ -1251,40 +1339,6 @@ export function createGameMenu({ ui, adapter, preview }) {
       box(x, y + 1, 18, 2, blue);
       text(tag, x + 25, y - 3, 11, blue, w - 25);
       text(name, x, y + 14, small ? 22 : 28, T.text, w, 'display', 700);
-    }
-    function hints(paged = false) {
-      const inset = settingsScreen && state.settings === 'Controls' && S.touchDevice ? 296 : 154;
-      const room = full - inset - (paged ? 151 : 0);
-      if (room < 105) return;
-      const editing = ui.activeElement?.classList?.contains('controller-editing'),
-        slider = ui.activeElement?.dataset?.menuAdjust === 'true',
-        padMode = S.inputMode === 'controller',
-        right = W - pad - (paged ? 151 : 0);
-      const label = padMode
-        ? editing
-          ? '← → Adjust    ↑ ↓ Move    A Finish'
-          : 'LB / RB   Tabs      A   ' + (slider ? 'Adjust' : 'Select') + '      B   Back'
-        : 'Changes saved automatically';
-      ctx.save();
-      ctx.font = '600 12px Inter, Arial, sans-serif';
-      const width = Math.ceil(ctx.measureText(label).width) + 3;
-      text(
-        room < width
-          ? padMode
-            ? editing
-              ? '← → Adjust   ↑ ↓ Move'
-              : room < 180
-                ? 'A Select   B Back'
-                : 'LB / RB Tabs    A Select    B Back'
-            : 'Auto-save'
-          : label,
-        Math.max(pad + inset, right - width),
-        fy + 18,
-        12,
-        editing ? accent : muted,
-        Math.min(width, room),
-      );
-      ctx.restore();
     }
     function pages(key, total, count, x, y) {
       const last = Math.max(0, Math.ceil(total / count) - 1),
@@ -1319,12 +1373,12 @@ export function createGameMenu({ ui, adapter, preview }) {
       );
       text(sub, x + 11, y + h / 2 + 3, small ? 11 : 12, muted, w - 20);
     }
-    const inset = small ? 16 : Math.min(40, W * 0.035);
+    const inset = pad;
     const voice=adapter.voice;
     const quickMic=voice?.joined&&!voice.deaf&&!voice.testing&&['Live','Speaking','Muted'].includes(voice.state);
-    function micButton(x,y){
-      b('voice-toggle','',x,y,48,voice.toggle,{quiet:true,ariaLabel:voice.state==='Muted'?'Unmute mic':'Mute mic'});
-      micIcon(x+24,y+24,voice.state);
+    function micButton(x,y,h=48){
+      b('voice-toggle','',x,y,48,voice.toggle,{quiet:true,row:true,ariaLabel:voice.state==='Muted'?'Unmute mic':'Mute mic'},h);
+      micIcon(x+24,y+h/2,voice.state);
     }
     function openVoice(){state.pending={kind:'voice',title:'Room voice'};}
     function micIcon(x,y,status){
@@ -1360,7 +1414,8 @@ export function createGameMenu({ ui, adapter, preview }) {
     ) {
       ctx.save();
       if (disabled) ctx.globalAlpha = 0.5;
-      if (primary) {
+      if (primary && y===fy)box(x,y+2,w,height-4,accent);
+      else if (primary) {
         ctx.fillStyle = accent;
         ctx.beginPath();
         ctx.moveTo(x, y);
@@ -1376,7 +1431,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       const mid = y + height / 2,
         size = typeSize || (small ? 16 : primary ? 20 : 18),
         col = primary ? T.bg : danger ? '#ffa396' : T.text;
-      if(key==='mic')micIcon(x+21,mid,voice.state);
+      if(key==='mic')micIcon(x+21,mid,voice?.state);
       else if (key) glyph(key, primary ? x + w - 24 : x + (label ? 21 : w / 2), mid, small ? 18 : 21, col);
       const dx = primary ? 13 : key ? 42 : 12;
       if (label)
@@ -1446,8 +1501,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       glyph('pen', x+Math.min(width-10,41+ctx.measureText(S.name||'').width),24,13,muted);
     }
     function heading(title, width, action = back) {
-      command('back', '', 'back', pad, 0, 48, action);
-      text(title, pad + 55, 14, 21, T.text, width - 56, 'display', 700);
+      command('back','','back',pad-6,2,48,action);
+      text(title,pad+42,16,small?20:23,T.text,width-42,'display',700);
     }
     function joinCode(x, y, w, h) {
       command(
@@ -1499,7 +1554,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         { glass: true, height: pitch - 3 },
       );
       joinCode(x, start + pitch * 2, w, pitch - 3);
-      box(0, fy, W, 50, '#071019d9');
+      menuBand(ctx,0,fy-2,W,52,true);
       command('armory', 'Loadout', 'kit', x, fy, half, () => adapter.openLoadout());
       line(x + half, fy + 11, x + half, fy + 37);
       command('builder', 'Map builder', 'builder', x + half + 6, fy, half, () =>
@@ -1792,35 +1847,22 @@ export function createGameMenu({ ui, adapter, preview }) {
         [0.55, '#050e17ba'],
         [1, '#050d17c9'],
       ]);
-      const width = Math.min(760, W - 2 * inset),
-        x = (W - width) / 2,
-        gap = small ? 8 : 16,
-        half = (width - gap) / 2,
-        right = x + half + gap,
-        spec = gameModeSpec(S.mode);
-      box(0, 0, W, 49, '#071019c9');
-      box(x, 17, 5, 15, accent);
-      text(
-        S.mapName.toUpperCase() + '   /   ' + (small ? spec.short : spec.name),
-        x + 13,
-        16,
-        17,
-        T.text,
-        width - 242,
-        'display',
-      );
-      if (S.score) {
-        text('ALPHA  ' + S.score.blue, x + width - 224, 18, 12, '#8dd6ff', 80);
-        text('BRAVO  ' + S.score.red, x + width - 140, 18, 12, '#ff9c80', 83);
+      const x=pad,width=full,spec=gameModeSpec(S.mode);
+      menuBand(ctx,0,0,W,52);menuBand(ctx,0,fy-2,W,52,true);
+      heading('PAUSED',150);
+      text(S.mapName+'  /  '+(small?spec.short:spec.name),pad+158,19,12,muted,width-346);
+      if(spec.teamBased&&S.score&&S.score.blue!=null&&S.score.red!=null){
+        text('A  '+S.score.blue,W-pad-170,19,13,blue,48);
+        text('B  '+S.score.red,W-pad-116,19,13,T.red,48);
       }
-      text(S.clock || '', x + width - 55, 15, 18, T.text, 55, 'display');
+      text(S.clock||'',W-pad-56,17,17,T.text,56,'display');
       const personal = [
         ...(S.mode === 'infection' ? [] : [['pause-loadout', 'Change class', 'kit', () => adapter.openLoadout()]]),
         ['pause-settings', 'Settings', 'settings', () => adapter.openSettings()],
       ];
       if(voice)personal.push(['voice','Voice'+(voice.joined?'  ·  '+voice.state:''),'mic',openVoice]);
       const room = [
-        S.host?['pause-cheats','Match & players','gear',()=>adapter.actions.showHostOptions()]:[
+        S.host?['pause-room','Match & players','gear',()=>adapter.actions.showHostOptions()]:[
           'pause-players',
           S.canSwitchTeam ? 'Players & teams' : 'Players',
           'players',
@@ -1829,42 +1871,40 @@ export function createGameMenu({ ui, adapter, preview }) {
         ['pause-invite', 'Invite  ·  ' + S.room, 'invite', () => adapter.actions.copyInvite()],
       ];
 
-      const rows = 3,
-        pitch = clamp((space - 23) / rows, 50, 55),
-        y = top + Math.max(0, (space - pitch * rows - 23) * 0.5);
-      function section(label, items, left) {
-        text(label, left + 2, y, 11, muted, half);
-        items.forEach(([id,title,key,act],i)=>{
-          const yy=y+18+i*pitch, separate=id==='voice'&&quickMic;
-          command(id,title,separate?'':key,left,yy,half-(separate?50:0),act,{glass:true,height:pitch-2});
-          if(separate)micButton(left+half-48,yy);
-        });
-      }
-      section('PLAYER', personal, x);
-      section('MATCH', room, right);
+      const items=[...personal.slice(0,S.mode==='infection'?0:1),room[0],...personal.slice(S.mode==='infection'?0:1),room[1]];
+      const w=Math.min(292,Math.max(244,full*.32)),rh=Math.min(56,space/items.length);
+      items.forEach(([id,title,key,act],i)=>{
+        const y=top+i*rh,separate=id==='voice'&&quickMic;
+        menuRail(ctx,x,y,w,rh);
+        b(id,'',x,y,w-(separate?48:0),act,{row:true,quiet:true,ariaLabel:title},rh);
+        if(key==='mic')micIcon(x+22,y+rh/2,voice.state);
+        else glyph(key,x+22,y+rh/2,19,muted);
+        text(title.toUpperCase(),x+44,y+rh/2-7,16,T.text,w-(separate?98:50),'display');
+        if(separate)micButton(x+w-48,y,rh);
+      });
       const recovery = S.resumeAvailable===false ? 'Graphics interrupted · reload if it does not recover'
         : S.inputMode==='controller' && S.controllerConnected===false ? 'Controller disconnected · reconnect and press a button'
         : S.pauseReason==='controller-disconnect' ? 'Controller connected · resume when ready'
         : '';
-      if(recovery) text(recovery,x,65,12,muted,width);
+      if(recovery)wrap(recovery,x+w+16,top+12,width-w-24,14,T.text,4);
       command(
         'pause-leave',
         S.host ? 'End match' : 'Leave match',
         'exit',
         x,
         fy,
-        Math.min(188, half),
+        166,
         () => adapter.actions.openLobbyQuitConfirm(),
-        { glass: true, danger: true },
+        { danger: true,typeSize:16 },
       );
       expandButton('pause-fullscreen', x + (width - 48) / 2, fy);
       command(
         'pause-resume',
         'Resume',
         'play',
-        x + width - Math.min(178, half),
+        x + width - 158,
         fy,
-        Math.min(178, half),
+        158,
         () => adapter.actions.resumeFromGesture(),
         { primary: true, disabled: S.resumeAvailable===false },
       );
@@ -1875,18 +1915,6 @@ export function createGameMenu({ ui, adapter, preview }) {
         detail:'Switch to '+label+' and reset scores for everyone. Players stay in this room.',
         run:()=>entry?adapter.savedMap(entry,session):adapter.liveEdit(patch,'restart',session)};
     }
-    function roomSwitch(id,label,aria,x,y,w,h,on,act){
-      const control=b(id,'',x,y,w,act,{quiet:true,ariaLabel:aria},h);
-      control.setAttribute('role','switch');
-      control.setAttribute('aria-checked',String(!!on));
-      control.removeAttribute('aria-pressed');
-      const wide=label!=='GOD',cx=wide?x+w-24:x+w/2,cy=y+h/2+(wide?0:8);
-      text(label,wide?x+8:cx-11,y+h/2-(wide?6:17),wide?(w<104?11:13):10,purple,wide?w-49:w-4);
-      ctx.save();ctx.lineCap='round';
-      line(cx-8,cy,cx+8,cy,on?'#9158c4':wide?'#394b5a':'#493758',16);
-      ctx.restore();
-      dot(cx+(on?8:-8),cy,6,on?'#f1deff':wide?'#b7c4cb':'#c2a2d9');
-    }
     // All room adjustments share the settings slider's gesture, keyboard,
     // cancellation and controller behavior. Only the track is styled to fit.
     function roomDial(field,label,x,y,w,h,readout){
@@ -1895,7 +1923,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       const display=readout??(value.toFixed(field.decimals||0)+(field.unit||''));
       const n=slider('host-'+field.id,x,y,w,h,value,min,max,+el.dataset.step||1,
         v=>adapter.hostValue(field.id,v,false),v=>adapter.hostValue(field.id,v,true),
-        0,field.baseline,purple,{cancel:()=>adapter.cancelHostPreview(field.id)});
+        0,field.baseline,blue,{cancel:()=>adapter.cancelHostPreview(field.id)});
       n.dataset.roomField=field.id;
       n.setAttribute('aria-label',field.label+' for room');
       n.setAttribute('aria-valuetext',String(value)+(field.unit||''));
@@ -1903,18 +1931,42 @@ export function createGameMenu({ ui, adapter, preview }) {
       const focused=ui.activeElement===n&&S.inputMode!=='touch';
       const size=h<26||w<130?11:h<31?13:14;
       const cy=y+(h-6)/2;
-      if(editing||n.dataset.hover==='true'&&S.inputMode==='keyboardMouse')box(x,y,w,h,'#b899e21d');
+      if(editing||n.dataset.hover==='true'&&S.inputMode==='keyboardMouse')box(x,y,w,h,'#92dcf81d');
       ctx.font='700 '+size+'px Inter, Arial, sans-serif';
       const vw=Math.ceil(ctx.measureText(display).width)+1;
       text(label,x+4,cy-(h<31?5:6),h<31?10:11,muted,w-vw-11);
-      text(display,x+w-vw-4,cy-size/2,size,purple,vw,'sans',700);
+      text(display,x+w-vw-4,cy-size/2,size,blue,vw,'sans',700);
       const left=x+5,mid=y+h-5,len=w-10;
       const fill=len*clamp((Number(n._value)-min)/(max-min||1),0,1);
       box(left,mid-1.5,len,3,'#ffffff25');
-      box(left,mid-1.5,fill,3,'#ba89e9');
+      box(left,mid-1.5,fill,3,blue);
       dot(left+fill,mid,4.6,'#101823');
-      dot(left+fill,mid,3.4,editing?'#fff':purple);
+      dot(left+fill,mid,3.4,editing?'#fff':blue);
       if(focused)focusRing(x,y,w,h,editing);
+    }
+    function rowActions(p,t,grouped){
+      const actions=[];
+      if(p.bot||p.zombie)return actions;
+      if(S.owner&&!p.self&&!p.owner)
+        actions.push(['admin-'+p.id,'admin',(p.admin?'Revoke admin for ':'Grant admin to ')+p.name,
+          ()=>adapter.playerFlag(p,'admin',!p.admin),p.admin]);
+      if(S.host&&(!p.owner||p.self))
+        actions.push([p.self?'self-god':'god-'+p.id,'god','God mode for '+p.name,
+          ()=>adapter.playerFlag(p,'godMode',!p.godMode),p.godMode]);
+      if(p.self&&grouped&&(lobby||S.canSwitchTeam)){
+        const dest=t==='blue'?'red':'blue';
+        actions.push(['team-'+dest,'swap','Switch to '+(dest==='blue'?'Alpha':'Bravo'),
+          ()=>lobby?adapter.team(dest):adapter.actions.switchTeam()]);
+      }
+      if(S.owner&&!p.self&&!p.owner)
+        actions.push(['kick-'+p.id,'kick','Remove '+p.name,()=>{
+          state.pending={title:'Remove player?',detail:'Remove '+p.name+' from this room?',label:'Remove',
+            id:'confirm-kick',run:()=>adapter.kickPlayer(p)};
+        }]);
+      return actions;
+    }
+    function choose(title,selected,items,apply){
+      state.pending={kind:'lobby-choice',title,selected,items,apply};
     }
     function staging() {
       const spec = gameModeSpec(S.mode),
@@ -1926,12 +1978,12 @@ export function createGameMenu({ ui, adapter, preview }) {
         [0.44, '#040c1444'],
         [1, '#04101991'],
       ]);
-      box(0, 0, W, 49, '#08121bef');
-      box(0, fy - 3, W, 53, '#08121bef');
+      menuBand(ctx,0,0,W,52);
+      menuBand(ctx,0,fy-2,W,52,true);
       heading(lobby?'LOBBY':'MATCH',138);
-      const inviteW = small ? 104 : 178,
+      const inviteW = small ? 104 : 148,
         inviteX = W - pad - (displaySlot ? 96 : 48) - inviteW,
-        nameW = Math.min(178, inviteX - pad - 142-(quickMic?48:0));
+        nameW = Math.min(140, inviteX - pad - 142-(quickMic?48:0));
       if(quickMic)micButton(inviteX-48,0);
       const notice=lobby&&(S.spawnProblem||S.lobbyStatus);
       if(lobby&&nameW>=48)identity(inviteX - nameW - 4-(quickMic?48:0), nameW, 'lobby-name');
@@ -1943,116 +1995,88 @@ export function createGameMenu({ ui, adapter, preview }) {
         0,
         inviteW,
         () => adapter.actions.copyInvite(),
-        { glass: true, aria: 'Copy invite for ' + S.room },
+        { typeSize:16, aria: 'Copy invite for ' + S.room },
       );
+      line(inviteX,15,inviteX,35);line(inviteX+inviteW,15,inviteX+inviteW,35);
       if(lobby)expandButton('lobby-fullscreen', W - pad - 96);
       if(lobby)command('Settings', '', 'settings', W - pad - 48, 0, 48, () => adapter.openSettings());
-      const margin = small ? pad : inset,
-        gap = small ? 8 : 14,
-        totalW = W - margin*2,
-        left = Math.floor(totalW * (grouped ? .42 : .46)),
-        rightW = totalW-left-gap,
-        panelX=margin+left+gap,
-        cardW=grouped?(rightW-6)/2:rightW;
-      const avail=Math.min(300,Math.max(144,space-12)),
-        baseY=top+Math.max(0,(space-avail)/2),
-        editing=S.host&&S.cheats,
-        cardH=editing?Math.floor(avail*.155):Math.min(66,Math.floor((avail-48)/3),Math.floor(avail/4)),
-        rowY=baseY+cardH*3,
-        cw=(left-4)/2,
-        limited=['team','player'].includes(spec.scoreType);
-      if(notice)text(notice,margin,editing?fy-11:fy-15,10,S.spawnProblem?T.red:accent,totalW);
-      const options=(title,selected,items,apply)=>()=>{state.pending={
-        kind:'lobby-choice',title,selected,items,apply};};
-      const rulesY=baseY;
+      const margin=pad,totalW=full,stacked=grouped&&W<700,
+        left=Math.floor(stacked?full*.41:(full-gap*2)/3),rightW=totalW-left-gap,
+        panelX=margin+left+gap,cardW=grouped&&!stacked?(rightW-gap)/2:rightW,
+        avail=space,baseY=top,rowH=Math.min(58,Math.max(40,Math.floor(avail/5))),
+        artH=avail-3*rowH,limited=['team','player'].includes(spec.scoreType);
+      const teamKey=S.room+'-'+S.mode,own=rows.findIndex(a=>a.some(p=>p.self));
+      if(state.rosterKey!==teamKey||state.ownLane!==own){
+        state.rosterKey=teamKey;state.ownLane=own;state.teamLane=Math.max(0,own);
+      }
+      if(stacked)tabs([['0','ALPHA'],['1','BRAVO']],String(state.teamLane),panelX,top,rightW,
+        v=>state.teamLane=Number(v),'team-tab-');
+      img(S.map==='custom-map'?'cover.png':'world-'+S.map+'.jpg',margin,baseY,left,avail);
+      const shade=ctx.createLinearGradient(0,baseY,0,baseY+artH);
+      shade.addColorStop(0,'#03101a08');shade.addColorStop(1,'#020811df');
+      box(margin,baseY,left,artH,shade);
+      const tx=margin+12,right=margin+left;
+      if(S.host&&S.mode!=='moon'){
+        b('tab-map','',margin,baseY,left,()=>go('map'),{quiet:true,row:true,ariaLabel:'Map: '+S.mapName},artH);
+        glyph('next',right-20,baseY+artH-22,18,T.text);
+      }
+      text(S.mapName.toUpperCase(),tx,baseY+artH-Math.min(37,artH-4),Math.min(26,artH*.58),T.text,left-43,'display');
+      function strip(index){
+        const y=baseY+artH+index*rowH;
+        box(margin,y,left,rowH,'#07131edb');line(margin,y,right,y,T.line);return y;
+      }
+      const modeY=strip(0);
+      if(S.host){
+        b('tab-match','',margin,modeY,left,()=>choose('Game mode',S.mode,
+          ['tdm','ffa','infection','zombies','moon','sandbox'].map(id=>[id,GAME_MODES[id].name]),
+          v=>{if(v!==S.mode)lobby?adapter.mode(v):restart(GAME_MODES[v].name,{mode:v});}),
+          {quiet:true,row:true,ariaLabel:'Mode: '+spec.name},rowH);
+        glyph('next',right-20,modeY+rowH/2,16,T.text);
+      }
+      text(spec.name,tx,modeY+rowH/2-7,14,T.text,left-40);
       function stepper(key,title,i,step,min,max,unit){
-        const value=S.rules[key], x=margin+i%2*(cw+4), yy=rulesY+Math.floor(i/2)*cardH;
-        if(!S.host)return setup(key,title,value+unit,i,null);
-        box(x,yy,cw,cardH-2,'#091824ee','#ffffff15');
-        const side=48, center=x+cw/2;
-        for(const d of [-1,1]){
+        const value=S.rules[key],yy=strip(i),span=left<235?134:144;
+        text(title,tx,yy+rowH/2-7,13,T.text,left-span-10);
+        if(S.host)for(const d of [-1,1]){
           const v=value+step*d;
-          b(key+(d<0?'-minus':'-plus'),d<0?'−':'+',d<0?x:x+cw-side,yy,side,()=>adapter.rule(key,v),
-            {quiet:true,row:true,size:20,disabled:v<min||v>max,ariaLabel:(d<0?'Decrease ':'Increase ')+title+' · '+value+unit},cardH-2);
+          b(key+(d<0?'-minus':'-plus'),d<0?'−':'+',d<0?right-span:right-44,yy,44,
+            ()=>adapter.rule(key,v),{quiet:true,row:true,size:20,inline:true,disabled:v<min||v>max,
+              ariaLabel:(d<0?'Decrease ':'Increase ')+title+' · '+value+unit},rowH);
         }
-        ctx.save();ctx.textAlign='center';
-        ctx.fillStyle=muted;ctx.font='bold 10px sans-serif';ctx.textBaseline='top';ctx.fillText(title,center,yy+Math.max(1,Math.min(7,cardH-30)),cw-28);
-        ctx.fillStyle=T.text;ctx.font='bold '+(cardH<34?12:16)+'px sans-serif';ctx.fillText(value+unit,center,yy+Math.max(12,Math.min(24,cardH-19)),cw-60);
-        ctx.restore();
+        ctx.save();ctx.textAlign='center';ctx.fillStyle=T.text;ctx.font='bold 14px sans-serif';
+        ctx.textBaseline='middle';ctx.fillText(value+unit,right-span/2,yy+rowH/2,span-80);ctx.restore();
       }
-      const modeOptions=['tdm','ffa','infection','zombies','moon','sandbox'].map(id=>{const m=GAME_MODES[id];return [id,m.name,m.short];});
-      const difficulty=['easy','normal','hard','elite'];
-      const mapsEnabled=S.mode!=='moon';
-      function setup(id,title,value,i,action){
-        const x=margin+(i%2)*(cw+4),y=rulesY+Math.floor(i/2)*cardH,w=cw;
-        box(x,y,w,cardH-2,'#091824ee','#ffffff15');
-        if(action)b(id,'',x,y,w,action,{quiet:true,row:true,size:0,ariaLabel:title+': '+value},cardH);
-        text(title,x+8,y+Math.max(1,Math.min(6,cardH-30)),10,muted,w-16);
-        text(String(value).toUpperCase(),x+8,y+Math.max(12,Math.min(24,cardH-19)),w<135||cardH<34?12:16,T.text,w-(action?23:16),'display',700);
-        if(action)glyph('next',x+w-10,y+cardH-16,11,T.blue);
-      }
-      setup('tab-match','MODE',cw<170?spec.short:spec.name,0,S.host?options('Game mode',S.mode,modeOptions,v=>{if(v!==S.mode)lobby?adapter.mode(v):restart(GAME_MODES[v].name,{mode:v});}):null);
-      setup('tab-map',mapsEnabled?'MAP':'FIXED MAP',S.mapName,1,S.host&&mapsEnabled?()=>go('map'):null);
       if(limited){
-        stepper('scoreLimit','SCORE LIMIT',2,5,5,100,'');
-        stepper('timeLimit','TIME LIMIT',3,1,2,30,'m');
+        stepper('scoreLimit','Score limit',1,5,5,100,'');
+        stepper('timeLimit','Time limit',2,1,2,30,' min');
       }else{
-        setup('mode-rules','RULES',S.mode==='infection'?INFECTION.rounds+' rounds':spec.cooperative?'Co-op survival':'No limits',2,null);
-        setup('mode-duration','FORMAT',S.mode==='infection'?'Survive / infect':spec.cooperative?'Waves':'Open play',3,null);
-      }
-      setup('difficulty','DIFFICULTY',cap(S.rules.difficulty),4,S.host&&!spec.cooperative?options('Bot difficulty',S.rules.difficulty,difficulty.map(v=>[v,cap(v)]),v=>adapter.rule('difficulty',v)):null);
-      setup('minimap','MINIMAP',S.mode==='infection'?'Mode fixed':({standard:'Standard',all:'Always on',directional:'Directional'}[S.rules.minimap]||'Standard'),5,
-        S.host&&S.mode!=='infection'?options('Minimap',S.rules.minimap||'standard',[['standard','Standard'],['all','Always on'],['directional','Directional']],v=>adapter.rule('minimap',v)):null);
-      if(editing){
-        const fields=[...adapter.hostFields('Movement'),...adapter.hostFields('Health')];
-        const dy=(avail-3*cardH)/4;
-        const compact=cw<152;
-        const names=['RUN','WALK','JUMP',cw<120?'GRAV.':'GRAVITY','DELAY','HEAL','RESPAWN'];
-        fields.forEach((field,i)=>{
-          const x=margin+(i%2)*(cw+4),y=rowY+Math.floor(i/2)*dy;
-          box(x,y,cw,dy-2,'#091824ee','#ffffff15');
-          const label=compact?names[i]:field.label.toUpperCase();
-          roomDial(field,label,x+2,y,cw-4,dy-2);
-        });
-        box(margin+cw+4,rowY+dy*3,cw,dy-2,'#091824ee','#ffffff15');
-        b('reset-rules','↺',margin+cw+4,rowY+dy*3,cw,()=>adapter.hostReset('Rules'),
-          {quiet:true,row:true,ariaLabel:'Reset movement and health'},dy-2);
+        const labels=S.mode==='infection'?[INFECTION.rounds+' rounds','Survive / infect']:spec.cooperative?['Co-op survival','Waves']:['No limits','Open play'];
+        labels.forEach((v,i)=>text(v,tx,strip(i+1)+rowH/2-7,14,T.text,left-24));
       }
       const quickBots=S.host&&!spec.cooperative&&(lobby||S.mode!=='infection'),
-        showCount=!spec.cooperative,rosterHead=48,
-        height=avail,y=baseY,
+        showCount=!spec.cooperative,rosterHead=stacked?96:48,
+        height=avail,y=baseY,hy=y+rosterHead-48,
         visible=Math.max(1,Math.floor((height-rosterHead)/48)),
-        pitch=Math.min(56,(avail-rosterHead)/visible),
-        startW=small?114:162,startX=W-margin-startW;
-      const actions=[];
-      actions.push(['tab-cheats','Cheats '+(S.cheats?'ON':'OFF'),'gear',()=>adapter.toggleCheats(!S.cheats)]);
-
+        pitch=Math.min(60,(avail-rosterHead)/visible),
+        startW=small?114:158,startX=W-margin-startW;
+      const actions=[S.host?['tab-rules',small?'Rules':'Game settings','gear',()=>go('rules')]:
+        ['view-rules','View rules','verify',()=>go('rules')]];
       if(lobby&&S.mode!=='infection')actions.push(['tab-loadout','Loadout','kit',()=>go('loadout')]);
+      if(voice)actions.push(['voice','Voice','mic',openVoice]);
       if(lobby&&S.lastResult)actions.push(['last-results','Results','players',openResults]);
-      if(voice)actions.push(['voice',voice.state,'mic',openVoice]);
-      const actionWidth=Math.min(182,(startX-margin-6)/4);
-      actions.forEach(([id, label, key, act], i) => {
-        const x = margin + actionWidth * i;
-        if(id==='tab-cheats'){
-          if(S.host)roomSwitch(id,'Cheats',label,x,fy,actionWidth-3,48,S.cheats,act);
-          else text(label,x+5,fy+17,12,S.cheats?purple:muted,actionWidth-9);
-          return;
-        }
-        if(id==='voice'){
-          b(id,'',x,fy,actionWidth-2,act,{quiet:true,ariaLabel:'Room voice · '+voice.state});
-          if(quickMic){
-            text('Voice',x+7,fy+17,12,T.text,actionWidth-18);
-            glyph('next',x+actionWidth-9,fy+24,10,blue);
-            if(i)line(x,fy+13,x,fy+35);
-            return;
-          }
-          micIcon(x+(actionWidth<72?actionWidth/2:17),fy+24,voice.state);
-          if(actionWidth>=72)text(actionWidth<90?'Voice':voice.joined&&actionWidth>=111?'Voice · '+label:label,x+31,fy+17,12,voice.joined?accent:T.text,actionWidth-33);
-        }else if (actionWidth < 176)
-          b(id, label, x, fy, actionWidth - 2, act, { quiet: true, size: actionWidth < 86 ? 11 : 13 });
-        else command(id, label, key, x, fy, actionWidth, act, { typeSize: 17 });
-        if (i) line(x, fy + 13, x, fy + 35);
+      const unit=Math.min(1.22,(startX-margin-6)/(small?442:562));
+      let at=margin;
+      actions.forEach(([id,label,key,act],i)=>{
+        const w=unit*(small?[102,126,104,110]:[180,140,116,126])[i];
+        if(i)line(at,fy+14,at,fy+34);
+        command(id,label,w>94?key:'',at,fy,w,act,{typeSize:small?14:16,aria:id==='voice'?'Room voice · '+voice.state:label});
+        at+=w;
       });
+      function message(str,col){
+        box(margin,fy-18,full-startW-8,18,'#08131efc');
+        text(str,margin+6,fy-16,12,col,full-startW-20);
+      }
+      if(notice)message(notice,S.spawnProblem?T.red:accent);
       if (state.resultsReturnFocus) {
         state.resultsReturnFocus = false;
         if (S.inputMode !== 'touch') controls.get(screen.id + ':last-results')?.focus();
@@ -2063,39 +2087,39 @@ export function createGameMenu({ ui, adapter, preview }) {
           primary: true,
           disabled: !S.canStart,
         });
-      else {
-        text('Waiting for host', startX, fy + 10, 12, accent, startW);
-        text('Setup may change', startX, fy + 27, 10, muted, startW);
-      }
+      else command('guest-ready',S.ready?'Unready':'Ready','check',startX,fy,startW,()=>adapter.ready(!S.ready),{primary:!S.ready});
       teams.forEach((t, k) => {
-        const x = panelX + k * (cardW + 6),
+        if(stacked&&state.teamLane!==k)return;
+        const x = panelX + (stacked?0:k*(cardW+gap)),
           w = cardW,
           tone = grouped ? (k ? '#ff9979' : '#82d6ff') : accent,
           name = grouped ? (k ? 'BRAVO' : 'ALPHA') : spec.cooperative ? 'OPERATORS' : 'PLAYERS';
-        box(x, y, w, height, '#071019e8');
-        box(x, y, w, 3, tone);
+        box(x,hy,w,height-(hy-y),'#0a1824e6');
+        box(x,hy,w,2,tone);
         const botTeam=grouped?t:'ffa',
           qty=Number(grouped?S.rules[t+'Bots']:S.rules.ffaBots)||0,
-          max=grouped?MAX_BOTS_PER_TEAM:MAX_MATCH_BOTS,
+          max=grouped?Math.min(MAX_BOTS_PER_TEAM,(S.rules.teamLimit??12)-rows[k].length):MAX_MATCH_BOTS,
           aiW=showCount?(quickBots?Math.min(122,Math.max(104,w*.72)):52):0;
-        const compact=w-aiW<65;
-        text(w-aiW<41?name[0]:name,x+6,y+16,compact?12:small?15:19,tone,w-aiW-5,'display');
+        const nw=w-aiW,smallHead=nw<124;
+        text(name,x+9,hy+16,smallHead?15:18,tone,nw-10,'display');
+        if(grouped)text((rows[k].length+qty)+'/'+(S.rules.teamLimit??12),x+(smallHead?62:76),hy+18,11,T.text,nw-(smallHead?62:76));
         if(quickBots){
           const side=48;
           for(const d of [-1,1])b('bots-'+botTeam+(d<0?'-minus':'-plus'),d<0?'−':'+',
-            x+w-(d<0?aiW:side),y,side,()=>adapter.botCount(botTeam,qty+d),
+            x+w-(d<0?aiW:side),hy,side,()=>adapter.botCount(botTeam,qty+d),
             {quiet:true,size:18,disabled:qty+d<0||qty+d>max,ariaLabel:(d<0?'Remove ':'Add ')+name+' bot · '+qty});
-          text(qty+' AI',x+w-aiW/2-12,y+18,11,tone,28);
-        }else if(showCount)text(qty+' AI',x+w-aiW+5,y+17,13,tone,aiW-9);
-        line(x+6,y+48,x+w-6,y+48,T.line);
+          text(qty+' AI',x+w-aiW/2-12,hy+18,11,tone,28);
+        }else if(showCount)text(qty+' AI',x+w-aiW+5,hy+17,13,tone,aiW-9);
+        line(x+6,hy+48,x+w-6,hy+48,T.line);
         const col=w,people=rows[k], bots=S.roster.filter(p=>p.bot&&!p.zombie&&(!grouped||p.team===t));
         const list=people.concat(Array.from({length:showCount?qty:0},(_,i)=>bots[i]||{bot:true,name:'Bot '+(i+1)}));
         const key=S.mode+'-'+botTeam,maxScroll=Math.max(0,list.length-visible);
         const first=clamp(Math.round(state.rosterPages[key]||0),0,maxScroll);
-        state.rosterPages[key]=first;
+        // Preserve sub-row drag and wheel deltas across redraws.
+        state.rosterPages[key]=clamp(state.rosterPages[key]||0,0,maxScroll);
         if(maxScroll){
           const lane=visible*pitch;
-          if(!state.pending)registerScroll({node:roots.get(screen.id),rect:physical(r(x,y+rosterHead,w,lane)),max:maxScroll*pitch*scale,maxX:0,
+          if(!state.pending)registerScroll({node:roots.get(screen.id),rect:physical(r(x,y+rosterHead,w,height-rosterHead)),max:maxScroll*pitch*scale,maxX:0,
             get offset(){return (state.rosterPages[key]||0)*pitch*scale;},
             set offset(value){state.rosterPages[key]=clamp(value/(pitch*scale),0,maxScroll);revision++;}});
           box(x+w-3,y+rosterHead+first*lane/list.length,3,lane*visible/list.length,tone);
@@ -2103,10 +2127,8 @@ export function createGameMenu({ ui, adapter, preview }) {
         if(maxScroll&&S.inputMode==='controller'&&!state.pending){
           const items=[];
           list.forEach((p,i)=>{
-            const god=editing&&!p.bot?(p.self?'self-god':'god-'+p.id):'';
-            const target=p.self&&grouped&&(lobby||S.canSwitchTeam)?'team-'+(t==='blue'?'red':'blue'):
-              S.host&&!p.bot&&!p.self&&!p.owner?'player-'+p.id:god;
-            if(target)items.push({i,target,god});
+            const actions=rowActions(p,t,grouped);
+            if(actions.length)items.push({i,target:actions[0][0],ids:actions.map(a=>a[0])});
           });
           rosterFocus.push({items,key,first,visible,maxScroll,botTeam});
         }
@@ -2114,49 +2136,39 @@ export function createGameMenu({ ui, adapter, preview }) {
           const px=x,py=y+rosterHead+i*pitch;
           if(p.bot){
             line(x+6,py,x+w-6,py,T.line);
-            box(x+8,py+pitch/2-10,26,20,'#263745');
-            text('AI',x+14,py+pitch/2-5,11,tone,18);
-            text(p.name,x+41,py+pitch/2-7,13,muted,w-48);
+            box(x+w-40,py+pitch/2-10,26,20,'#263745');
+            text('AI',x+w-33,py+pitch/2-5,11,tone,18);
+            text(p.name,x+12,py+pitch/2-7,13,muted,w-56);
             return;
           }
-          const role=p.owner?'HOST':p.admin?'ADMIN':p.self?'YOU':'';
-          const switchable=grouped&&p.self&&(lobby||S.canSwitchTeam);
-          const manage=S.host&&!p.self&&!p.owner;
-          const godW=editing?48:0,nameW=col-godW-(switchable?48:0);
-          const mid=py+pitch/2,vs=voice?.participant(p.id,p.self);
-          if(p.self)box(px,py,col,pitch,'#caff4514');
+          const role=p.owner?'HOST':p.admin?'ADMIN':'';
+          const actions=rowActions(p,t,grouped);
+          const unit=44;
+          const nameW=col-actions.length*unit,mid=py+pitch/2,vs=voice?.participant(p.id,p.self);
+          if(p.self){box(px,py,col,pitch,'#caff4514');box(px,py,3,pitch,accent);}
           line(px+6,py,px+col-6,py,'#ffffff20');
-          if(manage){
-            b('player-'+p.id,'',px,py,nameW,()=>{
-              const items=[['admin',p.admin?'Revoke admin':'Grant admin',()=>adapter.playerFlag(p,'admin',!p.admin)]];
-              if(S.owner)items.push(['kick','Kick',()=>adapter.kickPlayer(p)]);
-              state.pending={kind:'lobby-choice',title:p.name,items,apply:id=>items.find(v=>v[0]===id)?.[2]()};
-            },{quiet:true,ariaLabel:'Manage '+p.name},pitch);
-          }
-          const iconW=col>=202?28:18;
+          const iconW=vs?26:12;
           if(vs)micIcon(px+iconW/2,mid,vs);
-          else glyph('user',px+iconW/2,mid,14,tone);
-          const tag=[role,!S.host&&S.cheats&&p.godMode?'GOD':''].filter(Boolean).join(' · ');
-          const nameSpace=nameW-iconW-(manage?21:1);
-          text(p.name,px+iconW,mid-(tag?15:7),col<180?11:13,p.self?accent:T.text,nameSpace);
-          if(tag)text(tag,px+iconW,mid+3,10,muted,nameW-iconW-1);
-          if(manage)text('•••',px+nameW-21,mid-6,11,muted,21);
-          if(switchable){
-            const dest=t==='blue'?'red':'blue',tx=px+col-48;
-            b('team-'+dest,'',tx,py,48,()=>lobby?adapter.team(dest):adapter.actions.switchTeam(),
-              {quiet:true,ariaLabel:'Switch to '+(dest==='blue'?'Alpha':'Bravo')},pitch);
-            glyph('swap',tx+24,mid,17,tone);
-          }
-          if(editing)roomSwitch(p.self?'self-god':'god-'+p.id,'GOD','God mode for '+p.name,
-            px+nameW,py,godW,pitch,p.godMode,()=>adapter.playerFlag(p,'godMode',!p.godMode));
+          
+          const tag=[p.self?'YOU':'',role,lobby&&!p.owner?(p.ready?'READY':!p.admin?'WAITING':''):'',!S.host&&p.godMode?'GOD':''].filter(Boolean).join(' · ');
+          text(p.name,px+iconW,mid-(tag?15:7),col<180?11:13,p.self?accent:T.text,nameW-iconW-1);
+          if(tag)text(tag,px+iconW,mid+3,10,p.ready?accent:muted,nameW-iconW-1);
+          actions.forEach(([id,key,label,act,on],index)=>{
+            const xx=px+nameW+unit*index;
+            const control=b(id,'',xx,py,unit,act,{quiet:true,ariaLabel:label,active:on,inline:true},pitch);
+            const focused=ui.activeElement===control&&S.inputMode!=='touch'||control.dataset.hover==='true'&&S.inputMode==='keyboardMouse';
+            glyph(key,xx+unit/2,mid,18,on?accent:key==='kick'?T.red:key==='swap'?tone:muted);
+            if(focused&&!notice)message(label,T.text);
+            control.dataset.holdHint=label;
+          });
         });
       });
     }
-    function armScreen() {
+    function armScreen(room=false) {
       const slot = state.edit,
         classes = slot === 'classes',
         gear = slot === 'tactical' || slot === 'lethal' || slot === 'melee';
-      const sections = kitTabs().map((id) => [id, id === 'secondary' && small ? 'Sidearm' : cap(id)]);
+      const sections = (room?['primary','secondary']:kitTabs()).map((id) => [id, id === 'secondary' && small ? 'Sidearm' : cap(id)]);
       const bg = ctx.createRadialGradient(W * 0.34, H * 0.52, 1, W * 0.34, H * 0.52, W * 0.52);
       bg.addColorStop(0, '#53626a');
       bg.addColorStop(0.5, '#24313a');
@@ -2164,45 +2176,80 @@ export function createGameMenu({ ui, adapter, preview }) {
       box(0, 0, W, H, bg);
       for (let i = 0; i < W * 0.74; i += 35) line(i, 48, i, H, '#ffffff08');
       for (let i = 48; i < H; i += 35) line(0, i, W * 0.74, i, '#ffffff08');
-      box(0, 0, W, 48, '#0b1319ce');
-      line(0, 48, W, 48);
-      command('back', '', 'back', 0, 0, 48, back);
+      menuBand(ctx,0,0,W,52);
+      command('back','','back',pad-6,2,48,back);
       if (classes) {
-        text('LOADOUT',60,17,17,T.text,W-235,'display');
+        text('LOADOUT',pad+42,16,22,T.text,W-235,'display');
         if (!S.inMatch && (!S.inLobby || S.mode!=='infection'))
           command('edit-streaks','Killstreaks','arrow',W-pad-154,0,154,()=>editSection('streaks'),{glass:true,typeSize:15});
       } else if(slot==='streaks'){
-        text('KILLSTREAKS',60,17,17,T.text,W-80,'display');
+        text('KILLSTREAKS',pad+42,16,22,T.text,W-80,'display');
       } else {
         // Back is the parent; bumper navigation only traverses sibling sections.
-        const labelW=Math.min(116,W*.17);
-        text(String(S.className||'CLASS'),53,18,small?12:14,T.text,labelW-7,'display',700);
-        const reset=!gear&&S.host&&S.cheats&&(S.inLobby||S.inMatch);
-        tabs(sections,slot,48+labelW,0,W-48-labelW-(reset?48:0),editSection,'edit-');
+        const labelW=Math.min(152,W*.195);
+        text(room?'ROOM ITEMS':String(S.className||'CLASS').toUpperCase(),pad+42,16,small?17:22,T.text,labelW-pad-1,'display',700);
+        const reset=room;
+        tabs(sections,slot,48+labelW,0,W-48-labelW-(reset?48:0),room?id=>{state.roomSlot=id;editSection(id);}:editSection,'edit-');
         if(reset){
-          const item=S.loadout[slot+'Weapon'];
-          b('reset-item-'+item,'↺',W-48,0,48,()=>adapter.hostReset('Weapon',item),
+          const item=state.roomItems[slot];
+          glyph('restore',W-24,24,19,T.text);
+          b('reset-item-'+item,'',W-48,0,48,()=>state.pending={title:'Reset room item?',
+              detail:'Restore the room defaults for '+WEAPON_SPECS[item].name+'. Personal loadouts stay unchanged.',
+              label:'Reset',run:()=>adapter.hostReset('Weapon',item)},
             {quiet:true,ariaLabel:'Reset item for room'});
         }
       }
-      const end=H-6, space=end-top;
-      if (classes) {
-        const cards=S.classes.length<10?[...S.classes,{id:'add'}]:S.classes;
-        const cols=3,rows=2,cw=(full+6)/cols,gridY=top+26,rh=Math.min(135,(end-gridY+6)/rows);
-        const offset=pages('kits',cards.length,6,W-pad-144,0+48);
-        const delta=cards.length>6?24:0;
-        text('EDIT CLASSES',pad+5,top+4,13,muted,full-156,'display');
-        cards.slice(offset,offset+6).forEach((item,i)=>{
-          const x=pad+(i%cols)*cw,y=gridY+delta+Math.floor(i/cols)*(rh-delta/2),w=cw-6,h=rh-6-delta/2,
-            mainW=w-48, nameSize=small?13:15;
-          if(item.id==='add'){
-            b('add-class','+   Add class',x,y,w,()=>{adapter.manageClass('add');offsets.set('kits',Math.floor((S.classes.length+1)/6));},{size:14},h);
-            return;
+      const editor=!room&&!classes&&slot!=='streaks'&&!state.inspect&&!state.drawer,
+        footer=classes||editor&&H>=300&&!S.inMatch,end=footer?H-56:H-6,space=end-top;
+      function changeClass(action,id){
+        const createdId=adapter.manageClass(action,id);
+        if(createdId){state.newKit=createdId;state.lastKit=createdId;if(!classes)editSection('classes');}
+      }
+      function manage(item,current){
+            const items=[['rename','Rename']];
+            if(!current)items.push(['select','Start with this class']);
+            if(S.classes.length<10)items.push(['duplicate','Duplicate']);
+            if(S.classes.length>1)items.push(['delete','Delete']);
+            state.pending={personal:true,kind:'lobby-choice',title:item.name,items,apply:action=>{
+              if(action==='rename')return adapter.rename(item.id);
+              if(action==='delete'){state.pending={title:'Delete '+item.name+'?',detail:'This class will be removed from your loadouts.',label:'Delete',run:()=>{adapter.manageClass(action,item.id);if(!classes)editSection('classes');}};return;}
+              changeClass(action,item.id);
+            }};
+      }
+      if(footer)menuBand(ctx,0,fy-2,W,52,true);
+      if(editor){
+        const item=S.classes.find(c=>c.id===S.classId);
+        if(item&&!S.inMatch){
+          const act=()=>manage(item,item.id===(S.startingClass||S.currentClass));
+          if(footer){
+            command('manage-class','Manage class','settings',pad,fy,186,act,{typeSize:16});
+            if(slot==='primary'||slot==='secondary'){
+              stockTick(W-pad-136,fy+24);text('Stock reference',W-pad-125,fy+18,13,muted,125);
+            }
           }
+        }
+      }
+      if(classes){
+        const count=S.classes.length,cols=3,rows=2,cw=(full+6)/cols,rh=(space+6)/rows;
+        const created=S.classes.findIndex(c=>c.id===state.newKit);
+        const index=created>=0?created:S.classes.findIndex(c=>c.id===S.classId);
+        const offset=classWindow('kits',S.classes,cols,rows,'class-',index,pad,top,full,space,created>=0);
+        if(count<10)command('add-class','Add class','copy',pad,fy,152,()=>changeClass('add'),{typeSize:16});
+        text(count+' / 10 classes',W-pad-108,fy+18,13,muted,108);
+        S.classes.slice(offset,offset+cols*rows).forEach((item,i)=>{
+          const x=pad+i%cols*cw,y=top+Math.floor(i/cols)*rh,w=cw-6,h=rh-6,
+            mainW=w-48,nameSize=small?13:15;
           const current=item.id===(S.startingClass||S.currentClass);
           box(x,y,w,h,current?'#293b3388':'#16293564',current?accent:'#ffffff20');
           if(current)box(x,y,3,h,accent);
           const card=b('class-'+item.id,'',x,y,w,()=>editClass(item.id),{quiet:true,ariaLabel:'Edit '+item.name},h);
+          if(item.id===state.newKit){
+            state.newKit=null;
+            card.focus?.();
+            state.kitFocus=item.id;
+            revision++;
+          }
+          if(state.lastKit===item.id&&!current)box(x,y,w,2,blue);
           // Management and editing have separate controller anchors.
           // Give controller navigation an independent main-card focus anchor.
           mark(card,physical(r(x,y+Math.min(48,h/2),w,Math.max(1,h-Math.min(48,h/2)))));
@@ -2211,24 +2258,16 @@ export function createGameMenu({ ui, adapter, preview }) {
           const penX=x+w-48;
           const primary=WEAPON_SPECS[item.primaryWeapon]?.short||item.primaryWeapon,
             secondary=WEAPON_SPECS[item.secondaryWeapon]?.short||item.secondaryWeapon;
-          text(primary+' / '+secondary,x+8,y+32,11,muted,w-16);
-          text(MELEE_SPECS[normalizeMelee(item.melee)].short,x+8,y+46,10,muted,w-16);
-          if(h>=73){
-            const artH=h-59;
-            for(const [j,part] of ['primary','secondary'].entries())
-              img('weapon-'+item[part+'Weapon']+'.png',x+6+j*w*.53,y+56,w*(j?.47:.53)-12,artH,false);
+          text(primary+' / '+secondary,x+8,y+30,11,muted,w-16);
+          const artH=h-46, tools=Math.min(35,artH*.44);
+          for(const [j,part] of ['primary','secondary'].entries())
+            img('weapon-'+item[part+'Weapon']+'.png',x+6+j*w*.53,y+43,w*(j?.47:.53)-12,artH-tools,false);
+          for(const [j,part] of ['tactical','lethal','melee'].entries()){
+            const id=part==='melee'?normalizeMelee(item.melee):item[part];
+            thumb(part==='melee'?'melee':'equipment',id,{},x+j*w/3,y+h-tools-2,w/3,tools);
           }
           b('rename-'+item.id,'',penX,y,48,()=>{
-            const items=[['rename','Rename']];
-            if(!current)items.push(['select','Start with this class']);
-            if(S.classes.length<10)items.push(['duplicate','Duplicate']);
-            if(S.classes.length>1)items.push(['delete','Delete']);
-            state.pending={personal:true,kind:'lobby-choice',title:item.name,items,apply:action=>{
-              if(action==='rename')return adapter.rename(item.id);
-              if(action==='delete'){state.pending={title:'Delete '+item.name+'?',detail:'This class will be removed from your loadouts.',label:'Delete',run:()=>adapter.manageClass(action,item.id)};return;}
-              adapter.manageClass(action,item.id);
-              if(action==='duplicate')offsets.set('kits',Math.floor(S.classes.length/6));
-            }};
+            manage(item,current);
           },{quiet:true,ariaLabel:'Manage '+item.name},48);
           text('•••',penX+12,y+12,13,blue,30);
         });
@@ -2273,8 +2312,8 @@ export function createGameMenu({ ui, adapter, preview }) {
         wrap(detail.description,pad+infoW+8,detailY+7,full-infoW-18,compact?10:12,muted,compact?2:3);
       } else {
         const kind = slot==='melee'?'melee':gear?'equipment':'weapon',
-          id = slot==='melee'?normalizeMelee(S.loadout.melee):S.loadout[gear ? slot : slot + 'Weapon'],
-          a = gear ? {} : S.loadout[slot + 'Attachments'] || {};
+          id = room?state.roomItems[slot]:slot==='melee'?normalizeMelee(S.loadout.melee):S.loadout[gear ? slot : slot + 'Weapon'],
+          a = gear||room ? {} : S.loadout[slot + 'Attachments'] || {};
         const ids = slot==='melee'?MELEE_ORDER:gear
           ? slot === 'tactical'
             ? TACTICAL_EQUIPMENT
@@ -2282,7 +2321,7 @@ export function createGameMenu({ ui, adapter, preview }) {
           : slot === 'primary'
             ? PRIMARY_WEAPONS
             : SECONDARY_WEAPONS;
-        const parts = gear
+        const parts = gear||room
           ? []
           : ATTACHMENT_SLOTS.filter(
               (k) => attachmentOptionsForWeapon(id, k).length,
@@ -2290,13 +2329,14 @@ export function createGameMenu({ ui, adapter, preview }) {
         const part = parts.includes(state.drawer) ? state.drawer : '',
           idx = ids.indexOf(id),
           name = (slot==='melee'?MELEE_SPECS:gear ? EQUIPMENT_SPECS : WEAPON_SPECS)[id].name;
-        const editable=!gear&&S.host&&S.cheats&&(S.inLobby||S.inMatch);
-        const statsW = gear ? 0 : Math.max(192, full * 0.255),
+        const editable=room;
+        const statsW = gear ? 0 : Math.max(176, full * 0.346),
           sw = full - statsW - (gear ? 0 : 14),
           sx = pad + full - statsW;
         const select = (dir) => {
           const k = ids[(idx + dir + ids.length) % ids.length];
-          adapter.equip(
+          if(room)state.roomItems[slot]=k;
+          else adapter.equip(
             gear
               ? { [slot]: k }
               : { [slot + 'Weapon']: k, [slot + 'Attachments']: adapter.weaponAttachments(k, slot) },
@@ -2347,6 +2387,7 @@ export function createGameMenu({ ui, adapter, preview }) {
             if(!s.unavailable){
               box(sx+5,by,len*s.solid,3,'#ccdadc');
               if(s.changed)box(sx+5+len*s.changeStart,by,len*s.changeWidth,3,c);
+              stockTick(sx+5+len*s.factoryScore,by+1.5);
             }
           });
         }
@@ -2401,7 +2442,7 @@ export function createGameMenu({ ui, adapter, preview }) {
           });
           return;
         }
-        const titleSize = small ? 24 : 33;
+        const titleSize = small ? 19 : 24;
         const displayAvailable = parts.includes('display') && !state.inspect;
         const titleRight = state.inspect ? 165 : displayAvailable ? 154 : 68;
         text(name, pad + 9, top + (48-titleSize)/2, titleSize, T.text, sw - titleRight, 'display', 700);
@@ -2409,9 +2450,9 @@ export function createGameMenu({ ui, adapter, preview }) {
         else command('inspect', '', 'search', pad + sw - 48, top, 48, inspect);
         if (displayAvailable)
           b('part-display', 'HUD', pad + sw - 104, top, 52, () => (state.drawer = 'display'), { active: !!a.display, ariaLabel: 'HUD display' });
-        const px = pad + 48,
+        const insetX=sw<375?8:26,px=pad+insetX,
           py = top + 48,
-          pw = sw - 96,
+          pw = sw - insetX*2,
           ph = space - 96;
         const anchors = hero(kind, id, a, px, py, pw, ph, { controls: false });
         const model = controls.get(screen.id + ':hero');
@@ -2430,11 +2471,22 @@ export function createGameMenu({ ui, adapter, preview }) {
         const maxTabs=overflow?Math.max(2,Math.floor((sw-96)/78)):ids.length;
         const specs = slot==='melee'?MELEE_SPECS:gear ? EQUIPMENT_SPECS : WEAPON_SPECS;
         selectionRail('arm-tabs-'+slot,ids,id,pad,end-48,sw,maxTabs,(k,x,y,w,h)=>{
-            const selected = k === id;
-            const n = b('item-' + k, specs[k].short || specs[k].name, x, y, w,
-              () => { if (!selected) select(ids.indexOf(k) - idx); },
-              { size: small ? 11 : 13, active: selected, quiet: !selected, tab: true, ariaLabel: specs[k].name }, h);
-            if (selected) box(x, y+h-3, w, 3, accent);
+            const selected=k===id,label=specs[k].short||specs[k].name;
+            const n=b('item-'+k,'',x,y,w,()=>{if(!selected)select(ids.indexOf(k)-idx);},
+              {size:0,active:selected,quiet:true,tab:true,ariaLabel:specs[k].name},h);
+            // The existing rail remains one 48-unit tab per item, with the same
+            // swipe window and focus anchors. Use the native catalog art.
+            box(x+2,y+2,w-4,h-5,selected?'#91cade33':'#91cade10');
+            if(kind==='weapon')img('weapon-'+k+'.png',x+5,y+3,w-10,24,false);
+            else thumb(kind,k,{},x+5,y+3,w-10,24);
+            ctx.save();
+            ctx.textAlign='center';
+            ctx.textBaseline='middle';
+            ctx.fillStyle=selected?T.text:muted;
+            ctx.font='700 '+Math.max(small?11:12,10/scale)+'px Inter, Arial, sans-serif';
+            ctx.fillText(label,x+w/2,y+h-12,w-8);
+            ctx.restore();
+            if(selected)box(x+1,y+h-3,w-2,3,accent);
             return n;
           });
         // Snap projected anchors apart only where touch targets would collide.
@@ -2447,8 +2499,7 @@ export function createGameMenu({ ui, adapter, preview }) {
           barrel: [0.7, 0.34],
           muzzle: [0.91, 0.35],
         };
-        const cols = Math.floor(pw / 49),
-          rows = Math.floor(ph / 49);
+        const cols=Math.floor(pw/49),rows=Math.max(1,Math.floor(ph/49));
         const grid = Array.from({ length: cols * rows }, (_, i) => ({
           x: px + pw / 2 + ((i % cols) - (cols - 1) / 2) * 49,
           y: py + ph / 2 + (Math.floor(i / cols) - (rows - 1) / 2) * 49,
@@ -2548,20 +2599,19 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (reveal < 1 && !pauseScreen) ctx.globalAlpha = 1 - 0.28 * (1 - reveal) ** 2;
     if (state.pending) {
       const pending = state.pending;
-      // Preserve the actual lobby behind a small modal; suppress all of its
-      // hit targets while the overlay is active. No separate menu page.
-      if (!liveRoster && page==='players' && ['voice','lobby-choice'].includes(pending.kind)) {
-        const realHit=hit, realMark=mark;
-        hit=()=>{};mark=()=>{};
-        try { staging(); } finally { hit=realHit;mark=realMark; }
-        for(const [key,n] of controls)if(key.startsWith(screen.id+':'))n.hidden=true;
-        box(0,0,W,H,'#03080da6');
-      } else backdrop();
+      // Paint the caller without registering action, scroll, or controller targets.
+      const saved={hit,mark,registerScroll};
+      hit=mark=registerScroll=()=>{};
+      ctx.save();
+      try{paintPage();}finally{
+        ctx.restore();
+        ({hit,mark,registerScroll}=saved);
+        classGrid=controllerList=railInfo=mapGallery=null;rosterFocus=[];
+        for(const [k,n] of controls)if(k.startsWith(screen.id+':'))n.hidden=true;
+      }
+      box(0,0,W,H,'#03080da6');
       function dialogSurface(x,y,w,h){
-        box(x+3,y+5,w,h,'#00000055');
-        box(x,y,w,h,'#101d28','#536c7c');
-        box(x,y,4,42,accent);
-        line(x+12,y+43,x+w-12,y+43,'#ffffff26');
+        menuSurface(ctx,x,y,w,h,pending.label&&pending.label!=='Grant'?T.red:T.blue);
       }
       function dialog(kind,count=0,detailLines=2) {
         const d=menuDialogLayout(W,H,{kind,count,detailLines}),{x,y,w,h}=d;
@@ -2572,12 +2622,12 @@ export function createGameMenu({ ui, adapter, preview }) {
       // Shared footer: Cancel always on the left, the explicit action on the
       // right. Inline choices commit directly.
       function dialogFooter(d, cancelId, actionId, label, action, opts={}) {
-        const {x,y,w,h,pad}=d, bw=(w-pad*2-8)/2, fy=y+h-52;
-        const cancel=b(cancelId,'Cancel',x+pad,fy,bw,back,{quiet:true});
+        const {x,y,w,h,pad}=d, bw=(w-pad*2-8)/2, fy=y+h-56;
+        const cancel=b(cancelId,'CANCEL',x+pad,fy,bw,back,{size:14});
         cancel.dataset.dialogFooter='left';
         registerDialog(physical(r(x,y,w,h)),cancel,back);
         if(action){
-          const confirm=b(actionId,label,x+pad+bw+8,fy,bw,action,{primary:!opts.danger,...opts});
+          const confirm=b(actionId,label.toUpperCase(),x+pad+bw+8,fy,bw,action,{size:14,primary:!opts.danger,...opts});
           confirm.dataset.dialogFooter='right';
         }
       }
@@ -2588,16 +2638,17 @@ export function createGameMenu({ ui, adapter, preview }) {
         dialogSurface(x,y,w,h);
         micIcon(left+10,y+25,voice.state);
         text('ROOM VOICE',left+30,y+14,21,T.text,150,'display');
-        const close=b('voice-close','Back',x+w-84,y,80,back,{quiet:true},42);
+        const close=b('voice-close','',x+w-50,y,48,back,{quiet:true,ariaLabel:'Close room voice'});glyph('close',x+w-26,y+22,18,T.text);
         registerDialog(physical(r(x,y,w,h)),close,back);
         text(joined?voice.state.toUpperCase()+'   /   '+(1+n)+' IN VOICE':'OPEN MIC   /   ALL TEAMS',left+166,y+18,11,joined?accent:muted,width-240);
-        const count=joined?3:lobby?2:1,cw=(width+6)/count;
+        const canTest=lobby||settingsScreen&&S.inLobby;
+        const count=joined?3:canTest?2:1,cw=(width+6)/count;
         const label=voice.pending?'Cancel':!joined?'Join voice':voice.deaf?'Mic off':voice.state==='Muted'?'Unmute mic':'Mute mic';
         b('voice-mic',label,left,y+50,cw-6,voice.toggle,{primary:!joined,disabled:voice.deaf||voice.testing||voice.state==='Reconnecting'});
         if(!joined){
-          if(lobby)b('voice-test',voice.testing?'Stop test':'Test mic',left+cw,y+50,cw-6,voice.test,{disabled:voice.pending});
+          if(canTest)b('voice-test',voice.testing?'Stop test':'Test mic',left+cw,y+50,cw-6,voice.test,{disabled:voice.pending});
           const lines=voice.error?voice.error.split('\n'):voice.pending?['Allow microphone access to continue.']:
-            ['Joining opens your mic to the room and may expose your IP.',lobby?'Mic test   /   Private 3s playback · no network test':'Press U during play to toggle your mic.'];
+            ['Joining opens your mic to the room and may expose your IP.',canTest?'Mic test   /   Private 3s playback · no network test':'Press U during play to toggle your mic.'];
           lines.forEach((v,i)=>text(v,left+4,y+111+i*21,13,i===0&&voice.error?accent:muted,width-8));
         }else{
           b('voice-deaf',voice.blocked&&!voice.deaf?'Enable sound':voice.deaf?'Restore audio':'Deafen',left+cw,y+50,cw-6,voice.blocked&&!voice.deaf?voice.retryPlayback:voice.deafen);
@@ -2636,7 +2687,7 @@ export function createGameMenu({ ui, adapter, preview }) {
         });
         dialogFooter(d,'choice-close');
       } else {
-        const d=dialog('confirm',0,3),{x,y,w,pad}=d;
+        const d=dialog('confirm',0,2),{x,y,w,pad}=d;
         wrap(pending.detail,x+pad,y+48,w-2*pad,14,muted,3);
         dialogFooter(d,'confirm-stay',pending.id || 'confirm-reset',pending.label || 'Reset',()=>{
           state.pending=null;pending.run();
@@ -2645,685 +2696,625 @@ export function createGameMenu({ ui, adapter, preview }) {
       ctx.restore();
       return true;
     }
-    if (homeScreen || pauseScreen || arm || (!liveRoster && page === 'players')) {
-      if (homeScreen) {
-        if (state.browse) roomList();
-        else landing();
-      } else if (pauseScreen) matchPause();
-      else if (arm) armScreen();
-      else staging();
-      ctx.restore();
-      return true;
-    }
-    backdrop();
-    box(0, 0, W, 49, '#07121ac9');
-    line(0, 49, W, 49);
-    box(0, fy - 2, W, 52, '#060f17ba');
-    line(0, fy - 2, W, fy - 2);
-    const actionW = small ? 104 : 146,
-      free = settingsScreen && state.settings === 'Benchmark' ? full - actionW - 6 : full;
-    if (S.host && page==='map'){
-      heading('SELECT MAP',200);
-    } else if (settingsScreen) {
-      const titleW = small ? 48 : 156;
-      if (small) command('back', '', 'back', pad, 0, 48, back);
-      else heading('SETTINGS', titleW);
-      tabs(
-        ['Controls','Audio','Display','Support'].map(v=>[v,v]),
-        ['Benchmark','Diagnostics'].includes(state.settings)?'Support':state.settings,
-        pad + titleW,
-        0,
-        full - titleW,
-        (v) => (state.settings = v),
-        'section-',
-      );
-    } else if (liveRoster) {
-      heading('PLAYERS', 200);
-      text(S.mapName + '   /   ' + S.room, pad + 204, 18, 12, muted, full - (S.cheats?292:204));
-      if(S.cheats)text('CHEATS ON',W-pad-82,18,12,purple,82);
-    }
-    if (page === 'players') {
-      const spec = gameModeSpec(S.mode),
-        infection = S.mode === 'infection',
-        grouped = spec.teamBased && !spec.cooperative;
-      const teams = grouped ? ['blue', 'red'] : ['all'];
-      const lists = teams.map((t) => S.roster.filter((p) => !grouped || p.team === t));
-      const cw = (full - 6) / 2,
-        capacity = Math.max(1, Math.floor((space - 52) / 24)),
-        pitch = (space - 52) / capacity;
-      const total = grouped ? Math.max(...lists.map((v) => v.length)) : lists[0].length,
-        count = capacity * (grouped ? 1 : 2);
-      const pager = total > count ? 148 : 0;
-      const start = pages('live-roster', total, count, pad + free - 144, fy);
-      teams.forEach((t, k) => {
-        const rows = lists[k],
-          x = pad + k * (cw + 6),
-          wide = grouped ? cw : full,
-          name = grouped
-            ? infection
-              ? t === 'blue'
-                ? 'Survivors'
-                : 'Infected'
-              : t === 'blue'
-                ? 'Alpha'
-                : 'Bravo'
-            : spec.cooperative
-              ? 'Operators'
-              : 'Players';
-        const tw = wide - 44;
-        const tone = grouped ? (k ? '#ff9979' : '#82d6ff') : accent;
-        box(x, top, wide, space, '#101b24');
-        box(x, top, wide, 2, tone);
-        text(name.toUpperCase(), x + 8, top + 15, 18, tone, tw - 10, 'display');
-        text(rows.length, x + wide - 39, top + 15, 18, tone, 34, 'display');
-        rows
-          .slice(start, start + count)
-          .forEach((p, i) =>
-            colorRow(
-              p,
-              x + Math.floor(i / capacity) * (cw + 6),
-              top + 52 + (i % capacity) * pitch,
-              cw,
-              pitch,
-            ),
-          );
-        if (!rows.length) text('Open team', x + 8, top + 62, 13, muted, wide - 12);
-      });
-      if (S.canSwitchTeam) {
-        const w = Math.min(218, free - pager);
-        b('roster-team', S.teamSwitchLabel, pad, fy, w, () => adapter.actions.switchTeam());
-        text(
-          S.godMode ? 'Switches immediately' : 'Takes effect at respawn',
-          pad + w + 10,
-          fy + 17,
-          12,
-          muted,
-          free - pager - w - 12,
-        );
+    function paintPage(){
+      if(page==='items' && S.host){armScreen(true);return;}
+      if (homeScreen || pauseScreen || arm || page === 'players') {
+        if (homeScreen) {
+          if (state.browse) roomList();
+          else landing();
+        } else if (pauseScreen) matchPause();
+        else if (arm) armScreen();
+        else staging();
+        return;
       }
-    } else if (page === 'map') {
-      const mine = state.maps === 'mine';
-      tabs(
-        [
-          ['official', 'Official'],
-          ['mine', 'My maps'],
-        ],
-        state.maps,
-        W-pad-Math.min(330,full-200),
-        0,
-        Math.min(330, full-200),
-        (id) => {
-          state.maps = id;
-          state.mapOffsets[id] = undefined;
-          if (id === 'mine') adapter.refreshMaps();
-        },
-        'maps-',
-      );
-      const items = mine ? S.maps : OFFICIAL_MAP_ORDER;
-      const gap = 6, key = state.maps;
-      const outerColumns = mine&&!small?4:3;
-      const createW = mine && lobby ? (full - gap * (outerColumns - 1)) / outerColumns : 0;
-      const gx = pad + (mine && lobby ? createW + gap : 0), gw = full - (gx - pad);
-      const columns = outerColumns - (mine && lobby ? 1 : 0);
-      const rows = Math.ceil(items.length / columns);
-      // Keep the creation action outside the saved-map scroller. Only the
-      // cards move; tabs, footer and other host controls retain their positions.
-      const fitHeight=(space-gap*(rows-1))/Math.max(1,rows);
-      const cardH = !mine&&fitHeight>=92?Math.min(180,fitHeight):
-        Math.min(space, Math.max(112, Math.min(166, gw / columns * 0.72)));
-      const pitch = cardH + gap, contentH = Math.max(0, rows * pitch - gap);
-      const max = Math.max(0, contentH - space), scrollGutter = 6;
-      const cardW = (gw - scrollGutter - gap * (columns - 1)) / columns;
-      const selected = items.findIndex((item) => mine
-        ? S.map === 'custom-map' && S.selectedMap === item.id
-        : S.map === item);
-      if (state.mapOffsets[key] === undefined) {
-        const selectedEnd = Math.floor(Math.max(0, selected) / columns) * pitch + cardH;
-        state.mapOffsets[key] = Math.max(0, selectedEnd - space);
-      }
-      const offset = state.mapOffsets[key] = clamp(state.mapOffsets[key], 0, max);
-      if (mine && lobby) {
-        b('new-map', '', pad, top, createW, () => adapter.actions.newMap(), {
-          ariaLabel: 'Create map',
-        }, space);
-        glyph('builder', pad + createW / 2, top + space / 2 - 24, 32, blue);
-        text('Create map', pad + 11, top + space / 2 + 4, small ? 14 : 16, T.text, createW - 22, 'sans', 700);
-        text('Open builder', pad + 11, top + space / 2 + 27, 11, muted, createW - 22);
-      }
-      mapGallery = { key, columns, cardH, pitch, max, h: space, selected, nodes: [], actions: [] };
-      const galleryClip = r(gx, top, gw - scrollGutter, space), previousClip = localClip;
-      localClip = galleryClip;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(galleryClip.x, galleryClip.y, galleryClip.width, galleryClip.height);
-      ctx.clip();
-      items.forEach((item, i) => {
-        const x = gx + (i % columns) * (cardW + gap),
-          y = top + Math.floor(i / columns) * pitch - offset,
-          bottom = y + cardH, w = cardW, on = selected === i;
-        const inView = bottom > top && y < end;
-        // Even off-screen cards retain semantic nodes for directional
-        // navigation; don't load art or paint text outside the viewport.
-        if (mine) {
-          const label = item.name + ' Revision ' + (item.revision || 'Draft');
-          const actionH = S.host && lobby ? 53 : 0;
-          const n = b('saved-map-' + item.id, '', x, y, w, () => {
-            const rowStart = Math.floor(i / columns) * pitch;
-            const offset = state.mapOffsets[key] || 0;
-            // Selecting a partially visible card reveals its management buttons too.
-            state.mapOffsets[key] = clamp(
-              rowStart < offset ? rowStart : Math.max(offset, rowStart + cardH - space), 0, max);
-            if(lobby)adapter.savedMap(item);else restart(item.name,null,item);
-          },
-            { active: on, disabled: !S.host, size: 0, ariaLabel: label }, cardH - actionH);
-          mapGallery.nodes.push(n);
-          if (inView) {
-            text(item.name, x + 11, y + (cardH - actionH) / 2 - 19,
-              small ? 14 : 16, on ? accent : T.text, w - 20, 'sans', 700);
-            text('Revision ' + (item.revision || 'Draft'), x + 11, y + (cardH - actionH) / 2 + 3,
-              small ? 11 : 12, muted, w - 20);
-          }
-          if (on && S.host && lobby) ['Edit', 'Delete'].forEach((a, j) => {
-            const n = b('map-' + a, a, x + j * (w + 2) / 2, bottom - 48, (w - 2) / 2, () =>
-              a === 'Edit' ? adapter.actions.editMap() : adapter.actions.openMapDeleteConfirm());
-            mapGallery.actions.push(n);
-          });
-        } else {
-          if (inView) {
-            img('world-' + item + '.jpg', x, y, w, cardH);
-            const fade = ctx.createLinearGradient(x, y, x, bottom);
-            fade.addColorStop(0, '#080c1100');
-            fade.addColorStop(0.52, '#080c1110');
-            fade.addColorStop(1, '#060b10ff');
-            box(x, y, w, cardH, fade, on ? accent : T.line);
-            if (on) {
-              box(x + 7, y + 7, 28, 28, accent);
-              glyph('check', x + 21, y + 21, 18, T.bg);
+      backdrop();
+      menuBand(ctx,0,0,W,52);
+      menuBand(ctx,0,fy-2,W,52,true);
+      const actionW = small ? 104 : 146,
+        free = settingsScreen && state.settings === 'Benchmark' ? full - actionW - 6 : full;
+      if (roomTabs.some(([id])=>id===page)){
+        const spec=gameModeSpec(S.mode),team=spec.teamBased&&!spec.cooperative&&S.mode!=='infection';
+        heading(S.host?'GAME SETTINGS':'ROOM RULES',228);
+        const contextWidth=small?232:300;
+        text(S.mapName+'  /  '+(small?spec.short:spec.name),W-pad-contextWidth,19,12,muted,contextWidth);
+        const icons=['verify','players','kit','save'];
+        if(S.host){
+          rail(roomTabs.map(([id,title],i)=>[id,title,icons[i]]),page,go,'room-');
+          if(page!=='movement')command('save-preset','Save preset','save',pad,fy,184,()=>{offsets.set('presets',0);adapter.presets.name();},{typeSize:16});
+        }else{
+          menuRail(ctx,pad,top,side,48,true);
+          text('RULES',pad+12,top+16,16,T.text,side-24,'display');
+          text('View only',pad+12,top+62,13,muted,side-24);
+        }
+        if(page==='rules'){
+          const limit=S.rules.teamLimit??12,locked=S.mode==='infection';
+          list(['teamLimit','difficulty','minimap','loopStreaks','keepStreaks'],(key,i,x,y,w)=>{
+            if(!i){
+              text('Players per team',x+12,y+17,14,T.text,w-210);
+              if(team&&S.host)for(const d of [-1,1])b('room-cap-'+(d<0?'minus':'plus'),d<0?'−':'+',
+                d<0?x+w-192:x+w-48,y,48,()=>adapter.rule(key,limit+d),{quiet:true,size:20,disabled:limit+d<2||limit+d>16,
+                ariaLabel:(d<0?'Decrease':'Increase')+' team limit · '+limit});
+              text(team?limit+' incl. AI':'Mode fixed',x+w-134,y+17,13,team?T.text:muted,88);
+              return team&&S.host?controls.get(screen.id+':room-cap-'+(limit===16?'minus':'plus')):null;
             }
-            text(mapSpec(item).name, x + 8, bottom - 34, small ? 15 : 19,
-              on ? accent : T.text, w - 14, 'display', 700);
-            if (on) box(x, bottom - 3, w, 3, accent);
-          }
-          const n = b('map-' + item, '', x, y, w, () => {if(lobby)adapter.map(item);else if(!on)restart(item,{mapId:item});},
-            { quiet: true, disabled: !S.host, ariaLabel: 'Select ' + mapSpec(item).name }, cardH);
-          mapGallery.nodes.push(n);
+            if(i<3){
+              const fixed=i===1?spec.cooperative:locked, title=i===1?'Bot difficulty':'Minimap',
+                opts=i===1?['easy','normal','hard','elite'].map(v=>[v,cap(v)]):[['standard','Standard'],['all','Always on'],['directional','Directional']],
+                v=S.rules[key]??opts[0][0];
+              return actionRow(key,title,fixed?'Mode fixed':opts.find(a=>a[0]===v)?.[1]||cap(v),
+                ()=>choose(title,v,opts,value=>adapter.rule(key,value)),x,y,w,!S.host||fixed);
+            }
+            const label=i===3?'Loop killstreaks':'Keep streaks on death';
+            if(locked)return actionRow('locked-'+key,label,'Mode fixed',null,x,y,w,true);
+            return toggle(i===3?'room-loop':'room-keep',label,x,y,w,S.rules[key],()=>adapter.rule(key,!S.rules[key]),label,!S.host);
+          });
+
+        }else if(page==='movement'){
+          list([...adapter.hostFields('Movement'),...adapter.hostFields('Health')],(field,i,x,y,w)=>{
+            const el=ui.getElementById(field.id), value=Number(el.value), max=+el.dataset.max,min=+el.dataset.min,
+              label=field.label,display=value.toFixed(field.decimals||0)+(field.unit||'');
+            const left=x+Math.max(240,Math.round(w*.51));
+            text(label,x+12,y+17,small?12:14,T.text,left-x-106);
+            text(display,left-92,y+17,13,blue,86);
+            const n=slider('host-'+field.id,left,y,w-(left-x)-18,48,value,min,max,+el.dataset.step||1,
+              v=>adapter.hostValue(field.id,v,false),v=>adapter.hostValue(field.id,v,true),0,field.baseline);
+            n._slide.cancel=()=>adapter.cancelHostPreview(field.id);
+            n.dataset.roomField=field.id;
+            n.setAttribute('aria-label',label+' for room');n.setAttribute('aria-valuetext',display);
+            return n;
+          });
+          command('reset-rules','Restore defaults','restore',pad,fy,226,()=>state.pending={
+            title:'Reset player rules?',detail:'Restore movement and health settings for everyone in this room.',
+            label:'Reset',run:()=>adapter.hostReset('Rules')},{typeSize:16});
+        }else{
+          const actions=adapter.presets, rows=actions.list();
+
+          if(!rows.length)text('Save this room setup on this device.',fieldX+10,top+18,14,muted,fieldW-20);
+          const labelW=fieldW-(small?150:222);
+          if(rows.length)list(rows,(row,i,x,yy)=>{
+            const h=48,confirm=(title,label,detail,run)=>{
+              state.pending={title,label,detail,run,id:'preset-confirm'};
+            };
+            const session=S.session;
+            cell('apply-'+row.id,row.name,'Load  ·  '+actions.label(row),fieldX,yy,labelW,h,()=>{
+              if(S.inMatch)confirm('Start a new round?','Restart','Apply '+row.name+' and reset scores for everyone.',()=>actions.apply(row,session));
+              else {actions.apply(row,session);go('players');}
+            },{ariaLabel:'Load '+row.name,active:actions.selected(row)});
+            const cw=(fieldW-labelW)/3;
+            const choices=[['rename','Rename',()=>actions.name(row)],
+              ['update','Update',()=>confirm('Update preset?','Update','Replace '+row.name+' with this room setup on this device.',()=>actions.update(row))],
+              ['delete','Delete',()=>confirm('Delete preset?','Delete','Remove '+row.name+' from this device.',()=>actions.remove(row))]];
+            choices.forEach(([id,label,run],j)=>{
+              const x=fieldX+labelW+cw*j;
+              b(id+'-'+row.id,small?(j===0?'✎':''):label,x,yy,cw,run,
+                {quiet:true,danger:j===2,ariaLabel:label+' '+row.name},h);
+              if(small&&j)glyph(j===1?'save':'close',x+cw/2,yy+(h-3)/2,18,j===2?T.red:T.text);
+            });
+            return controls.get(screen.id+':apply-'+row.id);
+          });
         }
-      });
-      ctx.restore();
-      localClip = previousClip;
-      if (max > 0) {
-        const thumbH = Math.max(16, space * space / contentH);
-        box(gx + gw - 2, top, 2, space, T.line);
-        box(gx + gw - 2, top + (space - thumbH) * offset / max, 2, thumbH, accent);
-        registerScroll({
-          node: roots.get(screen.id), rect: physical(r(gx, top, gw, space)), max: max * scale, maxX: 0,
-          get offset() { return (state.mapOffsets[key] || 0) * scale; },
-          set offset(value) {
-            state.mapOffsets[key] = clamp(value / scale, 0, max);
-            revision++;
-          },
-        });
+        const preset=S.host&&adapter.presets?.current?.();
+        if(preset)text(preset,W-pad-238,fy+17,13,muted,238);
+        return;
       }
-      if (mine && !items.length)
-        text(S.mapsLoading ? 'Loading…' : 'No saved maps', gx + 8, top + 14, 18, muted, gw - 16);
-    } else if (settingsScreen) {
-      const tab = state.settings;
-      if(settingsScreen&&tab==='Support'){
-        ['Benchmark','Diagnostics'].forEach((v,i)=>b('section-'+v,v,pad,top+8+i*56,Math.min(420,free),()=>state.settings=v,{left:true}));
-      }else if (settingsScreen && tab === 'Display') {
-        graphicsChoices('quality-');
-        const x = pad + choiceWidth + gap,
-          w = full - choiceWidth - gap,
-          quality = S.settings.graphics,
-          ratio = S.renderRatio,
-          high = S.renderShadows ?? (quality === 'high' && !S.touchDevice),
-          terrain = S.map && S.map !== 'custom-map' ? S.map : 'highlands';
-        text(
-          'SCREEN MODE',
-          pad + 3,
-          choiceY + choicePitch + Math.max(0, choicePitch - 62),
-          11,
-          T.blue,
-          choiceWidth,
+      if (S.host && page==='map'){
+        heading('SELECT MAP',200);
+      } else if (settingsScreen) {
+        const sub=['Benchmark','Diagnostics'].includes(state.settings);
+        heading(sub?state.settings.toUpperCase():'SETTINGS',222);
+        if(!sub){
+          rail([['Controls','Controls','pad'],['Audio','Audio','sound'],['Display','Display','screen'],['Support','Support','gear']],
+            state.settings,v=>{state.settings=v;state.controlOffset=0;},'section-');
+          text(S.name||'Personal settings',W-pad-142,19,12,muted,142);
+        }
+      }
+      if (page === 'map') {
+        const mine = state.maps === 'mine';
+        tabs(
+          [
+            ['official', 'Official'],
+            ['mine', 'My maps'],
+          ],
+          state.maps,
+          W-pad-Math.min(330,full-200),
+          0,
+          Math.min(330, full-200),
+          (id) => {
+            state.maps = id;
+            state.mapOffsets[id] = undefined;
+            if (id === 'mine') adapter.refreshMaps();
+          },
+          'maps-',
         );
-        const displayLabel = S.standalone ? 'App fullscreen'
-          : S.fullscreenPending ? 'Switching…'
-          : S.fullscreen ? 'Exit fullscreen'
-          : S.fullscreenSupported ? 'Enter fullscreen' : 'Browser mode';
-        command('fullscreen', displayLabel, 'fullscreen',
-          pad, choiceY + 2 * choicePitch - 48, choiceWidth,
-          () => adapter.fullscreen(), {
-            glass: true, typeSize: 14,
-            disabled: !!(S.standalone || S.fullscreenPending || !S.fullscreenSupported),
-          });
-        // Sample the same map artwork at the chosen render density.
-        const ph = space - 50,
-          pw = Math.max(1, Math.round(w * scale * ratio)),
-          sampleHeight = Math.max(1, Math.round(ph * scale * ratio));
-        const sample = state.sample || (state.sample = document.createElement('canvas'));
-        const key = terrain + '-' + pw + '-' + sampleHeight;
-        if (state.sampleKey !== key) {
-          img('world-' + terrain + '.jpg', x, top, w, ph);
-          const world = images.get('world-' + terrain + '.jpg');
-          if (world?.naturalWidth) {
-            sample.width = pw;
-            sample.height = sampleHeight;
-            const z = Math.max(pw / world.width, sampleHeight / world.height);
-            sample
-              .getContext('2d')
-              .drawImage(
-                world,
-                (pw - world.width * z) / 2,
-                (sampleHeight - world.height * z) / 2,
-                world.width * z,
-                world.height * z,
-              );
-            state.sampleKey = key;
+        const items = mine ? S.maps : OFFICIAL_MAP_ORDER;
+        const gap = 6, key = state.maps;
+        const outerColumns = mine&&!small?4:3;
+        const createW = mine && lobby ? (full - gap * (outerColumns - 1)) / outerColumns : 0;
+        const gx = pad + (mine && lobby ? createW + gap : 0), gw = full - (gx - pad);
+        const columns = outerColumns - (mine && lobby ? 1 : 0);
+        const rows = Math.ceil(items.length / columns);
+        // Keep the creation action outside the saved-map scroller. Only the
+        // cards move; tabs, footer and other host controls retain their positions.
+        const fitHeight=(space-gap*(rows-1))/Math.max(1,rows);
+        const cardH = !mine&&fitHeight>=92?Math.min(180,fitHeight):
+          Math.min(space, Math.max(112, Math.min(166, gw / columns * 0.72)));
+        const pitch = cardH + gap, contentH = Math.max(0, rows * pitch - gap);
+        const max = Math.max(0, contentH - space), scrollGutter = 6;
+        const cardW = (gw - scrollGutter - gap * (columns - 1)) / columns;
+        const selected = items.findIndex((item) => mine
+          ? S.map === 'custom-map' && S.selectedMap === item.id
+          : S.map === item);
+        if (state.mapOffsets[key] === undefined) {
+          const selectedEnd = Math.floor(Math.max(0, selected) / columns) * pitch + cardH;
+          state.mapOffsets[key] = Math.max(0, selectedEnd - space);
+        }
+        const offset = state.mapOffsets[key] = clamp(state.mapOffsets[key], 0, max);
+        if (mine && lobby) {
+          b('new-map', '', pad, top, createW, () => adapter.actions.newMap(), {
+            ariaLabel: 'Create map',
+          }, space);
+          glyph('builder', pad + createW / 2, top + space / 2 - 24, 32, blue);
+          text('Create map', pad + 11, top + space / 2 + 4, small ? 14 : 16, T.text, createW - 22, 'sans', 700);
+          text('Open builder', pad + 11, top + space / 2 + 27, 11, muted, createW - 22);
+        }
+        mapGallery = { key, columns, cardH, pitch, max, h: space, selected, nodes: [], actions: [] };
+        const galleryClip = r(gx, top, gw - scrollGutter, space), previousClip = localClip;
+        localClip = galleryClip;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(galleryClip.x, galleryClip.y, galleryClip.width, galleryClip.height);
+        ctx.clip();
+        items.forEach((item, i) => {
+          const x = gx + (i % columns) * (cardW + gap),
+            y = top + Math.floor(i / columns) * pitch - offset,
+            bottom = y + cardH, w = cardW, on = selected === i;
+          const inView = bottom > top && y < end;
+          // Even off-screen cards retain semantic nodes for directional
+          // navigation; don't load art or paint text outside the viewport.
+          if (mine) {
+            const label = item.name + ' Revision ' + (item.revision || 'Draft');
+            const actionH = S.host && lobby ? 53 : 0;
+            const n = b('saved-map-' + item.id, '', x, y, w, () => {
+              const rowStart = Math.floor(i / columns) * pitch;
+              const offset = state.mapOffsets[key] || 0;
+              // Selecting a partially visible card reveals its management buttons too.
+              state.mapOffsets[key] = clamp(
+                rowStart < offset ? rowStart : Math.max(offset, rowStart + cardH - space), 0, max);
+              if(lobby)adapter.savedMap(item);else restart(item.name,null,item);
+            },
+              { active: on, disabled: !S.host, size: 0, ariaLabel: label }, cardH - actionH);
+            mapGallery.nodes.push(n);
+            if (inView) {
+              text(item.name, x + 11, y + (cardH - actionH) / 2 - 19,
+                small ? 14 : 16, on ? accent : T.text, w - 20, 'sans', 700);
+              text('Revision ' + (item.revision || 'Draft'), x + 11, y + (cardH - actionH) / 2 + 3,
+                small ? 11 : 12, muted, w - 20);
+            }
+            if (on && S.host && lobby) ['Edit', 'Delete'].forEach((a, j) => {
+              const n = b('map-' + a, a, x + j * (w + 2) / 2, bottom - 48, (w - 2) / 2, () =>
+                a === 'Edit' ? adapter.actions.editMap() : adapter.actions.openMapDeleteConfirm());
+              mapGallery.actions.push(n);
+            });
+          } else {
+            if (inView) {
+              mapArt(item,x,y,w,cardH,on);
+              if (on) {
+                box(x + 7, y + 7, 28, 28, accent);
+                glyph('check', x + 21, y + 21, 18, T.bg);
+              }
+              text(mapSpec(item).name, x + 8, bottom - 34, small ? 15 : 19,
+                on ? accent : T.text, w - 14, 'display', 700);
+              if (on) box(x, bottom - 3, w, 3, accent);
+            }
+            const n = b('map-' + item, '', x, y, w, () => {if(lobby)adapter.map(item);else if(!on)restart(item,{mapId:item});},
+              { quiet: true, disabled: !S.host, ariaLabel: 'Select ' + mapSpec(item).name }, cardH);
+            mapGallery.nodes.push(n);
           }
-        }
-        if (state.sampleKey === key) ctx.drawImage(sample, x, top, w, ph);
-        const shade = ctx.createLinearGradient(x, top, x, top + ph);
-        shade.addColorStop(0, '#0a111700');
-        shade.addColorStop(1, '#040c16d9');
-        box(x, top, w, ph, shade);
-        sectionTitle(
-          'RESOLUTION SAMPLE',
-          quality === 'auto' ? 'AUTO · ' + (S.renderQuality || 'Balanced').toUpperCase() : quality === 'low' ? 'PERFORMANCE' : quality === 'high' ? 'DETAIL' : 'BALANCED',
-          x + 14,
-          top + ph - 53,
-          w - 25,
-        );
-        text('Render scale   ' + Number(ratio.toFixed(2)) + '×', x, end - 41, 13, T.text, w);
-        text('Dynamic shadows   ' + (high ? 'On' : 'Off'), x, end - 20, 12, T.blue, w);
-      } else if (settingsScreen && tab === 'Benchmark') {
-        const meter = adapter.benchmark,
-          active = meter.active,
-          history = meter.history;
-        const x = pad + choiceWidth + gap,
-          w = full - choiceWidth - gap;
-        graphicsChoices('bench-quality-', !!active);
-        choice(
-          1,
-          'bench-length-',
-          'PLAY TIME',
-          durations,
-          test.duration,
-          (v) => (test.duration = v),
-          timeLabel,
-          !!active,
-        );
-        choice(
-          2,
-          'bench-target-',
-          'REFERENCE FPS',
-          targets,
-          test.target,
-          (v) => (test.target = v),
-          String,
-          !!active,
-        );
-        test.index = clamp(test.index, 0, Math.max(0, history.length - 1));
-        const row = active ? meter.preview() : history[test.index];
-        if (!row) {
-          const inset = small ? 10 : 16,
-            water = w - inset * 2;
-          box(x, top + 3, w, space - 2, '#101b21');
-          box(x, top + 3, 3, space - 2, accent);
-          text(
-            active ? (active.meta ? 'WARM UP' : 'RUN QUEUED') : 'LIVE MATCH TEST',
-            x + inset,
-            top + 14,
-            small ? 17 : 21,
-            T.text,
-            water,
-            'display',
-            800,
-          );
-          const hints = [
-            S.inMatch ? 'Resume the match. Play normally.' : 'Start or join a match. Play normally.',
-            'Timing starts after a 3s warm-up.',
-            'Pauses and replays are skipped.',
-            'Return here to compare runs.',
-          ];
-          hints.forEach((hint, i) => {
-            const cy = top + 44 + (i * (space - 52)) / 4;
-            text('0' + (i + 1), x + inset, cy, 11, accent, 22);
-            text(hint, x + inset + 26, cy - 1, small ? 11 : 13, T.text, water - 26, 'sans', 500);
+        });
+        ctx.restore();
+        localClip = previousClip;
+        if (max > 0) {
+          const thumbH = Math.max(16, space * space / contentH);
+          box(gx + gw - 2, top, 2, space, T.line);
+          box(gx + gw - 2, top + (space - thumbH) * offset / max, 2, thumbH, accent);
+          registerScroll({
+            node: roots.get(screen.id), rect: physical(r(gx, top, gw, space)), max: max * scale, maxX: 0,
+            get offset() { return (state.mapOffsets[key] || 0) * scale; },
+            set offset(value) {
+              state.mapOffsets[key] = clamp(value / scale, 0, max);
+              revision++;
+            },
           });
-        } else {
-          const label = active ? ' · PAUSED' : row.reason === 'complete' ? '' : ' · PARTIAL';
-          const title = cap(row.graphics) + (row.graphics === 'auto' && row.effectiveQuality ? ' · ' + row.effectiveQuality : '') + '  /  ' + timeLabel(row.seconds) + label;
-          text(title, x, top + 3, small ? 13 : 16, T.text, w - (active ? 0 : 104));
+        }
+        if (mine && !items.length)
+          text(S.mapsLoading ? 'Loading…' : 'No saved maps', gx + 8, top + 14, 18, muted, gw - 16);
+      } else if (settingsScreen) {
+        const tab = state.settings;
+        if(settingsScreen&&tab==='Support'){
+          list(['Benchmark','Diagnostics'],(v,i,x,y,w)=>actionRow('section-'+v,v,'',()=>state.settings=v,x,y,w));
+        }else if (settingsScreen && tab === 'Display') {
+          graphicsChoices('quality-');
+          const x = fieldX + choiceWidth + gap,
+            w = fieldW - choiceWidth - gap,
+            quality = S.settings.graphics,
+            ratio = S.renderRatio,
+            high = S.renderShadows ?? (quality === 'high' && !S.touchDevice),
+            terrain = S.map && S.map !== 'custom-map' ? S.map : 'highlands';
           text(
-            row.width +
-              '×' +
-              row.height +
-              '  ·  ' +
-              row.target +
-              ' FPS ref' +
-              (active ? '' : '  ·  ' + (test.index + 1) + '/' + history.length),
-            x,
-            top + 26,
-            small ? 10 : 11,
+            'SCREEN MODE',
+            fieldX + 3,
+            choiceY + choicePitch + Math.max(0, choicePitch - 62),
+            11,
             T.blue,
-            w - 100,
+            choiceWidth,
           );
-          if (!active)
-            for (const delta of [-1, 1])
-              b(
-                'bench-nav-' + delta,
-                delta < 0 ? '‹' : '›',
-                x + w - (delta < 0 ? 100 : 48),
-                top,
-                48,
-                () => (test.index += delta),
-                {
-                  size: 23,
-                  disabled: !history[test.index + delta],
-                  ariaLabel: delta < 0 ? 'Newer run' : 'Older run',
-                },
-              );
-          const stats = [
-            ['AVG FPS', row.fps],
-            ['P95 ms', row.p95Ms],
-            ['>50 ms', row.hitches],
-            ['EST. MISSED', row.estimatedMissed],
-          ];
-          const widths = [0, 0.25, 0.49, 0.71, 1];
-          stats.forEach(([key, value], i) => {
-            const xx = x + w * widths[i],
-              limit = w * (widths[i + 1] - widths[i]);
-            text(key, xx, top + 56, small ? 10 : 11, muted, limit);
-            text(value, xx, top + 71, small ? 19 : 23, i === 0 ? accent : T.text, limit, 'display', 750);
-          });
-          plotFps(row, x, top + 104, w, space - 126);
-          const drift = row.windowSeconds
-            ? 'First / last ' + row.windowSeconds + 's    ' + row.startFps + ' → ' + row.endFps + ' FPS'
-            : 'Short sample';
-          text(drift, x, end - 16, small ? 11 : 12, T.text, w);
-        }
-        if (active) {
-          const partial = active.ms >= 1000;
-          b('bench-stop', partial ? 'Save partial' : 'Cancel run', pad, fy, 122, () => {
-            meter.finish(partial ? 'stopped' : 'cancelled');
-            test.index = 0;
-          });
-          text(
-            active.meta
-              ? 'Paused  ·  ' + Math.floor(active.ms / 1000) + ' / ' + active.duration + 's'
-              : 'Waiting for gameplay',
-            pad + 134,
-            fy + 17,
-            12,
-            accent,
-            free - 134,
+          const displayLabel = S.standalone ? 'App fullscreen'
+            : S.fullscreenPending ? 'Switching…'
+            : S.fullscreen ? 'Exit fullscreen'
+            : S.fullscreenSupported ? 'Enter fullscreen' : 'Browser mode';
+          command('fullscreen', displayLabel, 'fullscreen',
+            fieldX, choiceY + 2 * choicePitch - 48, choiceWidth,
+            () => adapter.fullscreen(), {
+              glass: true, typeSize: 14,
+              disabled: !!(S.standalone || S.fullscreenPending || !S.fullscreenSupported),
+            });
+          // Sample the same map artwork at the chosen render density.
+          const ph = space - 50,
+            pw = Math.max(1, Math.round(w * scale * ratio)),
+            sampleHeight = Math.max(1, Math.round(ph * scale * ratio));
+          const sample = state.sample || (state.sample = document.createElement('canvas'));
+          const key = terrain + '-' + pw + '-' + sampleHeight;
+          if (state.sampleKey !== key) {
+            img('world-' + terrain + '.jpg', x, top, w, ph);
+            const world = images.get('world-' + terrain + '.jpg');
+            if (world?.naturalWidth) {
+              sample.width = pw;
+              sample.height = sampleHeight;
+              const z = Math.max(pw / world.width, sampleHeight / world.height);
+              sample
+                .getContext('2d')
+                .drawImage(
+                  world,
+                  (pw - world.width * z) / 2,
+                  (sampleHeight - world.height * z) / 2,
+                  world.width * z,
+                  world.height * z,
+                );
+              state.sampleKey = key;
+            }
+          }
+          if (state.sampleKey === key) ctx.drawImage(sample, x, top, w, ph);
+          const shade = ctx.createLinearGradient(x, top, x, top + ph);
+          shade.addColorStop(0, '#0a111700');
+          shade.addColorStop(1, '#040c16d9');
+          box(x, top, w, ph, shade);
+          sectionTitle(
+            'RESOLUTION SAMPLE',
+            quality === 'auto' ? (w<205?'':'AUTO · ') + (S.renderQuality || 'Balanced').toUpperCase() : quality === 'low' ? 'PERFORMANCE' : quality === 'high' ? 'DETAIL' : 'BALANCED',
+            x + 14,
+            top + ph - 53,
+            w - 25,
           );
-        } else {
-          if (row) {
-            b('bench-export', 'Export JSON', pad, fy, 122, adapter.exportBenchmark);
-            command(
-              'bench-clear',
-              'Clear runs',
-              '',
-              pad + 126,
-              fy,
-              116,
-              () => {
-                state.pending = {
-                  title: 'Clear all runs?',
-                  detail: 'Delete all saved benchmark results on this device.',
-                  label: 'Clear',
-                  run: () => {
-                    meter.clear();
-                    test.index = 0;
-                  },
-                };
-              },
-              { danger: true, typeSize: 16 },
-            );
-            const previous = history
-              .slice(test.index + 1)
-              .find(
-                (p) =>
-                  p.reason === 'complete' &&
-                  p.plannedSeconds === row.plannedSeconds &&
-                  p.mode === row.mode &&
-                  p.map === row.map &&
-                  p.playersAtStart === row.playersAtStart &&
-                  p.target === row.target,
-              );
-            const delta = previous ? Number((row.fps - previous.fps).toFixed(1)) : 0;
-            const comparison =
-              previous && free > 450
-                ? (delta > 0 ? '+' : '') + delta + ' FPS vs prior ' + cap(previous.graphics)
-                : cap(row.map) + '  /  ' + String(row.mode).toUpperCase();
+          text('Render scale   ' + Number(ratio.toFixed(2)) + '×', x, end - 41, 13, T.text, w);
+          text('Dynamic shadows   ' + (high ? 'On' : 'Off'), x, end - 20, 12, T.blue, w);
+        } else if (settingsScreen && tab === 'Benchmark') {
+          const meter = adapter.benchmark,
+            active = meter.active,
+            history = meter.history;
+          const x = pad + choiceWidth + gap,
+            w = full - choiceWidth - gap;
+          graphicsChoices('bench-quality-', !!active);
+          choice(
+            1,
+            'bench-length-',
+            'PLAY TIME',
+            durations,
+            test.duration,
+            (v) => (test.duration = v),
+            timeLabel,
+            !!active,
+          );
+          choice(
+            2,
+            'bench-target-',
+            'REFERENCE FPS',
+            targets,
+            test.target,
+            (v) => (test.target = v),
+            String,
+            !!active,
+          );
+          test.index = clamp(test.index, 0, Math.max(0, history.length - 1));
+          const row = active ? meter.preview() : history[test.index];
+          if (!row) {
+            const inset = small ? 10 : 16,
+              water = w - inset * 2;
+            box(x, top + 3, w, space - 2, '#101b21');
+            box(x, top + 3, 3, space - 2, accent);
             text(
-              row.reason === 'complete' ? comparison : cap(row.reason),
-              pad + 254,
+              active ? (active.meta ? 'WARM UP' : 'RUN QUEUED') : 'LIVE MATCH TEST',
+              x + inset,
+              top + 14,
+              small ? 17 : 21,
+              T.text,
+              water,
+              'display',
+              800,
+            );
+            const hints = [
+              S.inMatch ? 'Resume the match. Play normally.' : 'Start or join a match. Play normally.',
+              'Timing starts after a 3s warm-up.',
+              'Pauses and replays are skipped.',
+              'Return here to compare runs.',
+            ];
+            hints.forEach((hint, i) => {
+              const cy = top + 44 + (i * (space - 52)) / 4;
+              text('0' + (i + 1), x + inset, cy, 11, accent, 22);
+              text(hint, x + inset + 26, cy - 1, small ? 11 : 13, T.text, water - 26, 'sans', 500);
+            });
+          } else {
+            const label = active ? ' · PAUSED' : row.reason === 'complete' ? '' : ' · PARTIAL';
+            const title = cap(row.graphics) + (row.graphics === 'auto' && row.effectiveQuality ? ' · ' + row.effectiveQuality : '') + '  /  ' + timeLabel(row.seconds) + label;
+            text(title, x, top + 3, small ? 13 : 16, T.text, w - (active ? 0 : 104));
+            text(
+              row.width +
+                '×' +
+                row.height +
+                '  ·  ' +
+                row.target +
+                ' FPS ref' +
+                (active ? '' : '  ·  ' + (test.index + 1) + '/' + history.length),
+              x,
+              top + 26,
+              small ? 10 : 11,
+              T.blue,
+              w - 100,
+            );
+            if (!active)
+              for (const delta of [-1, 1])
+                b(
+                  'bench-nav-' + delta,
+                  delta < 0 ? '‹' : '›',
+                  x + w - (delta < 0 ? 100 : 48),
+                  top,
+                  48,
+                  () => (test.index += delta),
+                  {
+                    size: 23,
+                    disabled: !history[test.index + delta],
+                    ariaLabel: delta < 0 ? 'Newer run' : 'Older run',
+                  },
+                );
+            const stats = [
+              ['AVG FPS', row.fps],
+              ['P95 ms', row.p95Ms],
+              ['>50 ms', row.hitches],
+              ['EST. MISSED', row.estimatedMissed],
+            ];
+            const widths = [0, 0.25, 0.49, 0.71, 1];
+            stats.forEach(([key, value], i) => {
+              const xx = x + w * widths[i],
+                limit = w * (widths[i + 1] - widths[i]);
+              text(key, xx, top + 56, small ? 10 : 11, muted, limit);
+              text(value, xx, top + 71, small ? 19 : 23, i === 0 ? accent : T.text, limit, 'display', 750);
+            });
+            plotFps(row, x, top + 104, w, space - 126);
+            const drift = row.windowSeconds
+              ? 'First / last ' + row.windowSeconds + 's    ' + row.startFps + ' → ' + row.endFps + ' FPS'
+              : 'Short sample';
+            text(drift, x, end - 16, small ? 11 : 12, T.text, w);
+          }
+          if (active) {
+            const partial = active.ms >= 1000;
+            b('bench-stop', partial ? 'Save partial' : 'Cancel run', pad, fy, 122, () => {
+              meter.finish(partial ? 'stopped' : 'cancelled');
+              test.index = 0;
+            });
+            text(
+              active.meta
+                ? 'Paused  ·  ' + Math.floor(active.ms / 1000) + ' / ' + active.duration + 's'
+                : 'Waiting for gameplay',
+              pad + 134,
               fy + 17,
               12,
-              muted,
-              free - 254,
+              accent,
+              free - 134,
             );
-          } else
-            text(
-              'Reference FPS estimates misses. It never limits play.',
-              pad,
-              fy + 17,
-              small ? 11 : 12,
-              muted,
-              free,
-            );
-          command(
-            'bench-start',
-            'Start run',
-            '',
-            W - pad - actionW,
-            fy,
-            actionW,
-            () => {
-              test.index = 0;
-              if (meter.start(test.duration, test.target)) back();
-            },
-            { primary: true },
-          );
-        }
-      } else if (settingsScreen && tab === 'Diagnostics') {
-        // Live detection is part of the existing diagnostics page, not a new
-        // setup workflow. Keep all controls visible even on phone landscape.
-        const y = top + Math.max(0,(space - 166)/2),
-          status=S.controllerStatus;
-        if(status){
-          text(status.label,pad+8,y+2,15,status.state==='connected'?accent:T.text,full-16);
-          text(status.detail,pad+8,y+22,12,muted,full-16);
-        }
-        sectionTitle('SUPPORT', 'SESSION DIAGNOSTICS', pad + 8, y+44, full - 16);
-        wrap('Recording automatically. The previous round stays available until the next starts.',
-          pad + 8, y+81, full-16, 12, muted, 2);
-        command('export', 'Export JSON', '', pad, y+110, 148,
-          () => adapter.diagnostics('export'), {primary:true,typeSize:16});
-        if (!S.controllerInputLocked && typeof S.controllerInputPreferred === 'boolean') {
-          b('input-device', S.controllerInputPreferred?'Input: Controller':'Input: Mouse / touch',
-            pad,fy,172,()=>adapter.useControllerInput(!S.controllerInputPreferred), {quiet:true,size:12});
-        }
-      } else {
-        const controlsTab = tab === 'Controls',
-          audio = tab === 'Audio';
-        const groups = {
-          touch: [
-            ['Look speed', 'touchSensitivity', 0.5, 2, 0.05],
-            ['ADS multiplier', 'touchAdsSensitivity', 0.35, 1.25, 0.05],
-            ['Button opacity', 'touchOpacity', 0.4, 1, 0.05],
-            ['Aim while firing', 'dragFire', [true, false]],
-          ],
-          aim: SETTINGS.Controls,
-          mouse: [
-            ['Look speed', 'lookSensitivity', 0.5, 2, 0.05],
-            ['ADS multiplier', 'adsSensitivity', 0.35, 1.25, 0.05],
-          ],
-        };
-        const fields = controlsTab ? groups[state.device] : SETTINGS.Audio;
-        const count = Math.floor(space / pitch + 0.0001),
-          shown = Math.min(count, fields.length);
-        const scrolling=controlsTab&&state.device==='aim';
-        const start=scrolling?0:pages(controlsTab?state.device:tab,fields.length,count,W-pad-144,fy);
-        const base = top,
-          lx = pad + 8,
-          sw = side - 10,
-          sy = top + Math.max(5, (space - 226) / 2);
-        if(!audio)line(fieldX - gap / 2, top + 10, fieldX - gap / 2, end - 10, '#bbd6ee31');
-        if (controlsTab) {
-          const groups = [
-            ['aim', 'Controller'],
-            ...(S.touchDevice ? [['touch','Touch']] : []),
-            ...(!S.touchDevice||S.inputMode==='keyboardMouse'?[['mouse','Mouse']]:[]),
-          ];
-          const first = top;
-          groups.forEach(([id, name], i) => {
-            b(
-              'device-' + id,
-              name,
-              pad,
-              first + i * 48,
-              side,
-              () => {
-                state.device = id;state.controlOffset=0;
-                offsets.set(id, 0);
-              },
-              { active: id === state.device, left: true, quiet: true },
-            );
-            if (id === state.device) box(pad, first + i * 48 + 9, 3, 30, blue);
-          });
-          if (state.device==='touch')
-            b(
-              'hud-edit',
-              'Customize HUD',
-              pad,
+          } else {
+            if (row) {
+              b('bench-export', 'Export JSON', pad, fy, 122, adapter.exportBenchmark);
+              command(
+                'bench-clear',
+                'Clear runs',
+                '',
+                pad + 126,
+                fy,
+                116,
+                () => {
+                  state.pending = {
+                    title: 'Clear all runs?',
+                    detail: 'Delete all saved benchmark results on this device.',
+                    label: 'Clear',
+                    run: () => {
+                      meter.clear();
+                      test.index = 0;
+                    },
+                  };
+                },
+                { danger: true, typeSize: 16 },
+              );
+              const previous = history
+                .slice(test.index + 1)
+                .find(
+                  (p) =>
+                    p.reason === 'complete' &&
+                    p.plannedSeconds === row.plannedSeconds &&
+                    p.mode === row.mode &&
+                    p.map === row.map &&
+                    p.playersAtStart === row.playersAtStart &&
+                    p.target === row.target,
+                );
+              const delta = previous ? Number((row.fps - previous.fps).toFixed(1)) : 0;
+              const comparison =
+                previous && free > 450
+                  ? (delta > 0 ? '+' : '') + delta + ' FPS vs prior ' + cap(previous.graphics)
+                  : cap(row.map) + '  /  ' + String(row.mode).toUpperCase();
+              text(
+                row.reason === 'complete' ? comparison : cap(row.reason),
+                pad + 254,
+                fy + 17,
+                12,
+                muted,
+                free - 254,
+              );
+            } else
+              text(
+                'Reference FPS estimates misses. It never limits play.',
+                pad,
+                fy + 17,
+                small ? 11 : 12,
+                muted,
+                free,
+              );
+            command(
+              'bench-start',
+              'Start run',
+              '',
+              W - pad - actionW,
               fy,
-              146,
+              actionW,
               () => {
-                state.hud = { buttons: S.settings.hudButtons || {}, id: 'fire' };
+                test.index = 0;
+                if (meter.start(test.duration, test.target)) back();
               },
-              { quiet: true },
+              { primary: true },
             );
-        }
-        const maxOffset=Math.max(0,fields.length*pitch-space);
-        if(scrolling){
-          state.controlOffset=clamp(state.controlOffset||0,0,maxOffset);
-          controllerList={nodes:[],pitch,height:space};
-          ctx.save();ctx.beginPath();ctx.rect(fieldX-3,top,fieldW+6,space);ctx.clip();
-          localClip=r(fieldX,top,fieldW,space);
-          if(maxOffset)registerScroll({
-            node:roots.get(screen.id),rect:physical(localClip),max:maxOffset*scale,maxX:0,
-            get offset(){return state.controlOffset*scale;},
-            set offset(v){state.controlOffset=clamp(v/scale,0,maxOffset);revision++;}
-          });
-        }
-        fields.slice(start,scrolling?fields.length:start+count).forEach((f, i) => {
-          const w = audio?Math.min(full,650):fieldW,
-            x = audio?(W-w)/2:fieldX,
-            yy = base - (scrolling?state.controlOffset:0) + (audio?(space-shown*pitch)/2:0) + i * pitch + (pitch - 48) / 2;
-          line(x, yy + 48, x + w, yy + 48, '#b7d7e529');
-          let label, key, min, max, step, v, display, commit, change, baseline;
-          if (settingsScreen) {
-            [label, key, min, max, step] = f;
-            v = S.settings[key];
-            baseline = S.defaults?.[key];
-            if (Array.isArray(min)) {
-              const act = () => adapter.setting(key, next(min, v));
-              if (min.length === 2) toggle('setting-' + key, label, x, yy, w, v === true || v === 'on', act);
-              else {
-                b('setting-' + key, '', x, yy, w, act, { quiet: true, ariaLabel: label + ' ' + v });
-                text(label, x + 12, yy + 17, 13, T.text, w - 130);
-                text(cap(v), x + w - 110, yy + 17, 13, blue, 79);
-                glyph('swap', x + w - 22, yy + 24, 17, blue);
+          }
+        } else if (settingsScreen && tab === 'Diagnostics') {
+          // Live detection is part of the existing diagnostics page, not a new
+          // setup workflow. Keep all controls visible even on phone landscape.
+          const y = top + Math.max(0,(space - 166)/2),
+            status=S.controllerStatus;
+          if(status){
+            text(status.label,pad+8,y+2,15,status.state==='connected'?accent:T.text,full-16);
+            text(status.detail,pad+8,y+22,12,muted,full-16);
+          }
+          sectionTitle('SUPPORT', 'SESSION DIAGNOSTICS', pad + 8, y+44, full - 16);
+          wrap('Recording automatically. The previous round stays available until the next starts.',
+            pad + 8, y+81, full-16, 12, muted, 2);
+          command('export', 'Export JSON', '', pad, y+110, 148,
+            () => adapter.diagnostics('export'), {primary:true,typeSize:16});
+          if (!S.controllerInputLocked && typeof S.controllerInputPreferred === 'boolean') {
+            b('input-device', S.controllerInputPreferred?'Input: Controller':'Input: Mouse / touch',
+              pad,fy,172,()=>adapter.useControllerInput(!S.controllerInputPreferred), {quiet:true,size:12});
+          }
+        } else {
+          const controlsTab = tab === 'Controls',
+            audio = tab === 'Audio';
+          const groups = {
+            touch: [
+              ['Look speed', 'touchSensitivity', 0.5, 2, 0.05],
+              ['ADS multiplier', 'touchAdsSensitivity', 0.35, 1.25, 0.05],
+              ['Button opacity', 'touchOpacity', 0.4, 1, 0.05],
+              ['Aim while firing', 'dragFire', [true, false]],
+            ],
+            aim: SETTINGS.Controls,
+            mouse: [
+              ['Look speed', 'lookSensitivity', 0.5, 2, 0.05],
+              ['ADS multiplier', 'adsSensitivity', 0.35, 1.25, 0.05],
+            ],
+          };
+          const fields=controlsTab?groups[state.device]:[...SETTINGS.Audio,...(voice&&(S.inLobby||S.inMatch)?[['Room voice','voice']]:[])];
+          if(controlsTab){
+            tabs([['aim','Controller'],...(S.touchDevice?[['touch','Touch']]:[]),
+              ...(!S.touchDevice||S.inputMode==='keyboardMouse'?[['mouse','Mouse']]:[])],state.device,fieldX,top,fieldW,
+              id=>{state.device=id;state.controlOffset=0;},'device-');
+            if(state.device==='touch')command('hud-edit','Customize HUD','screen',pad,fy,168,()=>{
+              state.hud={buttons:S.settings.hudButtons||{},id:'fire'};
+            },{typeSize:15});
+          }
+          list(fields,(f,i,x,yy,w)=>{
+            if(f[1]==='voice')return actionRow('voice','Room voice',voice.joined?voice.state:'Not connected',openVoice,x,yy,w);
+            let label, key, min, max, step, v, display, commit, change, baseline;
+            if (settingsScreen) {
+              [label, key, min, max, step] = f;
+              v = S.settings[key];
+              baseline = S.defaults?.[key];
+              if (Array.isArray(min)) {
+                const act = () => adapter.setting(key, next(min, v));
+                if (min.length === 2) return toggle('setting-' + key, label, x, yy, w, v === true || v === 'on', act);
+                else {
+                  const n=b('setting-' + key, '', x, yy, w, act, { quiet: true, ariaLabel: label + ' ' + v });
+                  text(label, x + 12, yy + 17, 13, T.text, w - 130);
+                  text(cap(v), x + w - 110, yy + 17, 13, blue, 79);
+                  glyph('swap', x + w - 22, yy + 24, 17, blue);return n;
+                }
+                return;
               }
-              return;
+              display = /Volume|Deadzone|Opacity/.test(key)
+                ? Math.round(v * 100) + '%'
+                : Number(v).toFixed(2) + '×';
+              change = (n) => adapter.settingPreview(key, n);
+              commit = (n) => adapter.setting(key, n);
             }
-            display = /Volume|Deadzone|Opacity/.test(key)
-              ? Math.round(v * 100) + '%'
-              : Number(v).toFixed(2) + '×';
-            change = (n) => adapter.settingPreview(key, n);
-            commit = (n) => adapter.setting(key, n);
-          }
-          const left = x + 54,
-            width = w - 108,
-            font = small ? 11 : 13;
-          const changed = Math.abs(v - baseline) > step * 0.01;
-          ctx.font = '600 ' + font + 'px Inter, Arial, sans-serif';
-          const dw = Math.ceil(ctx.measureText(display).width) + 1;
-          text(label, left, yy + 6, font, T.text, width - dw - 6);
-          text(display, left + width - dw, yy + 6, font, changed ? '#ffca8e' : blue, dw);
-          for (const d of [-1, 1])
-            b(
-              key + (d < 0 ? '-' : '+'),
-              d < 0 ? '−' : '+',
-              x + (d < 0 ? 0 : w - 48),
-              yy,
-              48,
-              () => commit(clamp(v + step * d, min, max)),
-              {
-                quiet: true,
-                size: 20,
-                disabled: d < 0 ? v <= min : v >= max,
-                ariaLabel: (d < 0 ? 'Decrease ' : 'Increase ') + label,
-              },
-            );
-          const n = slider(key, left, yy, width, 48, v, min, max, step, change, commit, 10, baseline);
-          n.setAttribute('aria-label', label);
-          n.setAttribute('aria-valuetext', display);
-          if (controlsTab && Number.isFinite(baseline)) {
-            if (label === 'ADS multiplier')
-              n.setAttribute('aria-description', state.device === 'mouse' ? 'Adjusts look speed while aiming.' : 'Adjusts look speed while aiming; zoom is scaled automatically.');
-            else n.removeAttribute('aria-description');
-            n.setAttribute('aria-valuetext', display + '; default ' +
-              (/Opacity|Deadzone/.test(key) ? Math.round(baseline * 100) + '%' : baseline.toFixed(2) + '×'));
-          }
-          n.dataset.fieldRow = String(i);
-        });
-        if(scrolling){
-          controllerList.nodes=fields.map(([,key])=>controls.get(screen.id+':'+(key==='controllerResponseCurve'||key==='controllerAimAssist'?'setting-':'slider-')+key));
-          localClip=null;ctx.restore();
-          if(maxOffset){
-            const h=space*space/(space+maxOffset);
-            box(W-pad+3,top,2,space,T.line);box(W-pad+3,top+state.controlOffset*(space-h)/maxOffset,2,h,blue);
-          }
+            const span=Math.min(260,Math.max(114,w-268)),left=x+w-span+4,width=span-56;
+            text(label,x+12,yy+17,small?12:14,T.text,w-span-119);
+            text(display,left-109,yy+17,13,blue,58);
+            for (const d of [-1, 1])
+              b(
+                key + (d < 0 ? '-' : '+'),
+                d < 0 ? '−' : '+',
+                d<0?left-52:x+w-48,
+                yy,
+                48,
+                () => commit(clamp(v + step * d, min, max)),
+                {
+                  quiet: true,
+                  size: 20,
+                  disabled: d < 0 ? v <= min : v >= max,
+                  ariaLabel: (d < 0 ? 'Decrease ' : 'Increase ') + label,
+                },
+              );
+            const n = slider(key, left, yy, width, 48, v, min, max, step, change, commit, 0, baseline);
+            n.setAttribute('aria-label', label);
+            n.setAttribute('aria-valuetext', display);
+            if (controlsTab && Number.isFinite(baseline)) {
+              if (label === 'ADS multiplier')
+                n.setAttribute('aria-description', state.device === 'mouse' ? 'Adjusts look speed while aiming.' : 'Adjusts look speed while aiming; zoom is scaled automatically.');
+              else n.removeAttribute('aria-description');
+              n.setAttribute('aria-valuetext', display + '; default ' +
+                (/Opacity|Deadzone/.test(key) ? Math.round(baseline * 100) + '%' : baseline.toFixed(2) + '×'));
+            }
+            return n;
+          },controlsTab?top+48:top);
         }
-        if (controlsTab && !scrolling && end - (base + shown * pitch) >= 20)
-          text(state.device === 'mouse' ? 'Slider tick = default' : 'ADS follows zoom · slider tick = default', fieldX + 8, base + shown * pitch + 5, 11, T.muted, fieldW - 16);
-        
-        hints(!scrolling&&fields.length>count);
-      }
-      if (settingsScreen && !['Benchmark', 'Diagnostics','Support'].includes(tab)) {
-        const controls = tab === 'Controls', hud = controls && state.device==='touch';
-        const device = state.device === 'touch' ? 'Touch' : state.device === 'mouse' ? 'Mouse' : 'Controller';
-        const resetKeys = device === 'Touch'
-          ? ['touchSensitivity', 'touchAdsSensitivity', 'touchOpacity', 'dragFire', 'hudButtons']
-          : device === 'Mouse' ? ['lookSensitivity', 'adsSensitivity'] : SETTINGS.Controls.map((field) => field[1]);
-        b(
-          'reset',
-          controls ? 'Restore defaults…' : 'Reset all settings…',
-          pad + (hud ? 148 : 0),
-          fy,
-          142,
-          () => {
-            state.pending = controls ? {
-              kind: 'scope',
-              items: [
-                [device, device + ' controls', 'Restore only ' + device.toLowerCase() + ' controls to defaults.', () => adapter.settingsReset(resetKeys)],
-                ['All', 'all settings', 'Restore all controls, touch layout, display and audio defaults.', () => adapter.settingsReset()],
-              ],
-            } : {
-              title: 'Reset all settings?',
-              detail: 'Restore controls, touch layout, display and audio defaults on this device.',
-              run: () => adapter.settingsReset(),
-            };
-          },
-          { quiet: true, size: 12 },
-        );
-        if (tab === 'Display') hints();
+        if (settingsScreen && !['Benchmark', 'Diagnostics','Support'].includes(tab)) {
+          const controls = tab === 'Controls', hud = controls && state.device==='touch';
+          const device = state.device === 'touch' ? 'Touch' : state.device === 'mouse' ? 'Mouse' : 'Controller';
+          const resetKeys = device === 'Touch'
+            ? ['touchSensitivity', 'touchAdsSensitivity', 'touchOpacity', 'dragFire', 'hudButtons']
+            : device === 'Mouse' ? ['lookSensitivity', 'adsSensitivity'] : SETTINGS.Controls.map((field) => field[1]);
+          command('reset',controls?'Restore defaults':'Reset all settings','restore',pad+(hud?172:0),fy,212,
+            () => {
+              state.pending = controls ? {
+                kind: 'scope',
+                items: [
+                  [device, device + ' controls', 'Restore only ' + device.toLowerCase() + ' controls to defaults.', () => adapter.settingsReset(resetKeys)],
+                  ['All', 'all settings', 'Restore all controls, touch layout, display and audio defaults.', () => adapter.settingsReset()],
+                ],
+              } : {
+                title: 'Reset all settings?',
+                detail: 'Restore controls, touch layout, display and audio defaults on this device.',
+                run: () => adapter.settingsReset(),
+              };
+            },
+            {typeSize:16},
+          );
+          if(!small)text('Saved on this device',W-pad-144,fy+18,12,muted,144);
+        }
       }
     }
+    paintPage();
     ctx.restore();
     return true;
   }
@@ -3351,7 +3342,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     mark = markNode;
     hit = hitNode;
     screen = root;
-    controllerList=null;rosterFocus=[];
+    controllerList=null;rosterFocus=[];classGrid=null;
     S = loadingState || adapter.snapshot();
     railInfo = null;
     mapGallery = null;
@@ -3366,6 +3357,8 @@ export function createGameMenu({ ui, adapter, preview }) {
       state.returnKit=false;
       state.rosterPages={};
       offsets.delete('pick');
+      offsets.delete('kits');
+      state.lastKit=state.kitFocus=null;
       if(state.pending?.kind==='voice')adapter.voice?.close();
       state.classPreview = null;
       state.hud = null;
@@ -3376,7 +3369,7 @@ export function createGameMenu({ ui, adapter, preview }) {
       if (screen.id === 'settingsPanel'){state.settings='Controls';state.controlOffset=0;offsets.set(state.device,0);}
       if (screen.id === 'adminPanel' && currentScreen !== 'settingsPanel') {
         state.page='players';
-        adapter.hostBegin();
+        if(S.host)adapter.hostBegin();
       }
       if (screen.id === 'lobbyScreen' && !['settingsPanel', 'loadoutPanel'].includes(currentScreen)) {
         state.page = 'players';
@@ -3396,9 +3389,10 @@ export function createGameMenu({ ui, adapter, preview }) {
         state.resultsSessionId !== S.lastResult.sessionId)
     )
       closeResults();
+    if(['adminPanel','lobbyScreen'].includes(root.id)&&!S.host&&roomTabs.some(([id])=>id===state.page)&&state.page!=='rules')go('players');
     if(root.id==='adminPanel'){
       const m=adapter.takeEnd?.();
-      if(!S.host||S.rosterOnly)state.pending=null;
+      if(!S.host&&state.pending?.kind!=='voice')state.pending=null;
       else if(m){
         const limit=m.confirmEnd.timeLimitMs?m.confirmEnd.timeLimitMs/60000+' minutes':m.confirmEnd.scoreLimit+' kills';
         state.pending={id:'end-limit',title:'End this round?',label:'End round',
@@ -3408,7 +3402,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     }else adapter.takeEnd?.();
 
     if (root.id === 'lobbyScreen') {
-      if(state.pending?.kind==='lobby-choice'&&!S.host&&!state.pending.personal)state.pending=null;
+      if(!S.host&&state.pending&&state.pending.kind!=='voice'&&!state.pending.personal&&state.page!=='loadout')state.pending=null;
       if (
         (!S.host && ['match', 'map'].includes(state.page)) ||
         (state.page === 'loadout' && S.mode === 'infection')
@@ -3451,6 +3445,16 @@ export function createGameMenu({ ui, adapter, preview }) {
       revision++;
       return true;
     }
+    if(['lobbyScreen','adminPanel'].includes(screen.id)&&roomTabs.some(([id])=>id===state.page)){
+      if(!S.host)return true;
+      if(state.page==='items'){
+        state.roomSlot=state.edit==='primary'?'secondary':'primary';editSection(state.roomSlot);
+      }else{
+        const i=roomTabs.findIndex(([id])=>id===state.page);
+        go(roomTabs[(i+direction+roomTabs.length)%roomTabs.length][0]);
+      }
+      return true;
+    }
     if(['lobbyScreen','adminPanel'].includes(screen.id)&&state.page==='map'){
       state.maps=state.maps==='mine'?'official':'mine';
       if(state.maps==='mine')adapter.refreshMaps();
@@ -3462,9 +3466,13 @@ export function createGameMenu({ ui, adapter, preview }) {
       editSection(tabs[(tabs.indexOf(state.edit) + direction + tabs.length) % tabs.length]);
       return true;
     }
+    if (['lobbyScreen','adminPanel'].includes(screen.id)&&state.page==='players'&&controls.get(screen.id+':team-tab-0')?.hidden===false){
+      state.teamLane=state.teamLane?0:1;revision++;return true;
+    }
     if (screen.id === 'lobbyScreen') return false;
     if (screen.id === 'settingsPanel') {
       const tabs = ['Controls','Audio','Display','Support'];if(!tabs.includes(state.settings))state.settings='Support';
+      state.controlOffset=0;
       state.settings = tabs[(tabs.indexOf(state.settings) + direction + tabs.length) % tabs.length];
       return true;
     }
@@ -3475,7 +3483,7 @@ export function createGameMenu({ ui, adapter, preview }) {
     if (
       !visible() ||
       !['primary', 'secondary', 'tactical', 'lethal', 'melee'].includes(state.edit) ||
-      !(screen.id === 'loadoutPanel' || (screen.id === 'lobbyScreen' && state.page === 'loadout'))
+      !(screen.id === 'loadoutPanel' || (screen.id === 'lobbyScreen' && state.page === 'loadout') || (['lobbyScreen','adminPanel'].includes(screen.id)&&state.page==='items'))
     )
       return false;
     const seconds = clamp(Number(dt) || 0, 0, 0.1);

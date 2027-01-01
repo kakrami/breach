@@ -8,10 +8,10 @@
  * once at the output boundary. Keep the same graph for touch, mouse, keyboard,
  * controller and accessibility rather than introducing parallel UI layouts.
  */
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.135';
-import { menuGlyph } from './menu-art.js?v=4.14.135';
-import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.135';
-import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.135';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.139';
+import { menuGlyph, menuSurface, menuBand } from './menu-art.js?v=4.14.139';
+import { menuDialogLayout } from './menu-dialog-layout.js?v=4.14.139';
+import { NATIVE_SCREEN_IDS } from './native-screen-tree.js?v=4.14.139';
 
 const C = Object.freeze({
   bg: THEME.bg,
@@ -339,13 +339,13 @@ export function createNativeRenderer({
     if (disabled) ctx.globalAlpha = 0.4;
     drawButton(ctx, r, {
       text: '',
-      fill: isTab ? 'transparent' : primary ? C.lime : active ? '#283326' : C.raised,
+      fill: options.danger?'#41262a':isTab ? 'transparent' : primary ? C.lime : active ? '#283326' : C.raised,
       stroke: isTab || !active ? null : C.lime,
       radius: 0,
     });
     if (!isTab && active) panel(rect(r.left, r.top, 2, r.height), C.lime, null, 0);
     if (n === hover && !disabled && get('appRoot')?.dataset.inputMode === 'keyboardMouse') panel(r, 'rgba(255,255,255,.045)', null, 2);
-    const color = primary ? '#111605' : cls(n, 'danger') ? C.red : active ? C.lime : C.text;
+    const color = primary ? '#111605' : options.danger||cls(n, 'danger') ? C.red : active ? C.lime : C.text;
     const caption = options.label ?? label(n);
     const aria = attr(n, 'aria-label') || '';
     if (options.iconOnly || (!text(n) && aria && r.width <= 56)) icon(aria, r, color);
@@ -498,16 +498,15 @@ export function createNativeRenderer({
       detailLines=copy?splitLines(text(copy),cw-24,14,500).length:0,
       d=menuDialogLayout(vp.content.width,vp.content.height,{kind:'confirm',detailLines}),
       r=rect(vp.content.x+d.x,vp.content.y+d.y,d.w,d.h),pad=d.pad;
-    panel(r,C.surface,C.line,0);
-    panel(rect(r.left,r.top,r.width,2),C.red,null,0);
+    menuSurface(ctx,r.left,r.top,r.width,r.height,C.red);
     mark(n,r);
     dialogDismiss={rect:r,node:buttons[0],action:()=>buttons[0]?.click()};
-    txt(text(title)||'Confirm',r.left+pad,r.top+15,r.width-2*pad,20,C.text,750);
+    txt((text(title)||'Confirm').toUpperCase(),r.left+pad,r.top+15,r.width-2*pad,20,C.text,750);
     if(copy) simpleText(copy,rect(r.left+pad,r.top+48,r.width-2*pad,Math.max(38,r.height-120)),{
       color:C.muted,maxLines:Math.max(1,Math.min(detailLines,4)),size:14
     });
     const bw=(r.width-pad*2-8*(buttons.length-1))/Math.max(1,buttons.length);
-    buttons.forEach((a,i)=>button(a,rect(r.left+pad+i*(bw+8),r.bottom-60,bw,48),{center:true,primary:false}));
+    buttons.forEach((a,i)=>button(a,rect(r.left+pad+i*(bw+8),r.bottom-60,bw,48),{label:label(a).toUpperCase(),center:true,primary:false,danger:i>0}));
   }
   function connectionScreen(n) {
     ctx.fillStyle = 'rgba(3,6,8,.88)';
@@ -524,7 +523,7 @@ export function createNativeRenderer({
     if(hasCancel) button(cancel,rect(r.right-124,r.bottom-54,112,44),{center:true});
   }
   function keyboardScreen(n) {
-    ctx.fillStyle = '#101713';
+    ctx.fillStyle = '#09141e';
     ctx.fillRect(0, 0, vp.width, vp.height);
     mark(n, viewRect());
     const editor = n.id === 'gameTextEditor',
@@ -560,7 +559,8 @@ export function createNativeRenderer({
       x = baseX + (editor ? 0 : historyWidth + 16),
       w = fullW - (editor ? 0 : historyWidth + 16);
     const title = editor ? text(get('gameTextEditorTitle')) : 'CHAT';
-    txt(title, x, top + 8, editor ? w - 164 : 82, 20, C.text, 750);
+    if(editor)menuBand(ctx,baseX-12,top-10,fullW+24,56);
+    txt(title.toUpperCase(), x, top + 8, editor ? w - 164 : 82, 20, C.text, 750);
     const close = action('cancel'),
       done = editor ? action('done') : get('chatSendBtn');
     button(close, rect(x + w - 64, top, 64, 44), {
@@ -818,10 +818,11 @@ export function createNativeRenderer({
     activeScreen = ordered.at(-1) || null;
     for(const [key,n] of previews)
       if(!n._rect?.width || !shown(n) || !activeScreen?.contains(n))previews.delete(key);
-    if (noticeText && dialogDismiss?.node?.dataset?.integratedControl!=='voice-close') {
+    // A notice from the previous screen cannot cover a modal action or keyboard.
+    if (noticeText && !dialogDismiss && !overlayIds.includes(activeScreen?.id)) {
       vp = fullViewport;
       clip = viewRect();
-      const w = Math.min(620, vp.content.width),
+      const w = Math.min(430, vp.content.width,Math.max(160,noticeText.length*8+36)),
         r = rect((vp.width - w) / 2, vp.height - vp.safe.bottom - (main.length ? 108 : 44), w, 44);
       panel(r, C.raised, C.line);
       txt(noticeText, r.left + 14, r.top + 8, r.width - 28, 13, C.text, 650, {
@@ -829,6 +830,14 @@ export function createNativeRenderer({
         lineHeight: 15,
         align: 'center',
       });
+    }
+    if(pointer?.hintAt&&!pointer.moved&&performance.now()>=pointer.hintAt&&
+      pointer.hit.node.dataset.actionContext===pointer.context&&!pointer.hit.node.hidden){
+      pointer.hinted=true;
+      const label=pointer.hit.node.dataset.holdHint,w=Math.min(vp.content.width-16,Math.max(144,label.length*8+32)),
+        x=clamp(pointer.startX-w/2,vp.content.x+8,vp.content.x+vp.content.width-w-8),y=Math.max(vp.content.y+4,pointer.hit.rect.top-42);
+      panel(rect(x,y,w,36),C.raised,C.line);
+      txt(label,x+8,y+9,w-16,13,C.text,650,{align:'center'});
     }
     mark(ui.root, viewRect());
     ui.root.layoutStyle = { overflow: 'hidden', display: 'block' };
@@ -954,6 +963,7 @@ export function createNativeRenderer({
       claimed: !!v?.defaultPrevented,
       moved: false,
       context: h?.node?.dataset?.actionContext,
+      hintAt:h?.node?.dataset?.holdHint&&e.pointerType==='touch'?performance.now()+460:0,
       owner,
     };
     ui.focus?.(h?.node || s?.node);
@@ -1057,7 +1067,7 @@ export function createNativeRenderer({
         p.hit &&
         p.context === p.hit.node.dataset?.actionContext &&
         hitTest(e.clientX, e.clientY)?.node === p.hit.node &&
-        !p.claimed &&
+        !p.hinted && !p.claimed &&
         !v?.defaultPrevented &&
         !p.moved &&
         inside(p.hit.rect, e.clientX, e.clientY) &&

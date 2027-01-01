@@ -1,6 +1,6 @@
-import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.14.135';
-import { relationshipFor, relationshipColor } from '../team-model.js?v=4.14.135';
-import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.135';
+import { ROOM_CODE_LENGTH } from '../game-config.js?v=4.14.139';
+import { relationshipFor, relationshipColor } from '../team-model.js?v=4.14.139';
+import { matchAllowsMovement } from '../gameplay-phase.js?v=4.14.139';
 export function installChatSystem({
   widgetsSystem,
   tuningSystem,
@@ -89,7 +89,7 @@ export function installChatSystem({
     chatSystem.gameTextEditorShift = gameTextMode() === 'code';
     const mode = gameTextMode();
     widgetsSystem.gameTextEditorTitle.textContent =
-      mode === 'code' ? 'ROOM CODE' : mode === 'class' ? 'CLASS NAME' : 'CALLSIGN';
+      mode === 'code' ? 'ROOM CODE' : mode === 'preset' ? 'PRESET NAME' : mode === 'class' ? 'CLASS NAME' : 'CALLSIGN';
     widgetsSystem.gameTextEditor.classList.remove('hide');
     renderGameTextEditor();
     controllerNavigationSystem.clearControllerUiFocus();

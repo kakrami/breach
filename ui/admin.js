@@ -3,10 +3,10 @@ import {
   WEAPON_ORDER,
   WEAPON_SPECS,
   normalizeWorldSettings,
-} from '../game-config.js?v=4.14.135';
-import { normalizeTeam, teamLabel, teamKey } from '../team-model.js?v=4.14.135';
-import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.135';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
+} from '../game-config.js?v=4.14.139';
+import { normalizeTeam, teamLabel, teamKey } from '../team-model.js?v=4.14.139';
+import { MATCH_STATUS } from '../gameplay-phase.js?v=4.14.139';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.139';
 export function installAdminSystem({
   widgetsSystem,
   rulesSystem,
@@ -229,7 +229,7 @@ export function installAdminSystem({
         ),
       ]);
       const actions = widgetsSystem.uiNode('div', '', 'admin-player-actions');
-      if (editable && rulesSystem.worldSettings.cheats && !pl.bot) {
+      if (editable && !pl.bot) {
         const god = widgetsSystem.uiNode(
           'button',
           `GOD MODE ${pl.godMode ? 'ON' : 'OFF'}`,
@@ -359,11 +359,9 @@ export function installAdminSystem({
       return;
     }
     if (lifecycleSystem.shell.inLobby) {
-      lobbySystem.syncLobbyHostControlPlacement();
       lobbySystem.switchLobbySide('players');
       return;
     }
-    lobbySystem.syncLobbyHostControlPlacement();
     syncAdminContext();
     populateAdminSettings(rulesSystem.worldSettings);
     switchAdminTab(initialTab);
@@ -375,7 +373,6 @@ export function installAdminSystem({
   function openPlayerRoster() {
     if (!lifecycleSystem.shell.inMatch) return;
     adminSystem.adminRosterOnly = true;
-    lobbySystem.syncLobbyHostControlPlacement();
     syncAdminContext();
     switchAdminTab('players');
     setAdminStatus(

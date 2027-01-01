@@ -1,5 +1,5 @@
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
-import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.135';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.139';
+import { GAMEPAD_BUTTON, createMenuDirectionInput } from '../gamepad-input.js?v=4.14.139';
 export function installControllerNavigationSystem({
   loopSystem,
   replaysSystem,
@@ -42,7 +42,7 @@ export function installControllerNavigationSystem({
   controllerUiFocusMemory = new Map();
   controllerUiAdjusting = null;
   CONTROLLER_NAV_GROUP_SELECTOR =
-    '.settings-grid,.weapon-fields,.loadout-choice-grid,.attachment-editor,.gunsmith-attachment-options,.loadout-class-list,.class-detail-grid,.gunsmith-callout-overlay,.gunsmith-inspector,.loadout-view-nav,.lobby-mode-picker,.lobby-setup-row,.lobby-team-picker,.lobby-side-tabs,.lobby-header-actions,.lobby-footer-actions,.lobby-player-actions,.admin-bot-controls,.pause-actions,.pause-actions-player,.pause-actions-system,.join-controls,.lobby-map-choice-grid,.killstreak-choice-grid,.lobby-cheat-tabs,.chat-key-row,.game-text-key-row';
+    '.settings-grid,.weapon-fields,.loadout-choice-grid,.attachment-editor,.gunsmith-attachment-options,.loadout-class-list,.class-detail-grid,.gunsmith-callout-overlay,.gunsmith-inspector,.loadout-view-nav,.lobby-mode-picker,.lobby-setup-row,.lobby-team-picker,.lobby-side-tabs,.lobby-header-actions,.lobby-footer-actions,.lobby-player-actions,.admin-bot-controls,.pause-actions,.pause-actions-player,.pause-actions-system,.join-controls,.lobby-map-choice-grid,.killstreak-choice-grid,.chat-key-row,.game-text-key-row';
   function finishControllerUiAdjustment() {
     const state = controllerUiAdjusting;
     if (!state) return;
@@ -67,7 +67,6 @@ export function installControllerNavigationSystem({
     const stableData = [
       'deployTab',
       'lobbySideTab',
-      'lobbyCheatTab',
       'lobbyAdminGod',
       'lobbyAdminRole',
       'adminGod',
@@ -369,6 +368,10 @@ export function installControllerNavigationSystem({
     if (view) {
       const current = controllerNavigationSystem.controllerUiFocus;
       const changed = scope !== controllerFocusScope;
+      if(view.forceFocus){
+        const target=list.find(el=>el.dataset.integratedControl===view.preferred);
+        if(target&&current!==target){setControllerUiFocus(target);return target;}
+      }
       if (!changed && list.includes(current)) {
         if (widgetsSystem.tree.activeElement !== current) setControllerUiFocus(current);
         return current;
@@ -554,16 +557,12 @@ export function installControllerNavigationSystem({
         return true;
       }
     }
-    // The score and time steppers share one line. Their inner buttons can
-    // lose spatial navigation to the larger cards above and below.
-    if (dx && !dy) {
-      const order = ['scoreLimit-minus', 'scoreLimit-plus', 'timeLimit-minus', 'timeLimit-plus'];
-      const index = order.indexOf(current.dataset.integratedControl);
-      if (index >= 0) {
-        for (let i = index + dx; i >= 0 && i < order.length; i += dx) {
-          const next = list.find(el => el.dataset.integratedControl === order[i]);
-          if (next) return setControllerUiFocus(next);
-        }
+    // A stepper is one horizontal pair even when its value spans a wide row.
+    if(dx&&!dy){
+      const pair=/^(.+)-(minus|plus)$/.exec(current.dataset.integratedControl||'');
+      if(pair&&((dx>0)===(pair[2]==='minus'))){
+        const next=list.find(el=>el.dataset.integratedControl===pair[1]+(dx>0?'-plus':'-minus'));
+        if(next)return setControllerUiFocus(next);
       }
     }
     const a = current.getBoundingClientRect(),

@@ -1,8 +1,9 @@
 /* Match menus own only canvas presentation and navigation. Gameplay state, timers,
  * network messages and relationship colors are supplied by the client. */
 
-import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.135';
-import { matchResultStat } from './match-results.js?v=4.14.135';
+import { THEME, drawPanel, drawButton, drawLabel } from './native-ui.js?v=4.14.139';
+import { menuBand, menuGlyph } from './menu-art.js?v=4.14.139';
+import { matchResultStat } from './match-results.js?v=4.14.139';
 
 const finite = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, finite(value)));
@@ -321,15 +322,16 @@ export function drawMatchScoreboard(c, options = {}) {
   const accent = l.kind === 'results' ? options.accent || C.accent : C.accent,
     tx = p.x + (l.close && !l.closeBottom ? 80 : 14),
     tw = p.w - (tx - p.x) - 14;
-  c.fillStyle = accent;
-  c.fillRect(p.x, p.y, p.w, 3);
-  if (l.close)
-    button(c, l.close, options.controller ? 'B' : 'BACK', {
-      active: !!(options.controller || options.keyboard) && focusId === 'close',
-    });
+  menuBand(c,p.x,p.y,p.w,56);
+  menuBand(c,p.x,l.body.y+l.body.h,p.w,p.y+p.h-l.body.y-l.body.h,true);
+  if(l.close){
+    const r=l.close;
+    if((options.controller||options.keyboard)&&focusId==='close')rr(c,r,'#233542','#fff',0);
+    menuGlyph(c,'back',r.x+r.w/2,r.y+r.h/2,21,C.text);
+  }
   title(
     c,
-    options.title || (l.kind === 'results' ? 'MATCH RESULTS' : 'SCOREBOARD'),
+    String(options.title || (l.kind === 'results' ? 'MATCH RESULTS' : 'SCOREBOARD')).toUpperCase(),
     tx,
     p.y + 22,
     tw,

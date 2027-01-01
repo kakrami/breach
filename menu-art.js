@@ -1,6 +1,11 @@
 // Shared artwork for the front end, lobby and map editor.
 const paths = new Map();
 const icons = {
+  pad:'M6 6h12q3 0 4 10c0 4-2 4-6 0H8c-4 4-6 4-6 0Q3 6 6 6M6 11h4M8 9v4m7-1h.3M18 10h.3',
+  sound:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14',
+  screen:'M2 4h20v13H2zM8 21h8M12 17v4',
+  restore:'M3 3v6h6M3 9a9 9 0 1 1 0 7M3 9h6',
+
   aimMark: 'M12 2v6m0 8v6M2 12h6m8 0h6',
   back: 'M20 12H4m7-7-7 7 7 7',
   arrow: 'M3 12h18M13 4l8 8-8 8',
@@ -18,6 +23,9 @@ const icons = {
   copy: 'M8 8h13v13H8zM4 16H3V3h13v2',
   check: 'M3 12l6 6L21 5',
   exit: 'M10 3H3v18h7M8 12h13m-6-6 6 6-6 6',
+  admin: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
+  god: 'M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM12 7v9M8 11h8',
+  kick: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M15 9h8',
   swap: 'M3 7h17l-5-5m6 15H4l5 5',
   play: 'M6 3l14 9-14 9z',
   invite: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M19 5v8m-4-4h8',
@@ -91,6 +99,42 @@ export function menuGlyph(ctx, key, x, y, size = 20, color = T.text) {
   ctx.scale(size / 24, size / 24);
   ctx.lineWidth = 1.9;
   ctx.strokeStyle = color;
+  ctx.lineCap='round';ctx.lineJoin='round';
   ctx.stroke(path);
   ctx.restore();
+}
+
+// Native canvas chrome for matching overlay and full-screen menu surfaces.
+export function menuSurface(c,x,y,w,h,accent=T.accent){
+  c.save();
+  c.fillStyle='#00000055';c.fillRect(x+3,y+5,w,h);
+  c.fillStyle='#101d28';c.fillRect(x,y,w,h);
+  c.strokeStyle='#536c7c';c.lineWidth=1;c.strokeRect(x+.5,y+.5,w-1,h-1);
+  c.fillStyle=accent;c.fillRect(x,y,4,42);
+  c.fillStyle='#ffffff26';c.fillRect(x+12,y+43,w-24,1);
+  c.restore();
+}
+export function menuBand(c,x,y,w,h,footer=false){
+  c.save();
+  const g=c.createLinearGradient(x,y,x+w,y);
+  g.addColorStop(0,'#09131dfc');g.addColorStop(1,'#0c1924ef');
+  c.fillStyle=g;c.fillRect(x,y,w,h);
+  c.fillStyle=T.line;c.fillRect(x,footer?y:y+h-1,w,1);
+
+  c.restore();
+}
+
+// Logical canvas units shared by the full-screen menus. Leave safe insets to the outer renderer.
+export function menuFrame(w,h){
+  const pad=w<650?8:16,gap=8,full=w-2*pad;
+  const top=h>=336?60:52,fy=h-50,end=h-top,space=end-top;
+  const side=Math.min(252,Math.max(136,Math.round(full*.273)));
+  return {pad,gap,full,top,fy,end,space,side,fieldX:pad+side+gap,fieldW:full-side-gap};
+}
+export function menuRail(c,x,y,w,h,active=false){
+  c.save();
+  c.fillStyle=active?'#223d4b':'#0c1823ea';c.fillRect(x,y,w,h);
+  c.fillStyle=T.line;c.fillRect(x,y+h-1,w,1);
+  if(active){c.fillStyle=T.blue;c.fillRect(x,y,3,h);}
+  c.restore();
 }

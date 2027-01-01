@@ -1,5 +1,5 @@
 // Builder layout, input targets and controller focus use the same safe-area coordinates.
-import { menuGlyph, drawBrand, T } from './menu-art.js?v=4.14.135';
+import { menuGlyph, drawBrand, T, menuBand, menuSurface } from './menu-art.js?v=4.14.139';
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
 const blue = '#92dcf8';
 const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h;
@@ -500,7 +500,7 @@ export function hudLayout(width, height, m, insets = {}) {
           const columns = library ? cols : itemsInRow.length,
             segment = ['confirm', 'restore'].includes(p.page);
 
-          const danger = /^(Discard|Delete|Remove |Reset shaping|Flatten entire|Exit builder)/.test(it.label);
+          const danger = p.page==='confirm'&&i===1||/^(Discard|Delete|Remove |Reset shaping|Flatten entire|Exit builder)/.test(it.label);
           const value = it.label.match(/^([^:]+): (.+)$/);
           add(it.id, it.label, clip.x + (i * tw) / columns, y0 + descH + line * rowH, tw / columns, rowH, {
             clip,
@@ -511,6 +511,7 @@ export function hudLayout(width, height, m, insets = {}) {
             field: value?.[1],
             detail: value?.[2],
             ...it,
+            ...(segment?{label:it.label.toUpperCase()}:{}),
           });
         }),
       );
@@ -581,37 +582,10 @@ export function paintHUD(c, layout, { focus = '', pressed = '', hover = '', imag
       fade(x, y, w, h, '#020a12b8', '#030c1659');
       continue;
     }
-    const bar = kind === 'head' || kind === 'foot';
-    c.save();
-    c.shadowColor = '#02080c73';
-    c.shadowBlur = bar ? 14 : 22;
-    c.shadowOffsetY = 4;
-    if (kind === 'head') fade(x, y, w, h, '#0d202cfc', '#081420ef');
-    else {
-      const g = c.createLinearGradient(x, y, x + w, y + h);
-      g.addColorStop(0, '#132836fa');
-      g.addColorStop(1, '#06111bf5');
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x + w, y);
-      c.lineTo(x + w, y + h - 10);
-      c.lineTo(x + w - 10, y + h);
-      c.lineTo(x, y + h);
-      c.closePath();
-      c.fillStyle = g;
-      c.fill();
-      c.shadowColor = 'transparent';
-      c.strokeStyle = '#b8e4ff55';
-      c.lineWidth = 1;
-      c.stroke();
-    }
-    c.restore();
-    rect(x, y + (kind === 'head' ? h - 1 : 0), w, 1, '#9bd5ec47');
-    if (divider) rect(x + 9, y + h - 55, w - 18, 1, '#9fc7dc42');
-    if (!bar) {
-      rect(x, y, Math.min(58, w), 3, blue);
-      if (kind === 'sheet') rect(x + 12, y + 52, w - 24, 1, '#aacbdf3d');
-    }
+    if(kind==='head'||kind==='foot')menuBand(c,x,y,w,h,kind==='foot');
+    else if(kind==='sheet')menuSurface(c,x,y,w,h,T.blue);
+    else rect(x,y,w,h,'#0b1823f5');
+    if(divider)rect(x+9,y+h-55,w-18,1,T.line);
   }
   for (const b of layout.buttons)
     clipped(b, () => {

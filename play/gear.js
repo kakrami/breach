@@ -10,8 +10,8 @@ import {
   normalizeLoadoutClassId,
   normalizeLoadoutClasses,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.135';
-import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.135';
+} from '../game-config.js?v=4.14.139';
+import { SHELL_PANEL } from '../app-lifecycle.js?v=4.14.139';
 export function installGearSystem({
   infectionSystem,
   loadoutSystem,

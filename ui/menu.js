@@ -1,5 +1,6 @@
-import { weaponFamily } from '../game-config.js?v=4.14.135';
-import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.135';
+import { normalizeMatchRules } from '../match-model.js?v=4.14.139';
+import { normalizeWorldSettings, weaponFamily } from '../game-config.js?v=4.14.139';
+import { armoryStatRows, weaponPerformance } from '../armory-stats.js?v=4.14.139';
 import {
   WEAPON_ORDER,
   ATTACHMENTS,
@@ -13,9 +14,9 @@ import {
   KILLSTREAK_SELECTION_COUNT,
   normalizeKillstreak,
   normalizeKillstreakSelection,
-} from '../game-config.js?v=4.14.135';
-import { otherTeam, teamLabel } from '../team-model.js?v=4.14.135';
-import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.135';
+} from '../game-config.js?v=4.14.139';
+import { otherTeam, teamLabel } from '../team-model.js?v=4.14.139';
+import { matchAllowsLobbyEdits } from '../gameplay-phase.js?v=4.14.139';
 export function installMenuSystem({
   hudSystem,
   reticleSystem,
@@ -92,7 +93,7 @@ export function installMenuSystem({
     const saveSetup = (id, slot, weapon, attachments) => {
       weaponSetups[setupKey(id, slot, weapon)] = normalizeWeaponAttachments(weapon, attachments);
     };
-    const canEditRoom=()=>sessionSystem.isMatchAdmin && rulesSystem.worldSettings.cheats &&
+    const canEditRoom=()=>sessionSystem.isMatchAdmin &&
       connectionSystem.socket?.readyState===WebSocket.OPEN;
     const hostBegin = () => {
       adminSystem.populateAdminGameplay(rulesSystem.worldSettings);
@@ -174,6 +175,77 @@ export function installMenuSystem({
         ...edit,
       });
     };
+    // A room preset is a positive list of shared fields. Never serialize a
+    // start request: it contains class, identity and personal selection data.
+    const storageKey='breach.roomPresets.v1';
+    const presetConfig = value => {
+      const rules=normalizeMatchRules(value);
+      return {...rules,mapId:value.mapId,
+        customMapDefinition:value.mapId==='custom-map'?value.customMapDefinition:undefined,
+        blueBots:value.blueBots,redBots:value.redBots,difficulty:value.difficulty,
+        settings:normalizeWorldSettings(value.settings)};
+    };
+    let presets=[], storageError=false;
+    try{
+      const rows=JSON.parse(localStorage.getItem(storageKey)||'[]');
+      presets=rows.filter(v=>v?.id && typeof v.name==='string' && v.config?.mapId && v.config?.settings)
+        .map(v=>({id:v.id,name:v.name,config:presetConfig(v.config)}));
+    }catch{storageError=true;}
+    function savePresets(next){
+      try{
+        if(storageError)throw Error();
+        localStorage.setItem(storageKey,JSON.stringify(next));
+        presets=next;
+        return true;
+      }catch{feedbackSystem.showToast('Unable to save on this device');return false;}
+    }
+    function captureRoom(){
+      const rules=(lifecycleSystem.shell.inLobby && lobbySystem.lobbyMatchDraft)||lobbySystem.committedLobbyMatchDraft();
+      const map=(lifecycleSystem.shell.inLobby && lobbySystem.lobbyMapDraft)||mapsSystem.currentMapId;
+      return presetConfig({...rules,timeLimitMs:rules.timeLimit*60000,
+        minimapRevealAll:rules.minimap!=='standard',minimapDirectional:rules.minimap==='directional',
+        mapId:map,customMapDefinition:mapsSystem.customMapDefinition,settings:rulesSystem.worldSettings});
+    }
+    let selection=null;
+    const selectPreset=row=>{selection={id:row.id,room:sessionSystem.currentRoom};};
+    const presetActions={
+      list:()=>canEditRoom()?presets:[],
+      selected:row=>selection?.room===sessionSystem.currentRoom&&row.id===selection.id,
+      current(){
+        const row=presets.find(this.selected);
+        return row?row.name+(JSON.stringify(row.config)!==JSON.stringify(captureRoom())?' · Modified':''):'';
+      },
+      clear(){selection=null;},
+      label:row=>mapsSystem.displayMapSpec(row.config.mapId).name+' · '+gameModeSpec(row.config.mode).short,
+      name(row){
+        if(!canEditRoom())return;
+        const target=document.createElement('input'), room=sessionSystem.currentRoom;
+        Object.assign(target.dataset,{textMode:'preset',maxlength:'24',placeholder:'Preset name'});
+        target.value=row?.name||'';
+        target.addEventListener('change',()=>{
+          if(!canEditRoom()||room!==sessionSystem.currentRoom)return;
+          const name=target.value.trim();
+          if(!name||presets.some(v=>v!==row&&v.name.toLowerCase()===name.toLowerCase()))
+            return feedbackSystem.showToast(name?'Name already used':'Enter a preset name');
+          const next=row?presets.map(v=>v===row?{...row,name}:v):
+            [{id:crypto.randomUUID(),name,config:captureRoom()},...presets];
+          if(savePresets(next)){if(!row)selectPreset(next[0]);feedbackSystem.showToast(row?'Preset renamed':'Preset saved',{key:'preset'});}
+        },{once:true});
+        chatSystem.openGameTextEditor(target);
+      },
+      update(row){
+        if(canEditRoom()&&savePresets(presets.map(v=>v===row?{...v,config:captureRoom()}:v)))
+          feedbackSystem.showToast('Preset updated',{key:'preset'});
+      },
+      remove(row){if(canEditRoom()&&savePresets(presets.filter(v=>v!==row)))feedbackSystem.showToast('Preset deleted',{key:'preset'});},
+      apply(row,session){
+        if(!canEditRoom()||!presets.includes(row)||session!==matchSystem.matchState.sessionId)return;
+        const patch=presetConfig(row.config);
+        selectPreset(row);
+        if(lifecycleSystem.shell.inLobby)lobbySystem.publishLobbySetup([],patch);
+        else liveEdit(patch,'restart',session);
+      }
+    };
     let endProposal=null;
     function liveEdit(patch,confirm='',session=matchSystem.matchState.sessionId){
       if(!sessionSystem.isMatchAdmin||!lifecycleSystem.shell.inMatch||!session||
@@ -236,7 +308,7 @@ export function installMenuSystem({
           inLobby: lifecycleSystem.shell.inLobby,
           inMatch: lifecycleSystem.shell.inMatch,
           warmup: lifecycleSystem.shell.inMatch && matchSystem.matchState.status === 'warmup',
-          cheats:!!rulesSystem.worldSettings?.cheats,
+          ready: lobbySystem.readyIds?.includes(identitySystem.clientId),
           godMode: sessionSystem.godMode,
           mode: lifecycleSystem.shell.inMatch
             ? rulesSystem.currentGameMode()
@@ -248,6 +320,7 @@ export function installMenuSystem({
           roster: adminSystem.adminPlayerSnapshot().map((p) => ({
             ...p,
             owner: p.id === sessionSystem.matchOwnerId,
+            ready: lobbySystem.readyIds?.includes(p.id),
           })),
           rolesAssigned: !lifecycleSystem.shell.inLobby,
           spawnProblem: infectionSystem.infectionStartProblem,
@@ -269,7 +342,7 @@ export function installMenuSystem({
                   loadoutSystem.selectedLoadout(),
                 ).name
               : '',
-          startingClass: loadoutSystem.currentLobbyStartingClassId(),
+          startingClass: lifecycleSystem.shell.inLobby?loadoutSystem.currentLobbyStartingClassId():gearSystem.activeClassId,
           playClass: gearSystem.pendingClassId || gearSystem.activeClassId,
           pendingClass: !!gearSystem.pendingClassId,
           loadout: loadoutSystem.loadoutDraftForSurface(surface),
@@ -427,10 +500,12 @@ export function installMenuSystem({
           for(const key of Object.keys(weaponSetups))if(key.startsWith(id+':'))delete weaponSetups[key];
           try{localStorage.setItem('breach.weaponSetups.v1',JSON.stringify(weaponSetups));}catch{}
         }
-        loadoutSystem.manageClass(action,id);
+        return loadoutSystem.manageClass(action,id);
       },
-      toggleCheats(enabled){
-        if(sessionSystem.isMatchAdmin&&connectionSystem.socket?.readyState===WebSocket.OPEN)connectionSystem.send({t:'adminSettings',section:'cheats',enabled,rev:++hostRevision});
+      presets:presetActions,
+      ready(value){
+        if(!sessionSystem.isMatchAdmin && lifecycleSystem.shell.inLobby)
+          connectionSystem.send({t:'lobbySetup',session:matchSystem.matchState.sessionId||'',ready:value});
       },
       rename(classId) {
         const surface = lifecycleSystem.shell.inLobby ? 'lobby' : 'match',
@@ -527,7 +602,7 @@ export function installMenuSystem({
       hostAck(message) {
         if (message.by === identitySystem.clientId)
           for (const [id, p] of hostPending) if (p.rev <= Number(message.rev || 0)) hostPending.delete(id);
-        if (message.accepted === false || !message.settings?.cheats) {
+        if (message.accepted === false || !sessionSystem.isMatchAdmin) {
           hostPending.clear();
           hostPreview.clear();
         }

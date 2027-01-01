@@ -1,4 +1,4 @@
-import { createRoomBrowser } from '../room-discovery.js?v=4.14.135';
+import { createRoomBrowser } from '../room-discovery.js?v=4.14.139';
 import {
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -8,9 +8,9 @@ import {
   normalizeMelee,
   normalizeGameMode,
   gameModeSpec,
-} from '../game-config.js?v=4.14.135';
-import { createBotDecoder } from './botDecoder.js?v=4.14.135';
-import { createMessageHandler } from './messages.js?v=4.14.135';
+} from '../game-config.js?v=4.14.139';
+import { createBotDecoder } from './botDecoder.js?v=4.14.139';
+import { createMessageHandler } from './messages.js?v=4.14.139';
 export function installRoomsSystem(game) {
   const handleMessage = createMessageHandler(game);
   const {
@@ -390,7 +390,10 @@ export function installRoomsSystem(game) {
             connectionSystem.sessionNetwork.start(ws);
           }
         } else handleMessage(m);
-        if(m.t==='welcome'&&ws===connectionSystem.socket)connectionSystem.voice?.welcome(ws,m.code);
+        if(m.t==='welcome'&&ws===connectionSystem.socket){
+          setStatus('');
+          connectionSystem.voice?.welcome(ws,m.code);
+        }
       } catch (error) {
         metricsSystem.netDiag.messageErrors++;
         console.error('WebSocket message handling failed', error);
